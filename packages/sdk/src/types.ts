@@ -204,3 +204,93 @@ export interface EmployeeAvailabilityResult {
   available: boolean;
   reason?: string;
 }
+
+export interface CreateCustomerInput {
+  type?: CustomerType;
+  fullName: string;
+  gender?: string;
+  dateOfBirth: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  nationalId?: string;
+  customerCode?: string;
+  userId?: string | null;
+}
+
+export type UpdateCustomerInput = Partial<CreateCustomerInput> & {
+  status?: CustomerStatus;
+};
+
+export interface DepartmentRecord {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  parentId?: string | null;
+  isActive: boolean;
+}
+
+export interface JobTitleRecord {
+  id: string;
+  code: string;
+  name: string;
+  category?: string | null;
+  description?: string | null;
+  isActive: boolean;
+}
+
+export interface AttendanceLogRecord {
+  id: string;
+  employeeId: string;
+  clockInAt: string;
+  clockOutAt?: string | null;
+  source: "WEB" | "KIOSK" | "API";
+  status?: "ON_TIME" | "LATE";
+  lateMinutes?: number;
+  workedMinutes?: number | null;
+  sessionIndex?: number | null;
+  notes?: string | null;
+}
+
+export interface AttendanceSummaryRecord {
+  startDate: string;
+  endDate: string;
+  totalLogs: number;
+  onTimeCount: number;
+  lateCount: number;
+  totalLateMinutes: number;
+  totalWorkedMinutes: number;
+  totalWorkedHours: number;
+}
+
+export interface TeamRosterResult {
+  startDate: string;
+  endDate: string;
+  dates: string[];
+  employees: Array<{
+    id: string;
+    employeeCode: string;
+    fullName: string;
+    departmentName?: string | null;
+    jobTitleName?: string | null;
+    days: Array<{
+      date: string;
+      status: "SHIFT" | "OFF" | "ON_LEAVE" | "OVERRIDE";
+      shifts: Array<{ startTime: string; endTime: string }>;
+      leaveType?: string;
+      note?: string;
+    }>;
+  }>;
+}
+
+export interface OpenApiDocument {
+  openapi: string;
+  info: {
+    title: string;
+    version: string;
+    description?: string;
+  };
+  paths: Record<string, Record<string, unknown>>;
+  components?: Record<string, unknown>;
+}

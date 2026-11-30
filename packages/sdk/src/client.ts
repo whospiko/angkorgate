@@ -4,18 +4,26 @@ import type {
   AngkorGateClientConfig,
   AngkorGateSession,
   AngkorGateUser,
+  AttendanceLogRecord,
+  AttendanceSummaryRecord,
   CoreAuthResponse,
+  CreateCustomerInput,
   CustomerContactRecord,
   CustomerRecord,
+  DepartmentRecord,
   EmployeeAvailabilityResult,
   EmployeeRecord,
   IntrospectionResult,
+  JobTitleRecord,
   ListCustomersParams,
   ListEmployeesParams,
   OidcDiscoveryDocument,
   OidcTokenSet,
+  OpenApiDocument,
   PaginatedDirectoryResult,
   RevokeSessionsResult,
+  TeamRosterResult,
+  UpdateCustomerInput,
 } from "./types";
 
 export class AngkorGateError extends Error {
@@ -771,5 +779,127 @@ export class AngkorGateClient {
       tokenOrApiKey,
       `/employees/${encodeURIComponent(employeeId)}/schedules/availability?${q.toString()}`
     );
+  }
+
+  /**
+   * Creates a new CRM customer / patient / guest record in AngkorGate.
+   */
+  async createCustomer(
+    tokenOrApiKey: string,
+    input: CreateCustomerInput
+  ): Promise<CustomerRecord> {
+    return this.requestDirectory<CustomerRecord>(tokenOrApiKey, "/customers", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  /**
+   * Updates an existing CRM customer / patient / guest record in AngkorGate.
+   */
+  async updateCustomer(
+    tokenOrApiKey: string,
+    id: string,
+    input: UpdateCustomerInput
+  ): Promise<CustomerRecord> {
+    return this.requestDirectory<CustomerRecord>(
+      tokenOrApiKey,
+      `/customers/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }
+    );
+  }
+
+  /**
+   * Lists active organizational departments (e.g., Cardiology, Front Desk, POS).
+   */
+  async listDepartments(tokenOrApiKey: string): Promise<DepartmentRecord[]> {
+    return this.requestDirectory<DepartmentRecord[]>(tokenOrApiKey, "/departments");
+  }
+
+  /**
+   * Lists active job titles / clinical roles.
+   */
+  async listJobTitles(tokenOrApiKey: string): Promise<JobTitleRecord[]> {
+    return this.requestDirectory<JobTitleRecord[]>(tokenOrApiKey, "/job-titles");
+  }
+
+  /**
+   * Fetches the weekly/monthly team shift roster calendar.
+   */
+  async getTeamRoster(
+    tokenOrApiKey: string,
+    params?: { startDate?: string; endDate?: string; departmentCode?: string }
+  ): Promise<TeamRosterResult> {
+    const q = new URLSearchParams();
+    if (params?.startDate) q.set("startDate", params.startDate);
+    if (params?.endDate) q.set("endDate", params.endDate);
+    if (params?.departmentCode) q.set("departmentCode", params.departmentCode);
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return this.requestDirectory<TeamRosterResult>(
+      tokenOrApiKey,
+      `/employees/roster${qs}`
+    );
+  }
+
+  /**
+   * Lists staff attendance clock-in/out logs.
+   */
+  async listAttendanceLogs(
+    tokenOrApiKey: string,
+    params?: {
+      employeeId?: string;
+      limit?: number;
+      startDate?: string;
+      endDate?: string;
+    }
+  ): Promise<AttendanceLogRecord[]> {
+    const q = new URLSearchParams();
+    if (params?.employeeId) q.set("employeeId", params.employeeId);
+    if (params?.limit) q.set("limit", String(params.limit));
+    if (params?.startDate) q.set("startDate", params.startDate);
+    if (params?.endDate) q.set("endDate", params.endDate);
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return this.requestDirectory<AttendanceLogRecord[]>(
+      tokenOrApiKey,
+      `/employees/attendance${qs}`
+    );
+  }
+
+  /**
+   * Fetches aggregated attendance summary (on-time, late, worked hours).
+   */
+  async getAttendanceSummary(
+    tokenOrApiKey: string,
+    params?: { startDate?: string; endDate?: string; employeeId?: string }
+  ): Promise<AttendanceSummaryRecord> {
+    const q = new URLSearchParams();
+    if (params?.startDate) q.set("startDate", params.startDate);
+    if (params?.endDate) q.set("endDate", params.endDate);
+    if (params?.employeeId) q.set("employeeId", params.employeeId);
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return this.requestDirectory<AttendanceSummaryRecord>(
+      tokenOrApiKey,
+      `/employees/attendance/summary${qs}`
+    );
+  }
+
+  /**
+   * Fetches AngkorGate's live OpenAPI 3.0 JSON specification (`/api-json`)
+   * for schema discovery, Swagger federation, or client code generation.
+   */
+  async getOpenApiSpec(path = "/api-json"): Promise<OpenApiDocument> {
+    const res = await this.fetchFn(`${this.baseUrl}${path}`, {
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) {
+      throw new AngkorGateError(
+        `Failed to fetch OpenAPI spec (${res.status})`,
+        res.status
+      );
+    }
+    return (await res.json()) as OpenApiDocument;
   }
 }

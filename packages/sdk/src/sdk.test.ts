@@ -10,6 +10,7 @@ import {
   hasPermission,
   hasRole,
   isJwtUnexpired,
+  verifyWebhookSignature,
 } from "./index";
 
 describe("@angkorgate/sdk", () => {
@@ -321,5 +322,58 @@ describe("@angkorgate/sdk", () => {
     );
     assert.equal(avail.available, false);
     assert.equal(avail.reason, "Public Holiday");
+  });
+
+  it("supports createCustomer, getOpenApiSpec, and verifyWebhookSignature", async () => {
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.endsWith("/customers") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        return new Response(
+          JSON.stringify({
+            id: "cust-9",
+            customerCode: "PAT-0009",
+            type: body.type || "PATIENT",
+            fullName: body.fullName,
+            dateOfBirth: body.dateOfBirth,
+            status: "ACTIVE",
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.endsWith("/api-json")) {
+        return new Response(
+          JSON.stringify({
+            openapi: "3.0.0",
+            info: { title: "AngkorGate IAM Core", version: "1.0" },
+            paths: { "/customers": {} },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const client = new AngkorGateClient({
+      baseUrl: "http://localhost:8080",
+      fetchImpl: mockFetch,
+    });
+
+    const created = await client.createCustomer("ag_test_123", {
+      type: "PATIENT",
+      fullName: "Sokha Meas",
+      dateOfBirth: "1995-03-10",
+    });
+    assert.equal(created.customerCode, "PAT-0009");
+
+    const spec = await client.getOpenApiSpec();
+    assert.equal(spec.openapi, "3.0.0");
+    assert.ok(spec.paths["/customers"]);
+
+    const payload = JSON.stringify({ event: "customer.created", id: "cust-9" });
+    const { createHmac } = await import("node:crypto");
+    const sig = `sha256=${createHmac("sha256", "whsec_demo").update(payload).digest("hex")}`;
+    assert.equal(await verifyWebhookSignature(payload, sig, "whsec_demo"), true);
+    assert.equal(await verifyWebhookSignature(payload, "sha256=deadbeef", "whsec_demo"), false);
   });
 });
