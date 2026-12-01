@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AngkorGateModule } from "@angkorgate/nestjs";
-import { ClinicController } from "./clinic.controller";
+import { AppController } from "./app.controller";
 
 @Module({
   imports: [
@@ -12,6 +12,6 @@ import { ClinicController } from "./clinic.controller";
       useJwks: true,
     }),
   ],
-  controllers: [ClinicController],
+  controllers: [AppController],
 })
 export class AppModule {}

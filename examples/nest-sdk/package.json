@@ -1,8 +1,8 @@
 {
-  "name": "clinic-management-system-example",
+  "name": "nest-sdk-example",
   "version": "0.1.0",
   "private": true,
-  "description": "Example NestJS Clinic Management System (HIS/EMR) integrating AngkorGate SSO, RBAC, OpenAPI data sharing, and signed webhooks.",
+  "description": "Simple NestJS API example using @angkorgate/nestjs and @angkorgate/sdk for SSO, RBAC, OpenAPI data sharing, and webhooks.",
   "type": "module",
   "scripts": {
     "dev": "./node_modules/.bin/tsx watch src/main.ts",

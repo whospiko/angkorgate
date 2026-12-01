@@ -6,7 +6,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const port = Number(process.env.PORT || 4010);
   await app.listen(port);
-  console.log(`Clinic Management System example listening on http://localhost:${port}`);
+  console.log(`Nest SDK example listening on http://localhost:${port}`);
 }
 
 void bootstrap();
