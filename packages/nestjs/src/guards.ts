@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+import { join } from "node:path";
 import {
   BadGatewayException,
   type CanActivate,
@@ -9,6 +11,19 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+
+function resolveHostNestCommon(): {
+  UnauthorizedException: typeof UnauthorizedException;
+  ForbiddenException: typeof ForbiddenException;
+  BadGatewayException: typeof BadGatewayException;
+} {
+  try {
+    const req = createRequire(join(process.cwd(), "package.json"));
+    return req("@nestjs/common");
+  } catch {
+    return { UnauthorizedException, ForbiddenException, BadGatewayException };
+  }
+}
 import {
   hasAnyPermission,
   hasAnyRole,
@@ -38,15 +53,19 @@ function extractBearerToken(req: HttpRequestWithAuth): string | null {
 @Injectable()
 export class AngkorGateAuthGuard implements CanActivate {
   constructor(
+    @Inject(AngkorGateService)
     private readonly angkorGate: AngkorGateService,
-    @Optional() private readonly reflector?: Reflector,
+    @Optional()
+    @Inject(Reflector)
+    private readonly reflector?: Reflector,
     @Optional()
     @Inject(ANGKORGATE_OPTIONS)
     private readonly options?: AngkorGateModuleOptions
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector?.getAllAndOverride<boolean>(
+    const reflector = this.reflector ?? new Reflector();
+    const isPublic = reflector.getAllAndOverride<boolean>(
       ANGKORGATE_PUBLIC_KEY,
       [context.getHandler(), context.getClass()]
     );
@@ -57,18 +76,21 @@ export class AngkorGateAuthGuard implements CanActivate {
 
     if (!token) {
       if (this.options?.optional) return true;
-      throw new UnauthorizedException("Missing or invalid Authorization Bearer token");
+      const { UnauthorizedException: HostUnauthorized } = resolveHostNestCommon();
+      throw new HostUnauthorized("Missing or invalid Authorization Bearer token");
     }
 
     let user: AngkorGateUser | null;
     try {
       user = await this.angkorGate.verifyToken(token);
     } catch {
-      throw new BadGatewayException("Unable to reach AngkorGate SSO server");
+      const { BadGatewayException: HostBadGateway } = resolveHostNestCommon();
+      throw new HostBadGateway("Unable to reach AngkorGate SSO server");
     }
 
     if (!user) {
-      throw new UnauthorizedException("Invalid or expired AngkorGate token");
+      const { UnauthorizedException: HostUnauthorized } = resolveHostNestCommon();
+      throw new HostUnauthorized("Invalid or expired AngkorGate token");
     }
 
     req.authUser = user;
@@ -78,10 +100,15 @@ export class AngkorGateAuthGuard implements CanActivate {
 
 @Injectable()
 export class AngkorGateRolesGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    @Optional()
+    @Inject(Reflector)
+    private readonly reflector?: Reflector
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredRoles = this.reflector.getAllAndOverride<string[]>(
+    const reflector = this.reflector ?? new Reflector();
+    const requiredRoles = reflector.getAllAndOverride<string[]>(
       ANGKORGATE_ROLES_KEY,
       [context.getHandler(), context.getClass()]
     );
@@ -89,10 +116,12 @@ export class AngkorGateRolesGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest<HttpRequestWithAuth>();
     if (!req.authUser) {
-      throw new UnauthorizedException("Unauthorized");
+      const { UnauthorizedException: HostUnauthorized } = resolveHostNestCommon();
+      throw new HostUnauthorized("Unauthorized");
     }
     if (!hasAnyRole(req.authUser, requiredRoles)) {
-      throw new ForbiddenException({
+      const { ForbiddenException: HostForbidden } = resolveHostNestCommon();
+      throw new HostForbidden({
         message: "Forbidden: missing required role",
         requiredRoles,
       });
@@ -103,10 +132,15 @@ export class AngkorGateRolesGuard implements CanActivate {
 
 @Injectable()
 export class AngkorGatePermissionsGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    @Optional()
+    @Inject(Reflector)
+    private readonly reflector?: Reflector
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredPermissions = this.reflector.getAllAndOverride<string[]>(
+    const reflector = this.reflector ?? new Reflector();
+    const requiredPermissions = reflector.getAllAndOverride<string[]>(
       ANGKORGATE_PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()]
     );
@@ -114,10 +148,12 @@ export class AngkorGatePermissionsGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest<HttpRequestWithAuth>();
     if (!req.authUser) {
-      throw new UnauthorizedException("Unauthorized");
+      const { UnauthorizedException: HostUnauthorized } = resolveHostNestCommon();
+      throw new HostUnauthorized("Unauthorized");
     }
     if (!hasAnyPermission(req.authUser, requiredPermissions)) {
-      throw new ForbiddenException({
+      const { ForbiddenException: HostForbidden } = resolveHostNestCommon();
+      throw new HostForbidden({
         message: "Forbidden: missing required permission",
         requiredPermissions,
       });

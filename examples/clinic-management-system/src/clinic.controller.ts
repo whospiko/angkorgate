@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Headers,
+  Inject,
   Param,
   Post,
   Query,
@@ -22,7 +23,9 @@ import type { AngkorGateUser } from "@angkorgate/sdk";
 @Controller("clinic")
 @UseGuards(AngkorGateAuthGuard, AngkorGatePermissionsGuard)
 export class ClinicController {
-  constructor(private readonly angkorGate: AngkorGateService) {}
+  constructor(
+    @Inject(AngkorGateService) private readonly angkorGate: AngkorGateService
+  ) {}
 
   @Get("health")
   @Public()
