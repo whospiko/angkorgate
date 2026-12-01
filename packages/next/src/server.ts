@@ -1,9 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { AngkorGateUser } from "@angkorgate/react";
 
-const DEFAULT_ACCESS_COOKIE = "angkorgate_token";
-const DEFAULT_REFRESH_COOKIE = "angkorgate_refresh_token";
-const DEFAULT_ID_COOKIE = "angkorgate_id_token";
+function resolveOidcCookieNames(cookiePrefix?: string) {
+  const clean = (cookiePrefix || "angkorgate_oidc").replace(/_+$/, "");
+  return {
+    accessCookie: `${clean}_token`,
+    refreshCookie: `${clean}_refresh_token`,
+    idCookie: `${clean}_id_token`,
+  };
+}
 
 function normalizeStringArray(val: unknown): string[] {
   if (!Array.isArray(val)) return [];
@@ -85,15 +90,18 @@ export function createRouteMatcher(patterns: Array<string | RegExp>) {
   };
 }
 
-function hasValidSessionCookie(request: NextRequest): boolean {
-  const accessToken = request.cookies.get(DEFAULT_ACCESS_COOKIE)?.value;
+function hasValidSessionCookie(
+  request: NextRequest,
+  cookieNames: ReturnType<typeof resolveOidcCookieNames>
+): boolean {
+  const accessToken = request.cookies.get(cookieNames.accessCookie)?.value;
   if (!accessToken) return false;
 
   if (accessToken.split(".").length === 3) {
     return isJwtUnexpired(accessToken);
   }
 
-  const idToken = request.cookies.get(DEFAULT_ID_COOKIE)?.value;
+  const idToken = request.cookies.get(cookieNames.idCookie)?.value;
   if (idToken && idToken.split(".").length === 3) {
     return isJwtUnexpired(idToken);
   }
@@ -107,6 +115,7 @@ export interface AngkorGateMiddlewareOptions {
   afterSignInPath?: string;
   baseUrl?: string;
   clientId?: string;
+  cookiePrefix?: string;
 }
 
 interface RefreshedOidcTokens {
@@ -151,17 +160,19 @@ export function angkorgateMiddleware(
     protectedRoutes = ["/dashboard"],
     loginPath = "/login",
     afterSignInPath = "/dashboard",
+    cookiePrefix,
   } = options;
 
+  const cookieNames = resolveOidcCookieNames(cookiePrefix);
   const isProtected = createRouteMatcher(protectedRoutes);
 
   return async function middleware(request: NextRequest) {
     const { pathname, search } = request.nextUrl;
-    let isAuthenticated = hasValidSessionCookie(request);
+    let isAuthenticated = hasValidSessionCookie(request, cookieNames);
     let refreshed: RefreshedOidcTokens | null = null;
 
     if (!isAuthenticated) {
-      const refreshToken = request.cookies.get(DEFAULT_REFRESH_COOKIE)?.value;
+      const refreshToken = request.cookies.get(cookieNames.refreshCookie)?.value;
       const baseUrl =
         options.baseUrl ||
         process.env.NEXT_PUBLIC_ANGKORGATE_URL ||
@@ -169,6 +180,7 @@ export function angkorgateMiddleware(
       const clientId =
         options.clientId ||
         process.env.NEXT_PUBLIC_ANGKORGATE_CLIENT_ID ||
+        process.env.NEXT_PUBLIC_OIDC_CLIENT_ID ||
         process.env.ANGKORGATE_CLIENT_ID;
 
       if (refreshToken && baseUrl && clientId) {
@@ -187,9 +199,9 @@ export function angkorgateMiddleware(
       const loginUrl = new URL(loginPath, request.url);
       loginUrl.searchParams.set("redirect", `${pathname}${search}`);
       const res = NextResponse.redirect(loginUrl);
-      res.cookies.delete(DEFAULT_ACCESS_COOKIE);
-      res.cookies.delete(DEFAULT_REFRESH_COOKIE);
-      res.cookies.delete(DEFAULT_ID_COOKIE);
+      res.cookies.delete(cookieNames.accessCookie);
+      res.cookies.delete(cookieNames.refreshCookie);
+      res.cookies.delete(cookieNames.idCookie);
       return res;
     }
 
@@ -203,12 +215,12 @@ export function angkorgateMiddleware(
       for (const c of request.cookies.getAll()) {
         cookieMap.set(c.name, c.value);
       }
-      cookieMap.set(DEFAULT_ACCESS_COOKIE, refreshed.access_token);
+      cookieMap.set(cookieNames.accessCookie, refreshed.access_token);
       if (refreshed.refresh_token) {
-        cookieMap.set(DEFAULT_REFRESH_COOKIE, refreshed.refresh_token);
+        cookieMap.set(cookieNames.refreshCookie, refreshed.refresh_token);
       }
       if (refreshed.id_token) {
-        cookieMap.set(DEFAULT_ID_COOKIE, refreshed.id_token);
+        cookieMap.set(cookieNames.idCookie, refreshed.id_token);
       }
       const reqHeaders = new Headers(request.headers);
       reqHeaders.set(
@@ -219,7 +231,7 @@ export function angkorgateMiddleware(
       );
 
       const res = NextResponse.next({ request: { headers: reqHeaders } });
-      res.cookies.set(DEFAULT_ACCESS_COOKIE, refreshed.access_token, {
+      res.cookies.set(cookieNames.accessCookie, refreshed.access_token, {
         httpOnly: false,
         secure: isProd,
         sameSite: "lax",
@@ -227,7 +239,7 @@ export function angkorgateMiddleware(
         maxAge: refreshed.expires_in || 3600,
       });
       if (refreshed.refresh_token) {
-        res.cookies.set(DEFAULT_REFRESH_COOKIE, refreshed.refresh_token, {
+        res.cookies.set(cookieNames.refreshCookie, refreshed.refresh_token, {
           httpOnly: false,
           secure: isProd,
           sameSite: "lax",
@@ -236,7 +248,7 @@ export function angkorgateMiddleware(
         });
       }
       if (refreshed.id_token) {
-        res.cookies.set(DEFAULT_ID_COOKIE, refreshed.id_token, {
+        res.cookies.set(cookieNames.idCookie, refreshed.id_token, {
           httpOnly: false,
           secure: isProd,
           sameSite: "lax",
@@ -298,13 +310,14 @@ export async function verifyAngkorGateToken(
 
 export async function verifyAngkorGateRequest(
   request: NextRequest,
-  options: { baseUrl: string }
+  options: { baseUrl: string; cookiePrefix?: string }
 ): Promise<AngkorGateUser | null> {
+  const { accessCookie } = resolveOidcCookieNames(options.cookiePrefix);
   const authHeader = request.headers.get("authorization");
   const bearer = authHeader?.startsWith("Bearer ")
     ? authHeader.slice("Bearer ".length).trim()
     : null;
-  const cookieToken = request.cookies.get(DEFAULT_ACCESS_COOKIE)?.value || null;
+  const cookieToken = request.cookies.get(accessCookie)?.value || null;
   const token = bearer || cookieToken;
   if (!token) return null;
 
@@ -313,11 +326,13 @@ export async function verifyAngkorGateRequest(
 
 export async function auth(options: {
   baseUrl: string;
+  cookiePrefix?: string;
 }): Promise<{ user: AngkorGateUser | null; token: string | null }> {
   try {
+    const { accessCookie } = resolveOidcCookieNames(options.cookiePrefix);
     const { cookies } = await import("next/headers");
     const cookieStore = await cookies();
-    const token = cookieStore.get(DEFAULT_ACCESS_COOKIE)?.value || null;
+    const token = cookieStore.get(accessCookie)?.value || null;
     if (!token) return { user: null, token: null };
     const user = await verifyAngkorGateToken(token, options.baseUrl);
     return { user, token: user ? token : null };

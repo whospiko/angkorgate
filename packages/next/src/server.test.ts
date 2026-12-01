@@ -39,11 +39,31 @@ describe("@angkorgate/nextjs server", () => {
     const mw = angkorgateMiddleware({ protectedRoutes: ["/dashboard"] });
     const req = new NextRequest("http://localhost:3001/dashboard", {
       headers: {
-        cookie: `angkorgate_token=opaque_tok; angkorgate_id_token=${idJwt}`,
+        cookie: `angkorgate_oidc_token=opaque_tok; angkorgate_oidc_id_token=${idJwt}`,
       },
     });
     const res = await mw(req);
     assert.equal(res.status, 200);
+  });
+
+  it("ignores Console HttpOnly angkorgate_token cookie to avoid localhost port collision", async () => {
+    const futureExp = Math.floor(Date.now() / 1000) + 3600;
+    const consoleJwt = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(
+      JSON.stringify({ sub: "u1", exp: futureExp })
+    ).toString("base64url")}.sig`;
+
+    const mw = angkorgateMiddleware({ protectedRoutes: ["/dashboard"] });
+    const req = new NextRequest("http://localhost:3001/dashboard", {
+      headers: {
+        cookie: `angkorgate_token=${consoleJwt}`,
+      },
+    });
+    const res = await mw(req);
+    assert.equal(res.status, 307);
+    assert.equal(
+      res.headers.get("location"),
+      "http://localhost:3001/login?redirect=%2Fdashboard"
+    );
   });
 
   it("refreshes expired access token using refresh_token cookie when baseUrl and clientId are configured", async () => {
@@ -71,14 +91,14 @@ describe("@angkorgate/nextjs server", () => {
       });
       const req = new NextRequest("http://localhost:3001/dashboard", {
         headers: {
-          cookie: `angkorgate_token=${expiredJwt}; angkorgate_refresh_token=old-rt`,
+          cookie: `angkorgate_oidc_token=${expiredJwt}; angkorgate_oidc_refresh_token=old-rt`,
         },
       });
       const res = await mw(req);
       assert.equal(res.status, 200);
       const setCookies = res.headers.getSetCookie();
-      assert.ok(setCookies.some((c) => c.includes("angkorgate_token=fresh-access-tok")));
-      assert.ok(setCookies.some((c) => c.includes("angkorgate_refresh_token=rotated-refresh-tok")));
+      assert.ok(setCookies.some((c) => c.includes("angkorgate_oidc_token=fresh-access-tok")));
+      assert.ok(setCookies.some((c) => c.includes("angkorgate_oidc_refresh_token=rotated-refresh-tok")));
     } finally {
       globalThis.fetch = originalFetch;
     }
