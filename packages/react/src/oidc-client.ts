@@ -1,8 +1,17 @@
 import type { AngkorGateUser, OidcTokenSet } from "./types";
 
-export const DEFAULT_ACCESS_COOKIE = "angkorgate_token";
-export const DEFAULT_REFRESH_COOKIE = "angkorgate_refresh_token";
-export const DEFAULT_ID_COOKIE = "angkorgate_id_token";
+export const DEFAULT_ACCESS_COOKIE = "angkorgate_oidc_token";
+export const DEFAULT_REFRESH_COOKIE = "angkorgate_oidc_refresh_token";
+export const DEFAULT_ID_COOKIE = "angkorgate_oidc_id_token";
+
+export function resolveOidcCookieNames(cookiePrefix?: string) {
+  const clean = (cookiePrefix || "angkorgate_oidc").replace(/_+$/, "");
+  return {
+    accessCookie: `${clean}_token`,
+    refreshCookie: `${clean}_refresh_token`,
+    idCookie: `${clean}_id_token`,
+  };
+}
 
 export interface OidcTransaction {
   state: string;
@@ -85,11 +94,18 @@ export function normalizeStringArray(val: unknown): string[] {
   return val.filter((v): v is string => typeof v === "string");
 }
 
-export function createTokenStore(prefix = "angkorgate", persistCookie = true) {
+export function createTokenStore(
+  prefix = "angkorgate",
+  persistCookie = true,
+  cookiePrefix?: string
+) {
   const accessKey = `${prefix}_access_token`;
   const refreshKey = `${prefix}_refresh_token`;
   const idKey = `${prefix}_id_token`;
   const txKey = `${prefix}_oidc_tx`;
+  const { accessCookie, refreshCookie, idCookie } = resolveOidcCookieNames(
+    cookiePrefix || (prefix === "angkorgate" ? "angkorgate_oidc" : `${prefix}_oidc`)
+  );
 
   return {
     saveTokens(tokens: OidcTokenSet) {
@@ -97,18 +113,18 @@ export function createTokenStore(prefix = "angkorgate", persistCookie = true) {
       const maxAge = tokens.expires_in ?? 3600;
       localStorage.setItem(accessKey, tokens.access_token);
       if (persistCookie) {
-        setCookie(DEFAULT_ACCESS_COOKIE, tokens.access_token, maxAge);
+        setCookie(accessCookie, tokens.access_token, maxAge);
       }
       if (tokens.refresh_token) {
         localStorage.setItem(refreshKey, tokens.refresh_token);
         if (persistCookie) {
-          setCookie(DEFAULT_REFRESH_COOKIE, tokens.refresh_token, 60 * 60 * 24 * 30);
+          setCookie(refreshCookie, tokens.refresh_token, 60 * 60 * 24 * 30);
         }
       }
       if (tokens.id_token) {
         localStorage.setItem(idKey, tokens.id_token);
         if (persistCookie) {
-          setCookie(DEFAULT_ID_COOKIE, tokens.id_token, maxAge);
+          setCookie(idCookie, tokens.id_token, maxAge);
         }
       }
     },
@@ -116,21 +132,21 @@ export function createTokenStore(prefix = "angkorgate", persistCookie = true) {
       if (typeof window === "undefined") return null;
       return (
         localStorage.getItem(accessKey) ||
-        (persistCookie ? getCookie(DEFAULT_ACCESS_COOKIE) : null)
+        (persistCookie ? getCookie(accessCookie) : null)
       );
     },
     getRefreshToken(): string | null {
       if (typeof window === "undefined") return null;
       return (
         localStorage.getItem(refreshKey) ||
-        (persistCookie ? getCookie(DEFAULT_REFRESH_COOKIE) : null)
+        (persistCookie ? getCookie(refreshCookie) : null)
       );
     },
     getIdToken(): string | null {
       if (typeof window === "undefined") return null;
       return (
         localStorage.getItem(idKey) ||
-        (persistCookie ? getCookie(DEFAULT_ID_COOKIE) : null)
+        (persistCookie ? getCookie(idCookie) : null)
       );
     },
     clear() {
@@ -140,9 +156,9 @@ export function createTokenStore(prefix = "angkorgate", persistCookie = true) {
       localStorage.removeItem(idKey);
       sessionStorage.removeItem(txKey);
       if (persistCookie) {
-        deleteCookie(DEFAULT_ACCESS_COOKIE);
-        deleteCookie(DEFAULT_REFRESH_COOKIE);
-        deleteCookie(DEFAULT_ID_COOKIE);
+        deleteCookie(accessCookie);
+        deleteCookie(refreshCookie);
+        deleteCookie(idCookie);
       }
     },
     saveTransaction(tx: OidcTransaction) {

@@ -28,6 +28,7 @@ export interface AngkorGateConfig {
   scope?: string;
   persistCookie?: boolean;
   storagePrefix?: string;
+  cookiePrefix?: string;
 }
 
 export interface AngkorGateContextValue {

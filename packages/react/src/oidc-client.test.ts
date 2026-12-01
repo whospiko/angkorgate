@@ -5,6 +5,7 @@ import {
   createPkceChallenge,
   decodeJwtPayload,
   isJwtUnexpired,
+  resolveOidcCookieNames,
 } from "./oidc-client";
 
 describe("@angkorgate/react oidc-client", () => {
@@ -42,5 +43,17 @@ describe("@angkorgate/react oidc-client", () => {
     assert.equal(isJwtUnexpired(valid), true);
     assert.equal(isJwtUnexpired(expired), false);
     assert.equal(isJwtUnexpired("opaque-token"), false);
+  });
+
+  it("isolates OIDC SDK cookie names from Console session cookie names", () => {
+    const defaults = resolveOidcCookieNames();
+    assert.equal(defaults.accessCookie, "angkorgate_oidc_token");
+    assert.equal(defaults.refreshCookie, "angkorgate_oidc_refresh_token");
+    assert.equal(defaults.idCookie, "angkorgate_oidc_id_token");
+    assert.notEqual(defaults.accessCookie, "angkorgate_token");
+
+    const custom = resolveOidcCookieNames("dental_clinic");
+    assert.equal(custom.accessCookie, "dental_clinic_token");
+    assert.equal(custom.refreshCookie, "dental_clinic_refresh_token");
   });
 });

@@ -39,12 +39,13 @@ export function AngkorGateProvider({
   scope = "openid profile email roles offline_access",
   persistCookie = true,
   storagePrefix = "angkorgate",
+  cookiePrefix,
   onNavigate,
   children,
 }: AngkorGateProviderProps) {
   const store = useMemo(
-    () => createTokenStore(storagePrefix, persistCookie),
-    [storagePrefix, persistCookie]
+    () => createTokenStore(storagePrefix, persistCookie, cookiePrefix),
+    [storagePrefix, persistCookie, cookiePrefix]
   );
 
   const [isLoaded, setIsLoaded] = useState(false);
@@ -53,6 +54,7 @@ export function AngkorGateProvider({
   const [idToken, setIdToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const callbackPromiseRef = useRef<Promise<void> | null>(null);
+  const signInPromiseRef = useRef<Promise<void> | null>(null);
   const onNavigateRef = useRef(onNavigate);
   onNavigateRef.current = onNavigate;
 
@@ -196,17 +198,31 @@ export function AngkorGateProvider({
   const signIn = useCallback(
     async (redirectTo?: string) => {
       if (typeof window === "undefined") return;
-      const effectiveRedirectUri =
-        redirectUri || `${window.location.origin}/callback`;
-      const { url, transaction } = await buildAuthorizationUrl({
-        baseUrl: cleanBaseUrl,
-        clientId,
-        redirectUri: effectiveRedirectUri,
-        scope,
-        redirectTo: redirectTo || window.location.pathname || "/",
-      });
-      store.saveTransaction(transaction);
-      window.location.replace(url);
+      if (signInPromiseRef.current) {
+        return signInPromiseRef.current;
+      }
+
+      const promise = (async () => {
+        const effectiveRedirectUri =
+          redirectUri || `${window.location.origin}/callback`;
+        const { url, transaction } = await buildAuthorizationUrl({
+          baseUrl: cleanBaseUrl,
+          clientId,
+          redirectUri: effectiveRedirectUri,
+          scope,
+          redirectTo: redirectTo || window.location.pathname || "/",
+        });
+        store.saveTransaction(transaction);
+        window.location.replace(url);
+      })();
+
+      signInPromiseRef.current = promise;
+      try {
+        await promise;
+      } catch (err) {
+        signInPromiseRef.current = null;
+        throw err;
+      }
     },
     [cleanBaseUrl, clientId, redirectUri, scope, store]
   );
