@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useState } from "react"
+import { useActionState, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { cn } from "cn"
 import Link from "next/link"
@@ -35,11 +35,18 @@ import { OAuthProviders } from "./oauth-providers"
 import { PasswordlessLogin } from "./passwordless-login"
 import type { PublicOAuthProvider } from "@/features/oauth-providers"
 
+export interface ExistingOidcSession {
+  email: string | null
+  roles: string[]
+  accessToken: string
+}
+
 export interface LoginFormProps extends React.ComponentProps<"div"> {
   oauthProviders?: PublicOAuthProvider[]
   oauthBaseUrl?: string | null
   oauthWebUrl?: string | null
   authMethods?: PublicAuthMethods
+  existingOidcSession?: ExistingOidcSession | null
   branding?: {
     appName: string
     appDescription?: string | null
@@ -63,6 +70,7 @@ export function LoginForm({
     emailOtpEnabled: true,
     smsOtpEnabled: true,
   },
+  existingOidcSession = null,
   ...props
 }: LoginFormProps) {
   const appName = branding?.appName || "AngkorGate"
@@ -77,6 +85,9 @@ export function LoginForm({
   const [passkeyLoading, setPasskeyLoading] = useState(false)
   const [passkeyError, setPasskeyError] = useState<string | null>(null)
   const [passwordlessMode, setPasswordlessMode] = useState(false)
+  const [useDifferentAccount, setUseDifferentAccount] = useState(false)
+  const [ssoResuming, setSsoResuming] = useState(false)
+  const ssoResumeStartedRef = useRef(false)
   const searchParams = useSearchParams()
   const redirectParam = searchParams.get("redirect") || "/dashboard"
   const interactionParam = searchParams.get("interaction")
@@ -87,6 +98,31 @@ export function LoginForm({
         searchParams.get("redirect") !== "/" &&
         searchParams.get("redirect") !== "/dashboard"))
   const isExpired = searchParams.get("expired") === "1"
+
+  useEffect(() => {
+    if (!interactionParam || !existingOidcSession || useDifferentAccount) return
+    if (ssoResumeStartedRef.current) return
+    ssoResumeStartedRef.current = true
+    setSsoResuming(true)
+    setInteractionError(null)
+
+    completeOidcInteractionWithToken(
+      interactionParam,
+      existingOidcSession.accessToken
+    )
+      .then((nextUrl) => {
+        window.location.href = nextUrl
+      })
+      .catch((err) => {
+        setSsoResuming(false)
+        setUseDifferentAccount(true)
+        setInteractionError(
+          err instanceof Error
+            ? err.message
+            : "Existing session could not complete authorization. Please sign in again."
+        )
+      })
+  }, [existingOidcSession, interactionParam, useDifferentAccount])
 
   const handlePasskeySignIn = async () => {
     setPasskeyLoading(true)
@@ -216,6 +252,47 @@ export function LoginForm({
     authMethods.passkeyEnabled ||
     anyPasswordlessEnabled ||
     oauthProviders.length > 0
+
+  if (interactionParam && existingOidcSession && !useDifferentAccount && ssoResuming) {
+    return (
+      <div className={cn("flex flex-col gap-6", className)} {...props}>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card p-6 text-center shadow-xs">
+          <div className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm overflow-hidden">
+            <BrandLogo
+              logoUrl={logoUrl}
+              alt={appName}
+              customClassName="size-6 object-contain"
+            />
+          </div>
+          <div className="space-y-1">
+            <h1 className="font-heading text-lg font-semibold text-foreground">
+              Completing Single Sign-On
+            </h1>
+            <p className="font-mono text-xs text-muted-foreground">
+              Continuing as{" "}
+              <span className="font-semibold text-foreground">
+                {existingOidcSession.email || "signed-in user"}
+              </span>
+              ...
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs font-mono text-primary">
+            <RiLoader4Line className="size-4 animate-spin" />
+            <span>Redirecting back to application...</span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setUseDifferentAccount(true)}
+            className="mt-1 font-mono text-xs text-muted-foreground"
+          >
+            Use a different account
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   if (passwordlessMode && anyPasswordlessEnabled) {
     return (

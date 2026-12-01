@@ -136,8 +136,14 @@ export async function middleware(request: NextRequest) {
   let isValidToken = isAccessTokenValid(token)
   let refreshedData: RefreshedAuthData | null = null
 
-  // If landing on /login with unauthorized query param, clear stale cookies
-  if (pathname === "/login" && request.nextUrl.searchParams.has("unauthorized")) {
+  const hasInteraction = request.nextUrl.searchParams.has("interaction")
+
+  // If landing on /login with unauthorized query param (and not an OIDC interaction), clear stale cookies
+  if (
+    pathname === "/login" &&
+    request.nextUrl.searchParams.has("unauthorized") &&
+    !hasInteraction
+  ) {
     const response = NextResponse.next()
     clearAuthCookies(response)
     return response
@@ -162,8 +168,8 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
-  // Redirect authenticated requests away from /login to /dashboard
-  if (pathname === "/login" && isValidToken) {
+  // Redirect authenticated requests away from /login to /dashboard unless completing an OIDC interaction
+  if (pathname === "/login" && isValidToken && !hasInteraction) {
     const response = NextResponse.redirect(new URL("/dashboard", request.url))
     if (refreshedData) applyRefreshedCookies(response, refreshedData)
     return response
