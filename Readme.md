@@ -35,10 +35,11 @@ AngkorGate gives developers and organizations a clean, self-hosted alternative t
 | **Google-Aligned Token Lifetimes** | Live-configurable JWT & OIDC token TTLs in **Settings → Environment** (`/settings/environment`), defaulting to **1 hour (`3600s`)** access/ID tokens and **180 days (`15552000s`)** refresh tokens. |
 | **Pluggable Social Identity Hub** | Dynamic, DB-managed OAuth & social login supporting **Google**, **GitHub**, **Discord**, **Microsoft Entra ID**, **Telegram**, and **Apple** with per-provider credentials and global callback/redirect settings. |
 | **Self-Service Account Portal** | Hosted `/account` portal for end users (`CUSTOMER` / non-admin roles) to manage their profile, registered passkeys, and active sessions (parsed OS/browser, IP, last active, and **Revoke All Other Sessions**). |
-| **Official SDK & Adapters** | `@angkorgate/sdk` core client plus React hooks, Next.js middleware/session helpers, and Express middleware (`packages/*`) with full-stack examples (`examples/*`). |
-| **RBAC & Governance** | Granular `resource:action` permissions, role assignment, per-user permission overrides, and configurable console access roles. |
-| **User, Staff & CRM Directory** | Manage auth accounts, sign-in method visibility, Employee profiles, and Customer CRM records in one place. |
-| **API Keys & Audit Logs** | Developer API Keys gateway and tamper-evident audit logging for authentication and administrative events. |
+| **Official SDK & Adapters** | `@angkorgate/sdk` core client plus React hooks, Next.js middleware/session helpers, Express middleware, and NestJS integration (`packages/*`) with full-stack examples (`examples/*`). |
+| **RBAC & Governance** | Granular `resource:action` permissions, 8 default system roles (`SUPER_ADMIN`, `ADMIN`, `DEVELOPER`, `MANAGER`, `HR`, `ACCOUNTING`, `RECEPTIONIST`, `CUSTOMER`), per-user permission overrides, configurable console access roles, **role & permission-driven sidebar visibility** (`sidebarGroupRoles`), and server-side route guards. |
+| **Pure-IAM vs ERP & HR Toggle** | Built-in **Enable ERP & HR Modules** toggle in **Settings → Content Management** (`/settings/content`) so pure SSO/OIDC deployments can hide **Directory** and **HR & Workforce** menus while ERP/HR deployments get the full suite. |
+| **Organization, HR & Attendance** | Staff Directory, one-click **Assign as Staff** onboarding, Resign/Termination (`terminationDate` + auto-deactivate linked auth account), Org Chart, Departments, Job Titles, Work Schedules & Overrides, Team Roster, Attendance Policies (multi-session, IP allowlist, GPS geofence), **Attendance Log Correction** (audit-tracked), **Monthly Timesheet & Overtime Summary** (with CSV export), and Leave Queue & Policies. |
+| **API Keys, Webhooks & Audit Logs** | Developer API Keys gateway, HMAC-signed lifecycle webhooks (`employee.onboarded`, `employee.updated`, `employee.terminated`, `leave.requested`, `leave.approved`, `leave.rejected`, `leave.cancelled`, `attendance.clocked_in`, `attendance.clocked_out`, `customer.created`), and tamper-evident audit logging. |
 | **Global Command Palette (`Cmd + K`)** | Unified keyboard launcher across the Console to search users by email or ID, jump directly to client apps, audit logs, or settings, and run quick actions (**Create API Key**, **Toggle Maintenance Mode**, **Purge Redis Cache**). |
 | **White-Label CMS & Legal Pages** | Built-in Content Management (`/settings/content`) for app name, custom logo, support email, and CMS-aware `/terms` and `/privacy` pages. |
 
@@ -51,10 +52,11 @@ AngkorGate gives developers and organizations a clean, self-hosted alternative t
 
 ```text
 angkorgate/
-├── angkorgate-core/       # NestJS 12 IAM Engine (Auth, Step-Up, OIDC Provider, WebAuthn, RBAC, Audit, CRM)
+├── package.json           # Root orchestrator (setup, dev, build, test, lint, migrate:fresh)
+├── angkorgate-core/       # NestJS 12 IAM Engine (Auth, Step-Up, OIDC Provider, WebAuthn, RBAC, Audit, HR/ERP)
 ├── angkorgate-console/    # Next.js 16 Admin Console, Account Portal (/account), Docs & Legal Pages
-├── packages/              # Official SDK & framework integrations (sdk, react, next, express)
-├── examples/              # End-to-end sample apps (next-js-fetch, next-sdk, simple-todo-list, simple-todo-list-sdk)
+├── packages/              # Official SDK & framework integrations (sdk, react, next, express, nestjs)
+├── examples/              # End-to-end sample apps (next-js-fetch, next-sdk, nest-sdk)
 ├── docs/                  # Architecture & integration documentation
 └── docker-compose.example.yaml
 ```
@@ -74,29 +76,36 @@ angkorgate/
 - **Node.js** 20+ and **npm**
 - **PostgreSQL** & **Redis** (optional for local dev — `angkorgate-core` supports SQLite out of the box)
 
-### 1. Start the Core Engine (`angkorgate-core`)
+### 1. One-Command Setup & Start (from `angkorgate/` root)
 
 ```bash
-cd angkorgate-core
-npm install
+# Copies .env.example files, auto-generates 64-char hex JWT/MFA secrets, and installs all dependencies
+npm run setup
 
-# Zero-config local development (SQLite + auto dev admin)
-npm run start:dev
+# Start Core (http://localhost:8080) + Console (http://localhost:4000) together (SQLite dev mode)
+npm run dev
 
 # Or run against PostgreSQL
-npm run start:dev:postgres
+npm run dev:postgres
+
+# Reset local dev database cleanly (dev mode only)
+npm run migrate:fresh
 ```
 
-The Core API runs on `http://localhost:8080` by default (Swagger & OIDC discovery available from the core server).
+### 2. Default Dev Accounts (SQLite Dev Mode)
 
-### 2. Start the Admin Console (`angkorgate-console`)
+On first SQLite boot, all 8 system roles are seeded with a verified dev account (default password: **`admin1234`**):
 
-```bash
-cd angkorgate-console
-cp .env.example .env
-npm install
-npm run dev
-```
+| Role | Email |
+| :--- | :--- |
+| `SUPER_ADMIN` | `super-admin@angkorgate.local` |
+| `ADMIN` | `admin@angkorgate.local` |
+| `DEVELOPER` | `developer@angkorgate.local` |
+| `MANAGER` | `manager@angkorgate.local` |
+| `HR` | `hr@angkorgate.local` |
+| `ACCOUNTING` | `accounting@angkorgate.local` |
+| `RECEPTIONIST` | `receptionist@angkorgate.local` |
+| `CUSTOMER` | `customer@angkorgate.local` |
 
 The Console runs on `http://localhost:4000`:
 - **Login:** `http://localhost:4000/login`
@@ -124,17 +133,17 @@ NEXT_PUBLIC_CONSOLE_URL=http://localhost:4000
 
 ## 🧪 Verification & Testing
 
-```bash
-# Console unit tests, typecheck & production build
-cd angkorgate-console
-npm test
-npm run typecheck
-npm run build
+From the `angkorgate/` root directory:
 
-# Core unit tests, SQLite full-system smoke test, linting & build
-cd ../angkorgate-core
+```bash
+# Run unit tests across Core, Console, and SDK packages
 npm test
+
+# Run Core SQLite full-system smoke test
 npm run smoke:sqlite
+
+# Typecheck, lint, and production build across the workspace
+npm run typecheck
 npm run lint
 npm run build
 ```
