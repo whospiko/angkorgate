@@ -69,14 +69,14 @@ export class DevBootstrapService {
             await this.seedClientApps();
             await this.seedSystemConfig(shouldCreateAdmin);
             if (shouldCreateAdmin) {
-                await this.seedAdminUser();
+                await this.seedDevUsers();
             }
             this.printBanner(storage, shouldCreateAdmin);
         } else {
-            // Ensure system config exists
+            // Ensure system config and dev users exist
             await this.ensureSystemConfig(shouldCreateAdmin);
             if (shouldCreateAdmin) {
-                await this.ensureAdminUser();
+                await this.seedDevUsers();
             }
         }
     }
@@ -256,56 +256,47 @@ export class DevBootstrapService {
         }
     }
 
-    private async seedAdminUser(): Promise<void> {
-        const userRepo = this.dataSource.getRepository(User);
-        const roleRepo = this.dataSource.getRepository(Role);
-        const userRoleRepo = this.dataSource.getRepository(UserRole);
-
-        const email = (process.env.ADMIN_EMAIL || 'admin@angkorgate.local').toLowerCase().trim();
-        const rawPassword = process.env.ADMIN_PASSWORD || 'AdminPass123!';
-
-        let adminUser = await userRepo.findOne({ where: { email } });
-        if (!adminUser) {
-            const passwordHash = await bcrypt.hash(rawPassword, 10);
-            adminUser = await userRepo.save(userRepo.create({
-                email,
-                passwordHash,
-                isActive: true,
-                isEmailVerified: true,
-            }));
-
-            const adminRole = await roleRepo.findOne({ where: { code: 'ADMIN' } });
-            if (adminRole) {
-                await userRoleRepo.save(userRoleRepo.create({
-                    userId: adminUser.id,
-                    roleId: adminRole.id,
-                }));
-            }
-            this.logger.log(`[DevBootstrap] Created default Admin user: ${email}`);
+    private getDevUserEmail(roleCode: string): string {
+        if (roleCode === 'ADMIN') {
+            return (process.env.ADMIN_EMAIL || 'admin@angkorgate.local').toLowerCase().trim();
         }
+        return `${roleCode.toLowerCase().replace(/_/g, '-')}@angkorgate.local`;
     }
 
-    private async ensureAdminUser(): Promise<void> {
+    private async seedDevUsers(): Promise<void> {
         const userRepo = this.dataSource.getRepository(User);
         const roleRepo = this.dataSource.getRepository(Role);
         const userRoleRepo = this.dataSource.getRepository(UserRole);
 
-        const email = (process.env.ADMIN_EMAIL || 'admin@angkorgate.local').toLowerCase().trim();
-        const adminUser = await userRepo.findOne({ where: { email } });
+        const rawPassword = process.env.ADMIN_PASSWORD || 'admin1234';
+        let passwordHash: string | null = null;
 
-        if (!adminUser) {
-            await this.seedAdminUser();
-        } else {
-            // Verify ADMIN role is assigned
-            const adminRole = await roleRepo.findOne({ where: { code: 'ADMIN' } });
-            if (adminRole) {
+        for (const r of SEED_ROLES) {
+            const email = this.getDevUserEmail(r.code);
+            let user = await userRepo.findOne({ where: { email } });
+
+            if (!user) {
+                if (!passwordHash) {
+                    passwordHash = await bcrypt.hash(rawPassword, 10);
+                }
+                user = await userRepo.save(userRepo.create({
+                    email,
+                    passwordHash,
+                    isActive: true,
+                    isEmailVerified: true,
+                }));
+                this.logger.log(`[DevBootstrap] Created dev user for ${r.code}: ${email}`);
+            }
+
+            const role = await roleRepo.findOne({ where: { code: r.code } });
+            if (role) {
                 const assigned = await userRoleRepo.findOne({
-                    where: { userId: adminUser.id, roleId: adminRole.id },
+                    where: { userId: user.id, roleId: role.id },
                 });
                 if (!assigned) {
                     await userRoleRepo.save(userRoleRepo.create({
-                        userId: adminUser.id,
-                        roleId: adminRole.id,
+                        userId: user.id,
+                        roleId: role.id,
                     }));
                 }
             }
@@ -315,7 +306,7 @@ export class DevBootstrapService {
     private printBanner(storage: string, shouldCreateAdmin: boolean): void {
         const port = this.config.get<number>('PORT') || 8080;
         const email = process.env.ADMIN_EMAIL || 'admin@angkorgate.local';
-        const password = process.env.ADMIN_PASSWORD || 'AdminPass123!';
+        const password = process.env.ADMIN_PASSWORD || 'admin1234';
 
         const W = 69;
         const bar = '═'.repeat(W);
@@ -333,6 +324,9 @@ export class DevBootstrapService {
             const credsText = `${email} (${password})`;
             const pad = Math.max(0, W - 15 - credsText.length);
             adminLine = `${cyan}║  👤 Dev Admin: ${green}${email}${cyan} (${yellow}${password}${cyan})${' '.repeat(pad)}║${reset}`;
+            const rolesHint = `All ${SEED_ROLES.length} role accounts seeded (password: ${password})`;
+            const rolesPad = Math.max(0, W - 18 - rolesHint.length);
+            setupLine = `\n${cyan}║  👥 Dev Roles: ${green}${rolesHint}${cyan}${' '.repeat(rolesPad)}║${reset}`;
         } else {
             const text = 'Pending Setup (Open Frontend to setup)';
             const pad = Math.max(0, W - 15 - text.length);

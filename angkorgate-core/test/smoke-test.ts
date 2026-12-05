@@ -76,7 +76,7 @@ async function runSmokeTest() {
         logSection('2. Bootstrap Admin & RBAC');
         // ══════════════════════════════════════════════════════════════════
         const adminEmail = `smoke-admin-${Date.now()}@test.com`;
-        const adminPass = 'AdminPass123!';
+        const adminPass = process.env.ADMIN_PASSWORD || 'admin1234';
 
         // Create admin user directly in DB (to get ADMIN role)
         const bcrypt = require('bcrypt');
