@@ -43,6 +43,9 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
   const [selectedDashboardRoles, setSelectedDashboardRoles] = React.useState<string[]>(
     branding.allowedDashboardRoles || initialBranding.allowedDashboardRoles || ["ADMIN"]
   )
+  const [enableErpHrModules, setEnableErpHrModules] = React.useState<boolean>(
+    branding.enableErpHrModules ?? initialBranding.enableErpHrModules ?? true
+  )
 
   const availableRoles: Array<{ code: string; name: string; description?: string | null }> = React.useMemo(() => {
     if (allRoles && allRoles.length > 0) {
@@ -350,6 +353,59 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                   <p className="font-mono text-[11px] text-muted-foreground">
                     Users with roles not selected above (e.g. CUSTOMER) are blocked on login and denied access to all /dashboard routes.
                   </p>
+                </div>
+
+                {/* Console Modules Toggle (Pure-IAM vs Full ERP/HR Suite) */}
+                <div className="space-y-3 pt-4 border-t border-border/40">
+                  <div className="flex items-center justify-between">
+                    <Label className="font-mono text-xs flex items-center gap-1.5">
+                      <RiLayoutLine className="size-3.5 text-primary" />
+                      Console Modules
+                    </Label>
+                    <Badge variant={enableErpHrModules ? "outline" : "secondary"} className="text-[10px]">
+                      {enableErpHrModules ? "IAM + ERP & HR" : "Pure IAM Mode"}
+                    </Badge>
+                  </div>
+
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setEnableErpHrModules((prev) => !prev)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        setEnableErpHrModules((prev) => !prev)
+                      }
+                    }}
+                    className={cn(
+                      "flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-xs font-mono transition-colors cursor-pointer select-none",
+                      enableErpHrModules
+                        ? "border-primary/40 bg-primary/5"
+                        : "border-border/60 bg-muted/20 hover:bg-muted/40"
+                    )}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Checkbox
+                        checked={enableErpHrModules}
+                        onCheckedChange={(checked) => setEnableErpHrModules(Boolean(checked))}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                      <div>
+                        <span className="font-semibold text-foreground block">
+                          Enable ERP &amp; HR Modules
+                        </span>
+                        <span className="text-[11px] text-muted-foreground font-sans block">
+                          Show Directory (Staff Directory, Customers CRM) and HR &amp; Workforce (Attendance, Leave Queue, Org &amp; Departments) in the sidebar. Disable for pure SSO/OIDC deployments.
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <input
+                    type="hidden"
+                    name="enableErpHrModules"
+                    value={String(enableErpHrModules)}
+                  />
                 </div>
 
                 <div className="pt-2">

@@ -47,6 +47,7 @@ export class SystemService {
                 isInitialized: false,
                 appName: 'AngkorGate',
                 allowedDashboardRoles: ['ADMIN'],
+                enableErpHrModules: true,
             });
             await this.configRepo.save(config);
         } else if (!config.allowedDashboardRoles || config.allowedDashboardRoles.length === 0) {
@@ -234,6 +235,9 @@ export class SystemService {
                 ? Array.from(new Set(dto.allowedDashboardRoles.map((r) => r.trim().toUpperCase()).filter(Boolean)))
                 : [];
             config.allowedDashboardRoles = sanitized.length > 0 ? sanitized : ['ADMIN'];
+        }
+        if (dto.enableErpHrModules !== undefined) {
+            config.enableErpHrModules = dto.enableErpHrModules;
         }
 
         const saved = await this.configRepo.save(config);

@@ -136,4 +136,24 @@ describe("UpdateBrandingSchema validation", () => {
     const expandedRoles = ["ADMIN", "CUSTOMER"]
     assert.equal(checkAccess(["CUSTOMER"], expandedRoles), true)
   })
+
+  it("validates enableErpHrModules boolean toggle", () => {
+    const disabled = UpdateBrandingSchema.safeParse({
+      appName: "Acme Identity",
+      enableErpHrModules: false,
+    })
+    assert.equal(disabled.success, true)
+    if (disabled.success) {
+      assert.equal(disabled.data.enableErpHrModules, false)
+    }
+
+    const enabled = UpdateBrandingSchema.safeParse({
+      appName: "Acme Identity",
+      enableErpHrModules: true,
+    })
+    assert.equal(enabled.success, true)
+    if (enabled.success) {
+      assert.equal(enabled.data.enableErpHrModules, true)
+    }
+  })
 })

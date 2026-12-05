@@ -30,11 +30,15 @@ export default async function DashboardLayout({
     redirect("/login?unauthorized=1")
   }
 
-  const [branding, maintenanceStatus, pendingLeaveRequests] = await Promise.all([
+  const [branding, maintenanceStatus] = await Promise.all([
     getBranding(),
     getMaintenanceModeAction(),
-    getLeaveRequests({ status: "PENDING" }),
   ])
+
+  const pendingLeaveRequests =
+    branding.enableErpHrModules !== false
+      ? await getLeaveRequests({ status: "PENDING" })
+      : []
 
   // Enforce configurable dashboard access by role (default: ADMIN, supports multi-role)
   const allowedRoles =

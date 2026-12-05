@@ -234,6 +234,7 @@ export async function updateBrandingAction(
   formData: FormData
 ): Promise<BrandingActionResult> {
   const allowedRolesRaw = formData.getAll("allowedDashboardRoles").map(String).filter(Boolean)
+  const enableErpHrRaw = formData.get("enableErpHrModules")
 
   const logoUrlRaw = formData.get("logoUrl")
   const faviconUrlRaw = formData.get("faviconUrl")
@@ -247,6 +248,7 @@ export async function updateBrandingAction(
     supportEmail: formData.get("supportEmail") || undefined,
     footerText: formData.get("footerText") || undefined,
     allowedDashboardRoles: allowedRolesRaw.length > 0 ? allowedRolesRaw : undefined,
+    enableErpHrModules: enableErpHrRaw !== null ? String(enableErpHrRaw) === "true" : undefined,
   }
 
   const result = UpdateBrandingSchema.safeParse(rawData)

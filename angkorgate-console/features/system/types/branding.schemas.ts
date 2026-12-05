@@ -56,6 +56,7 @@ export const UpdateBrandingSchema = z.object({
     .or(z.literal("")),
   footerText: z.string().trim().max(255).optional(),
   allowedDashboardRoles: z.array(z.string()).optional(),
+  enableErpHrModules: z.boolean().optional(),
 })
 
 export type InitialSetupFormData = z.infer<typeof InitialSetupSchema>

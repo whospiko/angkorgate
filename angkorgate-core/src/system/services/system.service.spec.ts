@@ -31,6 +31,7 @@ describe('SystemService', () => {
         supportEmail: null,
         footerText: null,
         allowedDashboardRoles: ['ADMIN'],
+        enableErpHrModules: true,
         createdAt: new Date(),
         updatedAt: new Date(),
     };
@@ -199,6 +200,20 @@ describe('SystemService', () => {
             );
 
             expect(updated.allowedDashboardRoles).toEqual(['ADMIN', 'MANAGER', 'DEVELOPER']);
+        });
+
+        it('updates enableErpHrModules toggle', async () => {
+            const disabled = await service.updateBranding(
+                { enableErpHrModules: false },
+                'admin-1',
+            );
+            expect(disabled.enableErpHrModules).toBe(false);
+
+            const enabled = await service.updateBranding(
+                { enableErpHrModules: true },
+                'admin-1',
+            );
+            expect(enabled.enableErpHrModules).toBe(true);
         });
     });
 });

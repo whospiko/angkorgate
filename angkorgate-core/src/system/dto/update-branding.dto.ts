@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+    IsBoolean,
     IsEmail,
     IsOptional,
     IsString,
@@ -60,4 +61,9 @@ export class UpdateBrandingDto {
     @IsOptional()
     @IsString({ each: true })
     allowedDashboardRoles?: string[];
+
+    @ApiPropertyOptional({ description: 'Enable ERP & HR modules (Directory, Customers CRM, Attendance, Leave Queue) in the console', default: true })
+    @IsOptional()
+    @IsBoolean()
+    enableErpHrModules?: boolean;
 }

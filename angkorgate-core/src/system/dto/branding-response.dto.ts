@@ -26,6 +26,9 @@ export class BrandingResponseDto {
     @ApiProperty({ description: 'Allowed role codes permitted to access the administrative dashboard', example: ['ADMIN'], isArray: true })
     allowedDashboardRoles: string[];
 
+    @ApiProperty({ description: 'Whether ERP & HR modules are enabled in the console', default: true })
+    enableErpHrModules: boolean;
+
     static fromEntity(config: SystemConfig): BrandingResponseDto {
         return {
             appName: config.appName,
@@ -38,6 +41,7 @@ export class BrandingResponseDto {
             allowedDashboardRoles: (config.allowedDashboardRoles && config.allowedDashboardRoles.length > 0)
                 ? config.allowedDashboardRoles
                 : ['ADMIN'],
+            enableErpHrModules: config.enableErpHrModules ?? true,
         };
     }
 }

@@ -39,6 +39,9 @@ export class SystemConfig {
     @Column({ name: 'allowed_dashboard_roles', type: 'simple-array', nullable: true })
     allowedDashboardRoles?: string[];
 
+    @Column({ name: 'enable_erp_hr_modules', type: 'boolean', default: true })
+    enableErpHrModules: boolean;
+
     @CreateDateColumn({ name: 'created_at', type: colTimestamptz() })
     createdAt: Date;
 

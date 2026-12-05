@@ -14,6 +14,7 @@ export interface BrandingConfig {
   supportEmail?: string | null
   footerText?: string | null
   allowedDashboardRoles?: string[]
+  enableErpHrModules?: boolean
 }
 
 export interface SetupActionResult {

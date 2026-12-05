@@ -195,21 +195,29 @@ export function AppSidebar({
   const { branding } = useBranding()
   const appName = branding?.appName || "AngkorGate"
   const logoUrl = branding?.logoUrl
+  const erpHrEnabled = branding?.enableErpHrModules !== false
 
   const navMain = React.useMemo(
     () =>
-      defaultNavData.navMain.map((group) => {
-        if (group.title !== "HR & Workforce") return group
-        return {
-          ...group,
-          items: group.items?.map((item) =>
-            item.title === "Leave Queue" && pendingLeaveCount > 0
-              ? { ...item, badge: pendingLeaveCount }
-              : item
-          ),
-        }
-      }),
-    [pendingLeaveCount]
+      defaultNavData.navMain
+        .filter((group) => {
+          if (!erpHrEnabled && (group.title === "Directory" || group.title === "HR & Workforce")) {
+            return false
+          }
+          return true
+        })
+        .map((group) => {
+          if (group.title !== "HR & Workforce") return group
+          return {
+            ...group,
+            items: group.items?.map((item) =>
+              item.title === "Leave Queue" && pendingLeaveCount > 0
+                ? { ...item, badge: pendingLeaveCount }
+                : item
+            ),
+          }
+        }),
+    [erpHrEnabled, pendingLeaveCount]
   )
 
   const displayUser = {
