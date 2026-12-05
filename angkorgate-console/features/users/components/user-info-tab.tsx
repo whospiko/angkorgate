@@ -177,10 +177,6 @@ export function UserInfoTab({
                 <span className="text-muted-foreground text-[11px]">
                   Customer UUID: <code className="text-foreground">{linkedAccount.data.id}</code>
                 </span>
-                <Button variant="ghost" size="sm" className="h-7 gap-1 font-mono text-xs" render={<Link href="/customers" />}>
-                  <span>View in Customers CRM</span>
-                  <RiExternalLinkLine className="size-3.5" />
-                </Button>
               </div>
             </div>
           ) : (
@@ -197,9 +193,6 @@ export function UserInfoTab({
                 </p>
               </div>
               <div className="flex items-center gap-2 mt-3 sm:mt-0 shrink-0">
-                <Button variant="outline" size="sm" className="font-mono text-xs" render={<Link href="/customers" />}>
-                  Customers CRM
-                </Button>
                 <Button variant="outline" size="sm" className="font-mono text-xs" render={<Link href="/employees" />}>
                   Employees Staff
                 </Button>

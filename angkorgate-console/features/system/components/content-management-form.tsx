@@ -395,7 +395,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                           Enable ERP &amp; HR Modules
                         </span>
                         <span className="text-[11px] text-muted-foreground font-sans block">
-                          Show Directory (Staff Directory, Customers CRM) and HR &amp; Workforce (Attendance, Leave Queue, Org &amp; Departments) in the sidebar. Disable for pure SSO/OIDC deployments.
+                          Show Directory (Staff Directory) and HR &amp; Workforce (Attendance, Leave Queue, Org &amp; Departments) in the sidebar. Disable for pure SSO/OIDC deployments.
                         </span>
                       </div>
                     </div>

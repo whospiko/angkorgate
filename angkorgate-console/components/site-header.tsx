@@ -24,7 +24,6 @@ const routeTitles: Record<string, string> = {
   "/rbac": "Roles & Permissions",
   "/oauth-providers": "OAuth Identity Providers",
   "/audit": "Audit Logs",
-  "/customers": "Customer Directory",
   "/employees": "Organization & Staff",
   "/api-keys": "API Keys & Integrations",
   "/settings/content": "Content Management",

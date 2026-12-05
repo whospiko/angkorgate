@@ -18,15 +18,6 @@ export interface CommandAppMatch {
   rootUrl?: string | null
 }
 
-export interface CommandCustomerMatch {
-  id: string
-  customerCode: string
-  fullName: string
-  type: string
-  status: string
-  phone?: string | null
-}
-
 export interface CommandEmployeeMatch {
   id: string
   employeeCode: string
@@ -38,7 +29,6 @@ export interface CommandEmployeeMatch {
 export interface CommandPaletteSearchResult {
   users: CommandUserMatch[]
   apps: CommandAppMatch[]
-  customers: CommandCustomerMatch[]
   employees: CommandEmployeeMatch[]
 }
 
@@ -134,14 +124,6 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "Browse, search, and manage user identities",
     keywords: ["users", "accounts", "identities", "members"],
     href: "/users",
-  },
-  {
-    id: "nav:customers",
-    group: "navigation",
-    title: "Customers CRM",
-    subtitle: "Manage customers, patients, guests, and CSV import/export",
-    keywords: ["customers", "crm", "patients", "guests", "erp"],
-    href: "/customers",
   },
   {
     id: "nav:employees",

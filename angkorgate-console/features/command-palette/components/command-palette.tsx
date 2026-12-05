@@ -29,7 +29,6 @@ import {
   RiSettings3Line,
   RiShieldCheckLine,
   RiShieldKeyholeLine,
-  RiTeamLine,
   RiUserLine,
 } from "@remixicon/react"
 import {
@@ -42,7 +41,6 @@ import {
   filterStaticCommands,
   STATIC_COMMAND_ENTRIES,
   type CommandAppMatch,
-  type CommandCustomerMatch,
   type CommandEmployeeMatch,
   type CommandUserMatch,
   type StaticCommandEntry,
@@ -50,7 +48,7 @@ import {
 
 interface PaletteRow {
   id: string
-  section: "users" | "customers" | "employees" | "apps" | "actions" | "navigation"
+  section: "users" | "employees" | "apps" | "actions" | "navigation"
   title: string
   subtitle: string
   badge?: string
@@ -116,7 +114,6 @@ export function CommandPalette({
     initialMaintenanceMode
   )
   const [users, setUsers] = React.useState<CommandUserMatch[]>([])
-  const [customers, setCustomers] = React.useState<CommandCustomerMatch[]>([])
   const [employees, setEmployees] = React.useState<CommandEmployeeMatch[]>([])
   const [apps, setApps] = React.useState<CommandAppMatch[]>([])
   const [activeIndex, setActiveIndex] = React.useState(0)
@@ -181,7 +178,6 @@ export function CommandPalette({
         const res = await searchCommandPaletteAction(query)
         if (!cancelled) {
           setUsers(res.users)
-          setCustomers(res.customers)
           setEmployees(res.employees)
           setApps(res.apps)
           setActiveIndex(0)
@@ -189,7 +185,6 @@ export function CommandPalette({
       } catch {
         if (!cancelled) {
           setUsers([])
-          setCustomers([])
           setEmployees([])
         }
       } finally {
@@ -289,23 +284,6 @@ export function CommandPalette({
       })
     }
 
-    for (const c of customers) {
-      result.push({
-        id: `customer:${c.id}`,
-        section: "customers",
-        title: `${c.customerCode} · ${c.fullName}`,
-        subtitle: c.phone ? `${c.type} · ${c.phone}` : c.type,
-        badge: c.status,
-        badgeVariant: c.status === "ACTIVE" ? "outline" : "secondary",
-        icon: <RiTeamLine className="size-4 text-primary" />,
-        onSelect: () => {
-          setOpen(false)
-          setQuery("")
-          router.push(`/customers?search=${encodeURIComponent(c.customerCode)}`)
-        },
-      })
-    }
-
     for (const emp of employees) {
       result.push({
         id: `employee:${emp.id}`,
@@ -370,7 +348,7 @@ export function CommandPalette({
     }
 
     return result
-  }, [apps, customers, employees, filteredStatic, maintenanceMode, router, runAction, users])
+  }, [apps, employees, filteredStatic, maintenanceMode, router, runAction, users])
 
   const safeActiveIndex =
     rows.length === 0 ? 0 : Math.min(activeIndex, rows.length - 1)
@@ -412,7 +390,6 @@ export function CommandPalette({
   }[] = React.useMemo(() => {
     const sectionOrder: { key: PaletteRow["section"]; label: string }[] = [
       { key: "users", label: "Users" },
-      { key: "customers", label: "ERP Customers" },
       { key: "employees", label: "HR Employees" },
       { key: "apps", label: "Client Applications" },
       { key: "actions", label: "Quick Actions" },
@@ -446,7 +423,7 @@ export function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="Search users, customers, employees, apps, or run an action..."
+            placeholder="Search users, employees, apps, or run an action..."
             aria-label="Command palette search"
             className="flex-1 bg-transparent font-mono text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />

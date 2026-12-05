@@ -82,10 +82,6 @@ const defaultNavData = {
           title: "Staff Directory",
           url: "/employees",
         },
-        {
-          title: "Customers CRM",
-          url: "/customers",
-        },
       ],
     },
     {

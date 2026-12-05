@@ -8,7 +8,6 @@ const PROTECTED_PREFIXES = [
   "/rbac",
   "/oauth-providers",
   "/audit",
-  "/customers",
   "/employees",
   "/oidc",
   "/settings",
