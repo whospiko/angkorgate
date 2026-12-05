@@ -11,6 +11,8 @@ import {
   EmployeesOverview,
 } from "@/features/employees"
 
+import { requireErpHrAccess } from "@/lib/module-guards"
+
 export const metadata = {
   title: "Organization & Staff | AngkorGate",
 }
@@ -28,6 +30,15 @@ interface EmployeesPageProps {
 
 export default async function EmployeesPage({ searchParams }: EmployeesPageProps) {
   const params = (await searchParams) || {}
+  const isHrTab =
+    params.tab === "leaves" ||
+    params.tab === "departments" ||
+    params.tab === "roster"
+  await requireErpHrAccess({
+    allowedSections: isHrTab ? ["hr"] : ["directory", "hr"],
+    requiredPermission: "employee:read",
+  })
+
   const page = params.page ? Math.max(1, parseInt(params.page, 10) || 1) : 1
 
   const [departments, departmentTree, orgChart, leaveRequests, leavePolicies, initialRoster, initialAttendance, jobTitles, employeesData] = await Promise.all([

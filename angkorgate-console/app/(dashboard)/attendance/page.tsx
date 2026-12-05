@@ -7,11 +7,18 @@ import {
   getEmployees,
 } from "@/features/employees"
 
+import { requireErpHrAccess } from "@/lib/module-guards"
+
 export const metadata = {
   title: "Attendance & Policies | AngkorGate",
 }
 
 export default async function AttendancePage() {
+  await requireErpHrAccess({
+    allowedSections: ["hr"],
+    requiredPermission: "employee:read",
+  })
+
   const [policies, logs, summary, employeesData, departments] = await Promise.all([
     getAttendancePoliciesAction(),
     getAttendanceLogsAction(),
