@@ -206,6 +206,15 @@ export class EmployeesService {
             newValue: dto as Record<string, unknown>,
         });
 
+        void this.webhooks?.emitEvent('employee.updated', {
+            id: saved.id,
+            employeeCode: saved.employeeCode,
+            fullName: saved.fullName,
+            employmentStatus: saved.employmentStatus,
+            employmentType: saved.employmentType,
+            managerId: saved.managerId ?? null,
+        });
+
         return EmployeeResponseDto.fromEntity(saved);
     }
 
@@ -314,6 +323,16 @@ export class EmployeesService {
                 entity: 'user',
                 entityId: existing.userId,
                 newValue: { employeeId: id, employmentStatus: normalized },
+            });
+        }
+
+        if (normalized === 'TERMINATED' || normalized === 'RESIGNED') {
+            void this.webhooks?.emitEvent('employee.terminated', {
+                id: existing.id,
+                employeeCode: existing.employeeCode,
+                fullName: existing.fullName,
+                userId: existing.userId ?? null,
+                employmentStatus: normalized,
             });
         }
 

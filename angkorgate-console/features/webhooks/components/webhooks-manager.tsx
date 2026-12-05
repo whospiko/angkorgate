@@ -37,7 +37,14 @@ import {
 const AVAILABLE_EVENTS = [
   { id: "customer.created", label: "customer.created (ERP / Clinic Patient)" },
   { id: "employee.onboarded", label: "employee.onboarded (HR Staff)" },
+  { id: "employee.updated", label: "employee.updated (HR Staff)" },
+  { id: "employee.terminated", label: "employee.terminated (Offboarding)" },
+  { id: "leave.requested", label: "leave.requested (HR Leave)" },
   { id: "leave.approved", label: "leave.approved (HR Leave)" },
+  { id: "leave.rejected", label: "leave.rejected (HR Leave)" },
+  { id: "leave.cancelled", label: "leave.cancelled (HR Leave)" },
+  { id: "attendance.clocked_in", label: "attendance.clocked_in (Attendance)" },
+  { id: "attendance.clocked_out", label: "attendance.clocked_out (Attendance)" },
 ]
 
 export function WebhooksManager({

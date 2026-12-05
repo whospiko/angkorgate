@@ -13,7 +13,14 @@ import {
 export const SUPPORTED_WEBHOOK_EVENTS = [
     'customer.created',
     'employee.onboarded',
+    'employee.updated',
+    'employee.terminated',
+    'leave.requested',
     'leave.approved',
+    'leave.rejected',
+    'leave.cancelled',
+    'attendance.clocked_in',
+    'attendance.clocked_out',
 ] as const;
 
 export class CreateWebhookEndpointDto {

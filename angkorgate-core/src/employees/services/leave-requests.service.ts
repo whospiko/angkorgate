@@ -125,6 +125,14 @@ export class LeaveRequestsService {
             },
         });
 
+        void this.webhooks?.emitEvent('leave.requested', {
+            id: saved.id,
+            employeeId: saved.employeeId,
+            leaveType: saved.leaveType,
+            startDate: saved.startDate,
+            endDate: saved.endDate,
+        });
+
         return saved;
     }
 
@@ -242,6 +250,16 @@ export class LeaveRequestsService {
                 endDate: saved.endDate,
                 reviewedById: saved.reviewedById,
             });
+        } else if (saved.status === 'REJECTED') {
+            void this.webhooks?.emitEvent('leave.rejected', {
+                id: saved.id,
+                employeeId: saved.employeeId,
+                leaveType: saved.leaveType,
+                startDate: saved.startDate,
+                endDate: saved.endDate,
+                reviewedById: saved.reviewedById,
+                reviewNote: saved.reviewNote ?? null,
+            });
         }
 
         return saved;
@@ -268,6 +286,15 @@ export class LeaveRequestsService {
             entityId: id,
             oldValue: { status: prevStatus },
             newValue: { status: 'CANCELLED' },
+        });
+
+        void this.webhooks?.emitEvent('leave.cancelled', {
+            id: saved.id,
+            employeeId: saved.employeeId,
+            leaveType: saved.leaveType,
+            startDate: saved.startDate,
+            endDate: saved.endDate,
+            previousStatus: prevStatus,
         });
 
         return saved;

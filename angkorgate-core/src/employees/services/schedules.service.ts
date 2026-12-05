@@ -16,6 +16,7 @@ import {
 } from '../dto/attendance-policy.dto';
 import { EmployeesService } from './employees.service';
 import { AuditService } from '../../audit/services/audit.service';
+import { WebhooksService } from '../../webhooks/webhooks.service';
 import { buildCsv } from '../../common/utils/csv.util';
 
 @Injectable()
@@ -37,6 +38,8 @@ export class SchedulesService {
         @Optional()
         @InjectRepository(AttendancePolicy)
         private readonly policyRepo?: Repository<AttendancePolicy>,
+        @Optional()
+        private readonly webhooks?: WebhooksService,
     ) { }
 
     async create(dto: CreateScheduleDto, actorId?: string): Promise<WorkSchedule> {
@@ -524,6 +527,16 @@ export class SchedulesService {
             },
         });
 
+        void this.webhooks?.emitEvent('attendance.clocked_in', {
+            id: saved.id,
+            employeeId,
+            status: saved.status,
+            lateMinutes: saved.lateMinutes,
+            sessionIndex: saved.sessionIndex,
+            source: saved.source,
+            clockInAt: saved.clockInAt,
+        });
+
         return saved;
     }
 
@@ -562,6 +575,14 @@ export class SchedulesService {
             entity: 'attendance_log',
             entityId: saved.id,
             newValue: { employeeId, clockOutAt: saved.clockOutAt },
+        });
+
+        void this.webhooks?.emitEvent('attendance.clocked_out', {
+            id: saved.id,
+            employeeId,
+            workedMinutes: saved.workedMinutes,
+            clockInAt: saved.clockInAt,
+            clockOutAt: saved.clockOutAt,
         });
 
         return saved;

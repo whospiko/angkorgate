@@ -1,7 +1,14 @@
 export type WebhookEventType =
   | "customer.created"
   | "employee.onboarded"
+  | "employee.updated"
+  | "employee.terminated"
+  | "leave.requested"
   | "leave.approved"
+  | "leave.rejected"
+  | "leave.cancelled"
+  | "attendance.clocked_in"
+  | "attendance.clocked_out"
 
 export interface WebhookEndpoint {
   id: string

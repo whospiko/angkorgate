@@ -10,7 +10,14 @@ import {
 export type WebhookEventType =
     | 'customer.created'
     | 'employee.onboarded'
-    | 'leave.approved';
+    | 'employee.updated'
+    | 'employee.terminated'
+    | 'leave.requested'
+    | 'leave.approved'
+    | 'leave.rejected'
+    | 'leave.cancelled'
+    | 'attendance.clocked_in'
+    | 'attendance.clocked_out';
 
 @Entity('webhook_endpoints')
 export class WebhookEndpoint {
