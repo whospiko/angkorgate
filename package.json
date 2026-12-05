@@ -4,7 +4,7 @@
   "description": "AngkorGate IAM — Root workspace orchestrator for Core, Console, and SDK packages.",
   "private": true,
   "scripts": {
-    "setup": "test -f angkorgate-console/.env || cp angkorgate-console/.env.example angkorgate-console/.env && npm run install:all",
+    "setup": "(test -f angkorgate-core/.env || cp angkorgate-core/.env.example angkorgate-core/.env) && (test -f angkorgate-console/.env || cp angkorgate-console/.env.example angkorgate-console/.env) && npm run install:all",
     "install:core": "npm --prefix angkorgate-core install",
     "install:console": "npm --prefix angkorgate-console install",
     "install:packages": "npm --prefix packages/sdk install && npm --prefix packages/react install && npm --prefix packages/next install && npm --prefix packages/express install && npm --prefix packages/nestjs install",
