@@ -17,10 +17,20 @@ import { RiUserAddLine, RiLoader4Line } from "@remixicon/react"
 import { createEmployeeAction } from "../server/employees-actions"
 import { CreateEmployeeSchema } from "../types/employees.schemas"
 import type { Employee, EmployeeGender, EmploymentType } from "../types/employees.types"
+import type { Role } from "@/features/rbac/types/rbac.types"
+import type { User } from "@/features/users/types/users.types"
 
 type AccountMode = "none" | "existing" | "new"
 
-export function CreateEmployeeDialog({ employees = [] }: { employees?: Employee[] }) {
+export function CreateEmployeeDialog({
+  employees = [],
+  roles = [],
+  users = [],
+}: {
+  employees?: Employee[]
+  roles?: Role[]
+  users?: User[]
+}) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -36,11 +46,31 @@ export function CreateEmployeeDialog({ employees = [] }: { employees?: Employee[
   const [employmentType, setEmploymentType] = useState<EmploymentType>("FULL_TIME")
   const [managerId, setManagerId] = useState("")
 
+  const staffRoles = roles
+    .map((r) => ({ code: r.code, name: r.name }))
+    .filter((r) => r.code !== "CUSTOMER")
+  const roleOptions =
+    staffRoles.length > 0
+      ? staffRoles
+      : [
+          { code: "RECEPTIONIST", name: "Receptionist" },
+          { code: "HR", name: "Human Resources" },
+          { code: "ACCOUNTING", name: "Accounting" },
+          { code: "MANAGER", name: "Manager" },
+          { code: "DEVELOPER", name: "Developer" },
+          { code: "ADMIN", name: "Administrator" },
+        ]
+
+  const linkedUserIds = new Set(
+    employees.map((e) => e.userId).filter((id): id is string => Boolean(id))
+  )
+  const unlinkedUsers = users.filter((u) => !linkedUserIds.has(u.id))
+
   const [accountMode, setAccountMode] = useState<AccountMode>("none")
   const [existingUserId, setExistingUserId] = useState("")
   const [newUserEmail, setNewUserEmail] = useState("")
   const [newUserPassword, setNewUserPassword] = useState("")
-  const [newUserRole, setNewUserRole] = useState("ASSISTANT")
+  const [newUserRole, setNewUserRole] = useState(roleOptions[0]?.code || "RECEPTIONIST")
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -173,10 +203,32 @@ export function CreateEmployeeDialog({ employees = [] }: { employees?: Employee[
 
             {accountMode === "existing" && (
               <div className="grid gap-1.5">
-                <Label htmlFor="emp-user-id">Existing User UUID *</Label>
+                <Label htmlFor="emp-user-id">Existing User Account *</Label>
+                {unlinkedUsers.length > 0 && (
+                  <select
+                    value={existingUserId}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setExistingUserId(val)
+                      const picked = unlinkedUsers.find((u) => u.id === val)
+                      if (picked && !fullName.trim() && picked.fullName) {
+                        setFullName(picked.fullName)
+                      }
+                    }}
+                    className="flex h-9 w-full min-w-0 rounded-md border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 text-xs font-mono text-foreground outline-none"
+                  >
+                    <option value="">Select unlinked user...</option>
+                    {unlinkedUsers.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.email}
+                        {u.fullName ? ` (${u.fullName})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <Input
                   id="emp-user-id"
-                  placeholder="123e4567-e89b-12d3-a456-426614174000"
+                  placeholder="Or paste User UUID (123e4567-...)"
                   value={existingUserId}
                   onChange={(e) => setExistingUserId(e.target.value)}
                   required
@@ -217,11 +269,11 @@ export function CreateEmployeeDialog({ employees = [] }: { employees?: Employee[
                       onChange={(e) => setNewUserRole(e.target.value)}
                       className="flex h-9 w-full min-w-0 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2.5 py-1.5 text-xs font-mono text-foreground outline-none"
                     >
-                      <option value="ASSISTANT">ASSISTANT</option>
-                      <option value="DOCTOR">DOCTOR</option>
-                      <option value="RECEPTIONIST">RECEPTIONIST</option>
-                      <option value="ACCOUNTANT">ACCOUNTANT</option>
-                      <option value="ADMIN">ADMIN</option>
+                      {roleOptions.map((r) => (
+                        <option key={r.code} value={r.code}>
+                          {r.code}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>

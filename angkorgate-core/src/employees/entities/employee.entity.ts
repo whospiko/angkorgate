@@ -70,6 +70,9 @@ export class Employee {
     @Column({ name: 'hire_date', type: 'date', nullable: true })
     hireDate: string | null;
 
+    @Column({ name: 'termination_date', type: 'date', nullable: true })
+    terminationDate: string | null;
+
     @Column({
         name: 'employment_type',
         type: 'varchar',

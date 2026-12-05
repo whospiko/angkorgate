@@ -25,6 +25,8 @@ import {
 import { OAuthProviderIcon } from "@/components/oauth-provider-icon"
 import type { User, LinkedAccount, LinkedSocialAccount } from "../types/users.types"
 import { updateUserAction, adminUnlinkUserOAuthAction } from "../server/users-actions"
+import { createEmployeeAction } from "@/features/employees/server/employees-actions"
+import type { EmploymentType } from "@/features/employees/types/employees.types"
 
 interface UserInfoTabProps {
   user: User
@@ -43,6 +45,19 @@ export function UserInfoTab({
   const [phone, setPhone] = useState(user.phone || user.phoneNumber || "")
   const [isActive, setIsActive] = useState(user.isActive)
   const [isEmailVerified, setIsEmailVerified] = useState(user.isEmailVerified)
+  const [showAssignStaff, setShowAssignStaff] = useState(false)
+  const [staffFullName, setStaffFullName] = useState(
+    user.fullName || user.email?.split("@")[0] || ""
+  )
+  const [staffHireDate, setStaffHireDate] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  )
+  const [staffType, setStaffType] = useState<EmploymentType>("FULL_TIME")
+  const [assigningStaff, setAssigningStaff] = useState(false)
+  const [assignStaffFeedback, setAssignStaffFeedback] = useState<{
+    type: "ok" | "err"
+    text: string
+  } | null>(null)
   const [isPhoneVerified, setIsPhoneVerified] = useState(Boolean(user.isPhoneVerified))
   const [mustChangePassword, setMustChangePassword] = useState(Boolean(user.mustChangePassword))
 
@@ -180,23 +195,114 @@ export function UserInfoTab({
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-border/60 bg-muted/10 p-4 text-center sm:text-left sm:flex sm:items-center sm:justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-heading font-medium text-sm text-foreground">
-                    Non-Linked Auth Account
-                  </span>
-                  <Badge variant="secondary" className="font-mono text-[10px]">UNLINKED</Badge>
+            <div className="rounded-lg border border-dashed border-border/60 bg-muted/10 p-4 space-y-3">
+              <div className="text-center sm:text-left sm:flex sm:items-center sm:justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-heading font-medium text-sm text-foreground">
+                      Non-Linked Auth Account
+                    </span>
+                    <Badge variant="secondary" className="font-mono text-[10px]">UNLINKED</Badge>
+                  </div>
+                  <p className="font-mono text-xs text-muted-foreground max-w-xl">
+                    This user account is an independent auth identity and has not yet been linked to an Employee record. Assign this user as staff or link them via UUID (<code className="text-foreground">{user.id}</code>).
+                  </p>
                 </div>
-                <p className="font-mono text-xs text-muted-foreground max-w-xl">
-                  This user account is an independent auth identity and has not yet been linked to a Customer or Employee record. When creating a Customer or Employee, pass this user&apos;s UUID (<code className="text-foreground">{user.id}</code>) to link them.
-                </p>
+                <div className="flex items-center gap-2 mt-3 sm:mt-0 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="font-mono text-xs"
+                    onClick={() => setShowAssignStaff((prev) => !prev)}
+                  >
+                    {showAssignStaff ? "Cancel" : "Assign as Staff"}
+                  </Button>
+                  <Button variant="outline" size="sm" className="font-mono text-xs" render={<Link href="/employees" />}>
+                    Staff Directory
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-2 mt-3 sm:mt-0 shrink-0">
-                <Button variant="outline" size="sm" className="font-mono text-xs" render={<Link href="/employees" />}>
-                  Employees Staff
-                </Button>
-              </div>
+
+              {assignStaffFeedback && (
+                <div
+                  className={`rounded-md border px-3 py-2 font-mono text-xs ${
+                    assignStaffFeedback.type === "ok"
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
+                      : "border-destructive/30 bg-destructive/10 text-destructive"
+                  }`}
+                >
+                  {assignStaffFeedback.text}
+                </div>
+              )}
+
+              {showAssignStaff && (
+                <div className="grid grid-cols-1 gap-3 pt-2 border-t border-border/40 sm:grid-cols-4 items-end">
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="font-mono text-[11px]">Full Name *</Label>
+                    <Input
+                      value={staffFullName}
+                      onChange={(e) => setStaffFullName(e.target.value)}
+                      placeholder="Staff full name"
+                      className="h-8 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="font-mono text-[11px]">Hire Date</Label>
+                    <Input
+                      type="date"
+                      value={staffHireDate}
+                      onChange={(e) => setStaffHireDate(e.target.value)}
+                      className="h-8 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="font-mono text-[11px]">Contract Type</Label>
+                    <select
+                      value={staffType}
+                      onChange={(e) => setStaffType(e.target.value as EmploymentType)}
+                      className="h-8 w-full rounded-md border border-input bg-background px-2 font-mono text-xs"
+                    >
+                      <option value="FULL_TIME">FULL_TIME</option>
+                      <option value="PART_TIME">PART_TIME</option>
+                      <option value="CONTRACTOR">CONTRACTOR</option>
+                      <option value="INTERN">INTERN</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-4 flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={assigningStaff || !staffFullName.trim()}
+                      className="font-mono text-xs"
+                      onClick={async () => {
+                        setAssigningStaff(true)
+                        setAssignStaffFeedback(null)
+                        const res = await createEmployeeAction({
+                          fullName: staffFullName.trim(),
+                          hireDate: staffHireDate || undefined,
+                          employmentType: staffType,
+                          userId: user.id,
+                        })
+                        setAssigningStaff(false)
+                        if (res.success) {
+                          setShowAssignStaff(false)
+                          setAssignStaffFeedback({
+                            type: "ok",
+                            text: "User assigned as Staff! Refresh the page to view their linked Employee profile.",
+                          })
+                        } else {
+                          setAssignStaffFeedback({
+                            type: "err",
+                            text: res.message || "Failed to assign user as staff",
+                          })
+                        }
+                      }}
+                    >
+                      {assigningStaff ? "Assigning..." : "Confirm & Link Staff"}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </CardContent>

@@ -63,6 +63,8 @@ import { JobTitlesManager } from "./job-titles-manager"
 import { OrgChartView } from "./org-chart-view"
 import { TeamRosterView } from "./team-roster-view"
 import { LeaveQueueManager } from "./leave-queue-manager"
+import type { Role } from "@/features/rbac/types/rbac.types"
+import type { User } from "@/features/users/types/users.types"
 
 interface EmployeesOverviewProps {
   departments: Department[]
@@ -74,6 +76,8 @@ interface EmployeesOverviewProps {
   initialAttendance?: AttendanceLog[]
   jobTitles: JobTitle[]
   employees: Employee[]
+  roles?: Role[]
+  users?: User[]
   total?: number
   page?: number
   limit?: number
@@ -94,6 +98,8 @@ export function EmployeesOverview({
   initialAttendance = [],
   jobTitles,
   employees,
+  roles = [],
+  users = [],
   total = employees.length,
   page = 1,
   limit = 20,
@@ -266,7 +272,7 @@ export function EmployeesOverview({
               <RiDownload2Line className="mr-1.5 size-4" /> Export CSV
             </Button>
             <BulkImportEmployeesDialog />
-            <CreateEmployeeDialog employees={employees} />
+            <CreateEmployeeDialog employees={employees} roles={roles} users={users} />
           </div>
 
           {/* Search & Filters Toolbar */}

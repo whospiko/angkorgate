@@ -312,7 +312,17 @@ export class EmployeesService {
         if (!existing) throw new NotFoundException(`Employee ${id} not found`);
 
         const prevStatus = existing.employmentStatus;
-        await this.repo.update(id, { employmentStatus: normalized });
+        const isOffboarding = normalized === 'TERMINATED' || normalized === 'RESIGNED';
+        const terminationDate = isOffboarding
+            ? existing.terminationDate || new Date().toISOString().slice(0, 10)
+            : normalized === 'ACTIVE'
+              ? null
+              : existing.terminationDate;
+
+        await this.repo.update(id, {
+            employmentStatus: normalized,
+            terminationDate,
+        });
 
         // Auto-deactivate linked auth account on employee offboarding
         if ((normalized === 'TERMINATED' || normalized === 'RESIGNED') && existing.userId) {

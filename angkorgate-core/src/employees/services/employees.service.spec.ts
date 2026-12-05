@@ -241,7 +241,13 @@ describe('EmployeesService', () => {
 
         await service.setStatus('e1', 'TERMINATED', 'admin-1');
 
-        expect(repo.update).toHaveBeenCalledWith('e1', { employmentStatus: 'TERMINATED' });
+        expect(repo.update).toHaveBeenCalledWith(
+            'e1',
+            expect.objectContaining({
+                employmentStatus: 'TERMINATED',
+                terminationDate: expect.any(String),
+            }),
+        );
         expect(users.setActive).toHaveBeenCalledWith('user-1', false);
     });
 });

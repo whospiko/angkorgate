@@ -37,6 +37,9 @@ export class EmployeeResponseDto {
     @ApiPropertyOptional({ description: 'Employment start / hire date', example: '2024-01-01', nullable: true })
     hireDate: string | null;
 
+    @ApiPropertyOptional({ description: 'Offboarding / resignation / termination date', example: '2026-12-05', nullable: true })
+    terminationDate: string | null;
+
     @ApiProperty({ description: 'Current employment status', example: 'ACTIVE' })
     employmentStatus: string;
 
@@ -71,6 +74,7 @@ export class EmployeeResponseDto {
         dto.address = e.address;
         dto.avatarUrl = e.avatarUrl;
         dto.hireDate = e.hireDate;
+        dto.terminationDate = e.terminationDate ?? null;
         dto.employmentStatus = e.employmentStatus;
         dto.employmentType = e.employmentType ?? 'FULL_TIME';
         dto.managerId = e.managerId ?? null;

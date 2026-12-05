@@ -12,6 +12,8 @@ import {
 } from "@/features/employees"
 
 import { requireErpHrAccess } from "@/lib/module-guards"
+import { getRoles } from "@/features/rbac"
+import { getUsers } from "@/features/users"
 
 export const metadata = {
   title: "Organization & Staff | AngkorGate",
@@ -41,7 +43,7 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
 
   const page = params.page ? Math.max(1, parseInt(params.page, 10) || 1) : 1
 
-  const [departments, departmentTree, orgChart, leaveRequests, leavePolicies, initialRoster, initialAttendance, jobTitles, employeesData] = await Promise.all([
+  const [departments, departmentTree, orgChart, leaveRequests, leavePolicies, initialRoster, initialAttendance, jobTitles, employeesData, roles, usersData] = await Promise.all([
     getDepartments(),
     getDepartmentTree(),
     getOrgChart(),
@@ -58,6 +60,8 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
       page,
       limit: 20,
     }),
+    getRoles(),
+    getUsers({ page: 1, limit: 100 }),
   ])
 
   return (
@@ -91,6 +95,8 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
         initialDepartment={params.departmentCode || ""}
         initialJobTitle={params.jobTitleCode || ""}
         initialTab={params.tab || "staff"}
+        roles={roles}
+        users={usersData.items}
       />
     </div>
   )
