@@ -15,6 +15,7 @@ export interface BrandingConfig {
   footerText?: string | null
   allowedDashboardRoles?: string[]
   enableErpHrModules?: boolean
+  sidebarGroupRoles?: Record<string, string[]>
 }
 
 export interface SetupActionResult {

@@ -29,6 +29,9 @@ export class BrandingResponseDto {
     @ApiProperty({ description: 'Whether ERP & HR modules are enabled in the console', default: true })
     enableErpHrModules: boolean;
 
+    @ApiProperty({ description: 'Per-section role allowlist for console sidebar visibility', example: {} })
+    sidebarGroupRoles: Record<string, string[]>;
+
     static fromEntity(config: SystemConfig): BrandingResponseDto {
         return {
             appName: config.appName,
@@ -42,6 +45,7 @@ export class BrandingResponseDto {
                 ? config.allowedDashboardRoles
                 : ['ADMIN'],
             enableErpHrModules: config.enableErpHrModules ?? true,
+            sidebarGroupRoles: config.sidebarGroupRoles ?? {},
         };
     }
 }

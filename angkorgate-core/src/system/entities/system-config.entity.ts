@@ -42,6 +42,9 @@ export class SystemConfig {
     @Column({ name: 'enable_erp_hr_modules', type: 'boolean', default: true })
     enableErpHrModules: boolean;
 
+    @Column({ name: 'sidebar_group_roles', type: 'simple-json', nullable: true })
+    sidebarGroupRoles?: Record<string, string[]> | null;
+
     @CreateDateColumn({ name: 'created_at', type: colTimestamptz() })
     createdAt: Date;
 

@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
     IsBoolean,
     IsEmail,
+    IsObject,
     IsOptional,
     IsString,
     MaxLength,
@@ -66,4 +67,12 @@ export class UpdateBrandingDto {
     @IsOptional()
     @IsBoolean()
     enableErpHrModules?: boolean;
+
+    @ApiPropertyOptional({
+        description: 'Optional per-section role allowlist controlling which roles see each console sidebar group',
+        example: { identity: ['SUPER_ADMIN', 'ADMIN'], hr: ['SUPER_ADMIN', 'ADMIN', 'HR', 'MANAGER'] },
+    })
+    @IsOptional()
+    @IsObject()
+    sidebarGroupRoles?: Record<string, string[]>;
 }

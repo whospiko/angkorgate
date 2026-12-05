@@ -26,194 +26,238 @@ import {
   RiUserLine,
 } from "@remixicon/react"
 import { BrandLogo, useBranding } from "@/features/system"
-import { getPublicCoreUrl } from "@/lib/env"
+import {
+  filterNavGroups,
+  filterSecondaryNavItems,
+  type NavGroupConfig,
+  type SecondaryNavItemConfig,
+} from "@/lib/sidebar-visibility"
 
-const publicCoreUrl = getPublicCoreUrl()
+const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
+  {
+    key: "overview",
+    title: "Overview",
+    url: "/dashboard",
+    icon: <RiDashboardLine className="size-4" />,
+    isActive: true,
+    items: [
+      {
+        title: "System & Metrics",
+        url: "/dashboard",
+      },
+    ],
+  },
+  {
+    key: "identity",
+    title: "Identity & Access",
+    url: "/apps",
+    icon: <RiShieldKeyholeLine className="size-4" />,
+    isActive: true,
+    items: [
+      {
+        title: "Client Applications",
+        url: "/apps",
+        requiredPermissions: ["app:read"],
+      },
+      {
+        title: "User Accounts",
+        url: "/users",
+        requiredPermissions: ["user:read"],
+      },
+      {
+        title: "Roles & Permissions",
+        url: "/rbac",
+        requiredPermissions: ["role:read", "permission:read"],
+      },
+      {
+        title: "OAuth Providers",
+        url: "/oauth-providers",
+        requiredPermissions: ["oauth:read"],
+      },
+      {
+        title: "OIDC Discovery & JWKS",
+        url: "/oidc",
+        requiredPermissions: ["oauth:read", "app:read"],
+      },
+    ],
+  },
+  {
+    key: "directory",
+    title: "Directory",
+    url: "/employees",
+    icon: <RiContactsBook2Line className="size-4" />,
+    isActive: false,
+    isErpHr: true,
+    items: [
+      {
+        title: "Staff Directory",
+        url: "/employees",
+        requiredPermissions: ["employee:read"],
+      },
+    ],
+  },
+  {
+    key: "operations",
+    title: "Operations & Branding",
+    url: "/audit",
+    icon: <RiFileList3Line className="size-4" />,
+    isActive: false,
+    items: [
+      {
+        title: "Audit Logs",
+        url: "/audit",
+        requiredPermissions: ["audit:read"],
+      },
+      {
+        title: "Content Management",
+        url: "/settings/content",
+        requiredPermissions: ["app:write"],
+      },
+      {
+        title: "Environment & Providers",
+        url: "/settings/environment",
+        requiredPermissions: ["app:write"],
+      },
+      {
+        title: "Dev Outbox (Links & OTP)",
+        url: "/settings/dev-inbox",
+        requiredPermissions: ["app:read"],
+      },
+    ],
+  },
+  {
+    key: "hr",
+    title: "HR & Workforce",
+    url: "/attendance",
+    icon: <RiBriefcase4Line className="size-4" />,
+    isActive: false,
+    isErpHr: true,
+    items: [
+      {
+        title: "Attendance & Policies",
+        url: "/attendance",
+        requiredPermissions: ["employee:read"],
+      },
+      {
+        title: "Leave Queue",
+        url: "/employees?tab=leaves",
+        requiredPermissions: ["employee:read"],
+      },
+      {
+        title: "Org & Departments",
+        url: "/employees?tab=departments",
+        requiredPermissions: ["employee:read"],
+      },
+    ],
+  },
+  {
+    key: "api",
+    title: "API & Docs",
+    url: "/docs",
+    icon: <RiBookOpenLine className="size-4" />,
+    isActive: false,
+    items: [
+      {
+        title: "API Keys & Integrations",
+        url: "/api-keys",
+        requiredPermissions: ["apikey:read"],
+      },
+      {
+        title: "HR & ERP Webhooks",
+        url: "/webhooks",
+        requiredPermissions: ["app:read"],
+      },
+      {
+        title: "Documentation",
+        url: "/docs",
+      },
+      {
+        title: "Swagger API Explorer",
+        url: "/api-explorer",
+        requiredPermissions: ["app:read", "apikey:read"],
+      },
+      {
+        title: "OpenID Discovery",
+        url: "/oidc/discovery",
+        requiredPermissions: ["oauth:read", "app:read"],
+      },
+    ],
+  },
+]
 
-const defaultNavData = {
-  navMain: [
-    {
-      title: "Overview",
-      url: "/dashboard",
-      icon: <RiDashboardLine className="size-4" />,
-      isActive: true,
-      items: [
-        {
-          title: "System & Metrics",
-          url: "/dashboard",
-        },
-      ],
-    },
-    {
-      title: "Identity & Access",
-      url: "/apps",
-      icon: <RiShieldKeyholeLine className="size-4" />,
-      isActive: true,
-      items: [
-        {
-          title: "Client Applications",
-          url: "/apps",
-        },
-        {
-          title: "User Accounts",
-          url: "/users",
-        },
-        {
-          title: "Roles & Permissions",
-          url: "/rbac",
-        },
-        {
-          title: "OAuth Providers",
-          url: "/oauth-providers",
-        },
-        {
-          title: "OIDC Discovery & JWKS",
-          url: "/oidc",
-        },
-      ],
-    },
-    {
-      title: "Directory",
-      url: "/employees",
-      icon: <RiContactsBook2Line className="size-4" />,
-      isActive: true,
-      items: [
-        {
-          title: "Staff Directory",
-          url: "/employees",
-        },
-      ],
-    },
-    {
-      title: "Operations & Branding",
-      url: "/audit",
-      icon: <RiFileList3Line className="size-4" />,
-      isActive: true,
-      items: [
-        {
-          title: "Audit Logs",
-          url: "/audit",
-        },
-        {
-          title: "Content Management",
-          url: "/settings/content",
-        },
-        {
-          title: "Environment & Providers",
-          url: "/settings/environment",
-        },
-        {
-          title: "Dev Outbox (Links & OTP)",
-          url: "/settings/dev-inbox",
-        },
-      ],
-    },
-    {
-      title: "HR & Workforce",
-      url: "/attendance",
-      icon: <RiBriefcase4Line className="size-4" />,
-      isActive: false,
-      items: [
-        {
-          title: "Attendance & Policies",
-          url: "/attendance",
-        },
-        {
-          title: "Leave Queue",
-          url: "/employees?tab=leaves",
-        },
-        {
-          title: "Org & Departments",
-          url: "/employees?tab=departments",
-        },
-      ],
-    },
-    {
-      title: "API & Docs",
-      url: "/docs",
-      icon: <RiBookOpenLine className="size-4" />,
-      items: [
-        {
-          title: "API Keys & Integrations",
-          url: "/api-keys",
-        },
-        {
-          title: "HR & ERP Webhooks",
-          url: "/webhooks",
-        },
-        {
-          title: "Documentation",
-          url: "/docs",
-        },
-        {
-          title: "Swagger API Explorer",
-          url: "/api-explorer",
-        },
-        {
-          title: "OpenID Discovery",
-          url: "/oidc/discovery",
-        },
-      ],
-    },
-  ],
-  navSecondary: [
-    {
-      title: "Account Portal",
-      url: "/account",
-      icon: <RiUserLine className="size-4" />,
-    },
-    {
-      title: "Core API Health",
-      url: "/system/health",
-      icon: <RiServerLine className="size-4" />,
-    },
-    {
-      title: "Cache Metrics",
-      url: "/system/cache",
-      icon: <RiRadarLine className="size-4" />,
-    },
-  ],
-}
+const NAV_SECONDARY_ITEMS: SecondaryNavItemConfig<React.ReactNode>[] = [
+  {
+    title: "Account Portal",
+    url: "/account",
+    icon: <RiUserLine className="size-4" />,
+  },
+  {
+    title: "Core API Health",
+    url: "/system/health",
+    icon: <RiServerLine className="size-4" />,
+    requiredPermissions: ["app:read"],
+  },
+  {
+    title: "Cache Metrics",
+    url: "/system/cache",
+    icon: <RiRadarLine className="size-4" />,
+    requiredPermissions: ["app:read"],
+  },
+]
 
 export interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   currentUser?: {
     email: string | null
     roles: string[]
   } | null
+  userPermissions?: string[]
   pendingLeaveCount?: number
 }
 
 export function AppSidebar({
   currentUser,
+  userPermissions = [],
   pendingLeaveCount = 0,
   ...props
 }: AppSidebarProps) {
   const { branding } = useBranding()
   const appName = branding?.appName || "AngkorGate"
   const logoUrl = branding?.logoUrl
-  const erpHrEnabled = branding?.enableErpHrModules !== false
+  const userRoles = React.useMemo(
+    () => currentUser?.roles ?? [],
+    [currentUser?.roles]
+  )
 
-  const navMain = React.useMemo(
-    () =>
-      defaultNavData.navMain
-        .filter((group) => {
-          if (!erpHrEnabled && (group.title === "Directory" || group.title === "HR & Workforce")) {
-            return false
-          }
-          return true
-        })
-        .map((group) => {
-          if (group.title !== "HR & Workforce") return group
-          return {
-            ...group,
-            items: group.items?.map((item) =>
-              item.title === "Leave Queue" && pendingLeaveCount > 0
-                ? { ...item, badge: pendingLeaveCount }
-                : item
-            ),
-          }
-        }),
-    [erpHrEnabled, pendingLeaveCount]
+  const navMain = React.useMemo(() => {
+    const filtered = filterNavGroups(NAV_MAIN_GROUPS, {
+      userRoles,
+      userPermissions,
+      enableErpHrModules: branding?.enableErpHrModules,
+      sidebarGroupRoles: branding?.sidebarGroupRoles,
+    })
+
+    return filtered.map((group) => {
+      if (group.key !== "hr") return group
+      return {
+        ...group,
+        items: group.items.map((item) =>
+          item.title === "Leave Queue" && pendingLeaveCount > 0
+            ? { ...item, badge: pendingLeaveCount }
+            : item
+        ),
+      }
+    })
+  }, [
+    branding?.enableErpHrModules,
+    branding?.sidebarGroupRoles,
+    pendingLeaveCount,
+    userPermissions,
+    userRoles,
+  ])
+
+  const navSecondary = React.useMemo(
+    () => filterSecondaryNavItems(NAV_SECONDARY_ITEMS, userPermissions),
+    [userPermissions]
   )
 
   const displayUser = {
@@ -248,7 +292,7 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={navMain} />
-        <NavSecondary items={defaultNavData.navSecondary} className="mt-auto" />
+        <NavSecondary items={navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={displayUser} />

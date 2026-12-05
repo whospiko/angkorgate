@@ -23,6 +23,7 @@ import type { BrandingConfig, BrandingActionResult } from "../types/branding.typ
 import type { Role } from "@/features/rbac/types/rbac.types"
 import { useBranding } from "./branding-provider"
 import { BrandLogo } from "./brand-logo"
+import { SIDEBAR_SECTIONS } from "@/lib/sidebar-visibility"
 
 export interface ContentManagementFormProps {
   initialBranding: BrandingConfig
@@ -45,6 +46,9 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
   )
   const [enableErpHrModules, setEnableErpHrModules] = React.useState<boolean>(
     branding.enableErpHrModules ?? initialBranding.enableErpHrModules ?? true
+  )
+  const [sidebarGroupRoles, setSidebarGroupRoles] = React.useState<Record<string, string[]>>(
+    branding.sidebarGroupRoles ?? initialBranding.sidebarGroupRoles ?? {}
   )
 
   const availableRoles: Array<{ code: string; name: string; description?: string | null }> = React.useMemo(() => {
@@ -83,6 +87,23 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
       } else {
         return [...prev, roleCode]
       }
+    })
+  }
+
+  const handleToggleSectionRole = (sectionKey: string, roleCode: string) => {
+    setSidebarGroupRoles((prev) => {
+      const current = prev[sectionKey] || []
+      const nextRoles = current.includes(roleCode)
+        ? current.filter((r) => r !== roleCode)
+        : [...current, roleCode]
+
+      const next = { ...prev }
+      if (nextRoles.length === 0) {
+        delete next[sectionKey]
+      } else {
+        next[sectionKey] = nextRoles
+      }
+      return next
     })
   }
 
@@ -406,6 +427,93 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                     name="enableErpHrModules"
                     value={String(enableErpHrModules)}
                   />
+                </div>
+
+                {/* Sidebar Section Visibility by Role */}
+                <div className="space-y-3 pt-4 border-t border-border/40">
+                  <div className="flex items-center justify-between">
+                    <Label className="font-mono text-xs flex items-center gap-1.5">
+                      <RiShieldUserLine className="size-3.5 text-primary" />
+                      Sidebar Section Visibility by Role
+                    </Label>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      Unchecked = Auto (RBAC Permissions)
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {SIDEBAR_SECTIONS.map((section) => {
+                      const selectedRoles = sidebarGroupRoles[section.key] || []
+                      const isRestricted = selectedRoles.length > 0
+                      const isDisabledByModule = Boolean(section.isErpHr && !enableErpHrModules)
+
+                      return (
+                        <div
+                          key={section.key}
+                          className={cn(
+                            "rounded-lg border p-3 space-y-2 transition-colors",
+                            isDisabledByModule
+                              ? "border-border/40 bg-muted/10 opacity-60"
+                              : "border-border/60 bg-muted/20"
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <span className="font-mono text-xs font-semibold text-foreground block">
+                                {section.title}
+                              </span>
+                              <span className="text-[11px] text-muted-foreground block">
+                                {section.description}
+                              </span>
+                            </div>
+                            <Badge
+                              variant={isRestricted ? "outline" : "secondary"}
+                              className="text-[10px] shrink-0"
+                            >
+                              {isDisabledByModule
+                                ? "Module Off"
+                                : isRestricted
+                                  ? `${selectedRoles.length} Role(s)`
+                                  : "Auto (RBAC)"}
+                            </Badge>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {availableRoles
+                              .filter((r) => r.code !== "CUSTOMER")
+                              .map((role) => {
+                                const active = selectedRoles.includes(role.code)
+                                return (
+                                  <button
+                                    key={role.code}
+                                    type="button"
+                                    disabled={isDisabledByModule}
+                                    onClick={() => handleToggleSectionRole(section.key, role.code)}
+                                    className={cn(
+                                      "rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors cursor-pointer disabled:cursor-not-allowed",
+                                      active
+                                        ? "border-primary bg-primary/15 text-primary font-semibold"
+                                        : "border-border/60 bg-background/60 text-muted-foreground hover:text-foreground hover:border-border"
+                                    )}
+                                  >
+                                    {role.code}
+                                  </button>
+                                )
+                              })}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  <input
+                    type="hidden"
+                    name="sidebarGroupRoles"
+                    value={JSON.stringify(sidebarGroupRoles)}
+                  />
+                  <p className="font-mono text-[11px] text-muted-foreground">
+                    Select specific roles to restrict a sidebar section to those roles only (SUPER_ADMIN always retains access). Leave a section unselected to show items automatically based on each user&apos;s RBAC permissions.
+                  </p>
                 </div>
 
                 <div className="pt-2">

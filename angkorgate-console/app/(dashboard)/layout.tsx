@@ -2,7 +2,7 @@ import { redirect } from "next/navigation"
 import { AppSidebar } from "@/components/app-sidebar"
 import { SiteHeader } from "@/components/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
-import { getCurrentUser } from "@/features/auth"
+import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
 import { getLeaveRequests } from "@/features/employees"
 import {
   getSetupStatus,
@@ -30,13 +30,15 @@ export default async function DashboardLayout({
     redirect("/login?unauthorized=1")
   }
 
-  const [branding, maintenanceStatus] = await Promise.all([
+  const [branding, maintenanceStatus, userPermissions] = await Promise.all([
     getBranding(),
     getMaintenanceModeAction(),
+    getCurrentUserPermissions(),
   ])
 
+  const canReadEmployees = userPermissions.includes("employee:read")
   const pendingLeaveRequests =
-    branding.enableErpHrModules !== false
+    branding.enableErpHrModules !== false && canReadEmployees
       ? await getLeaveRequests({ status: "PENDING" })
       : []
 
@@ -63,6 +65,7 @@ export default async function DashboardLayout({
           <div className="flex flex-1 min-w-0">
             <AppSidebar
               currentUser={currentUser}
+              userPermissions={userPermissions}
               pendingLeaveCount={pendingLeaveRequests.length}
             />
             <SidebarInset className="flex-1 min-w-0 overflow-x-hidden p-6">

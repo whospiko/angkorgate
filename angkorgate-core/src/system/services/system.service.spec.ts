@@ -32,6 +32,7 @@ describe('SystemService', () => {
         footerText: null,
         allowedDashboardRoles: ['ADMIN'],
         enableErpHrModules: true,
+        sidebarGroupRoles: {},
         createdAt: new Date(),
         updatedAt: new Date(),
     };
@@ -214,6 +215,24 @@ describe('SystemService', () => {
                 'admin-1',
             );
             expect(enabled.enableErpHrModules).toBe(true);
+        });
+
+        it('updates and sanitizes sidebarGroupRoles', async () => {
+            const updated = await service.updateBranding(
+                {
+                    sidebarGroupRoles: {
+                        hr: ['hr', 'manager', 'HR'],
+                        operations: ['admin'],
+                        empty: [],
+                    },
+                },
+                'admin-1',
+            );
+
+            expect(updated.sidebarGroupRoles).toEqual({
+                hr: ['HR', 'MANAGER'],
+                operations: ['ADMIN'],
+            });
         });
     });
 });

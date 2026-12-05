@@ -235,6 +235,19 @@ export async function updateBrandingAction(
 ): Promise<BrandingActionResult> {
   const allowedRolesRaw = formData.getAll("allowedDashboardRoles").map(String).filter(Boolean)
   const enableErpHrRaw = formData.get("enableErpHrModules")
+  const sidebarGroupRolesRaw = formData.get("sidebarGroupRoles")
+
+  let parsedSidebarGroupRoles: Record<string, string[]> | undefined
+  if (typeof sidebarGroupRolesRaw === "string" && sidebarGroupRolesRaw.trim()) {
+    try {
+      const parsed = JSON.parse(sidebarGroupRolesRaw)
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        parsedSidebarGroupRoles = parsed as Record<string, string[]>
+      }
+    } catch {
+      parsedSidebarGroupRoles = undefined
+    }
+  }
 
   const logoUrlRaw = formData.get("logoUrl")
   const faviconUrlRaw = formData.get("faviconUrl")
@@ -249,6 +262,7 @@ export async function updateBrandingAction(
     footerText: formData.get("footerText") || undefined,
     allowedDashboardRoles: allowedRolesRaw.length > 0 ? allowedRolesRaw : undefined,
     enableErpHrModules: enableErpHrRaw !== null ? String(enableErpHrRaw) === "true" : undefined,
+    sidebarGroupRoles: parsedSidebarGroupRoles,
   }
 
   const result = UpdateBrandingSchema.safeParse(rawData)

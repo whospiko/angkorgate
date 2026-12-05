@@ -239,6 +239,20 @@ export class SystemService {
         if (dto.enableErpHrModules !== undefined) {
             config.enableErpHrModules = dto.enableErpHrModules;
         }
+        if (dto.sidebarGroupRoles !== undefined) {
+            const sanitizedMap: Record<string, string[]> = {};
+            for (const [groupKey, roles] of Object.entries(dto.sidebarGroupRoles || {})) {
+                const key = groupKey.trim();
+                if (!key || !Array.isArray(roles)) continue;
+                const cleanRoles = Array.from(
+                    new Set(roles.map((r) => String(r).trim().toUpperCase()).filter(Boolean)),
+                );
+                if (cleanRoles.length > 0) {
+                    sanitizedMap[key] = cleanRoles;
+                }
+            }
+            config.sidebarGroupRoles = sanitizedMap;
+        }
 
         const saved = await this.configRepo.save(config);
 

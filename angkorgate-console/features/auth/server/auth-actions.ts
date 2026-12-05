@@ -171,3 +171,19 @@ export async function getCurrentUser(): Promise<UserSummary | null> {
 
   return null
 }
+
+/**
+ * Fetches the effective RBAC permission codes for the currently authenticated user.
+ */
+export async function getCurrentUserPermissions(): Promise<string[]> {
+  const cookieStore = await cookies()
+  const token = cookieStore.get("angkorgate_token")?.value
+  if (!token) return []
+
+  try {
+    const perms = await apiClient.get<string[]>("/auth/me/permissions", { token })
+    return Array.isArray(perms) ? perms : []
+  } catch {
+    return []
+  }
+}
