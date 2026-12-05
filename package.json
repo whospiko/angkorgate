@@ -4,7 +4,8 @@
   "description": "AngkorGate IAM — Root workspace orchestrator for Core, Console, and SDK packages.",
   "private": true,
   "scripts": {
-    "setup": "(test -f angkorgate-core/.env || cp angkorgate-core/.env.example angkorgate-core/.env) && (test -f angkorgate-console/.env || cp angkorgate-console/.env.example angkorgate-console/.env) && npm run install:all",
+    "setup:env": "node -e \"const fs=require('fs'),crypto=require('crypto');const r=()=>crypto.randomBytes(32).toString('hex');if(!fs.existsSync('angkorgate-console/.env'))fs.copyFileSync('angkorgate-console/.env.example','angkorgate-console/.env');if(!fs.existsSync('angkorgate-core/.env'))fs.copyFileSync('angkorgate-core/.env.example','angkorgate-core/.env');let env=fs.readFileSync('angkorgate-core/.env','utf8');for(const p of['change_me_dev_jwt_access_secret_min_32_chars','change_me_dev_jwt_refresh_secret_min_32_chars','change_me_dev_mfa_encryption_key_32_chars'])env=env.replace(p,r());fs.writeFileSync('angkorgate-core/.env',env);console.log('Environment files ready.');\"",
+    "setup": "npm run setup:env && npm run install:all",
     "install:core": "npm --prefix angkorgate-core install",
     "install:console": "npm --prefix angkorgate-console install",
     "install:packages": "npm --prefix packages/sdk install && npm --prefix packages/react install && npm --prefix packages/next install && npm --prefix packages/express install && npm --prefix packages/nestjs install",
