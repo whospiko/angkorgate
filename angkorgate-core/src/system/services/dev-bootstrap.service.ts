@@ -11,52 +11,11 @@ import { Scope } from '../../scopes/entities/scope.entity';
 import { AppSetting } from '../../apps/entities/app-setting.entity';
 import { SystemConfig } from '../entities/system-config.entity';
 import { isSqlite } from '../../common/utils/db-types.util';
-
-const DEFAULT_ROLES = [
-    { code: 'ADMIN', name: 'Administrator', description: 'Full access', isSystem: true },
-    { code: 'DOCTOR', name: 'Doctor', description: 'Clinical access', isSystem: true },
-    { code: 'RECEPTIONIST', name: 'Receptionist', description: 'Front-desk access', isSystem: true },
-    { code: 'ACCOUNTANT', name: 'Accountant', description: 'Billing access', isSystem: true },
-    { code: 'ASSISTANT', name: 'Assistant', description: 'Assist doctors', isSystem: true },
-    { code: 'DEVELOPER', name: 'Developer', description: 'API Key management, API access and third-party integrations', isSystem: true },
-    { code: 'CUSTOMER', name: 'Customer', description: 'Self-service customer/patient/guest', isSystem: true },
-];
-
-const DEFAULT_PERMISSIONS = [
-    { code: 'user:read', resource: 'user', action: 'read' },
-    { code: 'user:write', resource: 'user', action: 'write' },
-    { code: 'user:delete', resource: 'user', action: 'delete' },
-    { code: 'role:read', resource: 'role', action: 'read' },
-    { code: 'role:write', resource: 'role', action: 'write' },
-    { code: 'permission:read', resource: 'permission', action: 'read' },
-    { code: 'permission:write', resource: 'permission', action: 'write' },
-    { code: 'employee:read', resource: 'employee', action: 'read' },
-    { code: 'employee:write', resource: 'employee', action: 'write' },
-    { code: 'customer:read', resource: 'customer', action: 'read' },
-    { code: 'customer:write', resource: 'customer', action: 'write' },
-    { code: 'audit:read', resource: 'audit', action: 'read' },
-    { code: 'app:read', resource: 'app', action: 'read' },
-    { code: 'app:write', resource: 'app', action: 'write' },
-    { code: 'oauth:read', resource: 'oauth', action: 'read' },
-    { code: 'oauth:write', resource: 'oauth', action: 'write' },
-    { code: 'apikey:read', resource: 'apikey', action: 'read' },
-    { code: 'apikey:write', resource: 'apikey', action: 'write' },
-    { code: 'apikey:delete', resource: 'apikey', action: 'delete' },
-];
-
-const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
-    ADMIN: DEFAULT_PERMISSIONS.map((p) => p.code),
-    DOCTOR: ['customer:read', 'customer:write', 'employee:read'],
-    RECEPTIONIST: ['customer:read', 'customer:write', 'employee:read'],
-    ACCOUNTANT: ['customer:read'],
-    ASSISTANT: ['customer:read'],
-    DEVELOPER: [
-        'apikey:read', 'apikey:write', 'apikey:delete',
-        'customer:read', 'customer:write', 'employee:read', 'employee:write',
-        'app:read',
-    ],
-    CUSTOMER: [],
-};
+import {
+    SEED_PERMISSIONS,
+    SEED_ROLE_PERMISSIONS,
+    SEED_ROLES,
+} from '../../database/migrations/1700000001100-SeedRbac';
 
 const DEFAULT_SCOPES = [
     { name: 'openid', displayName: 'OpenID', description: 'OpenID Connect subject identifier', claims: ['sub'], isDefault: true },
@@ -129,7 +88,7 @@ export class DevBootstrapService {
 
         // 1. Roles
         const roleMap = new Map<string, Role>();
-        for (const r of DEFAULT_ROLES) {
+        for (const r of SEED_ROLES) {
             let role = await roleRepo.findOne({ where: { code: r.code } });
             if (!role) {
                 role = await roleRepo.save(roleRepo.create(r));
@@ -139,7 +98,7 @@ export class DevBootstrapService {
 
         // 2. Permissions
         const permMap = new Map<string, Permission>();
-        for (const p of DEFAULT_PERMISSIONS) {
+        for (const p of SEED_PERMISSIONS) {
             let perm = await permRepo.findOne({ where: { code: p.code } });
             if (!perm) {
                 perm = await permRepo.save(permRepo.create({
@@ -151,7 +110,7 @@ export class DevBootstrapService {
         }
 
         // 3. Role-Permission mappings
-        for (const [roleCode, permCodes] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+        for (const [roleCode, permCodes] of Object.entries(SEED_ROLE_PERMISSIONS)) {
             const role = roleMap.get(roleCode);
             if (!role) continue;
 
