@@ -23,7 +23,11 @@ import type { BrandingConfig, BrandingActionResult } from "../types/branding.typ
 import type { Role } from "@/features/rbac/types/rbac.types"
 import { useBranding } from "./branding-provider"
 import { BrandLogo } from "./brand-logo"
-import { SIDEBAR_SECTIONS } from "@/lib/sidebar-visibility"
+import {
+  DEFAULT_ALLOWED_DASHBOARD_ROLES,
+  DEFAULT_SIDEBAR_GROUP_ROLES,
+  SIDEBAR_SECTIONS,
+} from "@/lib/sidebar-visibility"
 
 export interface ContentManagementFormProps {
   initialBranding: BrandingConfig
@@ -42,13 +46,23 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
   const [footerText, setFooterText] = React.useState(branding.footerText || initialBranding.footerText || "")
 
   const [selectedDashboardRoles, setSelectedDashboardRoles] = React.useState<string[]>(
-    branding.allowedDashboardRoles || initialBranding.allowedDashboardRoles || ["ADMIN"]
+    branding.allowedDashboardRoles && branding.allowedDashboardRoles.length > 0
+      ? branding.allowedDashboardRoles
+      : initialBranding.allowedDashboardRoles && initialBranding.allowedDashboardRoles.length > 0
+        ? initialBranding.allowedDashboardRoles
+        : DEFAULT_ALLOWED_DASHBOARD_ROLES
   )
   const [enableErpHrModules, setEnableErpHrModules] = React.useState<boolean>(
     branding.enableErpHrModules ?? initialBranding.enableErpHrModules ?? true
   )
+  const initialSectionRoles =
+    branding.sidebarGroupRoles && Object.keys(branding.sidebarGroupRoles).length > 0
+      ? branding.sidebarGroupRoles
+      : initialBranding.sidebarGroupRoles && Object.keys(initialBranding.sidebarGroupRoles).length > 0
+        ? initialBranding.sidebarGroupRoles
+        : DEFAULT_SIDEBAR_GROUP_ROLES
   const [sidebarGroupRoles, setSidebarGroupRoles] = React.useState<Record<string, string[]>>(
-    branding.sidebarGroupRoles ?? initialBranding.sidebarGroupRoles ?? {}
+    initialSectionRoles
   )
 
   const availableRoles: Array<{ code: string; name: string; description?: string | null }> = React.useMemo(() => {
@@ -431,14 +445,25 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
 
                 {/* Sidebar Section Visibility by Role */}
                 <div className="space-y-3 pt-4 border-t border-border/40">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <Label className="font-mono text-xs flex items-center gap-1.5">
                       <RiShieldUserLine className="size-3.5 text-primary" />
                       Sidebar Section Visibility by Role
                     </Label>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      Unchecked = Auto (RBAC Permissions)
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] text-muted-foreground hidden sm:inline">
+                        Unchecked = Auto (RBAC)
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-2 font-mono text-[11px]"
+                        onClick={() => setSidebarGroupRoles({ ...DEFAULT_SIDEBAR_GROUP_ROLES })}
+                      >
+                        Reset Defaults
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="space-y-2">

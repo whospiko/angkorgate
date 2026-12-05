@@ -22,6 +22,24 @@ import { Role } from '../../rbac/entities/role.entity';
 
 const BCRYPT_ROUNDS = 12;
 
+export const DEFAULT_ALLOWED_DASHBOARD_ROLES: string[] = [
+    'SUPER_ADMIN',
+    'ADMIN',
+    'DEVELOPER',
+    'MANAGER',
+    'HR',
+    'ACCOUNTING',
+    'RECEPTIONIST',
+];
+
+export const DEFAULT_SIDEBAR_GROUP_ROLES: Record<string, string[]> = {
+    identity: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER'],
+    directory: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER', 'HR', 'ACCOUNTING', 'RECEPTIONIST'],
+    operations: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTING'],
+    hr: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR'],
+    api: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER'],
+};
+
 @Injectable()
 export class SystemService {
     private readonly logger = new Logger(SystemService.name);
@@ -46,12 +64,13 @@ export class SystemService {
                 id: 'default',
                 isInitialized: false,
                 appName: 'AngkorGate',
-                allowedDashboardRoles: ['ADMIN'],
+                allowedDashboardRoles: DEFAULT_ALLOWED_DASHBOARD_ROLES,
                 enableErpHrModules: true,
+                sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
             });
             await this.configRepo.save(config);
         } else if (!config.allowedDashboardRoles || config.allowedDashboardRoles.length === 0) {
-            config.allowedDashboardRoles = ['ADMIN'];
+            config.allowedDashboardRoles = DEFAULT_ALLOWED_DASHBOARD_ROLES;
             await this.configRepo.save(config);
         }
         return config;

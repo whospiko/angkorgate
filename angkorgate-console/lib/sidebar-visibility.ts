@@ -13,6 +13,32 @@ export interface SidebarSectionMeta {
   isErpHr?: boolean
 }
 
+export const DEFAULT_ALLOWED_DASHBOARD_ROLES: string[] = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "DEVELOPER",
+  "MANAGER",
+  "HR",
+  "ACCOUNTING",
+  "RECEPTIONIST",
+]
+
+export const DEFAULT_SIDEBAR_GROUP_ROLES: Record<string, string[]> = {
+  identity: ["SUPER_ADMIN", "ADMIN", "DEVELOPER", "MANAGER"],
+  directory: [
+    "SUPER_ADMIN",
+    "ADMIN",
+    "DEVELOPER",
+    "MANAGER",
+    "HR",
+    "ACCOUNTING",
+    "RECEPTIONIST",
+  ],
+  operations: ["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTING"],
+  hr: ["SUPER_ADMIN", "ADMIN", "MANAGER", "HR"],
+  api: ["SUPER_ADMIN", "ADMIN", "DEVELOPER"],
+}
+
 export const SIDEBAR_SECTIONS: SidebarSectionMeta[] = [
   {
     key: "identity",

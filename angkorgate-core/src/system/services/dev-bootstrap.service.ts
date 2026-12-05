@@ -16,6 +16,10 @@ import {
     SEED_ROLE_PERMISSIONS,
     SEED_ROLES,
 } from '../../database/migrations/1700000001100-SeedRbac';
+import {
+    DEFAULT_ALLOWED_DASHBOARD_ROLES,
+    DEFAULT_SIDEBAR_GROUP_ROLES,
+} from './system.service';
 
 const DEFAULT_SCOPES = [
     { name: 'openid', displayName: 'OpenID', description: 'OpenID Connect subject identifier', claims: ['sub'], isDefault: true },
@@ -239,6 +243,9 @@ export class DevBootstrapService {
                 appName: 'AngkorGate',
                 appDescription: 'Open-Source Identity & Access Management',
                 organizationName: 'AngkorGate IAM',
+                allowedDashboardRoles: DEFAULT_ALLOWED_DASHBOARD_ROLES,
+                enableErpHrModules: true,
+                sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
                 isInitialized,
             });
             await configRepo.save(config);
