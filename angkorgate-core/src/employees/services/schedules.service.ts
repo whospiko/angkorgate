@@ -11,6 +11,7 @@ import { UpdateScheduleDto } from '../dto/update-schedule.dto';
 import { CreateScheduleOverrideDto } from '../dto/create-schedule-override.dto';
 import {
     CreateAttendancePolicyDto,
+    UpdateAttendanceLogDto,
     UpdateAttendancePolicyDto,
 } from '../dto/attendance-policy.dto';
 import { EmployeesService } from './employees.service';
@@ -665,6 +666,182 @@ export class SchedulesService {
             newValue: { employeeId: existing.employeeId },
         });
         return restored ?? { ...existing, deletedAt: null, deletedById: null, deleteReason: null };
+    }
+
+    async updateAttendanceLog(
+        id: string,
+        dto: UpdateAttendanceLogDto,
+        actorId?: string,
+    ): Promise<AttendanceLog> {
+        if (!this.attendanceRepo) {
+            throw new BadRequestException('Attendance repository is not configured');
+        }
+        const existing = await this.attendanceRepo.findOne({
+            where: { id },
+            relations: { employee: true },
+        });
+        if (!existing) {
+            throw new NotFoundException(`Attendance log "${id}" not found`);
+        }
+
+        const nextClockIn = dto.clockInAt ? new Date(dto.clockInAt) : existing.clockInAt;
+        const nextClockOut =
+            dto.clockOutAt === null
+                ? null
+                : dto.clockOutAt !== undefined
+                  ? new Date(dto.clockOutAt)
+                  : existing.clockOutAt;
+
+        if (nextClockOut && nextClockOut.getTime() < nextClockIn.getTime()) {
+            throw new BadRequestException('clockOutAt cannot be earlier than clockInAt');
+        }
+
+        const workedMinutes = nextClockOut
+            ? Math.max(0, Math.round((nextClockOut.getTime() - nextClockIn.getTime()) / 60_000))
+            : null;
+
+        const oldValue = {
+            clockInAt: existing.clockInAt,
+            clockOutAt: existing.clockOutAt,
+            status: existing.status,
+            lateMinutes: existing.lateMinutes,
+            workedMinutes: existing.workedMinutes,
+            notes: existing.notes,
+        };
+
+        existing.clockInAt = nextClockIn;
+        existing.clockOutAt = nextClockOut;
+        existing.workedMinutes = workedMinutes;
+        if (dto.status !== undefined) existing.status = dto.status;
+        if (dto.lateMinutes !== undefined) existing.lateMinutes = dto.lateMinutes;
+        if (dto.notes !== undefined) existing.notes = dto.notes?.trim() || null;
+
+        const saved = await this.attendanceRepo.save(existing);
+
+        void this.audit.log({
+            actorId: actorId ?? null,
+            action: 'employee.attendance.update',
+            entity: 'attendance_log',
+            entityId: id,
+            oldValue,
+            newValue: {
+                clockInAt: saved.clockInAt,
+                clockOutAt: saved.clockOutAt,
+                status: saved.status,
+                lateMinutes: saved.lateMinutes,
+                workedMinutes: saved.workedMinutes,
+                notes: saved.notes,
+                reason: dto.reason.trim(),
+            },
+        });
+
+        return saved;
+    }
+
+    async getMonthlyTimesheet(
+        month?: string,
+        departmentCode?: string,
+        employeeId?: string,
+    ) {
+        const targetMonth =
+            month && /^\d{4}-\d{2}$/.test(month)
+                ? month
+                : new Date().toISOString().slice(0, 7);
+        const [yearStr, monthStr] = targetMonth.split('-');
+        const year = parseInt(yearStr, 10);
+        const monthNum = parseInt(monthStr, 10);
+        const startDate = `${targetMonth}-01`;
+        const lastDay = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
+        const endDate = `${targetMonth}-${String(lastDay).padStart(2, '0')}`;
+
+        const employeesRes = await this.employees.findAll({
+            departmentCode,
+            limit: 200,
+        });
+        const employees = employeeId
+            ? employeesRes.data.filter((e) => e.id === employeeId)
+            : employeesRes.data;
+
+        const logs = await this.listAttendance(employeeId, 1000, startDate, endDate);
+        const approvedLeaves = this.leaveRepo
+            ? await this.leaveRepo.find({ where: { status: 'APPROVED' } })
+            : [];
+
+        const logsByEmp = new Map<string, AttendanceLog[]>();
+        for (const log of logs) {
+            const arr = logsByEmp.get(log.employeeId) || [];
+            arr.push(log);
+            logsByEmp.set(log.employeeId, arr);
+        }
+
+        const STANDARD_DAILY_MINUTES = 480; // 8 hours/day
+
+        const items = employees.map((emp) => {
+            const empLogs = logsByEmp.get(emp.id) || [];
+            const minutesByDay = new Map<string, number>();
+            let lateCount = 0;
+            let lateMinutes = 0;
+
+            for (const log of empLogs) {
+                const dayKey = new Date(log.clockInAt).toISOString().slice(0, 10);
+                const prev = minutesByDay.get(dayKey) || 0;
+                minutesByDay.set(dayKey, prev + (log.workedMinutes || 0));
+                if (log.status === 'LATE') lateCount++;
+                lateMinutes += log.lateMinutes || 0;
+            }
+
+            let totalMinutes = 0;
+            let regularMinutes = 0;
+            let overtimeMinutes = 0;
+
+            for (const dayMins of minutesByDay.values()) {
+                totalMinutes += dayMins;
+                regularMinutes += Math.min(dayMins, STANDARD_DAILY_MINUTES);
+                overtimeMinutes += Math.max(0, dayMins - STANDARD_DAILY_MINUTES);
+            }
+
+            const leaveDays = approvedLeaves
+                .filter((l) => l.employeeId === emp.id && l.endDate >= startDate && l.startDate <= endDate)
+                .reduce((sum, l) => {
+                    const s = l.startDate > startDate ? l.startDate : startDate;
+                    const e = l.endDate < endDate ? l.endDate : endDate;
+                    const diff =
+                        Math.floor(
+                            (new Date(`${e}T00:00:00Z`).getTime() -
+                                new Date(`${s}T00:00:00Z`).getTime()) /
+                                86_400_000,
+                        ) + 1;
+                    return sum + Math.max(0, diff);
+                }, 0);
+
+            const primaryPos = emp.positions?.find((p) => p.isPrimary) ?? emp.positions?.[0] ?? null;
+
+            return {
+                employeeId: emp.id,
+                employeeCode: emp.employeeCode,
+                fullName: emp.fullName,
+                departmentName: primaryPos?.department?.name ?? null,
+                jobTitleName: primaryPos?.jobTitle?.name ?? null,
+                workedDays: minutesByDay.size,
+                sessionsCount: empLogs.length,
+                totalMinutes,
+                regularMinutes,
+                overtimeMinutes,
+                totalHours: Math.round((totalMinutes / 60) * 100) / 100,
+                regularHours: Math.round((regularMinutes / 60) * 100) / 100,
+                overtimeHours: Math.round((overtimeMinutes / 60) * 100) / 100,
+                lateCount,
+                lateMinutes,
+                leaveDays,
+            };
+        });
+
+        return {
+            month: targetMonth,
+            startDate,
+            endDate,
+            items,
+        };
     }
 
     async getAttendanceSummary(startDate: string, endDate: string, employeeId?: string) {

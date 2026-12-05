@@ -350,3 +350,38 @@ export interface CreateScheduleInput {
 }
 
 export type UpdateScheduleInput = Partial<CreateScheduleInput>
+
+export interface UpdateAttendanceLogInput {
+  clockInAt?: string
+  clockOutAt?: string | null
+  status?: "ON_TIME" | "LATE"
+  lateMinutes?: number
+  notes?: string | null
+  reason: string
+}
+
+export interface AttendanceTimesheetItem {
+  employeeId: string
+  employeeCode: string
+  fullName: string
+  departmentName?: string | null
+  jobTitleName?: string | null
+  workedDays: number
+  sessionsCount: number
+  totalMinutes: number
+  regularMinutes: number
+  overtimeMinutes: number
+  totalHours: number
+  regularHours: number
+  overtimeHours: number
+  lateCount: number
+  lateMinutes: number
+  leaveDays: number
+}
+
+export interface AttendanceTimesheetResult {
+  month: string
+  startDate: string
+  endDate: string
+  items: AttendanceTimesheetItem[]
+}

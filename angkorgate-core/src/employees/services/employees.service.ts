@@ -305,6 +305,18 @@ export class EmployeesService {
         const prevStatus = existing.employmentStatus;
         await this.repo.update(id, { employmentStatus: normalized });
 
+        // Auto-deactivate linked auth account on employee offboarding
+        if ((normalized === 'TERMINATED' || normalized === 'RESIGNED') && existing.userId) {
+            await this.users.setActive(existing.userId, false);
+            void this.audit.log({
+                actorId: actorId ?? null,
+                action: 'employee.offboarding.user_deactivated',
+                entity: 'user',
+                entityId: existing.userId,
+                newValue: { employeeId: id, employmentStatus: normalized },
+            });
+        }
+
         void this.audit.log({
             actorId: actorId ?? null,
             action: `employee.status.${normalized.toLowerCase()}`,

@@ -34,6 +34,8 @@ import type {
   UpdatePositionInput,
   CreateScheduleInput,
   UpdateScheduleInput,
+  UpdateAttendanceLogInput,
+  AttendanceTimesheetResult,
 } from "../types/employees.types"
 import {
   CreateDepartmentSchema,
@@ -967,5 +969,39 @@ export async function importEmployeesBulkAction(
     return { success: true, data }
   } catch (error: unknown) {
     return { success: false, message: getErrorMessage(error, "Failed to import employees") }
+  }
+}
+
+export async function updateAttendanceLogAction(
+  logId: string,
+  input: UpdateAttendanceLogInput
+): Promise<{ success: boolean; data?: AttendanceLog; message?: string }> {
+  try {
+    const data = await apiClient.patch<AttendanceLog>(
+      `/employees/attendance/${encodeURIComponent(logId)}`,
+      input
+    )
+    revalidatePath("/attendance")
+    revalidatePath("/employees")
+    return { success: true, data }
+  } catch (error: unknown) {
+    return { success: false, message: getErrorMessage(error, "Failed to update attendance log") }
+  }
+}
+
+export async function getAttendanceTimesheetAction(
+  month?: string,
+  departmentCode?: string
+): Promise<AttendanceTimesheetResult | null> {
+  try {
+    const params = new URLSearchParams()
+    if (month) params.set("month", month)
+    if (departmentCode) params.set("departmentCode", departmentCode)
+    const qs = params.toString() ? `?${params.toString()}` : ""
+    return await apiClient.get<AttendanceTimesheetResult>(
+      `/employees/attendance/timesheet${qs}`
+    )
+  } catch {
+    return null
   }
 }

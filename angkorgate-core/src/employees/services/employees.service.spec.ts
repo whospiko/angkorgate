@@ -10,12 +10,12 @@ import { createMockRepository } from '../../../test/mocks/repository.mock';
 describe('EmployeesService', () => {
     let service: EmployeesService;
     let repo: ReturnType<typeof createMockRepository>;
-    let users: { exists: jest.Mock };
+    let users: { exists: jest.Mock; setActive: jest.Mock };
     let audit: { log: jest.Mock };
 
     beforeEach(async () => {
         repo = createMockRepository<Employee>();
-        users = { exists: jest.fn().mockResolvedValue(true) };
+        users = { exists: jest.fn().mockResolvedValue(true), setActive: jest.fn().mockResolvedValue(undefined) };
         audit = { log: jest.fn().mockResolvedValue(undefined) };
 
         const module = await Test.createTestingModule({
@@ -228,5 +228,20 @@ describe('EmployeesService', () => {
         expect(res.createdCount).toBe(0);
         expect(res.skippedCount).toBe(1);
         expect(res.skipped[0].existingCode).toBe('EMP-0001');
+    });
+
+    it('auto-deactivates linked user account when employee is terminated or resigned', async () => {
+        repo.findOne.mockResolvedValue({
+            id: 'e1',
+            employeeCode: 'EMP-0001',
+            userId: 'user-1',
+            employmentStatus: 'ACTIVE',
+        } as never);
+        repo.update = jest.fn().mockResolvedValue({ affected: 1 });
+
+        await service.setStatus('e1', 'TERMINATED', 'admin-1');
+
+        expect(repo.update).toHaveBeenCalledWith('e1', { employmentStatus: 'TERMINATED' });
+        expect(users.setActive).toHaveBeenCalledWith('user-1', false);
     });
 });

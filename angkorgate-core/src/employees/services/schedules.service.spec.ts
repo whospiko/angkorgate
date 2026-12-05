@@ -264,4 +264,29 @@ describe('SchedulesService', () => {
         expect(attendanceRepo.restore).toHaveBeenCalledWith('log-del');
         expect(restored.id).toBe('log-del');
     });
+
+    it('updates attendance log and recalculates workedMinutes with audit reason', async () => {
+        attendanceRepo.findOne.mockResolvedValue({
+            id: 'log-edit',
+            employeeId: 'e1',
+            clockInAt: new Date('2026-12-01T08:00:00Z'),
+            clockOutAt: null,
+            status: 'ON_TIME',
+            lateMinutes: 0,
+            workedMinutes: null,
+            notes: null,
+        } as never);
+        attendanceRepo.save.mockImplementation(async (val: any) => val);
+
+        const updated = await service.updateAttendanceLog(
+            'log-edit',
+            {
+                clockOutAt: '2026-12-01T17:30:00Z',
+                reason: 'Forgot to clock out',
+            },
+            'admin-1',
+        );
+
+        expect(updated.workedMinutes).toBe(570);
+    });
 });

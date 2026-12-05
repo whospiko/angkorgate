@@ -5,6 +5,7 @@ import {
     Get,
     Param,
     ParseUUIDPipe,
+    Patch,
     Post,
     Query,
     Req,
@@ -18,6 +19,7 @@ import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import type { AttendanceSource } from '../entities/attendance-log.entity';
+import { UpdateAttendanceLogDto } from '../dto/attendance-policy.dto';
 import { SchedulesService } from '../services/schedules.service';
 
 export class AttendanceClockDto {
@@ -79,6 +81,17 @@ export class RosterController {
         );
     }
 
+    @Patch('attendance/:logId')
+    @Permissions('employee:write')
+    @ApiOperation({ summary: 'Correct an attendance log entry with audit reason' })
+    updateAttendance(
+        @Param('logId', ParseUUIDPipe) logId: string,
+        @Body() dto: UpdateAttendanceLogDto,
+        @CurrentUser('id') actorId: string,
+    ) {
+        return this.schedules.updateAttendanceLog(logId, dto, actorId);
+    }
+
     @Delete('attendance/:logId')
     @Permissions('employee:write')
     @ApiOperation({ summary: 'Soft delete an attendance log with actor tracking' })
@@ -112,6 +125,17 @@ export class RosterController {
         const start = startDate || new Date(today.getTime() - 29 * 86_400_000).toISOString().slice(0, 10);
         const end = endDate || today.toISOString().slice(0, 10);
         return this.schedules.getAttendanceSummary(start, end, employeeId);
+    }
+
+    @Get('attendance/timesheet')
+    @Permissions('employee:read')
+    @ApiOperation({ summary: 'Get monthly timesheet & overtime summary per employee' })
+    getMonthlyTimesheet(
+        @Query('month') month?: string,
+        @Query('departmentCode') departmentCode?: string,
+        @Query('employeeId') employeeId?: string,
+    ) {
+        return this.schedules.getMonthlyTimesheet(month, departmentCode, employeeId);
     }
 
     @Get('attendance/export')

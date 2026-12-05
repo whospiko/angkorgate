@@ -43,8 +43,10 @@ import {
   getAttendanceLogsAction,
   getAttendancePoliciesAction,
   getAttendanceSummaryAction,
+  getAttendanceTimesheetAction,
   restoreAttendanceLogAction,
   softDeleteAttendanceLogAction,
+  updateAttendanceLogAction,
   updateAttendancePolicyAction,
 } from "../server/employees-actions"
 import type {
@@ -52,6 +54,7 @@ import type {
   AttendancePolicy,
   AttendanceSessionRule,
   AttendanceSummary,
+  AttendanceTimesheetResult,
   Department,
   Employee,
 } from "../types/employees.types"
@@ -120,6 +123,21 @@ export function AttendanceManager({
   const [showDeleted, setShowDeleted] = React.useState(false)
   const [deletingLogId, setDeletingLogId] = React.useState<string | null>(null)
   const [deleteReason, setDeleteReason] = React.useState("")
+
+  // Edit Attendance Log State
+  const [editingLog, setEditingLog] = React.useState<AttendanceLog | null>(null)
+  const [editClockIn, setEditClockIn] = React.useState("")
+  const [editClockOut, setEditClockOut] = React.useState("")
+  const [editStatus, setEditStatus] = React.useState<"ON_TIME" | "LATE">("ON_TIME")
+  const [editNotes, setEditNotes] = React.useState("")
+  const [editReason, setEditReason] = React.useState("")
+
+  // Monthly Timesheet State
+  const [timesheetMonth, setTimesheetMonth] = React.useState(() =>
+    new Date().toISOString().slice(0, 7)
+  )
+  const [timesheetDept, setTimesheetDept] = React.useState("")
+  const [timesheet, setTimesheet] = React.useState<AttendanceTimesheetResult | null>(null)
 
   const departmentNameById = React.useMemo(() => {
     const map = new Map<string, string>()
@@ -216,6 +234,97 @@ export function AttendanceManager({
       setBanner({ type: "ok", text: "Attendance log restored." })
       await refreshAttendanceData()
     })
+  }
+
+  const toLocalDateTimeInput = (iso?: string | null) => {
+    if (!iso) return ""
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ""
+    const pad = (n: number) => String(n).padStart(2, "0")
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+
+  const openEditLog = (log: AttendanceLog) => {
+    setEditingLog(log)
+    setEditClockIn(toLocalDateTimeInput(log.clockInAt))
+    setEditClockOut(toLocalDateTimeInput(log.clockOutAt))
+    setEditStatus(log.status === "LATE" ? "LATE" : "ON_TIME")
+    setEditNotes(log.notes || "")
+    setEditReason("")
+  }
+
+  const handleSaveEditLog = () => {
+    if (!editingLog) return
+    if (!editReason.trim()) {
+      setBanner({ type: "err", text: "Please provide a correction reason for audit trail." })
+      return
+    }
+    setBanner(null)
+    startTransition(async () => {
+      const res = await updateAttendanceLogAction(editingLog.id, {
+        clockInAt: editClockIn ? new Date(editClockIn).toISOString() : undefined,
+        clockOutAt: editClockOut ? new Date(editClockOut).toISOString() : null,
+        status: editStatus,
+        notes: editNotes.trim() || null,
+        reason: editReason.trim(),
+      })
+      if (!res.success) {
+        setBanner({ type: "err", text: res.message || "Failed to update attendance log" })
+        return
+      }
+      setEditingLog(null)
+      setBanner({ type: "ok", text: "Attendance log corrected and audit logged." })
+      await refreshAttendanceData()
+    })
+  }
+
+  const handleLoadTimesheet = (month = timesheetMonth, dept = timesheetDept) => {
+    startTransition(async () => {
+      const data = await getAttendanceTimesheetAction(month, dept || undefined)
+      setTimesheet(data)
+    })
+  }
+
+  const handleExportTimesheetCsv = () => {
+    if (!timesheet || timesheet.items.length === 0) return
+    const headers = [
+      "employeeCode",
+      "fullName",
+      "department",
+      "jobTitle",
+      "workedDays",
+      "sessionsCount",
+      "regularHours",
+      "overtimeHours",
+      "totalHours",
+      "lateCount",
+      "lateMinutes",
+      "leaveDays",
+    ]
+    const rows = timesheet.items.map((item) => [
+      item.employeeCode,
+      item.fullName,
+      item.departmentName ?? "",
+      item.jobTitleName ?? "",
+      item.workedDays,
+      item.sessionsCount,
+      item.regularHours,
+      item.overtimeHours,
+      item.totalHours,
+      item.lateCount,
+      item.lateMinutes,
+      item.leaveDays,
+    ])
+    const csv = [headers, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\n")
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `timesheet-${timesheet.month}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
   }
 
   const handleUseCurrentLocation = () => {
@@ -1177,19 +1286,31 @@ export function AttendanceManager({
                             </Button>
                           </div>
                         ) : (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={isPending}
-                            onClick={() => {
-                              setDeletingLogId(log.id)
-                              setDeleteReason("")
-                            }}
-                            title="Soft delete attendance log"
-                          >
-                            <RiDeleteBinLine className="size-4 text-rose-400" />
-                          </Button>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={isPending}
+                              onClick={() => openEditLog(log)}
+                              title="Correct attendance log"
+                            >
+                              <RiEditLine className="size-4 text-muted-foreground" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={isPending}
+                              onClick={() => {
+                                setDeletingLogId(log.id)
+                                setDeleteReason("")
+                              }}
+                              title="Soft delete attendance log"
+                            >
+                              <RiDeleteBinLine className="size-4 text-rose-400" />
+                            </Button>
+                          </div>
                         )}
                       </TableCell>
                     </TableRow>
@@ -1198,6 +1319,195 @@ export function AttendanceManager({
               </TableBody>
             </Table>
           </div>
+
+          {editingLog && (
+            <div className="mt-4 rounded-lg border border-primary/40 bg-primary/5 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="font-mono text-xs font-semibold">
+                  Correct Attendance Log — {editingLog.employee?.fullName || editingLog.employeeId.slice(0, 8)}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setEditingLog(null)}
+                  className="h-7 px-2 font-mono text-xs"
+                >
+                  Cancel
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1">
+                  <label className="font-mono text-[11px] text-muted-foreground">Clock In</label>
+                  <Input
+                    type="datetime-local"
+                    value={editClockIn}
+                    onChange={(e) => setEditClockIn(e.target.value)}
+                    className="h-8 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-mono text-[11px] text-muted-foreground">Clock Out</label>
+                  <Input
+                    type="datetime-local"
+                    value={editClockOut}
+                    onChange={(e) => setEditClockOut(e.target.value)}
+                    className="h-8 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-mono text-[11px] text-muted-foreground">Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as "ON_TIME" | "LATE")}
+                    className="h-8 w-full rounded-[0.625rem] border border-border bg-background px-2 font-mono text-xs"
+                  >
+                    <option value="ON_TIME">ON TIME</option>
+                    <option value="LATE">LATE</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="font-mono text-[11px] text-muted-foreground">Notes</label>
+                  <Input
+                    value={editNotes}
+                    onChange={(e) => setEditNotes(e.target.value)}
+                    placeholder="Optional notes"
+                    className="h-8 font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Input
+                  value={editReason}
+                  onChange={(e) => setEditReason(e.target.value)}
+                  placeholder="Required audit reason (e.g. Missed clock-out)"
+                  className="h-8 flex-1 font-mono text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={handleSaveEditLog}
+                  className="h-8 font-mono text-xs"
+                >
+                  <RiCheckLine className="mr-1 size-3.5" />
+                  Save Correction
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Monthly Timesheet & Payroll Summary */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="font-heading text-base">Monthly Timesheet &amp; Overtime</CardTitle>
+              <CardDescription className="font-mono text-xs">
+                Aggregated regular hours (8h/day), overtime hours, late minutes, and approved leave days for payroll.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                type="month"
+                value={timesheetMonth}
+                onChange={(e) => setTimesheetMonth(e.target.value)}
+                className="h-8 w-40 font-mono text-xs"
+              />
+              <select
+                value={timesheetDept}
+                onChange={(e) => setTimesheetDept(e.target.value)}
+                className="h-8 rounded-[0.625rem] border border-border bg-background px-2 font-mono text-xs"
+              >
+                <option value="">All Departments</option>
+                {departments.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isPending}
+                onClick={() => handleLoadTimesheet()}
+                className="h-8 font-mono text-xs"
+              >
+                <RiRefreshLine className="mr-1.5 size-3.5" />
+                Load Timesheet
+              </Button>
+              {timesheet && timesheet.items.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportTimesheetCsv}
+                  className="h-8 font-mono text-xs"
+                >
+                  <RiDownload2Line className="mr-1.5 size-3.5" />
+                  Export CSV
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {!timesheet ? (
+            <p className="py-4 text-center font-mono text-xs text-muted-foreground">
+              Select a month and click &quot;Load Timesheet&quot; to compute regular &amp; overtime hours.
+            </p>
+          ) : (
+            <div className="rounded-[0.625rem] border border-border/60 overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="font-mono text-[11px] uppercase">
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead className="text-right">Worked Days</TableHead>
+                    <TableHead className="text-right">Regular</TableHead>
+                    <TableHead className="text-right">Overtime</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Late</TableHead>
+                    <TableHead className="text-right">Leave Days</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {timesheet.items.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="py-6 text-center font-mono text-xs text-muted-foreground">
+                        No employees found for {timesheet.month}.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    timesheet.items.map((row) => (
+                      <TableRow key={row.employeeId} className="font-mono text-xs">
+                        <TableCell>
+                          <div className="font-sans font-medium">{row.fullName}</div>
+                          <div className="text-[10px] text-muted-foreground">{row.employeeCode}</div>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {row.departmentName || "—"}
+                        </TableCell>
+                        <TableCell className="text-right">{row.workedDays}</TableCell>
+                        <TableCell className="text-right">{row.regularHours}h</TableCell>
+                        <TableCell className="text-right text-amber-400">
+                          {row.overtimeHours > 0 ? `+${row.overtimeHours}h` : "0h"}
+                        </TableCell>
+                        <TableCell className="text-right font-semibold">{row.totalHours}h</TableCell>
+                        <TableCell className="text-right">
+                          {row.lateCount > 0 ? `${row.lateCount} (${row.lateMinutes}m)` : "0"}
+                        </TableCell>
+                        <TableCell className="text-right">{row.leaveDays}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

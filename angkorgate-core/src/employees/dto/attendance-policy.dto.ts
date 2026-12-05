@@ -2,7 +2,10 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsDateString,
+  IsIn,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -11,6 +14,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -165,4 +169,35 @@ export class UpdateAttendancePolicyDto {
   @Min(1)
   @Max(10000)
   geofenceRadiusMeters?: number;
+}
+
+export class UpdateAttendanceLogDto {
+  @IsOptional()
+  @IsDateString()
+  clockInAt?: string;
+
+  @IsOptional()
+  @ValidateIf((o) => o.clockOutAt !== null && o.clockOutAt !== undefined)
+  @IsDateString()
+  clockOutAt?: string | null;
+
+  @IsOptional()
+  @IsIn(['ON_TIME', 'LATE'])
+  status?: 'ON_TIME' | 'LATE';
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  lateMinutes?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  notes?: string | null;
+
+  @IsString()
+  @IsNotEmpty({ message: 'A correction reason is required for audit trail' })
+  @MaxLength(300)
+  reason: string;
 }
