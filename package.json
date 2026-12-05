@@ -34,6 +34,7 @@
     "format": "npm --prefix angkorgate-core run format && npm --prefix angkorgate-console run format",
     "migration:generate": "npm --prefix angkorgate-core run migration:generate",
     "migration:run": "npm --prefix angkorgate-core run migration:run",
-    "migration:revert": "npm --prefix angkorgate-core run migration:revert"
+    "migration:revert": "npm --prefix angkorgate-core run migration:revert",
+    "migration:fresh": "node -e \"const fs=require('fs'),path=require('path'),{execSync}=require('child_process');const env={...process.env};const p=path.join('angkorgate-core','.env');if(fs.existsSync(p)){for(const l of fs.readFileSync(p,'utf8').split(/\\r?\\n/)){const m=l.match(/^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*)\\s*$/);if(m&&!(m[1]in env))env[m[1]]=m[2].replace(/^['\\\"]|['\\\"]$/g,'');}}if(env.NODE_ENV==='production'){console.error('Refusing to run migrate:fresh in production mode.');process.exit(1);}const db=(env.DB_TYPE||'sqlite').toLowerCase();if(db==='postgres'){execSync('npm --prefix angkorgate-core run typeorm -- schema:drop && npm --prefix angkorgate-core run migration:run',{stdio:'inherit',env});}else{const rel=env.DB_SQLITE_DATABASE||'./dev.sqlite';if(rel===':memory:'){console.log('In-memory SQLite configured; nothing to delete.');process.exit(0);}const base=path.resolve('angkorgate-core',rel);for(const s of['','-wal','-shm','-journal']){if(fs.existsSync(base+s)){fs.rmSync(base+s);console.log('Removed',base+s);}}console.log('SQLite dev database cleaned. Next dev start will recreate schema and seed RBAC.');}\""
   }
 }
