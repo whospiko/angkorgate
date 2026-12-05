@@ -3,6 +3,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { SiteHeader } from "@/components/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { getCurrentUser } from "@/features/auth"
+import { getLeaveRequests } from "@/features/employees"
 import {
   getSetupStatus,
   getBranding,
@@ -29,9 +30,10 @@ export default async function DashboardLayout({
     redirect("/login?unauthorized=1")
   }
 
-  const [branding, maintenanceStatus] = await Promise.all([
+  const [branding, maintenanceStatus, pendingLeaveRequests] = await Promise.all([
     getBranding(),
     getMaintenanceModeAction(),
+    getLeaveRequests({ status: "PENDING" }),
   ])
 
   // Enforce configurable dashboard access by role (default: ADMIN, supports multi-role)
@@ -55,7 +57,10 @@ export default async function DashboardLayout({
         <SidebarProvider className="flex flex-col flex-1">
           <SiteHeader />
           <div className="flex flex-1 min-w-0">
-            <AppSidebar currentUser={currentUser} />
+            <AppSidebar
+              currentUser={currentUser}
+              pendingLeaveCount={pendingLeaveRequests.length}
+            />
             <SidebarInset className="flex-1 min-w-0 overflow-x-hidden p-6">
               {maintenanceStatus.maintenanceMode && (
                 <div className="mb-4 flex items-center justify-between rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 font-mono text-xs text-amber-500">

@@ -21,7 +21,8 @@ import {
   RiBookOpenLine,
   RiServerLine,
   RiRadarLine,
-  RiTeamLine,
+  RiBriefcase4Line,
+  RiContactsBook2Line,
   RiUserLine,
 } from "@remixicon/react"
 import { BrandLogo, useBranding } from "@/features/system"
@@ -72,6 +73,22 @@ const defaultNavData = {
       ],
     },
     {
+      title: "Directory",
+      url: "/employees",
+      icon: <RiContactsBook2Line className="size-4" />,
+      isActive: true,
+      items: [
+        {
+          title: "Staff Directory",
+          url: "/employees",
+        },
+        {
+          title: "Customers CRM",
+          url: "/customers",
+        },
+      ],
+    },
+    {
       title: "Operations & Branding",
       url: "/audit",
       icon: <RiFileList3Line className="size-4" />,
@@ -96,42 +113,22 @@ const defaultNavData = {
       ],
     },
     {
-      title: "ERP & HR",
-      url: "/customers",
-      icon: <RiTeamLine className="size-4" />,
-      isActive: true,
+      title: "HR & Workforce",
+      url: "/attendance",
+      icon: <RiBriefcase4Line className="size-4" />,
+      isActive: false,
       items: [
-        {
-          title: "Customers CRM",
-          url: "/customers",
-        },
-        {
-          title: "Staff Directory",
-          url: "/employees",
-        },
-        {
-          title: "Team Roster",
-          url: "/employees?tab=roster",
-        },
         {
           title: "Attendance & Policies",
           url: "/attendance",
-        },
-        {
-          title: "Org Chart",
-          url: "/employees?tab=org-chart",
         },
         {
           title: "Leave Queue",
           url: "/employees?tab=leaves",
         },
         {
-          title: "Departments & Roles",
+          title: "Org & Departments",
           url: "/employees?tab=departments",
-        },
-        {
-          title: "Job Titles",
-          url: "/employees?tab=job-titles",
         },
       ],
     },
@@ -187,12 +184,33 @@ export interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
     email: string | null
     roles: string[]
   } | null
+  pendingLeaveCount?: number
 }
 
-export function AppSidebar({ currentUser, ...props }: AppSidebarProps) {
+export function AppSidebar({
+  currentUser,
+  pendingLeaveCount = 0,
+  ...props
+}: AppSidebarProps) {
   const { branding } = useBranding()
   const appName = branding?.appName || "AngkorGate"
   const logoUrl = branding?.logoUrl
+
+  const navMain = React.useMemo(
+    () =>
+      defaultNavData.navMain.map((group) => {
+        if (group.title !== "HR & Workforce") return group
+        return {
+          ...group,
+          items: group.items?.map((item) =>
+            item.title === "Leave Queue" && pendingLeaveCount > 0
+              ? { ...item, badge: pendingLeaveCount }
+              : item
+          ),
+        }
+      }),
+    [pendingLeaveCount]
+  )
 
   const displayUser = {
     name: currentUser?.email?.split("@")[0] || "Administrator",
@@ -225,7 +243,7 @@ export function AppSidebar({ currentUser, ...props }: AppSidebarProps) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={defaultNavData.navMain} />
+        <NavMain items={navMain} />
         <NavSecondary items={defaultNavData.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
