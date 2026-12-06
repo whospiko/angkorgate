@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -16,10 +17,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  RiBriefcase4Line,
   RiCalendarCheckLine,
   RiCalendarEventLine,
   RiCheckLine,
   RiCloseLine,
+  RiExternalLinkLine,
   RiFlightTakeoffLine,
   RiLayoutGridLine,
   RiLoader4Line,
@@ -63,7 +66,15 @@ function formatTimeOnly(value?: string | null): string {
   return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
 }
 
-export function AccountWorkspaceTab({ initialData }: { initialData: MyWorkspaceData }) {
+export function AccountWorkspaceTab({
+  initialData,
+  canAccessDashboard = false,
+  userEmail,
+}: {
+  initialData: MyWorkspaceData
+  canAccessDashboard?: boolean
+  userEmail?: string | null
+}) {
   const router = useRouter()
   const [workspace, setWorkspace] = useState<MyWorkspaceData>(initialData)
   const [activeSection, setActiveSection] = useState<WorkspaceSection>("overview")
@@ -94,8 +105,37 @@ export function AccountWorkspaceTab({ initialData }: { initialData: MyWorkspaceD
   if (!emp) {
     return (
       <Card className="border border-border bg-card">
-        <CardContent className="py-10 text-center font-mono text-xs text-muted-foreground">
-          Your account is not linked to an employee profile yet. Contact HR to link your account.
+        <CardContent className="py-10 px-6 flex flex-col items-center text-center space-y-4">
+          <div className="flex size-12 items-center justify-center rounded-xl border border-border bg-muted/40 text-muted-foreground">
+            <RiBriefcase4Line className="size-6" />
+          </div>
+          <div className="space-y-1.5 max-w-md">
+            <h3 className="font-heading text-base font-semibold">
+              Staff Workspace Not Linked Yet
+            </h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Clock In/Out attendance, weekly shifts, and leave requests require an Employee profile linked to{" "}
+              <span className="font-mono text-foreground">{userEmail || "your account"}</span>.
+            </p>
+          </div>
+          {canAccessDashboard ? (
+            <div className="flex flex-col items-center gap-2 pt-1">
+              <Link
+                href="/employees"
+                className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-xs font-mono font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+              >
+                Open Staff Directory
+                <RiExternalLinkLine className="size-3.5" />
+              </Link>
+              <p className="font-mono text-[11px] text-muted-foreground">
+                Add an employee or open an existing staff record &rarr; link your Account ID.
+              </p>
+            </div>
+          ) : (
+            <p className="font-mono text-[11px] text-muted-foreground">
+              Copy your Account ID from the Profile tab and ask HR/Admin to link it in Staff Directory.
+            </p>
+          )}
         </CardContent>
       </Card>
     )

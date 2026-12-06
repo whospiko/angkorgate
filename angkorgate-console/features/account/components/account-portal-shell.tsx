@@ -200,7 +200,7 @@ export function AccountPortalShell({
         {/* Tabbed Portal Navigation */}
         <Tabs
           defaultValue={
-            searchParams.get("tab") === "workspace" && initialWorkspace?.employee
+            searchParams.get("tab") === "workspace"
               ? "workspace"
               : searchParams.get("tab") === "security"
               ? "security"
@@ -210,13 +210,7 @@ export function AccountPortalShell({
           }
           className="w-full space-y-6"
         >
-          <TabsList
-            className={`grid w-full h-auto bg-muted/60 p-1 border border-border rounded-lg ${
-              initialWorkspace?.employee
-                ? "grid-cols-2 sm:grid-cols-4 max-w-2xl"
-                : "grid-cols-3 max-w-md"
-            }`}
-          >
+          <TabsList className="grid w-full h-auto bg-muted/60 p-1 border border-border rounded-lg grid-cols-2 sm:grid-cols-4 max-w-2xl">
             <TabsTrigger
               value="profile"
               className="gap-2 text-xs sm:text-sm font-medium data-[state=active]:bg-card data-[state=active]:text-foreground"
@@ -238,15 +232,13 @@ export function AccountPortalShell({
               <RiMacbookLine className="h-4 w-4" />
               Sessions
             </TabsTrigger>
-            {initialWorkspace?.employee && (
-              <TabsTrigger
-                value="workspace"
-                className="gap-2 text-xs sm:text-sm font-medium data-[state=active]:bg-card data-[state=active]:text-foreground"
-              >
-                <RiBriefcase4Line className="h-4 w-4" />
-                My Workspace
-              </TabsTrigger>
-            )}
+            <TabsTrigger
+              value="workspace"
+              className="gap-2 text-xs sm:text-sm font-medium data-[state=active]:bg-card data-[state=active]:text-foreground"
+            >
+              <RiBriefcase4Line className="h-4 w-4" />
+              My Workspace
+            </TabsTrigger>
           </TabsList>
 
           {/* Profile Tab */}
@@ -268,11 +260,23 @@ export function AccountPortalShell({
           </TabsContent>
 
           {/* Employee Self-Service Workspace Tab */}
-          {initialWorkspace?.employee && (
-            <TabsContent value="workspace" className="outline-none focus:outline-none">
-              <AccountWorkspaceTab initialData={initialWorkspace} />
-            </TabsContent>
-          )}
+          <TabsContent value="workspace" className="outline-none focus:outline-none">
+            <AccountWorkspaceTab
+              initialData={
+                initialWorkspace ?? {
+                  employee: null,
+                  schedules: [],
+                  overrides: [],
+                  leaveRequests: [],
+                  teamApprovals: [],
+                  attendance: [],
+                  balances: null,
+                }
+              }
+              canAccessDashboard={canAccessDashboard}
+              userEmail={profile.email}
+            />
+          </TabsContent>
         </Tabs>
       </main>
     </div>

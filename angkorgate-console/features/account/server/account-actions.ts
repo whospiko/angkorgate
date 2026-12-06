@@ -221,12 +221,16 @@ export async function getMyWorkspaceAction(): Promise<MyWorkspaceData> {
     }
 
     const [schedRes, leaveRes, approvalsRes, attendanceRes] = await Promise.all([
-      apiClient.get<{ schedules: EmployeeSchedule[]; overrides: ScheduleOverride[] }>(
-        "/employees/me/schedules"
-      ),
-      apiClient.get<{ requests: LeaveRequest[]; balances: MyLeaveBalanceSummary }>(
-        "/employees/me/leave-requests"
-      ),
+      apiClient
+        .get<{ schedules: EmployeeSchedule[]; overrides: ScheduleOverride[] }>(
+          "/employees/me/schedules"
+        )
+        .catch(() => ({ schedules: [], overrides: [] })),
+      apiClient
+        .get<{ requests: LeaveRequest[]; balances: MyLeaveBalanceSummary | null }>(
+          "/employees/me/leave-requests"
+        )
+        .catch(() => ({ requests: [], balances: null })),
       apiClient.get<LeaveRequest[]>("/employees/me/approvals").catch(() => []),
       apiClient.get<AttendanceLog[]>("/employees/me/attendance").catch(() => []),
     ])
