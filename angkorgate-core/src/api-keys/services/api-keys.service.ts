@@ -45,29 +45,6 @@ export class ApiKeysService {
     getSchemaResources(): ResourceSchemaMeta[] {
         return [
             {
-                resource: 'customers',
-                title: 'Customers & CRM',
-                description: 'Patient, Guest, and Customer directory and profile management',
-                basePath: '/customers',
-                supportedMethods: ['GET', 'POST', 'PATCH', 'DELETE'],
-                fields: [
-                    { name: 'id', label: 'UUID', type: 'uuid', isPii: false, isDefault: true },
-                    { name: 'customerCode', label: 'Customer Code (PAT/GST/CUS)', type: 'string', isPii: false, isDefault: true },
-                    { name: 'type', label: 'Customer Type', type: 'string', isPii: false, isDefault: true },
-                    { name: 'fullName', label: 'Full Name', type: 'string', isPii: false, isDefault: true },
-                    { name: 'gender', label: 'Gender', type: 'string', isPii: false, isDefault: true },
-                    { name: 'status', label: 'Account Status', type: 'string', isPii: false, isDefault: true },
-                    { name: 'dateOfBirth', label: 'Date of Birth', type: 'date', isPii: true, isDefault: false },
-                    { name: 'phone', label: 'Phone Number', type: 'string', isPii: true, isDefault: false },
-                    { name: 'email', label: 'Email Address', type: 'string', isPii: true, isDefault: false },
-                    { name: 'address', label: 'Street Address', type: 'string', isPii: true, isDefault: false },
-                    { name: 'nationalId', label: 'National ID / Passport', type: 'string', isPii: true, isDefault: false },
-                    { name: 'avatarUrl', label: 'Avatar URL', type: 'url', isPii: false, isDefault: false },
-                    { name: 'createdAt', label: 'Created At', type: 'timestamp', isPii: false, isDefault: false },
-                    { name: 'updatedAt', label: 'Updated At', type: 'timestamp', isPii: false, isDefault: false },
-                ],
-            },
-            {
                 resource: 'employees',
                 title: 'Employees & Organization',
                 description: 'Staff directory, organizational positions, and schedules',

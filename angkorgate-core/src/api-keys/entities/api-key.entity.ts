@@ -1,4 +1,4 @@
-import { colTimestamptz } from '../../common/utils/db-types.util';
+import { colArrayText, colTimestamptz, isSqlite } from '../../common/utils/db-types.util';
 import {
     Column,
     CreateDateColumn,
@@ -51,21 +51,25 @@ export class ApiKey {
     @Column({ type: 'varchar', length: 20, default: 'ACTIVE' })
     status: ApiKeyStatus;
 
-    @Column({ name: 'allowed_resources', type: 'text', array: true, default: ['customers', 'employees'] })
+    @Column(colArrayText('allowed_resources'))
     allowedResources: string[];
 
     /**
      * Map of resource to allowed HTTP methods, e.g.:
      * { "customers": ["GET"], "employees": ["GET", "POST"] }
      */
-    @Column({
-        name: 'allowed_methods',
-        type: 'jsonb',
-        default: () => '\'{"customers":["GET"],"employees":["GET"]}\'',
-    })
+    @Column(
+        isSqlite()
+            ? { name: 'allowed_methods', type: 'simple-json', nullable: true }
+            : {
+                  name: 'allowed_methods',
+                  type: 'jsonb',
+                  default: () => '\'{"customers":["GET"],"employees":["GET"]}\'',
+              },
+    )
     allowedMethods: Record<string, string[]>;
 
-    @Column({ type: 'text', array: true, default: ['customer:read', 'employee:read'] })
+    @Column(colArrayText('permissions'))
     permissions: string[];
 
     /**
@@ -73,11 +77,15 @@ export class ApiKey {
      * { "customers": ["id", "customerCode", "fullName", "gender"] }
      * Empty array or omitted means all fields allowed.
      */
-    @Column({
-        name: 'field_projections',
-        type: 'jsonb',
-        default: () => '\'{}\'',
-    })
+    @Column(
+        isSqlite()
+            ? { name: 'field_projections', type: 'simple-json', nullable: true }
+            : {
+                  name: 'field_projections',
+                  type: 'jsonb',
+                  default: () => '\'{}\'',
+              },
+    )
     fieldProjections: Record<string, string[]>;
 
     @Column({ name: 'rate_limit', type: 'int', default: 120 })
