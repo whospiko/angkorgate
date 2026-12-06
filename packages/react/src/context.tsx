@@ -26,6 +26,20 @@ import type {
 
 const AngkorGateContext = createContext<AngkorGateContextValue | null>(null);
 
+async function withCrossTabLock<T>(
+  lockName: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.locks &&
+    typeof navigator.locks.request === "function"
+  ) {
+    return navigator.locks.request(lockName, { mode: "exclusive" }, fn);
+  }
+  return fn();
+}
+
 export interface AngkorGateProviderProps extends AngkorGateConfig {
   children: ReactNode;
   onNavigate?: (path: string) => void;
@@ -68,51 +82,114 @@ export function AngkorGateProvider({
     async (tokens: OidcTokenSet): Promise<AngkorGateUser | null> => {
       store.saveTokens(tokens);
       setAccessToken(tokens.access_token);
-      setIdToken(tokens.id_token ?? store.getIdToken());
-      const fetchedUser = await fetchOidcUser(cleanBaseUrl, tokens.access_token);
-      setUser(fetchedUser);
-      return fetchedUser;
+      const nextIdToken = tokens.id_token ?? store.getIdToken();
+      setIdToken(nextIdToken);
+
+      let resolvedUser: AngkorGateUser | null = null;
+      try {
+        resolvedUser = await fetchOidcUser(cleanBaseUrl, tokens.access_token);
+      } catch {
+        resolvedUser = null;
+      }
+
+      if (!resolvedUser) {
+        resolvedUser =
+          parseUserFromJwt(nextIdToken) ?? parseUserFromJwt(tokens.access_token);
+      }
+
+      setUser(resolvedUser);
+      return resolvedUser;
     },
     [cleanBaseUrl, store]
   );
 
-  const refreshSession = useCallback(async (): Promise<OidcTokenSet | null> => {
-    if (refreshPromiseRef.current) {
-      return refreshPromiseRef.current;
-    }
-
-    const refreshToken = store.getRefreshToken();
-    if (!refreshToken) return null;
-
-    const promise = (async (): Promise<OidcTokenSet | null> => {
-      try {
-        const tokens = await refreshAccessToken({
-          baseUrl: cleanBaseUrl,
-          clientId,
-          refreshToken,
-        });
-        await applyTokensAndUser(tokens);
-        setError(null);
-        return tokens;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Session refresh failed";
-        const isAuthRejection = /\((400|401|403)\)/.test(msg);
-        if (isAuthRejection) {
-          store.clear();
-          setAccessToken(null);
-          setIdToken(null);
-          setUser(null);
-        }
-        setError(msg);
-        return null;
-      } finally {
-        refreshPromiseRef.current = null;
+  const performRefresh = useCallback(
+    async (silent = false): Promise<OidcTokenSet | null> => {
+      if (refreshPromiseRef.current) {
+        return refreshPromiseRef.current;
       }
-    })();
 
-    refreshPromiseRef.current = promise;
-    return promise;
-  }, [applyTokensAndUser, cleanBaseUrl, clientId, store]);
+      const tokenBeforeLock = store.getRefreshToken();
+      if (!tokenBeforeLock) return null;
+
+      const lockKey = `angkorgate_oidc_refresh:${cleanBaseUrl}:${clientId}`;
+      const promise = withCrossTabLock(lockKey, async (): Promise<OidcTokenSet | null> => {
+        const currentRefresh = store.getRefreshToken();
+        if (!currentRefresh) return null;
+
+        // Another tab already rotated the refresh token while we waited on the lock.
+        if (currentRefresh !== tokenBeforeLock) {
+          const latestAccess = store.getAccessToken();
+          if (latestAccess) {
+            const adopted: OidcTokenSet = {
+              access_token: latestAccess,
+              refresh_token: currentRefresh,
+              id_token: store.getIdToken() ?? undefined,
+              token_type: "Bearer",
+            };
+            await applyTokensAndUser(adopted);
+            setError(null);
+            return adopted;
+          }
+        }
+
+        try {
+          const tokens = await refreshAccessToken({
+            baseUrl: cleanBaseUrl,
+            clientId,
+            refreshToken: currentRefresh,
+          });
+          await applyTokensAndUser(tokens);
+          setError(null);
+          return tokens;
+        } catch (err) {
+          const latestRefresh = store.getRefreshToken();
+          if (latestRefresh && latestRefresh !== currentRefresh) {
+            const latestAccess = store.getAccessToken();
+            if (latestAccess) {
+              const adopted: OidcTokenSet = {
+                access_token: latestAccess,
+                refresh_token: latestRefresh,
+                id_token: store.getIdToken() ?? undefined,
+                token_type: "Bearer",
+              };
+              await applyTokensAndUser(adopted);
+              setError(null);
+              return adopted;
+            }
+          }
+
+          const msg = err instanceof Error ? err.message : "Session refresh failed";
+          const isAuthRejection = /\((400|401|403)\)/.test(msg);
+          if (isAuthRejection) {
+            store.clear();
+            setAccessToken(null);
+            setIdToken(null);
+            setUser(null);
+            if (!silent) {
+              setError(msg);
+            } else {
+              setError(null);
+            }
+          } else if (!silent) {
+            setError(msg);
+          }
+          return null;
+        } finally {
+          refreshPromiseRef.current = null;
+        }
+      });
+
+      refreshPromiseRef.current = promise;
+      return promise;
+    },
+    [applyTokensAndUser, cleanBaseUrl, clientId, store]
+  );
+
+  const refreshSession = useCallback(
+    () => performRefresh(false),
+    [performRefresh]
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -179,7 +256,7 @@ export function AngkorGateProvider({
       if (!existingAccess) {
         try {
           if (store.getRefreshToken()) {
-            await refreshSession();
+            await performRefresh(true);
           }
         } finally {
           if (active) setIsLoaded(true);
@@ -200,7 +277,7 @@ export function AngkorGateProvider({
           setIdToken(existingId);
           setUser(fetchedUser);
         } else {
-          await refreshSession();
+          await performRefresh(true);
         }
       } catch {
         if (!active) return;
@@ -210,7 +287,7 @@ export function AngkorGateProvider({
           setIdToken(existingId);
           setUser(fallbackUser);
         } else {
-          await refreshSession();
+          await performRefresh(true);
         }
       } finally {
         if (active) setIsLoaded(true);
@@ -222,7 +299,7 @@ export function AngkorGateProvider({
     return () => {
       active = false;
     };
-  }, [applyTokensAndUser, cleanBaseUrl, clientId, refreshSession, store]);
+  }, [applyTokensAndUser, cleanBaseUrl, clientId, performRefresh, store]);
 
   const signIn = useCallback(
     async (redirectTo?: string) => {
@@ -230,6 +307,7 @@ export function AngkorGateProvider({
       if (signInPromiseRef.current) {
         return signInPromiseRef.current;
       }
+      setError(null);
 
       const promise = (async () => {
         const effectiveRedirectUri =
@@ -287,9 +365,9 @@ export function AngkorGateProvider({
         return current;
       }
     }
-    const refreshed = await refreshSession();
+    const refreshed = await performRefresh(true);
     return refreshed?.access_token ?? null;
-  }, [accessToken, refreshSession, store]);
+  }, [accessToken, performRefresh, store]);
 
   const hasRole = useCallback(
     (role: string) => {

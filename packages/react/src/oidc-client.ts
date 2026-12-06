@@ -266,7 +266,22 @@ export async function refreshAccessToken(params: {
   });
 
   if (!res.ok) {
-    throw new Error(`Token refresh failed (${res.status})`);
+    let detail = "";
+    try {
+      const body = (await res.json()) as {
+        error_description?: string;
+        error?: string;
+        message?: string;
+      };
+      detail = body.error_description || body.message || body.error || "";
+    } catch {
+      detail = "";
+    }
+    throw new Error(
+      detail
+        ? `Token refresh failed (${res.status}): ${detail}`
+        : `Token refresh failed (${res.status})`
+    );
   }
 
   return (await res.json()) as OidcTokenSet;
