@@ -43,13 +43,17 @@ interface AppsTableProps {
 }
 
 export function AppsTable({ apps, availableScopes = [] }: AppsTableProps) {
-  const [selectedApp, setSelectedApp] = useState<AppSetting | null>(null)
+  const [selectedAppCode, setSelectedAppCode] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [loadingCode, setLoadingCode] = useState<string | null>(null)
   const [revealedSecret, setRevealedSecret] = useState<{ [code: string]: string }>({})
 
+  const selectedApp = selectedAppCode
+    ? apps.find((a) => a.appCode === selectedAppCode) ?? null
+    : null
+
   const handleOpenDetails = (app: AppSetting) => {
-    setSelectedApp(app)
+    setSelectedAppCode(app.appCode)
     setSheetOpen(true)
   }
 
