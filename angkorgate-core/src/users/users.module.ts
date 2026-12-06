@@ -1,23 +1,27 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
+import { UserInvitationToken } from '../auth/entities/user-invitation-token.entity';
 import { UsersService } from './services/users.service';
+import { UserInvitationService } from './services/user-invitation.service';
 import { UsersController } from './controllers/users.controller';
 import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([User]),
+        TypeOrmModule.forFeature([User, UserInvitationToken]),
         RbacModule
     ],
     controllers: [
         UsersController
     ],
     providers: [
-        UsersService
+        UsersService,
+        UserInvitationService
     ],
     exports: [
-        UsersService
+        UsersService,
+        UserInvitationService
     ]
 })
 export class UsersModule { }

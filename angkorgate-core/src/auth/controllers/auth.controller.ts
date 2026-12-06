@@ -24,6 +24,8 @@ import {
 import type { Request } from 'express';
 
 import { AuthService, LoginContext } from '../services/auth.service';
+import { UserInvitationService } from '../../users/services/user-invitation.service';
+import { AcceptInviteDto } from '../dto/accept-invite.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RefreshDto } from '../dto/refresh.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
@@ -55,7 +57,10 @@ interface MfaRequest extends Request {
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-    constructor(private readonly auth: AuthService) { }
+    constructor(
+        private readonly auth: AuthService,
+        private readonly userInvitation: UserInvitationService,
+    ) { }
 
     @Post('login')
     @Throttle({ default: { limit: 5, ttl: 60_000 } }) // brute-force protection
@@ -212,6 +217,16 @@ export class AuthController {
     @ApiResponse({ status: 400, description: 'Invalid or expired reset token' })
     resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request) {
         return this.auth.resetPassword(dto.token, dto.newPassword, this.ctxFrom(req));
+    }
+
+    @Post('accept-invite')
+    @Throttle({ default: { limit: 5, ttl: 60_000 } })
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Accept user invitation, set password, and activate account' })
+    @ApiResponse({ status: 200, description: 'Invitation accepted and account activated' })
+    @ApiResponse({ status: 400, description: 'Invalid, used, or expired invitation token' })
+    acceptInvite(@Body() dto: AcceptInviteDto, @Req() req: Request) {
+        return this.userInvitation.acceptInvite(dto.token, dto.password, this.ctxFrom(req).ip);
     }
 
     @ApiBearerAuth('bearerAuth')

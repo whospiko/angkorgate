@@ -35,6 +35,7 @@ import { PasskeyController } from './controllers/passkey.controller';
 import { PasswordlessToken } from './entities/passwordless-token.entity';
 import { PasswordlessService } from './services/passwordless.service';
 import { PasswordlessController } from './controllers/passwordless.controller';
+import { UserInvitationToken } from './entities/user-invitation-token.entity';
 
 @Module({
     imports: [
@@ -61,6 +62,7 @@ import { PasswordlessController } from './controllers/passwordless.controller';
             EmailChangeToken,
             UserPasskey,
             PasswordlessToken,
+            UserInvitationToken,
         ]),
         UsersModule,
         RbacModule,

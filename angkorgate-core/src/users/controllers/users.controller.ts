@@ -11,8 +11,10 @@ import {
     Patch,
     Post,
     Query,
+    Req,
     UseGuards,
 } from "@nestjs/common";
+import type { Request } from "express";
 import {
     ApiBearerAuth,
     ApiOperation,
@@ -22,7 +24,9 @@ import {
     ApiTags,
 } from "@nestjs/swagger";
 import { UsersService } from "../services/users.service";
+import { UserInvitationService } from "../services/user-invitation.service";
 import { CreateUserDto } from "../dto/create-user.dto";
+import { InviteUserDto } from "../dto/invite-user.dto";
 import { UserResponseDto } from "../dto/user-response.dto";
 import { UpdateUserDto } from "../dto/update-user.dto";
 import { QueryUsersDto } from "../dto/query-users.dto";
@@ -32,6 +36,8 @@ import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { JwtAuthGuard } from "../../auth/guards/jwt-auth.guard";
 import { Audit } from "../../audit/decorators/audit.decorator";
 import { ApiOkEnvelope } from "../../common/dto/api-ok-response.decorator";
+import { CurrentUser } from "../../auth/decorators/current-user.decorator";
+import { extractClientContext } from "../../auth/utils/client-context.util";
 import { RbacService } from "../../rbac/services/rbac.service";
 
 @ApiTags('Users')
@@ -46,6 +52,9 @@ export class UsersController {
     @Inject()
     private readonly rbacService: RbacService;
 
+    @Inject()
+    private readonly userInvitationService: UserInvitationService;
+
     @Post()
     @HttpCode(HttpStatus.CREATED)
     @Permissions('user:write')
@@ -57,6 +66,25 @@ export class UsersController {
     @ApiResponse({ status: 403, description: 'Forbidden (lacks user:write permission)' })
     create(@Body() dto: CreateUserDto): Promise<UserResponseDto> {
         return this.userService.create(dto);
+    }
+
+    @Post('invite')
+    @HttpCode(HttpStatus.CREATED)
+    @Permissions('user:write')
+    @Audit('user.invite')
+    @ApiOperation({ summary: 'Invite a user by email with an onboarding link' })
+    @ApiResponse({ status: 201, description: 'User invited and onboarding email dispatched' })
+    @ApiResponse({ status: 400, description: 'Validation error' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 403, description: 'Forbidden (lacks user:write permission)' })
+    @ApiResponse({ status: 409, description: 'Active user with this email already exists' })
+    invite(
+        @Body() dto: InviteUserDto,
+        @CurrentUser('id') actorId: string,
+        @Req() req: Request,
+    ) {
+        const ctx = extractClientContext(req);
+        return this.userInvitationService.inviteUser(dto, actorId, ctx.ip);
     }
 
     @Get()

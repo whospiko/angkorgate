@@ -10,12 +10,14 @@ import {
   type CreateUserInput,
   type UpdateUserInput,
   type AdminResetPasswordInput,
+  type InviteUserInput,
   type PaginatedUsers,
   type LinkedAccount,
   type LinkedSocialAccount,
   CreateUserSchema,
   UpdateUserSchema,
   AdminResetPasswordSchema,
+  InviteUserSchema,
 } from "../types/users.types"
 
 export async function getUsers(query?: {
@@ -456,6 +458,56 @@ export async function adminRevokeAllUserSessionsAction(
   } catch (error: unknown) {
     const message =
       error instanceof Error ? error.message : "Failed to revoke all sessions"
+    return { success: false, message }
+  }
+}
+
+export async function inviteUserAction(
+  rawInput: InviteUserInput
+): Promise<{
+  success: boolean
+  message?: string
+  data?: { user: User; expiresAt: string; message: string }
+}> {
+  try {
+    const input = InviteUserSchema.parse(rawInput)
+    const data = await apiClient.post<{
+      user: User
+      expiresAt: string
+      message: string
+    }>("/users/invite", {
+      email: input.email.trim(),
+      roles: input.roles,
+      expiresInHours: input.expiresInHours,
+    })
+    revalidatePath("/users")
+    return { success: true, data, message: data?.message }
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : "Failed to send user invitation"
+    return { success: false, message }
+  }
+}
+
+export async function acceptInviteAction(
+  token: string,
+  password: string
+): Promise<{ success: boolean; message?: string; email?: string }> {
+  try {
+    const res = await apiClient.post<{ message: string; email: string }>(
+      "/auth/accept-invite",
+      { token, password }
+    )
+    return {
+      success: true,
+      message: res?.message || "Account activated successfully.",
+      email: res?.email,
+    }
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Failed to accept invitation. The link may be invalid or expired."
     return { success: false, message }
   }
 }

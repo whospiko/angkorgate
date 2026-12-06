@@ -85,6 +85,14 @@ export const AdminResetPasswordSchema = z.object({
 
 export type AdminResetPasswordInput = z.input<typeof AdminResetPasswordSchema>
 
+export const InviteUserSchema = z.object({
+  email: z.string().email("Valid email address is required"),
+  roles: z.array(z.string()).optional().default(["DOCTOR"]),
+  expiresInHours: z.coerce.number().int().min(1).max(168).optional().default(72),
+})
+
+export type InviteUserInput = z.input<typeof InviteUserSchema>
+
 export type LinkedAccount =
   | {
       type: "customer"

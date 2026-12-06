@@ -1,4 +1,9 @@
-import { getUsers, UsersTable, CreateUserDialog } from "@/features/users"
+import {
+  getUsers,
+  UsersTable,
+  CreateUserDialog,
+  InviteUserDialog,
+} from "@/features/users"
 
 export const metadata = {
   title: "Users | AngkorGate",
@@ -18,7 +23,10 @@ export default async function UsersPage() {
             Manage user identity, account activation, credentials, and role assignments.
           </p>
         </div>
-        <CreateUserDialog />
+        <div className="flex items-center gap-2">
+          <InviteUserDialog />
+          <CreateUserDialog />
+        </div>
       </div>
 
       <UsersTable users={usersData.items} />
