@@ -1,3 +1,10 @@
+import {
+  DEFAULT_SIDEBAR_GROUP_ROLES,
+  hasAnyPermission,
+  isGroupAllowedForRoles,
+  type SidebarGroupKey,
+} from "./sidebar-visibility"
+
 export type PortalId = "all" | "hr" | "identity" | "operations" | "developer"
 
 export interface ConnectedAppItem {
@@ -14,7 +21,9 @@ export interface PortalDefinition {
   shortName: string
   description: string
   homeHref: string
-  groupKeys: string[]
+  groupKeys: SidebarGroupKey[]
+  isErpHr?: boolean
+  requiredPermissions?: string[]
   includeSecondaryHealth?: boolean
   accentClass: string
   badgeClass: string
@@ -41,6 +50,8 @@ export const PORTALS: PortalDefinition[] = [
     description: "Staff directory, team roster, org chart, attendance policies, and leave queue.",
     homeHref: "/employees",
     groupKeys: ["directory", "hr"],
+    isErpHr: true,
+    requiredPermissions: ["employee:read"],
     includeSecondaryHealth: false,
     accentClass: "text-emerald-600 bg-emerald-500/10 border-emerald-500/20",
     badgeClass: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
@@ -53,6 +64,7 @@ export const PORTALS: PortalDefinition[] = [
     description: "Users, RBAC roles & permissions, OIDC client apps, and social OAuth providers.",
     homeHref: "/users",
     groupKeys: ["identity"],
+    requiredPermissions: ["app:read", "user:read", "role:read", "permission:read", "oauth:read"],
     includeSecondaryHealth: false,
     accentClass: "text-blue-600 bg-blue-500/10 border-blue-500/20",
     badgeClass: "bg-blue-500/10 text-blue-600 border-blue-500/20",
@@ -65,6 +77,7 @@ export const PORTALS: PortalDefinition[] = [
     description: "Audit logs, white-label branding, environment settings, and system health.",
     homeHref: "/audit",
     groupKeys: ["operations"],
+    requiredPermissions: ["audit:read", "app:write", "app:read"],
     includeSecondaryHealth: true,
     accentClass: "text-amber-600 bg-amber-500/10 border-amber-500/20",
     badgeClass: "bg-amber-500/10 text-amber-600 border-amber-500/20",
@@ -77,6 +90,7 @@ export const PORTALS: PortalDefinition[] = [
     description: "API keys, HMAC webhooks, interactive Swagger explorer, and documentation.",
     homeHref: "/api-keys",
     groupKeys: ["api"],
+    requiredPermissions: ["apikey:read", "app:read", "oauth:read"],
     includeSecondaryHealth: false,
     accentClass: "text-violet-600 bg-violet-500/10 border-violet-500/20",
     badgeClass: "bg-violet-500/10 text-violet-600 border-violet-500/20",
@@ -96,4 +110,29 @@ export function inferPortalFromPath(pathname: string): PortalId | null {
     }
   }
   return null
+}
+
+export function getVisiblePortals(options: {
+  userRoles: string[]
+  userPermissions: string[]
+  enableErpHrModules?: boolean
+  sidebarGroupRoles?: Record<string, string[]>
+}): PortalDefinition[] {
+  const erpHrEnabled = options.enableErpHrModules !== false
+  const effectiveRoles =
+    options.sidebarGroupRoles && Object.keys(options.sidebarGroupRoles).length > 0
+      ? options.sidebarGroupRoles
+      : DEFAULT_SIDEBAR_GROUP_ROLES
+
+  return PORTALS.filter((portal) => {
+    if (portal.id === "all") return true
+    if (portal.isErpHr && !erpHrEnabled) return false
+
+    const roleAllowed = portal.groupKeys.some((key) =>
+      isGroupAllowedForRoles(key, options.userRoles, effectiveRoles)
+    )
+    if (!roleAllowed) return false
+
+    return hasAnyPermission(options.userPermissions, portal.requiredPermissions)
+  })
 }

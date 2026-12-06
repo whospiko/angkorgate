@@ -77,7 +77,11 @@ export default async function DashboardLayout({
 
   return (
     <BrandingProvider initialBranding={branding}>
-      <PortalProvider connectedApps={connectedApps}>
+      <PortalProvider
+        connectedApps={connectedApps}
+        userRoles={userRoles}
+        userPermissions={userPermissions}
+      >
         <div className="[--header-height:calc(--spacing(14))] min-h-svh flex flex-col">
         <SidebarProvider className="flex flex-col flex-1">
           <SiteHeader />

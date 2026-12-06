@@ -22,14 +22,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
+import { useBranding } from "@/features/system"
 import {
   getPortalById,
+  getVisiblePortals,
   inferPortalFromPath,
   PORTALS,
   type ConnectedAppItem,
   type PortalDefinition,
   type PortalId,
 } from "@/lib/portals"
+import { hasAnyPermission } from "@/lib/sidebar-visibility"
 import { cn } from "@/lib/utils"
 
 const PORTAL_STORAGE_KEY = "angkorgate_active_portal"
@@ -37,7 +40,9 @@ const PORTAL_STORAGE_KEY = "angkorgate_active_portal"
 interface PortalContextValue {
   activePortal: PortalId
   portalMeta: PortalDefinition
+  visiblePortals: PortalDefinition[]
   connectedApps: ConnectedAppItem[]
+  canManageApps: boolean
   switchPortal: (id: PortalId, navigate?: boolean) => void
 }
 
@@ -46,13 +51,36 @@ const PortalContext = React.createContext<PortalContextValue | null>(null)
 export function PortalProvider({
   children,
   connectedApps = [],
+  userRoles = [],
+  userPermissions = [],
 }: {
   children: React.ReactNode
   connectedApps?: ConnectedAppItem[]
+  userRoles?: string[]
+  userPermissions?: string[]
 }) {
   const pathname = usePathname()
   const router = useRouter()
+  const { branding } = useBranding()
   const [activePortal, setActivePortal] = React.useState<PortalId>("all")
+
+  const visiblePortals = React.useMemo(
+    () =>
+      getVisiblePortals({
+        userRoles,
+        userPermissions,
+        enableErpHrModules: branding?.enableErpHrModules,
+        sidebarGroupRoles: branding?.sidebarGroupRoles,
+      }),
+    [branding?.enableErpHrModules, branding?.sidebarGroupRoles, userPermissions, userRoles]
+  )
+
+  const canManageApps = React.useMemo(
+    () =>
+      hasAnyPermission(userPermissions, ["app:write"]) ||
+      userRoles.some((r) => r.trim().toUpperCase() === "SUPER_ADMIN"),
+    [userPermissions, userRoles]
+  )
 
   React.useEffect(() => {
     const saved =
@@ -94,7 +122,16 @@ export function PortalProvider({
   const portalMeta = React.useMemo(() => getPortalById(activePortal), [activePortal])
 
   return (
-    <PortalContext.Provider value={{ activePortal, portalMeta, connectedApps, switchPortal }}>
+    <PortalContext.Provider
+      value={{
+        activePortal,
+        portalMeta,
+        visiblePortals,
+        connectedApps,
+        canManageApps,
+        switchPortal,
+      }}
+    >
       {children}
     </PortalContext.Provider>
   )
@@ -124,7 +161,7 @@ export function portalIcon(id: PortalId, className = "size-4") {
 }
 
 export function AppLauncherMenu() {
-  const { activePortal, connectedApps, switchPortal } = usePortal()
+  const { activePortal, visiblePortals, connectedApps, canManageApps, switchPortal } = usePortal()
   const router = useRouter()
 
   return (
@@ -147,7 +184,7 @@ export function AppLauncherMenu() {
             AngkorGate Admin Portals
           </DropdownMenuLabel>
           <div className="grid grid-cols-1 gap-1 pt-1">
-            {PORTALS.map((portal) => {
+            {visiblePortals.map((portal) => {
               const isActive = activePortal === portal.id
               return (
                 <DropdownMenuItem
@@ -192,20 +229,24 @@ export function AppLauncherMenu() {
             <DropdownMenuLabel className="p-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Connected Applications
             </DropdownMenuLabel>
-            <button
-              type="button"
-              onClick={() => router.push("/apps")}
-              className="cursor-pointer text-[11px] font-medium text-primary hover:underline"
-            >
-              Manage Apps
-            </button>
+            {canManageApps && (
+              <button
+                type="button"
+                onClick={() => router.push("/apps")}
+                className="cursor-pointer text-[11px] font-medium text-primary hover:underline"
+              >
+                Manage Apps
+              </button>
+            )}
           </div>
           {connectedApps.length === 0 ? (
             <DropdownMenuItem
-              onClick={() => router.push("/apps")}
+              onClick={() => canManageApps && router.push("/apps")}
               className="mt-1 cursor-pointer rounded-md p-2 text-xs text-muted-foreground"
             >
-              No app Home URLs configured. Click to add in Client Applications →
+              {canManageApps
+                ? "No app Home URLs configured. Click to add in Client Applications →"
+                : "No connected applications available."}
             </DropdownMenuItem>
           ) : (
             connectedApps.map((app) => (

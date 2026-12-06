@@ -14,6 +14,7 @@ import {
   RiCalendarCheckLine,
   RiUserAddLine,
 } from "@remixicon/react"
+import { getCurrentUserPermissions } from "@/features/auth"
 import { getEmployees, getLeaveRequests } from "@/features/employees"
 import { getApps } from "@/features/apps"
 import { getUsers } from "@/features/users"
@@ -24,12 +25,20 @@ export const metadata = {
 }
 
 export default async function DashboardPage() {
+  const userPermissions = await getCurrentUserPermissions()
+  const canApps = userPermissions.includes("app:read")
+  const canManageApps = userPermissions.includes("app:write")
+  const canUsers = userPermissions.includes("user:read")
+  const canAudit = userPermissions.includes("audit:read")
+  const canHr = userPermissions.includes("employee:read")
+  const canApiKeys = userPermissions.includes("apikey:read")
+
   const [apps, usersData, auditData, employeesData, pendingLeaves] = await Promise.all([
-    getApps(),
-    getUsers({ limit: 5 }),
-    getAuditLogs({ limit: 5 }),
-    getEmployees({ limit: 1 }).catch(() => ({ items: [], total: 0 })),
-    getLeaveRequests({ status: "PENDING" }).catch(() => []),
+    canApps ? getApps().catch(() => []) : Promise.resolve([]),
+    canUsers ? getUsers({ limit: 5 }).catch(() => ({ items: [], total: 0 })) : Promise.resolve({ items: [], total: 0 }),
+    canAudit ? getAuditLogs({ limit: 5 }).catch(() => ({ items: [], total: 0 })) : Promise.resolve({ items: [], total: 0 }),
+    canHr ? getEmployees({ limit: 1 }).catch(() => ({ items: [], total: 0 })) : Promise.resolve({ items: [], total: 0 }),
+    canHr ? getLeaveRequests({ status: "PENDING" }).catch(() => []) : Promise.resolve([]),
   ])
 
   return (
@@ -49,9 +58,11 @@ export default async function DashboardPage() {
             <span className="size-2 rounded-full bg-emerald-500 inline-block" />
             API Core: Connected
           </Badge>
-          <Button size="sm" render={<Link href="/apps" />}>
-            Manage Apps <RiArrowRightLine className="ml-1 size-4" />
-          </Button>
+          {canManageApps && (
+            <Button size="sm" render={<Link href="/apps" />}>
+              Manage Apps <RiArrowRightLine className="ml-1 size-4" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -157,57 +168,65 @@ export default async function DashboardPage() {
             )}
 
             <div className="grid gap-2.5 sm:grid-cols-2">
-              <Link
-                href="/employees"
-                className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
-              >
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600">
-                  <RiBriefcase4Line className="size-4" />
-                </div>
-                <div>
-                  <div className="font-semibold">Manage Staff &amp; Doctors</div>
-                  <div className="text-[11px] text-muted-foreground">Add employees &amp; assign job titles</div>
-                </div>
-              </Link>
+              {canHr && (
+                <Link
+                  href="/employees"
+                  className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+                >
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600">
+                    <RiBriefcase4Line className="size-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold">Manage Staff &amp; Doctors</div>
+                    <div className="text-[11px] text-muted-foreground">Add employees &amp; assign job titles</div>
+                  </div>
+                </Link>
+              )}
 
-              <Link
-                href="/users"
-                className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
-              >
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-blue-500/10 text-blue-600">
-                  <RiUserAddLine className="size-4" />
-                </div>
-                <div>
-                  <div className="font-semibold">Manage User Accounts</div>
-                  <div className="text-[11px] text-muted-foreground">Create logins &amp; assign RBAC roles</div>
-                </div>
-              </Link>
+              {canUsers && (
+                <Link
+                  href="/users"
+                  className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+                >
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-blue-500/10 text-blue-600">
+                    <RiUserAddLine className="size-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold">Manage User Accounts</div>
+                    <div className="text-[11px] text-muted-foreground">Create logins &amp; assign RBAC roles</div>
+                  </div>
+                </Link>
+              )}
 
-              <Link
-                href="/api-keys"
-                className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
-              >
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-violet-500/10 text-violet-600">
-                  <RiKey2Line className="size-4" />
-                </div>
-                <div>
-                  <div className="font-semibold">API Keys &amp; Integrations</div>
-                  <div className="text-[11px] text-muted-foreground">Generate keys for Dental Clinic</div>
-                </div>
-              </Link>
+              {canApiKeys && (
+                <Link
+                  href="/api-keys"
+                  className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+                >
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-violet-500/10 text-violet-600">
+                    <RiKey2Line className="size-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold">API Keys &amp; Integrations</div>
+                    <div className="text-[11px] text-muted-foreground">Generate keys for Dental Clinic</div>
+                  </div>
+                </Link>
+              )}
 
-              <Link
-                href="/system/health"
-                className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
-              >
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                  <RiServerLine className="size-4" />
-                </div>
-                <div>
-                  <div className="font-semibold">System Health &amp; Cache</div>
-                  <div className="text-[11px] text-muted-foreground">Core API &amp; Redis/Memory status</div>
-                </div>
-              </Link>
+              {canApps && (
+                <Link
+                  href="/system/health"
+                  className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+                >
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                    <RiServerLine className="size-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold">System Health &amp; Cache</div>
+                    <div className="text-[11px] text-muted-foreground">Core API &amp; Redis/Memory status</div>
+                  </div>
+                </Link>
+              )}
             </div>
           </CardContent>
         </Card>

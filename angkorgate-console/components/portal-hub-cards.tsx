@@ -9,12 +9,11 @@ import {
 } from "@remixicon/react"
 import { portalIcon, usePortal } from "@/components/portal-context"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { PORTALS } from "@/lib/portals"
 import { cn } from "@/lib/utils"
 
 export function PortalHubCards() {
-  const { connectedApps, switchPortal } = usePortal()
-  const portals = PORTALS.filter((p) => p.id !== "all")
+  const { visiblePortals, connectedApps, canManageApps, switchPortal } = usePortal()
+  const portals = visiblePortals.filter((p) => p.id !== "all")
 
   return (
     <div className="space-y-4">
@@ -95,19 +94,21 @@ export function PortalHubCards() {
           </Card>
         ))}
 
-        <Link href="/apps" className="block">
-          <Card className="group flex h-full min-h-[132px] cursor-pointer flex-col items-center justify-center border border-dashed border-border/80 bg-muted/20 p-4 text-center transition-colors hover:border-primary/50 hover:bg-muted/40">
-            <div className="flex size-8 items-center justify-center rounded-full border bg-background text-muted-foreground group-hover:text-primary">
-              <RiAddLine className="size-4" />
-            </div>
-            <div className="mt-2 text-xs font-semibold text-foreground">
-              Add / Edit Connected App
-            </div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">
-              Configure Clinic CRM, Stock, etc. in /apps
-            </div>
-          </Card>
-        </Link>
+        {canManageApps && (
+          <Link href="/apps" className="block">
+            <Card className="group flex h-full min-h-[132px] cursor-pointer flex-col items-center justify-center border border-dashed border-border/80 bg-muted/20 p-4 text-center transition-colors hover:border-primary/50 hover:bg-muted/40">
+              <div className="flex size-8 items-center justify-center rounded-full border bg-background text-muted-foreground group-hover:text-primary">
+                <RiAddLine className="size-4" />
+              </div>
+              <div className="mt-2 text-xs font-semibold text-foreground">
+                Add / Edit Connected App
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted-foreground">
+                Configure Clinic CRM, Stock, etc. in /apps
+              </div>
+            </Card>
+          </Link>
+        )}
       </div>
     </div>
   )

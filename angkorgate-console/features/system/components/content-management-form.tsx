@@ -448,7 +448,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                   <div className="flex items-center justify-between gap-2">
                     <Label className="font-mono text-xs flex items-center gap-1.5">
                       <RiShieldUserLine className="size-3.5 text-primary" />
-                      Sidebar Section Visibility by Role
+                      Portal &amp; Sidebar Visibility by Role
                     </Label>
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[11px] text-muted-foreground hidden sm:inline">

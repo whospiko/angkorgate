@@ -230,7 +230,8 @@ export function AppSidebar({
   ...props
 }: AppSidebarProps) {
   const { branding } = useBranding()
-  const { activePortal, portalMeta, connectedApps, switchPortal } = usePortal()
+  const { activePortal, portalMeta, visiblePortals, connectedApps, canManageApps, switchPortal } =
+    usePortal()
   const appName = branding?.appName || "AngkorGate"
   const logoUrl = branding?.logoUrl
   const userRoles = React.useMemo(
@@ -355,48 +356,54 @@ export function AppSidebar({
             <SidebarGroup>
               <SidebarGroupLabel>Portals</SidebarGroupLabel>
               <SidebarMenu>
-                {PORTALS.filter((p) => p.id !== "all").map((portal) => (
-                  <SidebarMenuItem key={portal.id}>
-                    <SidebarMenuButton
-                      onClick={() => switchPortal(portal.id, true)}
-                      tooltip={portal.name}
-                    >
-                      {portalIcon(portal.id, "size-4")}
-                      <span>{portal.shortName}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {visiblePortals
+                  .filter((p) => p.id !== "all")
+                  .map((portal) => (
+                    <SidebarMenuItem key={portal.id}>
+                      <SidebarMenuButton
+                        onClick={() => switchPortal(portal.id, true)}
+                        tooltip={portal.name}
+                      >
+                        {portalIcon(portal.id, "size-4")}
+                        <span>{portal.shortName}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
               </SidebarMenu>
             </SidebarGroup>
 
-            <SidebarGroup>
-              <SidebarGroupLabel>Connected Apps</SidebarGroupLabel>
-              <SidebarMenu>
-                {connectedApps.map((app) => (
-                  <SidebarMenuItem key={app.id}>
-                    <SidebarMenuButton
-                      onClick={() =>
-                        window.open(app.launchUrl, "_blank", "noopener,noreferrer")
-                      }
-                      tooltip={app.name}
-                    >
-                      <RiExternalLinkLine className="size-4 text-teal-600" />
-                      <span className="truncate">{app.name}</span>
-                      <RiArrowRightUpLine className="ml-auto size-3.5 text-muted-foreground" />
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    render={<Link href="/apps" />}
-                    tooltip="Add or edit connected apps"
-                  >
-                    <RiAddLine className="size-4 text-muted-foreground" />
-                    <span className="text-muted-foreground">Manage Apps</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroup>
+            {(connectedApps.length > 0 || canManageApps) && (
+              <SidebarGroup>
+                <SidebarGroupLabel>Connected Apps</SidebarGroupLabel>
+                <SidebarMenu>
+                  {connectedApps.map((app) => (
+                    <SidebarMenuItem key={app.id}>
+                      <SidebarMenuButton
+                        onClick={() =>
+                          window.open(app.launchUrl, "_blank", "noopener,noreferrer")
+                        }
+                        tooltip={app.name}
+                      >
+                        <RiExternalLinkLine className="size-4 text-teal-600" />
+                        <span className="truncate">{app.name}</span>
+                        <RiArrowRightUpLine className="ml-auto size-3.5 text-muted-foreground" />
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                  {canManageApps && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton
+                        render={<Link href="/apps" />}
+                        tooltip="Add or edit connected apps"
+                      >
+                        <RiAddLine className="size-4 text-muted-foreground" />
+                        <span className="text-muted-foreground">Manage Apps</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
+                </SidebarMenu>
+              </SidebarGroup>
+            )}
           </>
         ) : (
           <NavMain items={navMain} />
