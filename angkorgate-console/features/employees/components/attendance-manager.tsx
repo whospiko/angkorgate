@@ -3,10 +3,12 @@
 import * as React from "react"
 import {
   RiAddLine,
+  RiCalendarCheckLine,
   RiCheckLine,
   RiDeleteBinLine,
   RiDownload2Line,
   RiEditLine,
+  RiLoader4Line,
   RiLoginBoxLine,
   RiLogoutBoxLine,
   RiMapPinLine,
@@ -14,6 +16,7 @@ import {
   RiSettings3Line,
   RiShieldCheckLine,
   RiTimeLine,
+  RiWifiLine,
 } from "@remixicon/react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -24,7 +27,18 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Table,
   TableBody,
@@ -83,7 +97,7 @@ const PRESETS: Record<string, { name: string; sessions: AttendanceSessionRule[] 
 }
 
 const selectClass =
-  "h-8 rounded-[0.625rem] border border-input bg-background px-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+  "h-8 rounded-md border border-input bg-background px-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
 
 export function AttendanceManager({
   initialPolicies,
@@ -97,17 +111,19 @@ export function AttendanceManager({
   const [summary, setSummary] = React.useState<AttendanceSummary | null>(initialSummary)
   const [banner, setBanner] = React.useState<{ type: "ok" | "err"; text: string } | null>(null)
   const [isPending, startTransition] = React.useTransition()
+  const [activeTab, setActiveTab] = React.useState<string>("live")
 
-  // Policy Builder Form State
+  // Policy Builder Modal State
   const [editingPolicyId, setEditingPolicyId] = React.useState<string | null>(null)
-  const [showBuilder, setShowBuilder] = React.useState(initialPolicies.length === 0)
-  const [policyName, setPolicyName] = React.useState("Split Shift (2x Check-In / Out)")
+  const [showBuilder, setShowBuilder] = React.useState(false)
+  const [policyName, setPolicyName] = React.useState(PRESETS.SPLIT.name)
   const [departmentId, setDepartmentId] = React.useState("")
   const [graceMinutes, setGraceMinutes] = React.useState(5)
   const [earlyLeaveGraceMinutes, setEarlyLeaveGraceMinutes] = React.useState(5)
   const [isDefault, setIsDefault] = React.useState(true)
   const [isActive, setIsActive] = React.useState(true)
   const [allowSelfServiceWeb, setAllowSelfServiceWeb] = React.useState(true)
+  const [restrictByIp, setRestrictByIp] = React.useState(false)
   const [allowedIpsText, setAllowedIpsText] = React.useState("")
   const [requireGeofence, setRequireGeofence] = React.useState(false)
   const [officeLatitude, setOfficeLatitude] = React.useState("")
@@ -124,7 +140,7 @@ export function AttendanceManager({
   const [deletingLogId, setDeletingLogId] = React.useState<string | null>(null)
   const [deleteReason, setDeleteReason] = React.useState("")
 
-  // Edit Attendance Log State
+  // Edit Attendance Log Dialog State
   const [editingLog, setEditingLog] = React.useState<AttendanceLog | null>(null)
   const [editClockIn, setEditClockIn] = React.useState("")
   const [editClockOut, setEditClockOut] = React.useState("")
@@ -147,9 +163,9 @@ export function AttendanceManager({
     return map
   }, [departments])
 
-  const resetBuilder = (presetKey?: "SINGLE" | "SPLIT") => {
+  const resetBuilder = (presetKey: "SINGLE" | "SPLIT" = "SPLIT", openModal = true) => {
     setEditingPolicyId(null)
-    const preset = presetKey ? PRESETS[presetKey] : PRESETS.SPLIT
+    const preset = PRESETS[presetKey]
     setPolicyName(preset.name)
     setSessions(preset.sessions.map((s) => ({ ...s })))
     setDepartmentId("")
@@ -158,16 +174,24 @@ export function AttendanceManager({
     setIsDefault(policies.length === 0)
     setIsActive(true)
     setAllowSelfServiceWeb(true)
+    setRestrictByIp(false)
     setAllowedIpsText("")
     setRequireGeofence(false)
     setOfficeLatitude("")
     setOfficeLongitude("")
     setGeofenceRadiusMeters(100)
     setShowMapPicker(false)
-    setShowBuilder(true)
+    if (openModal) setShowBuilder(true)
+  }
+
+  const applyPresetInModal = (presetKey: "SINGLE" | "SPLIT") => {
+    const preset = PRESETS[presetKey]
+    setPolicyName(preset.name)
+    setSessions(preset.sessions.map((s) => ({ ...s })))
   }
 
   const startEditPolicy = (policy: AttendancePolicy) => {
+    const ips = policy.allowedIps || []
     setEditingPolicyId(policy.id)
     setPolicyName(policy.name)
     setDepartmentId(policy.departmentId ?? "")
@@ -176,7 +200,8 @@ export function AttendanceManager({
     setIsDefault(policy.isDefault)
     setIsActive(policy.isActive)
     setAllowSelfServiceWeb(policy.allowSelfServiceWeb ?? true)
-    setAllowedIpsText((policy.allowedIps || []).join(", "))
+    setRestrictByIp(ips.length > 0)
+    setAllowedIpsText(ips.join(", "))
     setRequireGeofence(policy.requireGeofence ?? false)
     setOfficeLatitude(
       typeof policy.officeLatitude === "number" ? String(policy.officeLatitude) : ""
@@ -185,7 +210,7 @@ export function AttendanceManager({
       typeof policy.officeLongitude === "number" ? String(policy.officeLongitude) : ""
     )
     setGeofenceRadiusMeters(policy.geofenceRadiusMeters ?? 100)
-    setShowMapPicker(policy.requireGeofence ?? false)
+    setShowMapPicker(false)
     setSessions(
       policy.sessions?.length
         ? policy.sessions.map((s) => ({ ...s }))
@@ -253,7 +278,8 @@ export function AttendanceManager({
     setEditReason("")
   }
 
-  const handleSaveEditLog = () => {
+  const handleSaveEditLog = (e: React.FormEvent) => {
+    e.preventDefault()
     if (!editingLog) return
     if (!editReason.trim()) {
       setBanner({ type: "err", text: "Please provide a correction reason for audit trail." })
@@ -354,6 +380,7 @@ export function AttendanceManager({
         setBanner({ type: "err", text: "Unable to detect server-seen IP." })
         return
       }
+      setRestrictByIp(true)
       const existing = allowedIpsText
         .split(",")
         .map((s) => s.trim())
@@ -369,12 +396,14 @@ export function AttendanceManager({
     e.preventDefault()
     setBanner(null)
     startTransition(async () => {
-      const parsedIps = allowedIpsText
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-      const parsedLat = officeLatitude.trim() ? Number(officeLatitude.trim()) : null
-      const parsedLng = officeLongitude.trim() ? Number(officeLongitude.trim()) : null
+      const parsedIps = restrictByIp
+        ? allowedIpsText
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : []
+      const parsedLat = requireGeofence && officeLatitude.trim() ? Number(officeLatitude.trim()) : null
+      const parsedLng = requireGeofence && officeLongitude.trim() ? Number(officeLongitude.trim()) : null
 
       const payload = {
         name: policyName.trim(),
@@ -409,6 +438,7 @@ export function AttendanceManager({
       })
       setShowBuilder(false)
       setEditingPolicyId(null)
+      setActiveTab("policies")
       await refreshAttendanceData()
     })
   }
@@ -469,142 +499,721 @@ export function AttendanceManager({
   const activePoliciesCount = policies.filter((p) => p.isActive).length
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
+    <div className="space-y-5">
+      {/* Clean Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-tight">
-            Attendance & Check-In Policies
+            Attendance &amp; Policies
           </h1>
           <p className="text-xs font-mono text-muted-foreground">
-            Configure 1x full-day or multi-session split shifts, grace periods, and monitor live clock-in/out logs.
+            Daily check-ins, monthly payroll timesheets, and shift/geofence policies.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => resetBuilder("SINGLE")}
-          >
-            Preset: 1x Full Day
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => resetBuilder("SPLIT")}
-          >
-            Preset: 2x Split Shift
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              if (showBuilder && !editingPolicyId) {
-                setShowBuilder(false)
-              } else {
-                resetBuilder("SPLIT")
-              }
-            }}
-          >
-            <RiAddLine className="mr-1.5 size-4" />
-            New Policy
-          </Button>
-        </div>
+        <Button type="button" size="sm" onClick={() => resetBuilder("SPLIT", true)}>
+          <RiAddLine className="mr-1.5 size-4" />
+          New Policy
+        </Button>
       </div>
 
       {banner && (
         <div
-          className={`rounded-[0.625rem] border px-3 py-2 text-xs font-mono ${
+          className={`rounded-lg border px-3.5 py-2 text-xs font-mono flex items-center justify-between gap-2 ${
             banner.type === "ok"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-              : "border-rose-500/30 bg-rose-500/10 text-rose-300"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
           }`}
         >
-          {banner.text}
+          <span>{banner.text}</span>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            className="text-current/70 hover:text-current text-[11px]"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
-      {/* Summary KPIs */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
+      {/* Compact Summary KPIs */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card className="py-3">
+          <CardHeader className="py-0 px-4">
             <CardDescription className="font-mono text-[11px] uppercase">
               Active Policies
             </CardDescription>
-            <CardTitle className="font-heading text-2xl">{activePoliciesCount}</CardTitle>
+            <CardTitle className="font-heading text-xl">{activePoliciesCount}</CardTitle>
           </CardHeader>
         </Card>
-        <Card>
-          <CardHeader className="pb-2">
+        <Card className="py-3">
+          <CardHeader className="py-0 px-4">
             <CardDescription className="font-mono text-[11px] uppercase">
               Attendance Logs
             </CardDescription>
-            <CardTitle className="font-heading text-2xl">
+            <CardTitle className="font-heading text-xl">
               {summary?.totalLogs ?? logs.length}
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card>
-          <CardHeader className="pb-2">
+        <Card className="py-3">
+          <CardHeader className="py-0 px-4">
             <CardDescription className="font-mono text-[11px] uppercase">
               On-Time / Late
             </CardDescription>
-            <CardTitle className="font-heading text-2xl">
+            <CardTitle className="font-heading text-xl">
               {summary?.onTimeCount ?? 0}{" "}
-              <span className="text-sm font-mono text-amber-400">
+              <span className="text-xs font-mono text-amber-600 dark:text-amber-400">
                 / {summary?.lateCount ?? 0} late
               </span>
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card>
-          <CardHeader className="pb-2">
+        <Card className="py-3">
+          <CardHeader className="py-0 px-4">
             <CardDescription className="font-mono text-[11px] uppercase">
               Worked Hours
             </CardDescription>
-            <CardTitle className="font-heading text-2xl">
+            <CardTitle className="font-heading text-xl">
               {summary?.totalWorkedHours ?? 0}h
             </CardTitle>
           </CardHeader>
         </Card>
       </div>
 
-      {/* Dynamic Policy Builder */}
-      {showBuilder && (
-        <Card className="border-primary/40">
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <RiSettings3Line className="size-4 text-primary" />
-                <CardTitle className="font-heading text-base">
-                  {editingPolicyId ? "Edit Attendance Policy" : "Create Attendance Policy"}
+      {/* Focused Workspace Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <TabsList className="bg-muted/50 border border-border/60 p-1 h-auto flex-wrap">
+          <TabsTrigger value="live" className="gap-1.5 font-mono text-xs px-3 py-1.5">
+            <RiTimeLine className="size-3.5" />
+            Live Attendance
+            <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0 h-4">
+              {logs.length}
+            </Badge>
+          </TabsTrigger>
+          <TabsTrigger value="policies" className="gap-1.5 font-mono text-xs px-3 py-1.5">
+            <RiSettings3Line className="size-3.5" />
+            Policies &amp; Geofencing
+            <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0 h-4">
+              {policies.length}
+            </Badge>
+          </TabsTrigger>
+          <TabsTrigger value="timesheet" className="gap-1.5 font-mono text-xs px-3 py-1.5">
+            <RiCalendarCheckLine className="size-3.5" />
+            Monthly Timesheet
+          </TabsTrigger>
+        </TabsList>
+
+        {/* TAB 1: LIVE ATTENDANCE CLOCK & LOGS */}
+        <TabsContent value="live" className="mt-0 space-y-4 focus-visible:outline-none">
+          <Card>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3">
+              <div>
+                <CardTitle className="font-heading text-base flex items-center gap-2">
+                  <RiTimeLine className="size-4 text-primary" />
+                  Live Attendance Clock &amp; Logs
                 </CardTitle>
+                <CardDescription className="text-xs font-mono">
+                  Record staff check-ins/outs or review daily attendance logs.
+                </CardDescription>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setShowBuilder(false)
-                  setEditingPolicyId(null)
-                }}
-              >
-                Cancel
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 px-2.5 py-1 text-xs font-mono cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showDeleted}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                      setShowDeleted(next)
+                      startTransition(async () => {
+                        await refreshAttendanceData(filterEmpId, next)
+                      })
+                    }}
+                    className="rounded border-input"
+                  />
+                  Show Deleted
+                </label>
+                <select
+                  value={filterEmpId}
+                  onChange={(e) => {
+                    const next = e.target.value
+                    setFilterEmpId(next)
+                    startTransition(async () => {
+                      await refreshAttendanceData(next, showDeleted)
+                    })
+                  }}
+                  className={selectClass}
+                >
+                  <option value="">All Staff</option>
+                  {employees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.fullName} ({e.employeeCode})
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={handleExportCsv}
+                >
+                  <RiDownload2Line className="mr-1.5 size-4" />
+                  Export CSV
+                </Button>
+              </div>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+              {/* Quick Clock Bar */}
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/20 p-3">
+                <select
+                  value={selectedEmpId}
+                  onChange={(e) => setSelectedEmpId(e.target.value)}
+                  className={`${selectClass} min-w-[200px]`}
+                >
+                  {employees.length === 0 ? (
+                    <option value="">No employees yet</option>
+                  ) : (
+                    employees.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.fullName} ({e.employeeCode})
+                      </option>
+                    ))
+                  )}
+                </select>
+                <Input
+                  value={clockNote}
+                  onChange={(e) => setClockNote(e.target.value)}
+                  placeholder="Optional shift note (e.g. Morning / Front desk)"
+                  className="h-8 flex-1 min-w-[200px] max-w-sm bg-background"
+                />
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isPending || !selectedEmpId}
+                    className="border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
+                    onClick={() => handleClock("in")}
+                  >
+                    <RiLoginBoxLine className="mr-1.5 size-4" />
+                    Clock In
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isPending || !selectedEmpId}
+                    className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25"
+                    onClick={() => handleClock("out")}
+                  >
+                    <RiLogoutBoxLine className="mr-1.5 size-4" />
+                    Clock Out
+                  </Button>
+                </div>
+              </div>
+
+              {/* Logs Table */}
+              <div className="w-full overflow-x-auto rounded-lg border border-border/60">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40">
+                      <TableHead>Employee</TableHead>
+                      <TableHead>Session</TableHead>
+                      <TableHead>Clock In</TableHead>
+                      <TableHead>Clock Out</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Worked</TableHead>
+                      <TableHead>Source / IP</TableHead>
+                      <TableHead>Notes</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {logs.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={9} className="py-8 text-center text-xs font-mono text-muted-foreground">
+                          No attendance logs recorded yet. Select an employee above and click Clock In.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      logs.slice(0, 30).map((log) => (
+                        <TableRow
+                          key={log.id}
+                          className={log.deletedAt ? "bg-rose-500/5 opacity-80" : undefined}
+                        >
+                          <TableCell className="font-medium text-xs">
+                            <div>{log.employee?.fullName || log.employeeId.slice(0, 8)}</div>
+                            {log.deletedAt && (
+                              <div className="mt-0.5 text-[10px] font-mono text-rose-700 dark:text-rose-300">
+                                Deleted by {log.deletedBy?.fullName || log.deletedBy?.email || log.deletedById?.slice(0, 8) || "Admin"}
+                                {log.deleteReason ? ` · "${log.deleteReason}"` : ""}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {log.sessionIndex !== null && log.sessionIndex !== undefined
+                              ? `#${log.sessionIndex + 1}`
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {new Date(log.clockInAt).toLocaleString()}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {log.clockOutAt ? (
+                              new Date(log.clockOutAt).toLocaleString()
+                            ) : (
+                              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[10px]">
+                                Active
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            <div className="flex flex-wrap gap-1">
+                              {log.deletedAt && (
+                                <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 text-[10px]">
+                                  DELETED
+                                </Badge>
+                              )}
+                              {log.status === "LATE" ? (
+                                <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[10px]">
+                                  LATE +{log.lateMinutes ?? 0}m
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[10px]">
+                                  ON TIME
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {log.workedMinutes !== null && log.workedMinutes !== undefined
+                              ? `${(log.workedMinutes / 60).toFixed(1)}h`
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            <div>{log.source}</div>
+                            {(log.clockInIp || typeof log.distanceMeters === "number") && (
+                              <div className="text-[10px] text-muted-foreground">
+                                {log.clockInIp || ""}
+                                {typeof log.distanceMeters === "number"
+                                  ? ` (${log.distanceMeters}m)`
+                                  : ""}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {log.notes || "—"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {log.deletedAt ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isPending}
+                                onClick={() => handleRestoreLog(log.id)}
+                                className="h-7 px-2 font-mono text-[11px] text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                              >
+                                <RiRefreshLine className="mr-1 size-3.5" />
+                                Restore
+                              </Button>
+                            ) : deletingLogId === log.id ? (
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Input
+                                  value={deleteReason}
+                                  onChange={(e) => setDeleteReason(e.target.value)}
+                                  placeholder="Reason (optional)"
+                                  className="h-7 w-32 text-[11px] font-mono"
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="destructive"
+                                  disabled={isPending}
+                                  onClick={() => handleConfirmDeleteLog(log.id)}
+                                  className="h-7 px-2 font-mono text-[11px]"
+                                >
+                                  Confirm
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setDeletingLogId(null)
+                                    setDeleteReason("")
+                                  }}
+                                  className="h-7 px-2 font-mono text-[11px]"
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center justify-end gap-1">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={isPending}
+                                  onClick={() => openEditLog(log)}
+                                  title="Correct attendance log"
+                                >
+                                  <RiEditLine className="size-4 text-muted-foreground" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={isPending}
+                                  onClick={() => {
+                                    setDeletingLogId(log.id)
+                                    setDeleteReason("")
+                                  }}
+                                  title="Soft delete attendance log"
+                                >
+                                  <RiDeleteBinLine className="size-4 text-rose-500" />
+                                </Button>
+                              </div>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TAB 2: POLICIES & GEOFENCING */}
+        <TabsContent value="policies" className="mt-0 space-y-4 focus-visible:outline-none">
+          <Card>
+            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="font-heading text-base flex items-center gap-2">
+                  <RiSettings3Line className="size-4 text-primary" />
+                  Configured Attendance Policies
+                </CardTitle>
+                <CardDescription className="text-xs font-mono">
+                  Department-specific policies override the default global policy during employee clock-in.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => resetBuilder("SINGLE", true)}
+                  className="font-mono text-xs"
+                >
+                  + 1x Full Day
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => resetBuilder("SPLIT", true)}
+                  className="font-mono text-xs"
+                >
+                  + 2x Split Shift
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {policies.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border/60 p-8 text-center space-y-3">
+                  <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <RiSettings3Line className="size-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-heading text-sm font-semibold">
+                      No custom attendance policies configured yet
+                    </p>
+                    <p className="text-xs font-mono text-muted-foreground max-w-md mx-auto">
+                      Quick-start with a preset template or configure custom shifts, Wi-Fi IP locks, and GPS geofencing.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => resetBuilder("SINGLE", true)}
+                    >
+                      Use 1x Full Day (08:00–17:00)
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => resetBuilder("SPLIT", true)}
+                    >
+                      Use 2x Split Shift
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2">
+                  {policies.map((pol) => (
+                    <div
+                      key={pol.id}
+                      className="flex flex-col justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 p-4"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-heading text-sm font-semibold">{pol.name}</div>
+                            <div className="text-[11px] font-mono text-muted-foreground">
+                              {pol.departmentId
+                                ? `Dept: ${departmentNameById.get(pol.departmentId) || pol.departmentId}`
+                                : "Global Scope"}{" "}
+                              · Grace {pol.graceMinutes}m · Early Out {pol.earlyLeaveGraceMinutes ?? 5}m
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {pol.isDefault && (
+                              <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px]">
+                                Default
+                              </Badge>
+                            )}
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] ${
+                                pol.isActive
+                                  ? "border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                                  : "border-border text-muted-foreground"
+                              }`}
+                            >
+                              {pol.isActive ? "Active" : "Paused"}
+                            </Badge>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5">
+                          {(pol.sessions || []).map((s, idx) => (
+                            <Badge
+                              key={idx}
+                              variant="outline"
+                              className="font-mono text-[11px] bg-background"
+                            >
+                              #{idx + 1} {s.label}: {s.checkInTime} – {s.checkOutTime}
+                            </Badge>
+                          ))}
+                          {pol.allowSelfServiceWeb === false && (
+                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[10px]">
+                              Front-Desk Only
+                            </Badge>
+                          )}
+                          {pol.allowedIps && pol.allowedIps.length > 0 && (
+                            <Badge className="bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 text-[10px]">
+                              Wi-Fi IP Lock ({pol.allowedIps.length})
+                            </Badge>
+                          )}
+                          {pol.requireGeofence && (
+                            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[10px]">
+                              GPS ≤ {pol.geofenceRadiusMeters ?? 100}m
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-1.5 border-t border-border/40 pt-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => startEditPolicy(pol)}
+                        >
+                          <RiEditLine className="mr-1 size-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isPending}
+                          onClick={() => handleDeletePolicy(pol.id)}
+                          className="text-rose-600 dark:text-rose-400 hover:text-rose-600"
+                        >
+                          <RiDeleteBinLine className="mr-1 size-3.5" />
+                          Delete
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TAB 3: MONTHLY TIMESHEET & OVERTIME */}
+        <TabsContent value="timesheet" className="mt-0 focus-visible:outline-none">
+          <Card>
+            <CardHeader>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle className="font-heading text-base">
+                    Monthly Timesheet &amp; Overtime
+                  </CardTitle>
+                  <CardDescription className="font-mono text-xs">
+                    Aggregated regular hours (8h/day), overtime hours, late minutes, and approved leave days for payroll.
+                  </CardDescription>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    type="month"
+                    value={timesheetMonth}
+                    onChange={(e) => setTimesheetMonth(e.target.value)}
+                    className="h-8 w-40 font-mono text-xs"
+                  />
+                  <select
+                    value={timesheetDept}
+                    onChange={(e) => setTimesheetDept(e.target.value)}
+                    className={selectClass}
+                  >
+                    <option value="">All Departments</option>
+                    {departments.map((d) => (
+                      <option key={d.code} value={d.code}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isPending}
+                    onClick={() => handleLoadTimesheet()}
+                    className="h-8 font-mono text-xs"
+                  >
+                    <RiRefreshLine className="mr-1.5 size-3.5" />
+                    Load Timesheet
+                  </Button>
+                  {timesheet && timesheet.items.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleExportTimesheetCsv}
+                      className="h-8 font-mono text-xs"
+                    >
+                      <RiDownload2Line className="mr-1.5 size-3.5" />
+                      Export CSV
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {!timesheet ? (
+                <p className="py-8 text-center font-mono text-xs text-muted-foreground">
+                  Select a month and click &quot;Load Timesheet&quot; to compute regular &amp; overtime hours.
+                </p>
+              ) : (
+                <div className="rounded-lg border border-border/60 overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="font-mono text-[11px] uppercase bg-muted/40">
+                        <TableHead>Employee</TableHead>
+                        <TableHead>Department</TableHead>
+                        <TableHead className="text-right">Worked Days</TableHead>
+                        <TableHead className="text-right">Regular</TableHead>
+                        <TableHead className="text-right">Overtime</TableHead>
+                        <TableHead className="text-right">Total</TableHead>
+                        <TableHead className="text-right">Late</TableHead>
+                        <TableHead className="text-right">Leave Days</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {timesheet.items.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={8} className="py-6 text-center font-mono text-xs text-muted-foreground">
+                            No employees found for {timesheet.month}.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        timesheet.items.map((row) => (
+                          <TableRow key={row.employeeId} className="font-mono text-xs">
+                            <TableCell>
+                              <div className="font-sans font-medium">{row.fullName}</div>
+                              <div className="text-[10px] text-muted-foreground">{row.employeeCode}</div>
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {row.departmentName || "—"}
+                            </TableCell>
+                            <TableCell className="text-right">{row.workedDays}</TableCell>
+                            <TableCell className="text-right">{row.regularHours}h</TableCell>
+                            <TableCell className="text-right text-amber-600 dark:text-amber-400">
+                              {row.overtimeHours > 0 ? `+${row.overtimeHours}h` : "0h"}
+                            </TableCell>
+                            <TableCell className="text-right font-semibold">{row.totalHours}h</TableCell>
+                            <TableCell className="text-right">
+                              {row.lateCount > 0 ? `${row.lateCount} (${row.lateMinutes}m)` : "0"}
+                            </TableCell>
+                            <TableCell className="text-right">{row.leaveDays}</TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Clean Policy Builder Modal */}
+      <Dialog open={showBuilder} onOpenChange={setShowBuilder}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="p-5 pb-4 border-b border-border/50">
+            <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+              <div>
+                <DialogTitle className="font-heading text-lg flex items-center gap-2">
+                  <RiSettings3Line className="size-4 text-primary" />
+                  {editingPolicyId ? "Edit Attendance Policy" : "Create Attendance Policy"}
+                </DialogTitle>
+                <DialogDescription className="text-xs font-mono mt-0.5">
+                  Configure check-in shifts, grace rules, and optional Wi-Fi/GPS verification.
+                </DialogDescription>
+              </div>
+              {!editingPolicyId && (
+                <div className="flex items-center gap-1 rounded-md border border-border bg-muted/40 p-1">
+                  <button
+                    type="button"
+                    onClick={() => applyPresetInModal("SINGLE")}
+                    className={`rounded px-2 py-1 text-[11px] font-mono transition-colors ${
+                      sessions.length === 1
+                        ? "bg-card text-primary shadow-xs font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    1x Full Day
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPresetInModal("SPLIT")}
+                    className={`rounded px-2 py-1 text-[11px] font-mono transition-colors ${
+                      sessions.length >= 2
+                        ? "bg-card text-primary shadow-xs font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    2x Split Shift
+                  </button>
+                </div>
+              )}
             </div>
-            <CardDescription className="text-xs font-mono">
-              Add 1 session for a standard 08:00–17:00 shift, or 2+ sessions for split shifts (e.g. 08:00–11:00 and 13:00–17:00).
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSavePolicy} className="space-y-4">
-              <div className="grid gap-3 md:grid-cols-4">
-                <div className="md:col-span-2 space-y-1">
-                  <label className="text-[11px] font-mono text-muted-foreground">
-                    Policy Name
-                  </label>
+          </DialogHeader>
+
+          <form onSubmit={handleSavePolicy} className="flex-1 flex flex-col overflow-hidden">
+            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+              {/* Basic Settings */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label className="text-xs">Policy Name *</Label>
                   <Input
                     value={policyName}
                     onChange={(e) => setPolicyName(e.target.value)}
@@ -612,14 +1221,13 @@ export function AttendanceManager({
                     required
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] font-mono text-muted-foreground">
-                    Department Scope
-                  </label>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Department Scope</Label>
                   <select
                     value={departmentId}
                     onChange={(e) => setDepartmentId(e.target.value)}
-                    className={`${selectClass} w-full`}
+                    className={`${selectClass} h-9 w-full`}
                   >
                     <option value="">All Departments (Global)</option>
                     {departments.map((d) => (
@@ -629,11 +1237,10 @@ export function AttendanceManager({
                     ))}
                   </select>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-mono text-muted-foreground">
-                      Grace (min)
-                    </label>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Late Grace (min)</Label>
                     <Input
                       type="number"
                       min={0}
@@ -642,10 +1249,8 @@ export function AttendanceManager({
                       onChange={(e) => setGraceMinutes(Number(e.target.value))}
                     />
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-mono text-muted-foreground">
-                      Early Out (m)
-                    </label>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Early Out (min)</Label>
                     <Input
                       type="number"
                       min={0}
@@ -657,11 +1262,11 @@ export function AttendanceManager({
                 </div>
               </div>
 
-              {/* Dynamic Sessions Rows */}
-              <div className="space-y-2 rounded-[0.625rem] border border-border/60 bg-muted/20 p-3">
+              {/* Check-In Sessions */}
+              <div className="space-y-2.5 rounded-lg border border-border/60 bg-muted/20 p-3.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono font-semibold">
-                    Check-In / Check-Out Sessions ({sessions.length})
+                    Shift Sessions ({sessions.length})
                   </span>
                   <Button
                     type="button"
@@ -677,6 +1282,7 @@ export function AttendanceManager({
                         },
                       ])
                     }
+                    className="h-7 px-2.5 text-xs font-mono"
                   >
                     <RiAddLine className="mr-1 size-3.5" />
                     Add Session
@@ -687,22 +1293,21 @@ export function AttendanceManager({
                   {sessions.map((session, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-1 gap-2 rounded-[0.625rem] border border-border/40 bg-background/60 p-2.5 sm:grid-cols-12 sm:items-center"
+                      className="flex flex-wrap items-center gap-2 rounded-md border border-border/50 bg-background p-2"
                     >
-                      <div className="sm:col-span-5">
-                        <Input
-                          value={session.label}
-                          onChange={(e) =>
-                            setSessions((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, label: e.target.value } : item
-                              )
+                      <Input
+                        value={session.label}
+                        onChange={(e) =>
+                          setSessions((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, label: e.target.value } : item
                             )
-                          }
-                          placeholder={`Session ${idx + 1} label`}
-                        />
-                      </div>
-                      <div className="sm:col-span-3 flex items-center gap-1.5">
+                          )
+                        }
+                        placeholder={`Session ${idx + 1}`}
+                        className="h-8 flex-1 min-w-[140px]"
+                      />
+                      <div className="flex items-center gap-1.5">
                         <span className="text-[11px] font-mono text-muted-foreground">In</span>
                         <Input
                           type="time"
@@ -714,10 +1319,11 @@ export function AttendanceManager({
                               )
                             )
                           }
+                          className="h-8 w-28"
                           required
                         />
                       </div>
-                      <div className="sm:col-span-3 flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5">
                         <span className="text-[11px] font-mono text-muted-foreground">Out</span>
                         <Input
                           type="time"
@@ -729,787 +1335,336 @@ export function AttendanceManager({
                               )
                             )
                           }
+                          className="h-8 w-28"
                           required
                         />
                       </div>
-                      <div className="sm:col-span-1 flex justify-end">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={sessions.length <= 1}
-                          onClick={() =>
-                            setSessions((prev) => prev.filter((_, i) => i !== idx))
-                          }
-                          title="Remove session"
-                        >
-                          <RiDeleteBinLine className="size-4 text-rose-400" />
-                        </Button>
-                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={sessions.length <= 1}
+                        onClick={() =>
+                          setSessions((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        title="Remove session"
+                        className="size-8 shrink-0"
+                      >
+                        <RiDeleteBinLine className="size-4 text-rose-500" />
+                      </Button>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Anti-Spoof & Location Verification */}
-              <div className="space-y-3 rounded-[0.625rem] border border-border/60 bg-muted/20 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-mono font-semibold">
-                    <RiShieldCheckLine className="size-4 text-primary" />
-                    Anti-Spoof & Location Verification
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={handleDetectCurrentIp}
-                    >
-                      <RiShieldCheckLine className="mr-1 size-3.5" />
-                      Detect Current IP
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setShowMapPicker((prev) => !prev)}
-                    >
-                      <RiMapPinLine className="mr-1 size-3.5" />
-                      {showMapPicker ? "Hide Map" : "Select GPS on Map"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleUseCurrentLocation}
-                    >
-                      <RiMapPinLine className="mr-1 size-3.5" />
-                      Use Current Office GPS
-                    </Button>
-                  </div>
+              {/* Anti-Spoof & Location Rules (Progressive Disclosure) */}
+              <div className="space-y-3 rounded-lg border border-border/60 bg-muted/20 p-3.5">
+                <div className="flex items-center gap-1.5 text-xs font-mono font-semibold">
+                  <RiShieldCheckLine className="size-4 text-primary" />
+                  Check-In Security &amp; Location Rules
                 </div>
 
-                <div className="grid gap-3 md:grid-cols-2">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-mono text-muted-foreground">
-                      Allowed Office / Clinic Wi-Fi IPs (comma-separated, optional)
-                    </label>
-                    <Input
-                      value={allowedIpsText}
-                      onChange={(e) => setAllowedIpsText(e.target.value)}
-                      placeholder="e.g. 203.189.132.45, 192.168.1.0/24"
-                    />
-                    <p className="text-[10px] font-mono text-muted-foreground">
-                      Note: On localhost dev, the server sees 127.0.0.1. In production behind a proxy, it sees your clinic&apos;s public/LAN IP.
-                    </p>
-                  </div>
-                  <div className="flex items-end pb-1">
-                    <label className="flex items-center gap-2 text-xs font-mono cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={allowSelfServiceWeb}
-                        onChange={(e) => setAllowSelfServiceWeb(e.target.checked)}
-                        className="rounded border-input"
-                      />
-                      Allow remote web self-service clock-in (/account)
-                    </label>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 md:grid-cols-4 items-end">
-                  <label className="flex items-center gap-2 text-xs font-mono cursor-pointer pb-2">
-                    <input
-                      type="checkbox"
-                      checked={requireGeofence}
-                      onChange={(e) => {
-                        const checked = e.target.checked
-                        setRequireGeofence(checked)
-                        if (checked) setShowMapPicker(true)
-                      }}
-                      className="rounded border-input"
-                    />
-                    Require GPS Geofence
-                  </label>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-mono text-muted-foreground">
-                      Office Latitude
-                    </label>
-                    <Input
-                      type="number"
-                      step="0.000001"
-                      value={officeLatitude}
-                      onChange={(e) => setOfficeLatitude(e.target.value)}
-                      placeholder="11.556400"
-                      disabled={!requireGeofence}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-mono text-muted-foreground">
-                      Office Longitude
-                    </label>
-                    <Input
-                      type="number"
-                      step="0.000001"
-                      value={officeLongitude}
-                      onChange={(e) => setOfficeLongitude(e.target.value)}
-                      placeholder="104.928200"
-                      disabled={!requireGeofence}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-[11px] font-mono text-muted-foreground">
-                        Radius (meters)
-                      </label>
-                      <div className="flex items-center gap-1">
-                        {[2, 10, 50, 100].map((r) => (
-                          <button
-                            key={r}
-                            type="button"
-                            disabled={!requireGeofence}
-                            onClick={() => setGeofenceRadiusMeters(r)}
-                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] border transition-colors ${
-                              geofenceRadiusMeters === r
-                                ? "border-primary bg-primary/20 text-primary"
-                                : "border-border/60 text-muted-foreground hover:text-foreground"
-                            } disabled:opacity-40`}
-                          >
-                            {r}m
-                          </button>
-                        ))}
-                      </div>
+                {/* Toggle 1: Self-Service Web */}
+                <div className="flex items-center justify-between gap-3 rounded-md border border-border/50 bg-background px-3 py-2.5">
+                  <div>
+                    <div className="text-xs font-medium">Allow remote web clock-in (/account)</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Staff can clock in/out from their personal Account Portal.
                     </div>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={10000}
-                      value={geofenceRadiusMeters}
-                      onChange={(e) => setGeofenceRadiusMeters(Number(e.target.value))}
-                      disabled={!requireGeofence}
-                    />
                   </div>
+                  <Switch checked={allowSelfServiceWeb} onCheckedChange={setAllowSelfServiceWeb} />
                 </div>
 
-                {showMapPicker && (
-                  <GpsMapPicker
-                    latitude={officeLatitude.trim() ? Number(officeLatitude.trim()) : null}
-                    longitude={officeLongitude.trim() ? Number(officeLongitude.trim()) : null}
-                    radiusMeters={Number(geofenceRadiusMeters) || 100}
-                    onChange={(lat, lng) => {
-                      setOfficeLatitude(lat.toFixed(6))
-                      setOfficeLongitude(lng.toFixed(6))
-                      setRequireGeofence(true)
-                    }}
-                  />
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isDefault}
-                      onChange={(e) => setIsDefault(e.target.checked)}
-                      className="rounded border-input"
-                    />
-                    Default global policy
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isActive}
-                      onChange={(e) => setIsActive(e.target.checked)}
-                      className="rounded border-input"
-                    />
-                    Active
-                  </label>
-                </div>
-                <Button type="submit" size="sm" disabled={isPending}>
-                  <RiCheckLine className="mr-1.5 size-4" />
-                  {editingPolicyId ? "Update Policy" : "Save Policy"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Configured Policies List */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <RiSettings3Line className="size-4 text-primary" />
-            <CardTitle className="font-heading text-base">
-              Configured Attendance Policies
-            </CardTitle>
-          </div>
-          <CardDescription className="text-xs font-mono">
-            Department-specific policies override the default global policy during employee clock-in.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {policies.length === 0 ? (
-            <div className="rounded-[0.625rem] border border-dashed border-border/60 p-6 text-center text-xs font-mono text-muted-foreground">
-              No custom attendance policies configured yet. Click &ldquo;New Policy&rdquo; or choose a preset above.
-            </div>
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {policies.map((pol) => (
-                <div
-                  key={pol.id}
-                  className="flex flex-col justify-between gap-3 rounded-[0.625rem] border border-border/60 bg-muted/20 p-3.5"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
+                {/* Toggle 2: Office Wi-Fi IP Lock */}
+                <div className="rounded-md border border-border/50 bg-background px-3 py-2.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <RiWifiLine className="size-4 text-sky-500 shrink-0" />
                       <div>
-                        <div className="font-heading text-sm font-semibold">{pol.name}</div>
-                        <div className="text-[11px] font-mono text-muted-foreground">
-                          {pol.departmentId
-                            ? `Dept: ${departmentNameById.get(pol.departmentId) || pol.departmentId}`
-                            : "Global Scope"}{" "}
-                          · Grace {pol.graceMinutes}m
+                        <div className="text-xs font-medium">Restrict by Office / Clinic Wi-Fi IP</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Only allow self clock-in from approved clinic IPs or CIDR ranges.
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-1">
-                        {pol.isDefault && (
-                          <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px]">
-                            Default
-                          </Badge>
-                        )}
-                        <Badge
+                    </div>
+                    <Switch checked={restrictByIp} onCheckedChange={setRestrictByIp} />
+                  </div>
+
+                  {restrictByIp && (
+                    <div className="space-y-2 pt-1 border-t border-border/40">
+                      <div className="flex items-center gap-2">
+                        <Input
+                          value={allowedIpsText}
+                          onChange={(e) => setAllowedIpsText(e.target.value)}
+                          placeholder="e.g. 203.189.132.45, 192.168.1.0/24"
+                          className="h-8 flex-1 font-mono text-xs"
+                        />
+                        <Button
+                          type="button"
                           variant="outline"
-                          className={`text-[10px] ${
-                            pol.isActive
-                              ? "border-emerald-500/30 text-emerald-300"
-                              : "border-border text-muted-foreground"
-                          }`}
+                          size="sm"
+                          disabled={isPending}
+                          onClick={handleDetectCurrentIp}
+                          className="h-8 font-mono text-xs shrink-0"
                         >
-                          {pol.isActive ? "Active" : "Paused"}
-                        </Badge>
+                          Detect My IP
+                        </Button>
+                      </div>
+                      <p className="text-[10px] font-mono text-muted-foreground">
+                        On localhost dev, the server sees 127.0.0.1. In production, use your clinic&apos;s public IP.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Toggle 3: GPS Geofence */}
+                <div className="rounded-md border border-border/50 bg-background px-3 py-2.5 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <RiMapPinLine className="size-4 text-emerald-500 shrink-0" />
+                      <div>
+                        <div className="text-xs font-medium">Require GPS Geofence</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Verify staff physical distance from clinic coordinates when clocking in.
+                        </div>
                       </div>
                     </div>
+                    <Switch
+                      checked={requireGeofence}
+                      onCheckedChange={(checked) => {
+                        setRequireGeofence(checked)
+                        if (checked && !officeLatitude && !officeLongitude) {
+                          setShowMapPicker(true)
+                        }
+                      }}
+                    />
+                  </div>
 
-                    <div className="flex flex-wrap gap-1.5">
-                      {(pol.sessions || []).map((s, idx) => (
-                        <Badge
-                          key={idx}
+                  {requireGeofence && (
+                    <div className="space-y-3 pt-2 border-t border-border/40">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
                           variant="outline"
-                          className="font-mono text-[11px] bg-background/60"
+                          size="sm"
+                          onClick={handleUseCurrentLocation}
+                          className="h-7 text-xs font-mono"
                         >
-                          #{idx + 1} {s.label}: {s.checkInTime} – {s.checkOutTime}
-                        </Badge>
-                      ))}
-                      {pol.allowSelfServiceWeb === false && (
-                        <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/30 text-[10px]">
-                          Front-Desk Only
-                        </Badge>
-                      )}
-                      {pol.allowedIps && pol.allowedIps.length > 0 && (
-                        <Badge className="bg-sky-500/15 text-sky-300 border-sky-500/30 text-[10px]">
-                          Wi-Fi IP Lock ({pol.allowedIps.length})
-                        </Badge>
-                      )}
-                      {pol.requireGeofence && (
-                        <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30 text-[10px]">
-                          GPS ≤ {pol.geofenceRadiusMeters ?? 100}m
-                        </Badge>
+                          <RiMapPinLine className="mr-1 size-3.5" />
+                          Use My GPS
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowMapPicker((prev) => !prev)}
+                          className="h-7 text-xs font-mono"
+                        >
+                          {showMapPicker ? "Hide Map" : "Pick on Map"}
+                        </Button>
+                      </div>
+
+                      <div className="grid gap-2.5 sm:grid-cols-3">
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-mono text-muted-foreground">
+                            Latitude
+                          </Label>
+                          <Input
+                            type="number"
+                            step="0.000001"
+                            value={officeLatitude}
+                            onChange={(e) => setOfficeLatitude(e.target.value)}
+                            placeholder="11.556400"
+                            className="h-8 font-mono text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-mono text-muted-foreground">
+                            Longitude
+                          </Label>
+                          <Input
+                            type="number"
+                            step="0.000001"
+                            value={officeLongitude}
+                            onChange={(e) => setOfficeLongitude(e.target.value)}
+                            placeholder="104.928200"
+                            className="h-8 font-mono text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <Label className="text-[11px] font-mono text-muted-foreground">
+                              Radius (m)
+                            </Label>
+                            <div className="flex items-center gap-1">
+                              {[10, 50, 100].map((r) => (
+                                <button
+                                  key={r}
+                                  type="button"
+                                  onClick={() => setGeofenceRadiusMeters(r)}
+                                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] border transition-colors ${
+                                    geofenceRadiusMeters === r
+                                      ? "border-primary bg-primary/15 text-primary"
+                                      : "border-border text-muted-foreground hover:text-foreground"
+                                  }`}
+                                >
+                                  {r}m
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={10000}
+                            value={geofenceRadiusMeters}
+                            onChange={(e) => setGeofenceRadiusMeters(Number(e.target.value))}
+                            className="h-8 font-mono text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      {showMapPicker && (
+                        <GpsMapPicker
+                          latitude={officeLatitude.trim() ? Number(officeLatitude.trim()) : null}
+                          longitude={officeLongitude.trim() ? Number(officeLongitude.trim()) : null}
+                          radiusMeters={Number(geofenceRadiusMeters) || 100}
+                          onChange={(lat, lng) => {
+                            setOfficeLatitude(lat.toFixed(6))
+                            setOfficeLongitude(lng.toFixed(6))
+                            setRequireGeofence(true)
+                          }}
+                        />
                       )}
                     </div>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-1.5 border-t border-border/40 pt-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => startEditPolicy(pol)}
-                    >
-                      <RiEditLine className="mr-1 size-3.5" />
-                      Edit
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => handleDeletePolicy(pol.id)}
-                    >
-                      <RiDeleteBinLine className="mr-1 size-3.5 text-rose-400" />
-                      Delete
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Live Clock-In / Clock-Out & Timesheet Logs */}
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <RiTimeLine className="size-4 text-primary" />
-              <CardTitle className="font-heading text-base">
-                Live Attendance Clock & Timesheets
-              </CardTitle>
-            </div>
-            <CardDescription className="text-xs font-mono">
-              Record multi-session shift check-ins/check-outs and export CSV timesheets.
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 rounded-[0.625rem] border border-border/60 bg-muted/30 px-2.5 py-1.5 text-xs font-mono cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showDeleted}
-                onChange={(e) => {
-                  const next = e.target.checked
-                  setShowDeleted(next)
-                  startTransition(async () => {
-                    await refreshAttendanceData(filterEmpId, next)
-                  })
-                }}
-                className="rounded border-input"
-              />
-              Show Deleted
-            </label>
-            <select
-              value={filterEmpId}
-              onChange={(e) => {
-                const next = e.target.value
-                setFilterEmpId(next)
-                startTransition(async () => {
-                  await refreshAttendanceData(next, showDeleted)
-                })
-              }}
-              className={selectClass}
-            >
-              <option value="">All Staff</option>
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.fullName} ({e.employeeCode})
-                </option>
-              ))}
-            </select>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isPending}
-              onClick={handleExportCsv}
-            >
-              <RiDownload2Line className="mr-1.5 size-4" />
-              Export CSV
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 rounded-[0.625rem] border border-border/60 bg-muted/20 p-3">
-            <select
-              value={selectedEmpId}
-              onChange={(e) => setSelectedEmpId(e.target.value)}
-              className={`${selectClass} min-w-[210px]`}
-            >
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.fullName} ({e.employeeCode})
-                </option>
-              ))}
-            </select>
-            <Input
-              value={clockNote}
-              onChange={(e) => setClockNote(e.target.value)}
-              placeholder="Optional shift note (e.g. Morning / Front desk)"
-              className="max-w-xs"
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={isPending || !selectedEmpId}
-              className="border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
-              onClick={() => handleClock("in")}
-            >
-              <RiLoginBoxLine className="mr-1.5 size-4" />
-              Clock In
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={isPending || !selectedEmpId}
-              className="border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
-              onClick={() => handleClock("out")}
-            >
-              <RiLogoutBoxLine className="mr-1.5 size-4" />
-              Clock Out
-            </Button>
-          </div>
-
-          <div className="w-full overflow-x-auto rounded-[0.625rem] border border-border/60">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/40">
-                  <TableHead>Employee</TableHead>
-                  <TableHead>Session</TableHead>
-                  <TableHead>Clock In</TableHead>
-                  <TableHead>Clock Out</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Worked</TableHead>
-                  <TableHead>Source / IP</TableHead>
-                  <TableHead>Notes</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {logs.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={9} className="py-6 text-center text-xs font-mono text-muted-foreground">
-                      No attendance logs recorded yet.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  logs.slice(0, 30).map((log) => (
-                    <TableRow
-                      key={log.id}
-                      className={log.deletedAt ? "bg-rose-500/5 opacity-80" : undefined}
-                    >
-                      <TableCell className="font-medium text-xs">
-                        <div>{log.employee?.fullName || log.employeeId.slice(0, 8)}</div>
-                        {log.deletedAt && (
-                          <div className="mt-0.5 text-[10px] font-mono text-rose-300">
-                            Deleted by {log.deletedBy?.fullName || log.deletedBy?.email || log.deletedById?.slice(0, 8) || "Admin"}
-                            {log.deleteReason ? ` · "${log.deleteReason}"` : ""}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {log.sessionIndex !== null && log.sessionIndex !== undefined
-                          ? `#${log.sessionIndex + 1}`
-                          : "—"}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {new Date(log.clockInAt).toLocaleString()}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {log.clockOutAt ? (
-                          new Date(log.clockOutAt).toLocaleString()
-                        ) : (
-                          <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30 text-[10px]">
-                            Active
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        <div className="flex flex-wrap gap-1">
-                          {log.deletedAt && (
-                            <Badge className="bg-rose-500/15 text-rose-300 border-rose-500/30 text-[10px]">
-                              DELETED
-                            </Badge>
-                          )}
-                          {log.status === "LATE" ? (
-                            <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/30 text-[10px]">
-                              LATE +{log.lateMinutes ?? 0}m
-                            </Badge>
-                          ) : (
-                            <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30 text-[10px]">
-                              ON TIME
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {log.workedMinutes !== null && log.workedMinutes !== undefined
-                          ? `${(log.workedMinutes / 60).toFixed(1)}h`
-                          : "—"}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        <div>{log.source}</div>
-                        {(log.clockInIp || typeof log.distanceMeters === "number") && (
-                          <div className="text-[10px] text-muted-foreground">
-                            {log.clockInIp || ""}
-                            {typeof log.distanceMeters === "number"
-                              ? ` (${log.distanceMeters}m)`
-                              : ""}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {log.notes || "—"}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {log.deletedAt ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={isPending}
-                            onClick={() => handleRestoreLog(log.id)}
-                            className="h-7 px-2 font-mono text-[11px] text-emerald-300 border-emerald-500/30"
-                          >
-                            <RiRefreshLine className="mr-1 size-3.5" />
-                            Restore
-                          </Button>
-                        ) : deletingLogId === log.id ? (
-                          <div className="flex items-center justify-end gap-1.5">
-                            <Input
-                              value={deleteReason}
-                              onChange={(e) => setDeleteReason(e.target.value)}
-                              placeholder="Reason (optional)"
-                              className="h-7 w-36 text-[11px] font-mono"
-                            />
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="destructive"
-                              disabled={isPending}
-                              onClick={() => handleConfirmDeleteLog(log.id)}
-                              className="h-7 px-2 font-mono text-[11px]"
-                            >
-                              Confirm
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setDeletingLogId(null)
-                                setDeleteReason("")
-                              }}
-                              className="h-7 px-2 font-mono text-[11px]"
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={isPending}
-                              onClick={() => openEditLog(log)}
-                              title="Correct attendance log"
-                            >
-                              <RiEditLine className="size-4 text-muted-foreground" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={isPending}
-                              onClick={() => {
-                                setDeletingLogId(log.id)
-                                setDeleteReason("")
-                              }}
-                              title="Soft delete attendance log"
-                            >
-                              <RiDeleteBinLine className="size-4 text-rose-400" />
-                            </Button>
-                          </div>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          {editingLog && (
-            <div className="mt-4 rounded-lg border border-primary/40 bg-primary/5 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="font-mono text-xs font-semibold">
-                  Correct Attendance Log — {editingLog.employee?.fullName || editingLog.employeeId.slice(0, 8)}
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setEditingLog(null)}
-                  className="h-7 px-2 font-mono text-xs"
-                >
-                  Cancel
-                </Button>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="space-y-1">
-                  <label className="font-mono text-[11px] text-muted-foreground">Clock In</label>
-                  <Input
-                    type="datetime-local"
-                    value={editClockIn}
-                    onChange={(e) => setEditClockIn(e.target.value)}
-                    className="h-8 font-mono text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-mono text-[11px] text-muted-foreground">Clock Out</label>
-                  <Input
-                    type="datetime-local"
-                    value={editClockOut}
-                    onChange={(e) => setEditClockOut(e.target.value)}
-                    className="h-8 font-mono text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-mono text-[11px] text-muted-foreground">Status</label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as "ON_TIME" | "LATE")}
-                    className="h-8 w-full rounded-[0.625rem] border border-border bg-background px-2 font-mono text-xs"
-                  >
-                    <option value="ON_TIME">ON TIME</option>
-                    <option value="LATE">LATE</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="font-mono text-[11px] text-muted-foreground">Notes</label>
-                  <Input
-                    value={editNotes}
-                    onChange={(e) => setEditNotes(e.target.value)}
-                    placeholder="Optional notes"
-                    className="h-8 font-mono text-xs"
-                  />
+                  )}
                 </div>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Input
-                  value={editReason}
-                  onChange={(e) => setEditReason(e.target.value)}
-                  placeholder="Required audit reason (e.g. Missed clock-out)"
-                  className="h-8 flex-1 font-mono text-xs"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={isPending}
-                  onClick={handleSaveEditLog}
-                  className="h-8 font-mono text-xs"
-                >
-                  <RiCheckLine className="mr-1 size-3.5" />
-                  Save Correction
-                </Button>
-              </div>
             </div>
-          )}
-        </CardContent>
-      </Card>
 
-      {/* Monthly Timesheet & Payroll Summary */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="font-heading text-base">Monthly Timesheet &amp; Overtime</CardTitle>
-              <CardDescription className="font-mono text-xs">
-                Aggregated regular hours (8h/day), overtime hours, late minutes, and approved leave days for payroll.
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                type="month"
-                value={timesheetMonth}
-                onChange={(e) => setTimesheetMonth(e.target.value)}
-                className="h-8 w-40 font-mono text-xs"
-              />
-              <select
-                value={timesheetDept}
-                onChange={(e) => setTimesheetDept(e.target.value)}
-                className="h-8 rounded-[0.625rem] border border-border bg-background px-2 font-mono text-xs"
-              >
-                <option value="">All Departments</option>
-                {departments.map((d) => (
-                  <option key={d.code} value={d.code}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isPending}
-                onClick={() => handleLoadTimesheet()}
-                className="h-8 font-mono text-xs"
-              >
-                <RiRefreshLine className="mr-1.5 size-3.5" />
-                Load Timesheet
-              </Button>
-              {timesheet && timesheet.items.length > 0 && (
+            <DialogFooter className="p-4 border-t border-border/50 bg-card flex-row items-center justify-between gap-3 sm:justify-between">
+              <div className="flex items-center gap-4 text-xs font-mono">
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isDefault}
+                    onChange={(e) => setIsDefault(e.target.checked)}
+                    className="rounded border-input"
+                  />
+                  Default global
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isActive}
+                    onChange={(e) => setIsActive(e.target.checked)}
+                    className="rounded border-input"
+                  />
+                  Active
+                </label>
+              </div>
+              <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={handleExportTimesheetCsv}
-                  className="h-8 font-mono text-xs"
+                  onClick={() => {
+                    setShowBuilder(false)
+                    setEditingPolicyId(null)
+                  }}
                 >
-                  <RiDownload2Line className="mr-1.5 size-3.5" />
-                  Export CSV
+                  Cancel
                 </Button>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {!timesheet ? (
-            <p className="py-4 text-center font-mono text-xs text-muted-foreground">
-              Select a month and click &quot;Load Timesheet&quot; to compute regular &amp; overtime hours.
-            </p>
-          ) : (
-            <div className="rounded-[0.625rem] border border-border/60 overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="font-mono text-[11px] uppercase">
-                    <TableHead>Employee</TableHead>
-                    <TableHead>Department</TableHead>
-                    <TableHead className="text-right">Worked Days</TableHead>
-                    <TableHead className="text-right">Regular</TableHead>
-                    <TableHead className="text-right">Overtime</TableHead>
-                    <TableHead className="text-right">Total</TableHead>
-                    <TableHead className="text-right">Late</TableHead>
-                    <TableHead className="text-right">Leave Days</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {timesheet.items.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="py-6 text-center font-mono text-xs text-muted-foreground">
-                        No employees found for {timesheet.month}.
-                      </TableCell>
-                    </TableRow>
+                <Button type="submit" size="sm" disabled={isPending}>
+                  {isPending ? (
+                    <RiLoader4Line className="mr-1.5 size-4 animate-spin" />
                   ) : (
-                    timesheet.items.map((row) => (
-                      <TableRow key={row.employeeId} className="font-mono text-xs">
-                        <TableCell>
-                          <div className="font-sans font-medium">{row.fullName}</div>
-                          <div className="text-[10px] text-muted-foreground">{row.employeeCode}</div>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {row.departmentName || "—"}
-                        </TableCell>
-                        <TableCell className="text-right">{row.workedDays}</TableCell>
-                        <TableCell className="text-right">{row.regularHours}h</TableCell>
-                        <TableCell className="text-right text-amber-400">
-                          {row.overtimeHours > 0 ? `+${row.overtimeHours}h` : "0h"}
-                        </TableCell>
-                        <TableCell className="text-right font-semibold">{row.totalHours}h</TableCell>
-                        <TableCell className="text-right">
-                          {row.lateCount > 0 ? `${row.lateCount} (${row.lateMinutes}m)` : "0"}
-                        </TableCell>
-                        <TableCell className="text-right">{row.leaveDays}</TableCell>
-                      </TableRow>
-                    ))
+                    <RiCheckLine className="mr-1.5 size-4" />
                   )}
-                </TableBody>
-              </Table>
+                  {editingPolicyId ? "Update Policy" : "Save Policy"}
+                </Button>
+              </div>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Attendance Log Dialog */}
+      <Dialog open={Boolean(editingLog)} onOpenChange={(open) => !open && setEditingLog(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-base">
+              Correct Attendance Log
+            </DialogTitle>
+            <DialogDescription className="font-mono text-xs">
+              {editingLog?.employee?.fullName || editingLog?.employeeId.slice(0, 8)} — audit-tracked time adjustment.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveEditLog} className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="font-mono text-[11px] text-muted-foreground">Clock In</Label>
+                <Input
+                  type="datetime-local"
+                  value={editClockIn}
+                  onChange={(e) => setEditClockIn(e.target.value)}
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="font-mono text-[11px] text-muted-foreground">Clock Out</Label>
+                <Input
+                  type="datetime-local"
+                  value={editClockOut}
+                  onChange={(e) => setEditClockOut(e.target.value)}
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="font-mono text-[11px] text-muted-foreground">Status</Label>
+                <select
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value as "ON_TIME" | "LATE")}
+                  className="h-8 w-full rounded-md border border-border bg-background px-2 font-mono text-xs"
+                >
+                  <option value="ON_TIME">ON TIME</option>
+                  <option value="LATE">LATE</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="font-mono text-[11px] text-muted-foreground">Notes</Label>
+                <Input
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Optional notes"
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
             </div>
-          )}
-        </CardContent>
-      </Card>
+            <div className="space-y-1">
+              <Label className="font-mono text-[11px] text-muted-foreground">
+                Audit Reason *
+              </Label>
+              <Input
+                value={editReason}
+                onChange={(e) => setEditReason(e.target.value)}
+                placeholder="e.g. Forgot to clock out"
+                className="h-8 font-mono text-xs"
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" size="sm" onClick={() => setEditingLog(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={isPending}>
+                <RiCheckLine className="mr-1.5 size-3.5" />
+                Save Correction
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
