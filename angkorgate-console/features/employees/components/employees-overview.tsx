@@ -132,6 +132,7 @@ export function EmployeesOverview({
   const [jtFilter, setJtFilter] = useState(initialJobTitle)
 
   const totalPages = Math.max(1, Math.ceil(total / limit))
+  const usersById = new Map(users.map((u) => [u.id, u]))
 
   const pushFilters = (next: {
     search?: string
@@ -511,10 +512,15 @@ export function EmployeesOverview({
                           {emp.userId ? (
                             <Link
                               href={`/users/${emp.userId}`}
-                              className="inline-flex items-center gap-1 text-primary hover:underline"
+                              className="inline-flex items-center gap-1 text-primary hover:underline max-w-[170px]"
+                              title={usersById.get(emp.userId)?.email || emp.userId}
                             >
-                              <RiUserFollowLine className="size-3.5" />
-                              Linked
+                              <RiUserFollowLine className="size-3.5 shrink-0" />
+                              <span className="truncate">
+                                {usersById.get(emp.userId)?.email ||
+                                  usersById.get(emp.userId)?.fullName ||
+                                  "Linked"}
+                              </span>
                             </Link>
                           ) : (
                             <span className="text-muted-foreground">Unlinked</span>
@@ -651,6 +657,8 @@ export function EmployeesOverview({
         <EmployeeDetailsDialog
           key={selectedViewEmployee.id}
           employee={selectedViewEmployee}
+          employees={employees}
+          users={users}
           departments={departments}
           jobTitles={jobTitles}
           open={Boolean(selectedViewEmployee)}

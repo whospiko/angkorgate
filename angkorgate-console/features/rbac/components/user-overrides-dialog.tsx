@@ -10,9 +10,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { UserSelect, type User } from "@/features/users"
 import {
   RiUserSharedLine,
   RiSearchLine,
@@ -33,15 +33,18 @@ import {
 
 interface UserOverridesDialogProps {
   allPermissions: Permission[]
+  users?: User[]
   trigger?: React.ReactElement
 }
 
 export function UserOverridesDialog({
   allPermissions,
+  users = [],
   trigger,
 }: UserOverridesDialogProps) {
   const [open, setOpen] = useState(false)
   const [userId, setUserId] = useState("")
+  const [selectedUserInfo, setSelectedUserInfo] = useState<User | null>(null)
   const [querying, setQuerying] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -154,21 +157,33 @@ export function UserOverridesDialog({
 
           {/* User Lookup */}
           <div className="space-y-2">
-            <Label htmlFor="lookup-user-id">Enter User UUID</Label>
+            <Label htmlFor="lookup-user-id">Select User Account</Label>
             <div className="flex items-center gap-2">
-              <Input
+              <UserSelect
                 id="lookup-user-id"
-                placeholder="e.g. 123e4567-e89b-12d3-a456-426614174000"
+                users={users}
                 value={userId}
-                onChange={(e) => setUserId(e.target.value)}
-                className="font-mono text-xs h-9"
+                onValueChange={(id, pickedUser) => {
+                  setUserId(id)
+                  setSelectedUserInfo(pickedUser ?? null)
+                  if (id) {
+                    void handleFetchUser(id)
+                  } else {
+                    setQueriedUserId(null)
+                    setEffectivePerms([])
+                    setUserRoles([])
+                    setOverrides([])
+                  }
+                }}
+                placeholder="Choose user account to inspect..."
+                allowClear
               />
               <Button
                 type="button"
                 size="sm"
                 onClick={() => handleFetchUser()}
                 disabled={querying || !userId.trim()}
-                className="font-mono text-xs h-9"
+                className="font-mono text-xs h-9 shrink-0"
               >
                 {querying ? (
                   <RiLoader4Line className="size-4 animate-spin" />
@@ -179,6 +194,14 @@ export function UserOverridesDialog({
                 )}
               </Button>
             </div>
+            {queriedUserId && selectedUserInfo && (
+              <p className="text-[11px] text-muted-foreground">
+                Inspecting:{" "}
+                <span className="text-foreground font-semibold">
+                  {selectedUserInfo.email || selectedUserInfo.fullName || queriedUserId}
+                </span>
+              </p>
+            )}
           </div>
 
           {queriedUserId && (

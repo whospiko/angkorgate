@@ -18,7 +18,7 @@ import { createEmployeeAction } from "../server/employees-actions"
 import { CreateEmployeeSchema } from "../types/employees.schemas"
 import type { Employee, EmployeeGender, EmploymentType } from "../types/employees.types"
 import type { Role } from "@/features/rbac/types/rbac.types"
-import type { User } from "@/features/users/types/users.types"
+import { UserSelect, type User } from "@/features/users"
 
 type AccountMode = "none" | "existing" | "new"
 
@@ -64,7 +64,6 @@ export function CreateEmployeeDialog({
   const linkedUserIds = new Set(
     employees.map((e) => e.userId).filter((id): id is string => Boolean(id))
   )
-  const unlinkedUsers = users.filter((u) => !linkedUserIds.has(u.id))
 
   const [accountMode, setAccountMode] = useState<AccountMode>("none")
   const [existingUserId, setExistingUserId] = useState("")
@@ -196,7 +195,7 @@ export function CreateEmployeeDialog({
                 className="flex h-9 w-full min-w-0 rounded-md border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 text-xs font-mono text-foreground transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 outline-none"
               >
                 <option value="none">No login account (link later)</option>
-                <option value="existing">Link existing user UUID</option>
+                <option value="existing">Link existing user account</option>
                 <option value="new">Provision new user account</option>
               </select>
             </div>
@@ -204,34 +203,20 @@ export function CreateEmployeeDialog({
             {accountMode === "existing" && (
               <div className="grid gap-1.5">
                 <Label htmlFor="emp-user-id">Existing User Account *</Label>
-                {unlinkedUsers.length > 0 && (
-                  <select
-                    value={existingUserId}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setExistingUserId(val)
-                      const picked = unlinkedUsers.find((u) => u.id === val)
-                      if (picked && !fullName.trim() && picked.fullName) {
-                        setFullName(picked.fullName)
-                      }
-                    }}
-                    className="flex h-9 w-full min-w-0 rounded-md border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 text-xs font-mono text-foreground outline-none"
-                  >
-                    <option value="">Select unlinked user...</option>
-                    {unlinkedUsers.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.email}
-                        {u.fullName ? ` (${u.fullName})` : ""}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <Input
+                <UserSelect
                   id="emp-user-id"
-                  placeholder="Or paste User UUID (123e4567-...)"
+                  users={users}
+                  excludedUserIds={linkedUserIds}
+                  excludedLabel="Linked"
                   value={existingUserId}
-                  onChange={(e) => setExistingUserId(e.target.value)}
-                  required
+                  onValueChange={(val, picked) => {
+                    setExistingUserId(val)
+                    if (picked && !fullName.trim() && picked.fullName) {
+                      setFullName(picked.fullName)
+                    }
+                  }}
+                  placeholder="Select user account..."
+                  allowClear
                 />
               </div>
             )}

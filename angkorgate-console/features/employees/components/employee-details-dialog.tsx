@@ -36,6 +36,7 @@ import {
   RiAlertLine,
 } from "@remixicon/react"
 import { LeaveAttachmentPreview } from "./leave-attachment-preview"
+import { UserSelect, type User } from "@/features/users"
 import {
   updateEmployeeStatusAction,
   linkEmployeeUserAction,
@@ -78,6 +79,8 @@ import type {
 
 interface EmployeeDetailsDialogProps {
   employee: Employee
+  employees?: Employee[]
+  users?: User[]
   departments: Department[]
   jobTitles: JobTitle[]
   open: boolean
@@ -106,6 +109,8 @@ function parseAttributeInput(raw: string): unknown {
 
 export function EmployeeDetailsDialog({
   employee,
+  employees = [],
+  users = [],
   departments,
   jobTitles,
   open,
@@ -117,7 +122,9 @@ export function EmployeeDetailsDialog({
 
   // User linking
   const [linkedUserId, setLinkedUserId] = useState<string | null>(employee.userId ?? null)
+  const [linkedUserPreview, setLinkedUserPreview] = useState<User | null>(null)
   const [userIdInput, setUserIdInput] = useState(employee.userId ?? "")
+  const [selectedUserCandidate, setSelectedUserCandidate] = useState<User | null>(null)
   const [userLinkLoading, setUserLinkLoading] = useState(false)
 
   // Positions
@@ -229,6 +236,7 @@ export function EmployeeDetailsDialog({
     setUserLinkLoading(false)
     if (res.success) {
       setLinkedUserId(userIdInput.trim())
+      setLinkedUserPreview(selectedUserCandidate)
     } else {
       setFeedbackError(res.message || "Failed to link user account")
     }
@@ -241,6 +249,8 @@ export function EmployeeDetailsDialog({
     setUserLinkLoading(false)
     if (res.success) {
       setLinkedUserId(null)
+      setLinkedUserPreview(null)
+      setSelectedUserCandidate(null)
       setUserIdInput("")
     } else {
       setFeedbackError(res.message || "Failed to unlink user account")
@@ -710,18 +720,30 @@ export function EmployeeDetailsDialog({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 p-3 rounded-lg border border-border/50 bg-muted/20">
+            <div className="flex items-center justify-between gap-2 p-3 rounded-lg border border-border/50 bg-muted/20 min-w-0">
               {linkedUserId ? (
                 <>
-                  <div className="truncate">
-                    <span className="text-muted-foreground">User: </span>
-                    <Link
-                      href={`/users/${linkedUserId}`}
-                      className="text-primary hover:underline font-semibold"
-                    >
-                      {linkedUserId.slice(0, 8)}...
-                    </Link>
-                  </div>
+                  {(() => {
+                    const matchedUser =
+                      users.find((u) => u.id === linkedUserId) ??
+                      (linkedUserPreview?.id === linkedUserId ? linkedUserPreview : null)
+                    const label =
+                      matchedUser?.email ||
+                      matchedUser?.fullName ||
+                      `${linkedUserId.slice(0, 8)}...`
+                    return (
+                      <div className="truncate min-w-0">
+                        <span className="text-muted-foreground">User: </span>
+                        <Link
+                          href={`/users/${linkedUserId}`}
+                          className="text-primary hover:underline font-semibold"
+                          title={matchedUser?.email || linkedUserId}
+                        >
+                          {label}
+                        </Link>
+                      </div>
+                    )
+                  })()}
                   <Button
                     type="button"
                     size="sm"
@@ -734,12 +756,22 @@ export function EmployeeDetailsDialog({
                   </Button>
                 </>
               ) : (
-                <form onSubmit={handleLinkUser} className="flex w-full items-center gap-1.5">
-                  <Input
-                    placeholder="Link User UUID..."
+                <form onSubmit={handleLinkUser} className="flex w-full items-center gap-1.5 min-w-0">
+                  <UserSelect
+                    size="sm"
+                    users={users}
+                    excludedUserIds={employees
+                      .filter((e) => e.id !== employee.id && Boolean(e.userId))
+                      .map((e) => e.userId as string)}
+                    excludedLabel="Linked"
                     value={userIdInput}
-                    onChange={(e) => setUserIdInput(e.target.value)}
-                    className="h-7 text-[11px] font-mono flex-1"
+                    onValueChange={(id, pickedUser) => {
+                      setUserIdInput(id)
+                      setSelectedUserCandidate(pickedUser ?? null)
+                    }}
+                    placeholder="Select user account..."
+                    disabled={userLinkLoading}
+                    allowClear
                   />
                   <Button
                     type="submit"

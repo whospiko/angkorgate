@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { RiShieldUserLine, RiKey2Line } from "@remixicon/react"
 import type { Role, Permission } from "../types/rbac.types"
+import type { User } from "@/features/users/types/users.types"
 import { RolesTable } from "./roles-table"
 import { PermissionsTable } from "./permissions-table"
 import { CreateRoleDialog } from "./create-role-dialog"
@@ -14,12 +15,14 @@ import { UserOverridesDialog } from "./user-overrides-dialog"
 interface RbacTabsViewProps {
   roles: Role[]
   permissions: Permission[]
+  users?: User[]
   defaultTab?: "roles" | "permissions"
 }
 
 export function RbacTabsView({
   roles,
   permissions,
+  users = [],
   defaultTab = "roles",
 }: RbacTabsViewProps) {
   const [activeTab, setActiveTab] = useState<string>(defaultTab)
@@ -43,7 +46,7 @@ export function RbacTabsView({
             <CreateRoleDialog permissions={permissions} />
           ) : (
             <>
-              <UserOverridesDialog allPermissions={permissions} />
+              <UserOverridesDialog allPermissions={permissions} users={users} />
               <CreatePermissionDialog />
             </>
           )}
