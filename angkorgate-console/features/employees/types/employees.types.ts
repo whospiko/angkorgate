@@ -425,3 +425,37 @@ export interface AttendanceTimesheetResult {
   endDate: string
   items: AttendanceTimesheetItem[]
 }
+
+export type EmployeeDocumentType = "contract" | "id_card" | "certificate" | "other"
+
+export interface EmployeeDocument {
+  id: string
+  employeeId: string
+  title: string
+  docType: EmployeeDocumentType
+  fileName: string
+  mimeType: string
+  fileSize: number
+  storagePath: string
+  expiryDate?: string | null
+  notes?: string | null
+  uploadedBy?: string | null
+  createdAt: string
+}
+
+export interface ExpiringEmployeeDocument {
+  id: string
+  employeeId: string
+  employeeName?: string | null
+  employeeCode?: string | null
+  title: string
+  docType: EmployeeDocumentType
+  fileName: string
+  mimeType: string
+  fileSize: number
+  expiryDate: string
+  daysRemaining: number
+  isExpired: boolean
+  notes?: string | null
+  createdAt: string
+}

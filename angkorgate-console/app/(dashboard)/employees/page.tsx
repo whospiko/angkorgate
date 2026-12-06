@@ -9,6 +9,7 @@ import {
   getAttendanceLogsAction,
   getJobTitles,
   getEmployees,
+  getExpiringEmployeeDocuments,
   EmployeesOverview,
 } from "@/features/employees"
 
@@ -45,7 +46,7 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
 
   const page = params.page ? Math.max(1, parseInt(params.page, 10) || 1) : 1
 
-  const [departments, departmentTree, orgChart, leaveRequests, leavePolicies, publicHolidays, initialRoster, initialAttendance, jobTitles, employeesData, roles, usersData] = await Promise.all([
+  const [departments, departmentTree, orgChart, leaveRequests, leavePolicies, publicHolidays, initialRoster, initialAttendance, jobTitles, employeesData, expiringDocuments, roles, usersData] = await Promise.all([
     getDepartments(),
     getDepartmentTree(),
     getOrgChart(),
@@ -63,6 +64,7 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
       page,
       limit: 20,
     }),
+    getExpiringEmployeeDocuments(30),
     getRoles(),
     getUsers({ page: 1, limit: 100 }),
   ])
@@ -89,6 +91,7 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
         publicHolidays={publicHolidays}
         initialRoster={initialRoster}
         initialAttendance={initialAttendance}
+        expiringDocuments={expiringDocuments}
         jobTitles={jobTitles}
         employees={employeesData.items}
         total={employeesData.total}

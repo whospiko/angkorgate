@@ -30,6 +30,10 @@ import {
   RiLink,
   RiLinkUnlink,
   RiSettings3Line,
+  RiFileTextLine,
+  RiDownload2Line,
+  RiEyeLine,
+  RiAlertLine,
 } from "@remixicon/react"
 import { LeaveAttachmentPreview } from "./leave-attachment-preview"
 import {
@@ -52,6 +56,10 @@ import {
   getEmployeeLeaveRequests,
   getEmployeeLeaveBalance,
   createLeaveRequestAction,
+  getEmployeeDocuments,
+  uploadEmployeeDocumentAction,
+  getEmployeeDocumentFileAction,
+  deleteEmployeeDocumentAction,
 } from "../server/employees-actions"
 import type {
   Employee,
@@ -64,6 +72,8 @@ import type {
   EmploymentStatus,
   Department,
   JobTitle,
+  EmployeeDocument,
+  EmployeeDocumentType,
 } from "../types/employees.types"
 
 interface EmployeeDetailsDialogProps {
@@ -158,6 +168,22 @@ export function EmployeeDetailsDialog({
   const [leaveLoading, setLeaveLoading] = useState(false)
   const leaveFileInputRef = useRef<HTMLInputElement>(null)
 
+  // Documents & Contracts
+  const [documents, setDocuments] = useState<EmployeeDocument[]>([])
+  const [docTitle, setDocTitle] = useState("")
+  const [docType, setDocType] = useState<EmployeeDocumentType>("contract")
+  const [docExpiryDate, setDocExpiryDate] = useState("")
+  const [docNotes, setDocNotes] = useState("")
+  const [docFile, setDocFile] = useState<File | null>(null)
+  const [docLoading, setDocLoading] = useState(false)
+  const [docActionId, setDocActionId] = useState<string | null>(null)
+  const [previewDoc, setPreviewDoc] = useState<{
+    name: string
+    mimeType: string
+    dataUrl: string
+  } | null>(null)
+  const docFileInputRef = useRef<HTMLInputElement>(null)
+
   useEffect(() => {
     if (!open) return
     let cancelled = false
@@ -167,13 +193,15 @@ export function EmployeeDetailsDialog({
       getScheduleOverrides(employee.id),
       getEmployeeLeaveRequests(employee.id),
       getEmployeeLeaveBalance(employee.id),
-    ]).then(([pos, sched, ovs, lvs, bal]) => {
+      getEmployeeDocuments(employee.id),
+    ]).then(([pos, sched, ovs, lvs, bal, docs]) => {
       if (cancelled) return
       setPositions(pos)
       setSchedules(sched)
       setOverrides(ovs)
       setLeaves(lvs)
       setLeaveBalance(bal)
+      setDocuments(docs)
     })
     return () => {
       cancelled = true
@@ -460,6 +488,142 @@ export function EmployeeDetailsDialog({
     } else {
       setFeedbackError(res.message || "Failed to submit leave request")
     }
+  }
+
+  const handleDocFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) {
+      setDocFile(null)
+      return
+    }
+    const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+    if (!allowed.includes(file.type)) {
+      setFeedbackError("Only JPEG, PNG, WEBP, or PDF files are allowed.")
+      e.target.value = ""
+      setDocFile(null)
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setFeedbackError("Document file must be smaller than 10 MB.")
+      e.target.value = ""
+      setDocFile(null)
+      return
+    }
+    setFeedbackError(null)
+    setDocFile(file)
+  }
+
+  const handleUploadDocument = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!docTitle.trim() || !docFile) return
+    setFeedbackError(null)
+    setDocLoading(true)
+    const fd = new FormData()
+    fd.append("file", docFile)
+    fd.append("title", docTitle.trim())
+    fd.append("docType", docType)
+    if (docExpiryDate) fd.append("expiryDate", docExpiryDate)
+    if (docNotes.trim()) fd.append("notes", docNotes.trim())
+
+    const res = await uploadEmployeeDocumentAction(employee.id, fd)
+    setDocLoading(false)
+    if (res.success && res.data) {
+      setDocuments((prev) => [res.data!, ...prev])
+      setDocTitle("")
+      setDocType("contract")
+      setDocExpiryDate("")
+      setDocNotes("")
+      setDocFile(null)
+      if (docFileInputRef.current) {
+        docFileInputRef.current.value = ""
+      }
+    } else {
+      setFeedbackError(res.message || "Failed to upload document")
+    }
+  }
+
+  const handlePreviewDocument = async (doc: EmployeeDocument) => {
+    setFeedbackError(null)
+    setDocActionId(doc.id)
+    const res = await getEmployeeDocumentFileAction(employee.id, doc.id)
+    setDocActionId(null)
+    if (res.success && res.data) {
+      setPreviewDoc({
+        name: doc.fileName || res.data.fileName,
+        mimeType: doc.mimeType || res.data.mimeType,
+        dataUrl: res.data.dataUrl,
+      })
+    } else {
+      setFeedbackError(res.message || "Failed to load document preview")
+    }
+  }
+
+  const handleDownloadDocument = async (doc: EmployeeDocument) => {
+    setFeedbackError(null)
+    setDocActionId(doc.id)
+    const res = await getEmployeeDocumentFileAction(employee.id, doc.id)
+    setDocActionId(null)
+    if (res.success && res.data) {
+      const a = document.createElement("a")
+      a.href = res.data.dataUrl
+      a.download = doc.fileName || res.data.fileName || "document"
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+    } else {
+      setFeedbackError(res.message || "Failed to download document")
+    }
+  }
+
+  const handleDeleteDocument = async (docId: string) => {
+    setFeedbackError(null)
+    setDocActionId(docId)
+    const res = await deleteEmployeeDocumentAction(employee.id, docId)
+    setDocActionId(null)
+    if (res.success) {
+      setDocuments((prev) => prev.filter((d) => d.id !== docId))
+    } else {
+      setFeedbackError(res.message || "Failed to delete document")
+    }
+  }
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  }
+
+  const getExpiryBadge = (expiryDate?: string | null) => {
+    if (!expiryDate) return null
+    const todayStr = new Date().toISOString().slice(0, 10)
+    const todayMs = Date.parse(`${todayStr}T00:00:00Z`)
+    const expMs = Date.parse(`${expiryDate}T00:00:00Z`)
+    const diffDays = Math.round((expMs - todayMs) / 86_400_000)
+
+    if (diffDays < 0) {
+      return (
+        <Badge variant="destructive" className="text-[10px] gap-1">
+          <RiAlertLine className="size-3" />
+          Expired ({expiryDate})
+        </Badge>
+      )
+    }
+    if (diffDays <= 30) {
+      return (
+        <Badge
+          variant="outline"
+          className="text-[10px] border-amber-500/60 bg-amber-500/10 text-amber-600 dark:text-amber-400 gap-1"
+        >
+          <RiAlertLine className="size-3" />
+          Expires in {diffDays}d ({expiryDate})
+        </Badge>
+      )
+    }
+    return (
+      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+        Expires {expiryDate}
+      </Badge>
+    )
   }
 
   return (
@@ -1101,8 +1265,174 @@ export function EmployeeDetailsDialog({
               </div>
             </form>
           </div>
+
+          {/* Documents & Contracts */}
+          <div className="space-y-3 pt-2 border-t border-border/50">
+            <h4 className="text-xs font-mono uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <RiFileTextLine className="size-3.5" />
+              Documents &amp; Contracts
+            </h4>
+            {documents.length === 0 ? (
+              <p className="text-xs font-mono text-muted-foreground">
+                No documents uploaded yet.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {documents.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-md border border-border/40 bg-muted/10 text-xs font-mono"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-foreground truncate">
+                          {doc.title}
+                        </span>
+                        <Badge variant="secondary" className="text-[10px] uppercase">
+                          {doc.docType.replace("_", " ")}
+                        </Badge>
+                        {getExpiryBadge(doc.expiryDate)}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                        <span className="truncate max-w-[200px]">{doc.fileName}</span>
+                        <span>&middot;</span>
+                        <span>{formatFileSize(doc.fileSize)}</span>
+                        {doc.notes && (
+                          <>
+                            <span>&middot;</span>
+                            <span className="truncate max-w-[200px]">{doc.notes}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        title="Preview"
+                        disabled={docActionId === doc.id}
+                        onClick={() => handlePreviewDocument(doc)}
+                      >
+                        {docActionId === doc.id ? (
+                          <RiLoader4Line className="size-3.5 animate-spin" />
+                        ) : (
+                          <RiEyeLine className="size-3.5" />
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        title="Download"
+                        disabled={docActionId === doc.id}
+                        onClick={() => handleDownloadDocument(doc)}
+                      >
+                        <RiDownload2Line className="size-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        title="Delete"
+                        disabled={docActionId === doc.id}
+                        onClick={() => handleDeleteDocument(doc.id)}
+                        className="text-destructive hover:text-destructive"
+                      >
+                        <RiDeleteBinLine className="size-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <form onSubmit={handleUploadDocument} className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
+              <Input
+                placeholder="Document title (e.g. Employment Contract)"
+                value={docTitle}
+                onChange={(e) => setDocTitle(e.target.value)}
+                className="h-8 text-xs font-mono sm:col-span-5"
+                required
+              />
+              <select
+                value={docType}
+                onChange={(e) => setDocType(e.target.value as EmployeeDocumentType)}
+                className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono sm:col-span-3"
+              >
+                <option value="contract">Contract</option>
+                <option value="id_card">ID Card</option>
+                <option value="certificate">Certificate</option>
+                <option value="other">Other</option>
+              </select>
+              <Input
+                type="date"
+                title="Expiry date (optional)"
+                value={docExpiryDate}
+                onChange={(e) => setDocExpiryDate(e.target.value)}
+                className="h-8 text-xs font-mono sm:col-span-4"
+              />
+              <Input
+                placeholder="Notes (optional)"
+                value={docNotes}
+                onChange={(e) => setDocNotes(e.target.value)}
+                className="h-8 text-xs font-mono sm:col-span-6"
+              />
+              <div className="sm:col-span-4 flex items-center">
+                <input
+                  ref={docFileInputRef}
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+                  onChange={handleDocFileChange}
+                  required
+                  className="w-full text-[11px] font-mono text-muted-foreground file:mr-2 file:rounded file:border file:border-border file:bg-muted file:px-2 file:py-1 file:text-[11px] file:font-mono file:text-foreground"
+                />
+              </div>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={docLoading || !docTitle.trim() || !docFile}
+                className="h-8 font-mono text-xs sm:col-span-2"
+              >
+                {docLoading ? (
+                  <RiLoader4Line className="size-3.5 animate-spin" />
+                ) : (
+                  <>
+                    <RiAddLine className="size-3.5 mr-1" />
+                    Upload
+                  </>
+                )}
+              </Button>
+            </form>
+          </div>
         </div>
       </DialogContent>
+
+      <Dialog open={Boolean(previewDoc)} onOpenChange={(o) => !o && setPreviewDoc(null)}>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-base truncate pr-6">
+              {previewDoc?.name}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-auto rounded-md border border-border/50 bg-muted/20 p-2 flex items-center justify-center">
+            {previewDoc?.mimeType === "application/pdf" ? (
+              <iframe
+                src={previewDoc.dataUrl}
+                title={previewDoc.name}
+                className="w-full h-[65vh] rounded border-0 bg-white"
+              />
+            ) : previewDoc ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={previewDoc.dataUrl}
+                alt={previewDoc.name}
+                className="max-h-[65vh] w-auto rounded object-contain"
+              />
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   )
 }

@@ -12,6 +12,7 @@ import { LeavePolicy } from "./entities/leave-policy.entity";
 import { PublicHoliday } from "./entities/public-holiday.entity";
 import { AttendanceLog } from "./entities/attendance-log.entity";
 import { AttendancePolicy } from "./entities/attendance-policy.entity";
+import { EmployeeDocument } from "./entities/employee-document.entity";
 import { User } from "../users/entities/user.entity";
 import { UsersModule } from "../users/users.module";
 import { RbacModule } from "../rbac/rbac.module";
@@ -27,6 +28,7 @@ import { PositionsController } from "./controllers/positions.controller";
 import { SchedulesController } from "./controllers/schedules.controller";
 import { LeaveRequestsController } from "./controllers/leave-requests.controller";
 import { PublicHolidaysController } from "./controllers/public-holidays.controller";
+import { EmployeeDocumentsController } from "./controllers/employee-documents.controller";
 import { DepartmentsService } from "./services/departments.service";
 import { JobTitlesService } from "./services/job-titles.service";
 import { EmployeesService } from "./services/employees.service";
@@ -34,6 +36,7 @@ import { PositionsService } from "./services/positions.service";
 import { SchedulesService } from "./services/schedules.service";
 import { LeaveRequestsService } from "./services/leave-requests.service";
 import { PublicHolidaysService } from "./services/public-holidays.service";
+import { EmployeeDocumentsService } from "./services/employee-documents.service";
 
 @Module({
     imports: [
@@ -50,6 +53,7 @@ import { PublicHolidaysService } from "./services/public-holidays.service";
             PublicHoliday,
             AttendanceLog,
             AttendancePolicy,
+            EmployeeDocument,
             User, // ← for FK on employee.userId
         ]),
         UsersModule, // ✅ for UsersService.exists() / getEmail() in employees.service
@@ -64,6 +68,7 @@ import { PublicHolidaysService } from "./services/public-holidays.service";
         RosterController,
         AttendancePoliciesController,
         PublicHolidaysController,
+        EmployeeDocumentsController,
         EmployeesController,
         PositionsController,
         SchedulesController,
@@ -77,12 +82,14 @@ import { PublicHolidaysService } from "./services/public-holidays.service";
         SchedulesService,
         LeaveRequestsService,
         PublicHolidaysService,
+        EmployeeDocumentsService,
     ],
     exports: [
         EmployeesService,
         SchedulesService,
         LeaveRequestsService,
         PublicHolidaysService,
+        EmployeeDocumentsService,
         DepartmentsService,
         JobTitlesService,
     ],

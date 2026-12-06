@@ -39,6 +39,8 @@ import type {
   UpdateScheduleInput,
   UpdateAttendanceLogInput,
   AttendanceTimesheetResult,
+  EmployeeDocument,
+  ExpiringEmployeeDocument,
 } from "../types/employees.types"
 import {
   CreateDepartmentSchema,
@@ -1061,5 +1063,151 @@ export async function getAttendanceTimesheetAction(
     )
   } catch {
     return null
+  }
+}
+
+// --- Employee Documents & Contract Expiry ---
+
+export async function getEmployeeDocuments(
+  employeeId: string
+): Promise<EmployeeDocument[]> {
+  try {
+    const res = await apiClient.get<EmployeeDocument[]>(
+      `/employees/${encodeURIComponent(employeeId)}/documents`
+    )
+    return Array.isArray(res) ? res : []
+  } catch {
+    return []
+  }
+}
+
+export async function getExpiringEmployeeDocuments(
+  days = 30
+): Promise<ExpiringEmployeeDocument[]> {
+  try {
+    const res = await apiClient.get<ExpiringEmployeeDocument[]>(
+      `/employees/documents/expiring?days=${encodeURIComponent(String(days))}`
+    )
+    return Array.isArray(res) ? res : []
+  } catch {
+    return []
+  }
+}
+
+export async function uploadEmployeeDocumentAction(
+  employeeId: string,
+  formData: FormData
+): Promise<{ success: boolean; data?: EmployeeDocument; message?: string }> {
+  try {
+    const { cookies } = await import("next/headers")
+    const { getCoreApiUrl } = await import("@/lib/env")
+    const cookieStore = await cookies()
+    const token = cookieStore.get("angkorgate_token")?.value
+
+    const headers = new Headers()
+    headers.set("Accept", "application/json")
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`)
+    }
+
+    const res = await fetch(
+      `${getCoreApiUrl()}/employees/${encodeURIComponent(employeeId)}/documents`,
+      {
+        method: "POST",
+        headers,
+        body: formData,
+        cache: "no-store",
+      }
+    )
+
+    const text = await res.text()
+    let json: { data?: EmployeeDocument; message?: string | string[]; error?: string } | null = null
+    try {
+      json = text ? JSON.parse(text) : null
+    } catch {
+      json = null
+    }
+
+    if (!res.ok) {
+      const rawMsg = json?.message
+      const msg =
+        (Array.isArray(rawMsg) ? rawMsg.join(", ") : rawMsg) ||
+        json?.error ||
+        `Upload failed with status ${res.status}`
+      return { success: false, message: msg }
+    }
+
+    const doc = json && "data" in json && json.data ? json.data : (json as unknown as EmployeeDocument)
+    revalidatePath("/employees")
+    return { success: true, data: doc }
+  } catch (error: unknown) {
+    return { success: false, message: getErrorMessage(error, "Failed to upload document") }
+  }
+}
+
+export async function getEmployeeDocumentFileAction(
+  employeeId: string,
+  docId: string
+): Promise<{
+  success: boolean
+  data?: { dataUrl: string; mimeType: string; fileName: string }
+  message?: string
+}> {
+  try {
+    const { cookies } = await import("next/headers")
+    const { getCoreApiUrl } = await import("@/lib/env")
+    const cookieStore = await cookies()
+    const token = cookieStore.get("angkorgate_token")?.value
+
+    const headers = new Headers()
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`)
+    }
+
+    const res = await fetch(
+      `${getCoreApiUrl()}/employees/${encodeURIComponent(employeeId)}/documents/${encodeURIComponent(docId)}/file`,
+      {
+        method: "GET",
+        headers,
+        cache: "no-store",
+      }
+    )
+
+    if (!res.ok) {
+      return { success: false, message: `Failed to load document file (${res.status})` }
+    }
+
+    const mimeType = res.headers.get("content-type") || "application/octet-stream"
+    const disposition = res.headers.get("content-disposition") || ""
+    const match = disposition.match(/filename="([^"]+)"/)
+    const fileName = match?.[1] || "document"
+
+    const buf = await res.arrayBuffer()
+    const base64 = Buffer.from(buf).toString("base64")
+    return {
+      success: true,
+      data: {
+        dataUrl: `data:${mimeType};base64,${base64}`,
+        mimeType,
+        fileName,
+      },
+    }
+  } catch (error: unknown) {
+    return { success: false, message: getErrorMessage(error, "Failed to fetch document file") }
+  }
+}
+
+export async function deleteEmployeeDocumentAction(
+  employeeId: string,
+  docId: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    await apiClient.delete(
+      `/employees/${encodeURIComponent(employeeId)}/documents/${encodeURIComponent(docId)}`
+    )
+    revalidatePath("/employees")
+    return { success: true }
+  } catch (error: unknown) {
+    return { success: false, message: getErrorMessage(error, "Failed to delete document") }
   }
 }

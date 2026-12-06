@@ -36,6 +36,8 @@ import {
   RiUserFollowLine,
   RiArrowLeftSLine,
   RiArrowRightSLine,
+  RiAlertLine,
+  RiFileTextLine,
 } from "@remixicon/react"
 import type {
   Department,
@@ -48,6 +50,7 @@ import type {
   PublicHoliday,
   TeamRosterData,
   AttendanceLog,
+  ExpiringEmployeeDocument,
 } from "../types/employees.types"
 import {
   deleteEmployeeAction,
@@ -77,6 +80,7 @@ interface EmployeesOverviewProps {
   publicHolidays?: PublicHoliday[]
   initialRoster?: TeamRosterData
   initialAttendance?: AttendanceLog[]
+  expiringDocuments?: ExpiringEmployeeDocument[]
   jobTitles: JobTitle[]
   employees: Employee[]
   roles?: Role[]
@@ -100,6 +104,7 @@ export function EmployeesOverview({
   publicHolidays = [],
   initialRoster = { startDate: "", endDate: "", dates: [], employees: [] },
   initialAttendance = [],
+  expiringDocuments = [],
   jobTitles,
   employees,
   roles = [],
@@ -190,6 +195,66 @@ export function EmployeesOverview({
 
   return (
     <div className="space-y-6">
+      {expiringDocuments.length > 0 && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
+              <RiAlertLine className="size-4 shrink-0" />
+              <span className="text-xs font-mono font-semibold uppercase tracking-wider">
+                Contract &amp; Document Expiry Alert ({expiringDocuments.length})
+              </span>
+            </div>
+            <span className="text-[11px] font-mono text-amber-700/80 dark:text-amber-300/80">
+              Expiring within 30 days or already expired
+            </span>
+          </div>
+          <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            {expiringDocuments.slice(0, 6).map((doc) => {
+              const matchedEmp = employees.find((e) => e.id === doc.employeeId)
+              return (
+                <div
+                  key={doc.id}
+                  className="flex items-center justify-between gap-2 rounded-md border border-amber-500/25 bg-background/80 px-2.5 py-1.5 text-xs font-mono"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 truncate font-medium text-foreground">
+                      <RiFileTextLine className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                      <span className="truncate">{doc.employeeName || doc.employeeCode || "Employee"}</span>
+                    </div>
+                    <div className="truncate text-[11px] text-muted-foreground">
+                      {doc.title} &middot;{" "}
+                      <span className={doc.isExpired ? "text-destructive font-medium" : "text-amber-600 dark:text-amber-400"}>
+                        {doc.isExpired
+                          ? `Expired ${Math.abs(doc.daysRemaining)}d ago`
+                          : doc.daysRemaining === 0
+                            ? "Expires today"
+                            : `Expires in ${doc.daysRemaining}d`}
+                      </span>
+                    </div>
+                  </div>
+                  {matchedEmp && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-6 px-2 text-[11px] shrink-0"
+                      onClick={() => setSelectedViewEmployee(matchedEmp)}
+                    >
+                      View
+                    </Button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          {expiringDocuments.length > 6 && (
+            <p className="text-[11px] font-mono text-muted-foreground">
+              +{expiringDocuments.length - 6} more expiring document(s)
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Top Metrics Cards */}
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="border border-border/50">
