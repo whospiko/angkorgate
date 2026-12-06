@@ -1,5 +1,13 @@
 export type PortalId = "all" | "hr" | "identity" | "operations" | "developer"
 
+export interface ConnectedAppItem {
+  id: string
+  appCode: string
+  name: string
+  description?: string | null
+  launchUrl: string
+}
+
 export interface PortalDefinition {
   id: PortalId
   name: string

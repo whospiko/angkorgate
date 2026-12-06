@@ -28,7 +28,8 @@ import {
   RiUserLine,
   RiArrowLeftLine,
   RiArrowRightUpLine,
-  RiStethoscopeLine,
+  RiExternalLinkLine,
+  RiAddLine,
 } from "@remixicon/react"
 import { PORTALS } from "@/lib/portals"
 import { portalIcon, usePortal } from "@/components/portal-context"
@@ -229,7 +230,7 @@ export function AppSidebar({
   ...props
 }: AppSidebarProps) {
   const { branding } = useBranding()
-  const { activePortal, portalMeta, switchPortal } = usePortal()
+  const { activePortal, portalMeta, connectedApps, switchPortal } = usePortal()
   const appName = branding?.appName || "AngkorGate"
   const logoUrl = branding?.logoUrl
   const userRoles = React.useMemo(
@@ -365,16 +366,33 @@ export function AppSidebar({
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
+              </SidebarMenu>
+            </SidebarGroup>
+
+            <SidebarGroup>
+              <SidebarGroupLabel>Connected Apps</SidebarGroupLabel>
+              <SidebarMenu>
+                {connectedApps.map((app) => (
+                  <SidebarMenuItem key={app.id}>
+                    <SidebarMenuButton
+                      onClick={() =>
+                        window.open(app.launchUrl, "_blank", "noopener,noreferrer")
+                      }
+                      tooltip={app.name}
+                    >
+                      <RiExternalLinkLine className="size-4 text-teal-600" />
+                      <span className="truncate">{app.name}</span>
+                      <RiArrowRightUpLine className="ml-auto size-3.5 text-muted-foreground" />
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    onClick={() =>
-                      window.open("http://localhost:3001", "_blank", "noopener,noreferrer")
-                    }
-                    tooltip="AngkorSmile Dental Clinic"
+                    render={<Link href="/apps" />}
+                    tooltip="Add or edit connected apps"
                   >
-                    <RiStethoscopeLine className="size-4 text-teal-600" />
-                    <span>Dental Clinic</span>
-                    <RiArrowRightUpLine className="ml-auto size-3.5 text-muted-foreground" />
+                    <RiAddLine className="size-4 text-muted-foreground" />
+                    <span className="text-muted-foreground">Manage Apps</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>

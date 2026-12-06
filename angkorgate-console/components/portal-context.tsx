@@ -8,9 +8,9 @@ import {
   RiBookOpenLine,
   RiBriefcase4Line,
   RiDashboardLine,
+  RiExternalLinkLine,
   RiSettings3Line,
   RiShieldKeyholeLine,
-  RiStethoscopeLine,
 } from "@remixicon/react"
 import {
   DropdownMenu,
@@ -26,6 +26,7 @@ import {
   getPortalById,
   inferPortalFromPath,
   PORTALS,
+  type ConnectedAppItem,
   type PortalDefinition,
   type PortalId,
 } from "@/lib/portals"
@@ -36,12 +37,19 @@ const PORTAL_STORAGE_KEY = "angkorgate_active_portal"
 interface PortalContextValue {
   activePortal: PortalId
   portalMeta: PortalDefinition
+  connectedApps: ConnectedAppItem[]
   switchPortal: (id: PortalId, navigate?: boolean) => void
 }
 
 const PortalContext = React.createContext<PortalContextValue | null>(null)
 
-export function PortalProvider({ children }: { children: React.ReactNode }) {
+export function PortalProvider({
+  children,
+  connectedApps = [],
+}: {
+  children: React.ReactNode
+  connectedApps?: ConnectedAppItem[]
+}) {
   const pathname = usePathname()
   const router = useRouter()
   const [activePortal, setActivePortal] = React.useState<PortalId>("all")
@@ -86,7 +94,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const portalMeta = React.useMemo(() => getPortalById(activePortal), [activePortal])
 
   return (
-    <PortalContext.Provider value={{ activePortal, portalMeta, switchPortal }}>
+    <PortalContext.Provider value={{ activePortal, portalMeta, connectedApps, switchPortal }}>
       {children}
     </PortalContext.Provider>
   )
@@ -116,7 +124,8 @@ export function portalIcon(id: PortalId, className = "size-4") {
 }
 
 export function AppLauncherMenu() {
-  const { activePortal, switchPortal } = usePortal()
+  const { activePortal, connectedApps, switchPortal } = usePortal()
+  const router = useRouter()
 
   return (
     <DropdownMenu>
@@ -179,24 +188,47 @@ export function AppLauncherMenu() {
         <DropdownMenuSeparator className="my-2" />
 
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Connected Applications
-          </DropdownMenuLabel>
-          <DropdownMenuItem
-            onClick={() => window.open("http://localhost:3001", "_blank", "noopener,noreferrer")}
-            className="mt-1 flex items-center justify-between gap-2.5 rounded-md p-2 cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-teal-500/25 bg-teal-500/10 text-teal-600">
-                <RiStethoscopeLine className="size-4" />
-              </div>
-              <div>
-                <div className="text-xs font-semibold">AngkorSmile Dental Clinic</div>
-                <div className="text-[11px] text-muted-foreground">Patients, EMR &amp; Billing</div>
-              </div>
-            </div>
-            <RiArrowRightUpLine className="size-4 text-muted-foreground" />
-          </DropdownMenuItem>
+          <div className="flex items-center justify-between px-2 py-1">
+            <DropdownMenuLabel className="p-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Connected Applications
+            </DropdownMenuLabel>
+            <button
+              type="button"
+              onClick={() => router.push("/apps")}
+              className="cursor-pointer text-[11px] font-medium text-primary hover:underline"
+            >
+              Manage Apps
+            </button>
+          </div>
+          {connectedApps.length === 0 ? (
+            <DropdownMenuItem
+              onClick={() => router.push("/apps")}
+              className="mt-1 cursor-pointer rounded-md p-2 text-xs text-muted-foreground"
+            >
+              No app Home URLs configured. Click to add in Client Applications →
+            </DropdownMenuItem>
+          ) : (
+            connectedApps.map((app) => (
+              <DropdownMenuItem
+                key={app.id}
+                onClick={() => window.open(app.launchUrl, "_blank", "noopener,noreferrer")}
+                className="mt-1 flex items-center justify-between gap-2.5 rounded-md p-2 cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-teal-500/25 bg-teal-500/10 text-teal-600">
+                    <RiExternalLinkLine className="size-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold">{app.name}</div>
+                    <div className="truncate text-[11px] text-muted-foreground">
+                      {app.description || app.launchUrl}
+                    </div>
+                  </div>
+                </div>
+                <RiArrowRightUpLine className="size-4 shrink-0 text-muted-foreground" />
+              </DropdownMenuItem>
+            ))
+          )}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

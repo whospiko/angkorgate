@@ -3,8 +3,10 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { PortalProvider } from "@/components/portal-context"
 import { SiteHeader } from "@/components/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { getApps } from "@/features/apps"
 import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
 import { getLeaveRequests } from "@/features/employees"
+import type { ConnectedAppItem } from "@/lib/portals"
 import {
   getSetupStatus,
   getBranding,
@@ -31,11 +33,26 @@ export default async function DashboardLayout({
     redirect("/login?unauthorized=1")
   }
 
-  const [branding, maintenanceStatus, userPermissions] = await Promise.all([
+  const [branding, maintenanceStatus, userPermissions, allApps] = await Promise.all([
     getBranding(),
     getMaintenanceModeAction(),
     getCurrentUserPermissions(),
+    getApps().catch(() => []),
   ])
+
+  const connectedApps: ConnectedAppItem[] = allApps
+    .filter(
+      (app) =>
+        app.appCode !== "angkorgate-console" &&
+        Boolean(app.homeUrl?.trim() || app.rootUrl?.trim())
+    )
+    .map((app) => ({
+      id: app.id || app.appCode,
+      appCode: app.appCode,
+      name: app.name,
+      description: app.description,
+      launchUrl: (app.homeUrl?.trim() || app.rootUrl?.trim()) as string,
+    }))
 
   const canReadEmployees = userPermissions.includes("employee:read")
   const pendingLeaveRequests =
@@ -60,7 +77,7 @@ export default async function DashboardLayout({
 
   return (
     <BrandingProvider initialBranding={branding}>
-      <PortalProvider>
+      <PortalProvider connectedApps={connectedApps}>
         <div className="[--header-height:calc(--spacing(14))] min-h-svh flex flex-col">
         <SidebarProvider className="flex flex-col flex-1">
           <SiteHeader />
