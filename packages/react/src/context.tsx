@@ -14,6 +14,7 @@ import {
   exchangeAuthorizationCode,
   fetchOidcUser,
   isJwtUnexpired,
+  parseUserFromJwt,
   refreshAccessToken,
 } from "./oidc-client";
 import type {
@@ -55,6 +56,7 @@ export function AngkorGateProvider({
   const [error, setError] = useState<string | null>(null);
   const callbackPromiseRef = useRef<Promise<void> | null>(null);
   const signInPromiseRef = useRef<Promise<void> | null>(null);
+  const refreshPromiseRef = useRef<Promise<OidcTokenSet | null> | null>(null);
   const onNavigateRef = useRef(onNavigate);
   onNavigateRef.current = onNavigate;
 
@@ -75,26 +77,41 @@ export function AngkorGateProvider({
   );
 
   const refreshSession = useCallback(async (): Promise<OidcTokenSet | null> => {
+    if (refreshPromiseRef.current) {
+      return refreshPromiseRef.current;
+    }
+
     const refreshToken = store.getRefreshToken();
     if (!refreshToken) return null;
 
-    try {
-      const tokens = await refreshAccessToken({
-        baseUrl: cleanBaseUrl,
-        clientId,
-        refreshToken,
-      });
-      await applyTokensAndUser(tokens);
-      setError(null);
-      return tokens;
-    } catch (err) {
-      store.clear();
-      setAccessToken(null);
-      setIdToken(null);
-      setUser(null);
-      setError(err instanceof Error ? err.message : "Session refresh failed");
-      return null;
-    }
+    const promise = (async (): Promise<OidcTokenSet | null> => {
+      try {
+        const tokens = await refreshAccessToken({
+          baseUrl: cleanBaseUrl,
+          clientId,
+          refreshToken,
+        });
+        await applyTokensAndUser(tokens);
+        setError(null);
+        return tokens;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Session refresh failed";
+        const isAuthRejection = /\((400|401|403)\)/.test(msg);
+        if (isAuthRejection) {
+          store.clear();
+          setAccessToken(null);
+          setIdToken(null);
+          setUser(null);
+        }
+        setError(msg);
+        return null;
+      } finally {
+        refreshPromiseRef.current = null;
+      }
+    })();
+
+    refreshPromiseRef.current = promise;
+    return promise;
   }, [applyTokensAndUser, cleanBaseUrl, clientId, store]);
 
   useEffect(() => {
@@ -170,19 +187,31 @@ export function AngkorGateProvider({
         return;
       }
 
+      const existingId = store.getIdToken();
+      const fallbackUser = parseUserFromJwt(existingId) ?? parseUserFromJwt(existingAccess);
+      const accessUnexpired = isJwtUnexpired(existingAccess);
+
       try {
         const fetchedUser = await fetchOidcUser(cleanBaseUrl, existingAccess);
         if (!active) return;
 
         if (fetchedUser) {
           setAccessToken(existingAccess);
-          setIdToken(store.getIdToken());
+          setIdToken(existingId);
           setUser(fetchedUser);
         } else {
           await refreshSession();
         }
       } catch {
-        if (active) await refreshSession();
+        if (!active) return;
+        if (accessUnexpired && fallbackUser) {
+          // Transient error (e.g. 429 rate limit on rapid refresh): keep valid JWT session
+          setAccessToken(existingAccess);
+          setIdToken(existingId);
+          setUser(fallbackUser);
+        } else {
+          await refreshSession();
+        }
       } finally {
         if (active) setIsLoaded(true);
       }

@@ -272,23 +272,10 @@ export async function refreshAccessToken(params: {
   return (await res.json()) as OidcTokenSet;
 }
 
-export async function fetchOidcUser(
-  baseUrl: string,
-  accessToken: string
-): Promise<AngkorGateUser | null> {
-  const cleanBase = baseUrl.replace(/\/+$/, "");
-  const res = await fetch(`${cleanBase}/oidc/me`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
-  });
-
-  if (!res.ok) return null;
-
-  const claims = (await res.json()) as Record<string, unknown>;
-  if (typeof claims.sub !== "string" || !claims.sub) return null;
+export function claimsToAngkorGateUser(
+  claims: Record<string, unknown> | null | undefined
+): AngkorGateUser | null {
+  if (!claims || typeof claims.sub !== "string" || !claims.sub) return null;
 
   return {
     id: claims.sub,
@@ -316,4 +303,32 @@ export async function fetchOidcUser(
     ),
     claims,
   };
+}
+
+export function parseUserFromJwt(token: string | null): AngkorGateUser | null {
+  if (!token) return null;
+  const claims = decodeJwtPayload<Record<string, unknown>>(token);
+  return claimsToAngkorGateUser(claims);
+}
+
+export async function fetchOidcUser(
+  baseUrl: string,
+  accessToken: string
+): Promise<AngkorGateUser | null> {
+  const cleanBase = baseUrl.replace(/\/+$/, "");
+  const res = await fetch(`${cleanBase}/oidc/me`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: "application/json",
+    },
+  });
+
+  if (res.status === 401 || res.status === 403) return null;
+  if (!res.ok) {
+    throw new Error(`OIDC_TRANSIENT_${res.status}`);
+  }
+
+  const claims = (await res.json()) as Record<string, unknown>;
+  return claimsToAngkorGateUser(claims);
 }
