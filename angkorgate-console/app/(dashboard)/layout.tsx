@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 import { AppSidebar } from "@/components/app-sidebar"
+import { PortalProvider } from "@/components/portal-context"
 import { SiteHeader } from "@/components/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
@@ -59,7 +60,8 @@ export default async function DashboardLayout({
 
   return (
     <BrandingProvider initialBranding={branding}>
-      <div className="[--header-height:calc(--spacing(14))] min-h-svh flex flex-col">
+      <PortalProvider>
+        <div className="[--header-height:calc(--spacing(14))] min-h-svh flex flex-col">
         <SidebarProvider className="flex flex-col flex-1">
           <SiteHeader />
           <div className="flex flex-1 min-w-0">
@@ -82,7 +84,8 @@ export default async function DashboardLayout({
           </div>
           <CommandPalette initialMaintenanceMode={maintenanceStatus.maintenanceMode} />
         </SidebarProvider>
-      </div>
+        </div>
+      </PortalProvider>
     </BrandingProvider>
   )
 }

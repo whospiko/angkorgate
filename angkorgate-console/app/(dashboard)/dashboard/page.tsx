@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { PortalHubCards } from "@/components/portal-hub-cards"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -9,11 +10,13 @@ import {
   RiFileList3Line,
   RiArrowRightLine,
   RiShieldCheckLine,
+  RiBriefcase4Line,
+  RiCalendarCheckLine,
+  RiUserAddLine,
 } from "@remixicon/react"
-import { getSystemHealth, getCacheStatus, SystemStatusCard } from "@/features/system"
+import { getEmployees, getLeaveRequests } from "@/features/employees"
 import { getApps } from "@/features/apps"
 import { getUsers } from "@/features/users"
-import { getCoreApiUrl } from "@/lib/env"
 import { getAuditLogs } from "@/features/audit"
 
 export const metadata = {
@@ -21,12 +24,12 @@ export const metadata = {
 }
 
 export default async function DashboardPage() {
-  const [health, cache, apps, usersData, auditData] = await Promise.all([
-    getSystemHealth(),
-    getCacheStatus(),
+  const [apps, usersData, auditData, employeesData, pendingLeaves] = await Promise.all([
     getApps(),
     getUsers({ limit: 5 }),
     getAuditLogs({ limit: 5 }),
+    getEmployees({ limit: 1 }).catch(() => ({ items: [], total: 0 })),
+    getLeaveRequests({ status: "PENDING" }).catch(() => []),
   ])
 
   return (
@@ -35,10 +38,10 @@ export default async function DashboardPage() {
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-            Console Overview
+            AngkorGate Admin Center
           </h1>
           <p className="text-xs text-muted-foreground">
-            AngkorGate IAM & Gateway Management Console
+            Unified gateway for HR &amp; Workforce, Identity &amp; Access, Developer APIs, and Operations
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -51,6 +54,9 @@ export default async function DashboardPage() {
           </Button>
         </div>
       </div>
+
+      {/* Microsoft Admin Center Portal Hub */}
+      <PortalHubCards />
 
       {/* Metrics Grid */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -115,58 +121,143 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      {/* System Status & Theme Specs */}
+      {/* Quick Actions & Recent Activity (Microsoft Admin Center style) */}
       <div className="grid gap-6 md:grid-cols-7">
-        <div className="md:col-span-4">
-          <SystemStatusCard health={health} cache={cache} />
-        </div>
+        <Card className="md:col-span-4 border border-border/50">
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle className="font-heading text-base font-semibold">
+                Quick Actions &amp; Workforce Tasks
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Common daily actions for HR, Identity, and API administration
+              </CardDescription>
+            </div>
+            <Badge variant="outline" className="text-xs font-mono">
+              {employeesData.total ?? employeesData.items.length} Staff
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {pendingLeaves.length > 0 && (
+              <Link
+                href="/employees?tab=leaves"
+                className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs transition-colors hover:bg-amber-500/15"
+              >
+                <div className="flex items-center gap-2.5">
+                  <RiCalendarCheckLine className="size-4 text-amber-600" />
+                  <span>
+                    <strong className="font-semibold">{pendingLeaves.length} pending leave request(s)</strong>{" "}
+                    awaiting HR review
+                  </span>
+                </div>
+                <span className="font-medium text-amber-700 dark:text-amber-400">
+                  Review →
+                </span>
+              </Link>
+            )}
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <Link
+                href="/employees"
+                className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+              >
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600">
+                  <RiBriefcase4Line className="size-4" />
+                </div>
+                <div>
+                  <div className="font-semibold">Manage Staff &amp; Doctors</div>
+                  <div className="text-[11px] text-muted-foreground">Add employees &amp; assign job titles</div>
+                </div>
+              </Link>
+
+              <Link
+                href="/users"
+                className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+              >
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-blue-500/10 text-blue-600">
+                  <RiUserAddLine className="size-4" />
+                </div>
+                <div>
+                  <div className="font-semibold">Manage User Accounts</div>
+                  <div className="text-[11px] text-muted-foreground">Create logins &amp; assign RBAC roles</div>
+                </div>
+              </Link>
+
+              <Link
+                href="/api-keys"
+                className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+              >
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-violet-500/10 text-violet-600">
+                  <RiKey2Line className="size-4" />
+                </div>
+                <div>
+                  <div className="font-semibold">API Keys &amp; Integrations</div>
+                  <div className="text-[11px] text-muted-foreground">Generate keys for Dental Clinic</div>
+                </div>
+              </Link>
+
+              <Link
+                href="/system/health"
+                className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+              >
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                  <RiServerLine className="size-4" />
+                </div>
+                <div>
+                  <div className="font-semibold">System Health &amp; Cache</div>
+                  <div className="text-[11px] text-muted-foreground">Core API &amp; Redis/Memory status</div>
+                </div>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
 
         <Card className="md:col-span-3 border border-border/50">
-          <CardHeader>
-            <CardTitle className="font-heading text-lg">Architecture & Theme</CardTitle>
-            <CardDescription className="text-xs">
-              Live Discord theme styling & gg sans typography standards
-            </CardDescription>
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle className="font-heading text-base font-semibold">
+                Recent Activity
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Latest security &amp; administration events
+              </CardDescription>
+            </div>
+            <Link href="/audit" className="text-xs font-medium text-primary hover:underline">
+              View all →
+            </Link>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between py-1 border-b border-border/40">
-                <span className="text-muted-foreground">Theme:</span>
-                <span className="font-semibold text-primary">Discord (Blurple)</span>
+            {auditData.items.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                No recent audit events recorded yet.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {auditData.items.map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex items-start justify-between gap-2 border-b border-border/40 pb-2 text-xs last:border-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="secondary" className="px-1.5 py-0 font-mono text-[10px]">
+                          {log.action}
+                        </Badge>
+                        <span className="truncate font-medium text-foreground">
+                          {log.actorEmail || "System"}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {log.entity || "platform"}
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                      {new Date(log.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                ))}
               </div>
-              <div className="flex justify-between py-1 border-b border-border/40">
-                <span className="text-muted-foreground">Architecture:</span>
-                <span>Feature-Driven (FSD-lite)</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-border/40">
-                <span className="text-muted-foreground">Style Foundation:</span>
-                <span className="font-semibold text-primary">base-luma</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-border/40">
-                <span className="text-muted-foreground">API Core URL:</span>
-                <span className="font-mono">{getCoreApiUrl()}</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-border/40">
-                <span className="text-muted-foreground">Icons:</span>
-                <span>@remixicon/react</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-border/40">
-                <span className="text-muted-foreground">Primary Typography:</span>
-                <span className="font-semibold">gg sans</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-border/40">
-                <span className="text-muted-foreground">Heading Typography:</span>
-                <span className="font-semibold">gg sans</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-border/40">
-                <span className="text-muted-foreground">Monospace / Code:</span>
-                <span className="font-mono">JetBrains Mono</span>
-              </div>
-              <div className="flex justify-between py-1">
-                <span className="text-muted-foreground">Border Radius:</span>
-                <span>0.625rem (10px)</span>
-              </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       </div>

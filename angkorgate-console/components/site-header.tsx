@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation"
 import Link from "next/link"
+import { AppLauncherMenu, portalIcon, usePortal } from "@/components/portal-context"
 import { SearchForm } from "@/components/search-form"
 import { CommandPaletteHelpButton } from "@/features/command-palette"
 import {
@@ -38,12 +39,14 @@ const routeTitles: Record<string, string> = {
 
 export function SiteHeader() {
   const { toggleSidebar } = useSidebar()
+  const { activePortal, portalMeta } = usePortal()
   const pathname = usePathname()
   const pageTitle = routeTitles[pathname] || "Console"
 
   return (
     <header className="sticky top-0 z-50 flex w-full items-center border-b bg-background">
-      <div className="flex h-(--header-height) w-full items-center gap-2 px-4">
+      <div className="flex h-(--header-height) w-full items-center gap-2 px-3 sm:px-4">
+        <AppLauncherMenu />
         <Button
           className="h-8 w-8"
           variant="ghost"
@@ -54,13 +57,27 @@ export function SiteHeader() {
         </Button>
         <Separator
           orientation="vertical"
-          className="mr-2 data-vertical:h-4 data-vertical:self-auto"
+          className="mr-1 data-vertical:h-4 data-vertical:self-auto"
         />
         <Breadcrumb className="hidden sm:block">
           <BreadcrumbList className="font-mono text-xs">
             <BreadcrumbItem>
               <BreadcrumbLink render={<Link href="/dashboard" />}>Console</BreadcrumbLink>
             </BreadcrumbItem>
+            {activePortal !== "all" && (
+              <>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbLink
+                    render={<Link href={portalMeta.homeHref} />}
+                    className="inline-flex items-center gap-1 font-semibold text-foreground"
+                  >
+                    {portalIcon(activePortal, "size-3.5")}
+                    {portalMeta.shortName}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+              </>
+            )}
             <BreadcrumbSeparator />
             <BreadcrumbItem>
               <BreadcrumbPage>{pageTitle}</BreadcrumbPage>

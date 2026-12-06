@@ -25,7 +25,10 @@ import {
   RiContactsBook2Line,
   RiUserLine,
 } from "@remixicon/react"
+import { RiArrowLeftLine } from "@remixicon/react"
+import { portalIcon, usePortal } from "@/components/portal-context"
 import { BrandLogo, useBranding } from "@/features/system"
+import { cn } from "@/lib/utils"
 import {
   filterNavGroups,
   filterSecondaryNavItems,
@@ -221,6 +224,7 @@ export function AppSidebar({
   ...props
 }: AppSidebarProps) {
   const { branding } = useBranding()
+  const { activePortal, portalMeta, switchPortal } = usePortal()
   const appName = branding?.appName || "AngkorGate"
   const logoUrl = branding?.logoUrl
   const userRoles = React.useMemo(
@@ -236,29 +240,37 @@ export function AppSidebar({
       sidebarGroupRoles: branding?.sidebarGroupRoles,
     })
 
-    return filtered.map((group) => {
-      if (group.key !== "hr") return group
-      return {
-        ...group,
-        items: group.items.map((item) =>
-          item.title === "Leave Queue" && pendingLeaveCount > 0
-            ? { ...item, badge: pendingLeaveCount }
-            : item
-        ),
-      }
-    })
+    return filtered
+      .filter((group) =>
+        activePortal === "all" ? true : portalMeta.groupKeys.includes(group.key)
+      )
+      .map((group) => {
+        const scoped = activePortal !== "all" ? { ...group, isActive: true } : group
+        if (scoped.key !== "hr") return scoped
+        return {
+          ...scoped,
+          items: scoped.items.map((item) =>
+            item.title === "Leave Queue" && pendingLeaveCount > 0
+              ? { ...item, badge: pendingLeaveCount }
+              : item
+          ),
+        }
+      })
   }, [
+    activePortal,
     branding?.enableErpHrModules,
     branding?.sidebarGroupRoles,
     pendingLeaveCount,
+    portalMeta.groupKeys,
     userPermissions,
     userRoles,
   ])
 
-  const navSecondary = React.useMemo(
-    () => filterSecondaryNavItems(NAV_SECONDARY_ITEMS, userPermissions),
-    [userPermissions]
-  )
+  const navSecondary = React.useMemo(() => {
+    const items = filterSecondaryNavItems(NAV_SECONDARY_ITEMS, userPermissions)
+    if (portalMeta.includeSecondaryHealth) return items
+    return items.filter((item) => item.url === "/account")
+  }, [portalMeta.includeSecondaryHealth, userPermissions])
 
   const displayUser = {
     name: currentUser?.email?.split("@")[0] || "Administrator",
@@ -284,11 +296,36 @@ export function AppSidebar({
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold tracking-wide font-heading">{appName}</span>
-                <span className="truncate text-xs text-muted-foreground">Admin Console</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {activePortal === "all" ? "Admin Center" : portalMeta.shortName}
+                </span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        {activePortal !== "all" && (
+          <div className="mt-1 space-y-1.5 rounded-lg border bg-muted/40 p-2">
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "flex size-6 shrink-0 items-center justify-center rounded border",
+                  portalMeta.accentClass
+                )}
+              >
+                {portalIcon(activePortal, "size-3.5")}
+              </span>
+              <span className="truncate text-xs font-semibold">{portalMeta.name}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => switchPortal("all", true)}
+              className="flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+            >
+              <RiArrowLeftLine className="size-3.5" />
+              All Admin Centers
+            </button>
+          </div>
+        )}
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={navMain} />
