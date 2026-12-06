@@ -10,12 +10,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { LeaveRequest } from '../entities/leave-request.entity';
 import { LeavePolicy, type QuotaLeaveType } from '../entities/leave-policy.entity';
+import { Employee } from '../entities/employee.entity';
 import {
     CreateLeaveRequestDto,
     ReviewLeaveRequestDto,
     UpdateLeavePolicyDto,
 } from '../dto/leave-request.dto';
 import { EmployeesService } from './employees.service';
+import { PublicHolidaysService } from './public-holidays.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { WebhooksService } from '../../webhooks/webhooks.service';
 import { normalizePagination } from '../../common/utils/pagination.util';
@@ -41,7 +43,54 @@ export class LeaveRequestsService {
         private readonly audit: AuditService,
         @Optional()
         private readonly webhooks?: WebhooksService,
+        @Optional()
+        @InjectRepository(Employee)
+        private readonly employeeRepo?: Repository<Employee>,
+        @Optional()
+        private readonly holidays?: PublicHolidaysService,
     ) { }
+
+    /**
+     * Counts calendar days in [startDate, endDate] inclusive, excluding any dates in holidayDates.
+     */
+    countEffectiveLeaveDays(
+        startDate: string,
+        endDate: string,
+        holidayDates?: Set<string>,
+    ): number {
+        if (startDate > endDate) return 0;
+        const startMs = new Date(`${startDate}T00:00:00Z`).getTime();
+        const endMs = new Date(`${endDate}T00:00:00Z`).getTime();
+        if (Number.isNaN(startMs) || Number.isNaN(endMs)) return 0;
+
+        let count = 0;
+        for (let ms = startMs; ms <= endMs; ms += 86_400_000) {
+            const iso = new Date(ms).toISOString().slice(0, 10);
+            if (!holidayDates?.has(iso)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private async adjustEmployeeUsedBalance(
+        employeeId: string,
+        leaveType: string,
+        deltaDays: number,
+    ): Promise<void> {
+        if (!this.employeeRepo || deltaDays === 0) return;
+        if (leaveType !== 'ANNUAL' && leaveType !== 'SICK') return;
+
+        const emp = await this.employeeRepo.findOne({ where: { id: employeeId } });
+        if (!emp) return;
+
+        if (leaveType === 'ANNUAL') {
+            emp.usedAnnualDays = Math.max(0, (emp.usedAnnualDays ?? 0) + deltaDays);
+        } else if (leaveType === 'SICK') {
+            emp.usedSickDays = Math.max(0, (emp.usedSickDays ?? 0) + deltaDays);
+        }
+        await this.employeeRepo.save(emp);
+    }
 
     async create(
         employeeId: string,
@@ -82,12 +131,14 @@ export class LeaveRequestsService {
                 const year = parseInt(dto.startDate.slice(0, 4), 10);
                 const summary = await this.getBalanceSummary(employeeId, year);
                 const bal = summary.items.find((i) => i.leaveType === dto.leaveType);
-                const requestedDays =
-                    Math.floor(
-                        (new Date(`${dto.endDate}T00:00:00Z`).getTime() -
-                            new Date(`${dto.startDate}T00:00:00Z`).getTime()) /
-                            86_400_000,
-                    ) + 1;
+                const holidayDates =
+                    (await this.holidays?.getHolidayDateSet(dto.startDate, dto.endDate)) ??
+                    new Set<string>();
+                const requestedDays = this.countEffectiveLeaveDays(
+                    dto.startDate,
+                    dto.endDate,
+                    holidayDates,
+                );
                 const available = Math.max(0, (bal?.remainingDays ?? 0) - (bal?.pendingDays ?? 0));
                 if (requestedDays > available) {
                     throw new BadRequestException(
@@ -230,6 +281,23 @@ export class LeaveRequestsService {
         leave.reviewedAt = new Date();
         leave.reviewNote = dto.reviewNote ?? null;
 
+        let effectiveDays: number | undefined;
+        if (dto.decision === 'APPROVED') {
+            const holidayDates =
+                (await this.holidays?.getHolidayDateSet(leave.startDate, leave.endDate)) ??
+                new Set<string>();
+            effectiveDays = this.countEffectiveLeaveDays(
+                leave.startDate,
+                leave.endDate,
+                holidayDates,
+            );
+            await this.adjustEmployeeUsedBalance(
+                leave.employeeId,
+                leave.leaveType,
+                effectiveDays,
+            );
+        }
+
         const saved = await this.repo.save(leave);
 
         void this.audit.log({
@@ -278,6 +346,22 @@ export class LeaveRequestsService {
         const prevStatus = leave.status;
         leave.status = 'CANCELLED';
         const saved = await this.repo.save(leave);
+
+        if (prevStatus === 'APPROVED') {
+            const holidayDates =
+                (await this.holidays?.getHolidayDateSet(leave.startDate, leave.endDate)) ??
+                new Set<string>();
+            const effectiveDays = this.countEffectiveLeaveDays(
+                leave.startDate,
+                leave.endDate,
+                holidayDates,
+            );
+            await this.adjustEmployeeUsedBalance(
+                leave.employeeId,
+                leave.leaveType,
+                -effectiveDays,
+            );
+        }
 
         void this.audit.log({
             actorId: actorId ?? null,
@@ -363,6 +447,12 @@ export class LeaveRequestsService {
         year: number = new Date().getUTCFullYear(),
     ): Promise<{
         year: number;
+        annualLeaveQuota: number;
+        sickLeaveQuota: number;
+        usedAnnualDays: number;
+        usedSickDays: number;
+        remainingAnnualDays: number;
+        remainingSickDays: number;
         items: {
             leaveType: QuotaLeaveType;
             allowanceDays: number;
@@ -374,15 +464,16 @@ export class LeaveRequestsService {
         const policies = await this.getPolicies();
         const yearStart = `${year}-01-01`;
         const yearEnd = `${year}-12-31`;
-        const requests = await this.findByEmployee(employeeId);
+        const [requests, holidayDates] = await Promise.all([
+            this.findByEmployee(employeeId),
+            this.holidays?.getHolidayDateSet(yearStart, yearEnd) ?? Promise.resolve(new Set<string>()),
+        ]);
 
         const countDaysInYear = (start: string, end: string): number => {
             const clampedStart = start < yearStart ? yearStart : start;
             const clampedEnd = end > yearEnd ? yearEnd : end;
             if (clampedStart > clampedEnd) return 0;
-            const s = new Date(`${clampedStart}T00:00:00Z`).getTime();
-            const e = new Date(`${clampedEnd}T00:00:00Z`).getTime();
-            return Math.floor((e - s) / 86_400_000) + 1;
+            return this.countEffectiveLeaveDays(clampedStart, clampedEnd, holidayDates);
         };
 
         const items = policies.map(({ leaveType, annualQuotaDays }) => {
@@ -403,6 +494,18 @@ export class LeaveRequestsService {
             };
         });
 
-        return { year, items };
+        const annual = items.find((i) => i.leaveType === 'ANNUAL');
+        const sick = items.find((i) => i.leaveType === 'SICK');
+
+        return {
+            year,
+            annualLeaveQuota: annual?.allowanceDays ?? 18,
+            sickLeaveQuota: sick?.allowanceDays ?? 10,
+            usedAnnualDays: annual?.usedDays ?? 0,
+            usedSickDays: sick?.usedDays ?? 0,
+            remainingAnnualDays: annual?.remainingDays ?? 18,
+            remainingSickDays: sick?.remainingDays ?? 10,
+            items,
+        };
     }
 }

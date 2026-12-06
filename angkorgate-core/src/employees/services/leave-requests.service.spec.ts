@@ -4,7 +4,9 @@ import { BadRequestException, ConflictException, ForbiddenException, NotFoundExc
 import { LeaveRequestsService } from './leave-requests.service';
 import { LeaveRequest } from '../entities/leave-request.entity';
 import { LeavePolicy } from '../entities/leave-policy.entity';
+import { Employee } from '../entities/employee.entity';
 import { EmployeesService } from './employees.service';
+import { PublicHolidaysService } from './public-holidays.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { createMockRepository } from '../../../test/mocks/repository.mock';
 
@@ -12,12 +14,16 @@ describe('LeaveRequestsService', () => {
     let service: LeaveRequestsService;
     let repo: ReturnType<typeof createMockRepository>;
     let policyRepo: ReturnType<typeof createMockRepository>;
+    let employeeRepo: ReturnType<typeof createMockRepository>;
+    let holidays: { getHolidayDateSet: jest.Mock };
     let employees: { findByIdOrFail: jest.Mock };
     let audit: { log: jest.Mock };
 
     beforeEach(async () => {
         repo = createMockRepository<LeaveRequest>();
         policyRepo = createMockRepository<LeavePolicy>();
+        employeeRepo = createMockRepository<Employee>();
+        holidays = { getHolidayDateSet: jest.fn().mockResolvedValue(new Set<string>()) };
         policyRepo.find.mockResolvedValue([
             { id: 'p1', leaveType: 'ANNUAL', annualQuotaDays: 18, enforceQuota: true },
             { id: 'p2', leaveType: 'SICK', annualQuotaDays: 10, enforceQuota: true },
@@ -31,7 +37,9 @@ describe('LeaveRequestsService', () => {
                 LeaveRequestsService,
                 { provide: getRepositoryToken(LeaveRequest), useValue: repo },
                 { provide: getRepositoryToken(LeavePolicy), useValue: policyRepo },
+                { provide: getRepositoryToken(Employee), useValue: employeeRepo },
                 { provide: EmployeesService, useValue: employees },
+                { provide: PublicHolidaysService, useValue: holidays },
                 { provide: AuditService, useValue: audit },
             ],
         }).compile();
@@ -205,5 +213,46 @@ describe('LeaveRequestsService', () => {
         await expect(
             service.cancelForEmployee('lr1', 'other-emp', 'u-other'),
         ).rejects.toThrow(NotFoundException);
+    });
+
+    it('excludes public holidays from balance calculation and deducts employee balance on approval', async () => {
+        holidays.getHolidayDateSet.mockResolvedValue(new Set(['2026-04-14']));
+        const empRecord = {
+            id: 'e1',
+            annualLeaveQuota: 18,
+            sickLeaveQuota: 10,
+            usedAnnualDays: 0,
+            usedSickDays: 0,
+        };
+        employeeRepo.findOne.mockResolvedValue(empRecord as never);
+        employeeRepo.save.mockImplementation(async (e) => e);
+
+        repo.findOne.mockResolvedValue({
+            id: 'lr-hol',
+            employeeId: 'e1',
+            leaveType: 'ANNUAL',
+            startDate: '2026-04-13',
+            endDate: '2026-04-15',
+            status: 'PENDING',
+        } as never);
+        repo.save.mockImplementation(async (d) => d);
+
+        // 2026-04-13..2026-04-15 is 3 calendar days, minus 2026-04-14 = 2 effective days
+        const approved = await service.review('lr-hol', { decision: 'APPROVED' }, 'admin1');
+        expect(approved.status).toBe('APPROVED');
+        expect(empRecord.usedAnnualDays).toBe(2);
+
+        // Cancelling an approved leave restores usedAnnualDays
+        repo.findOne.mockResolvedValue({
+            id: 'lr-hol',
+            employeeId: 'e1',
+            leaveType: 'ANNUAL',
+            startDate: '2026-04-13',
+            endDate: '2026-04-15',
+            status: 'APPROVED',
+        } as never);
+        const cancelled = await service.cancel('lr-hol', 'admin1');
+        expect(cancelled.status).toBe('CANCELLED');
+        expect(empRecord.usedAnnualDays).toBe(0);
     });
 });

@@ -57,6 +57,21 @@ export class LeaveRequestsController {
         return this.leaves.findByEmployee(employeeId);
     }
 
+    @Get('employees/:employeeId/leave-balance')
+    @Permissions('employee:read')
+    @ApiOperation({ summary: 'Get leave balance summary for a specific employee' })
+    @ApiParam({ name: 'employeeId', description: 'Employee UUID' })
+    @ApiQuery({ name: 'year', required: false, description: 'Year (defaults to current year)' })
+    getBalance(
+        @Param('employeeId', ParseUUIDPipe) employeeId: string,
+        @Query('year') year?: string,
+    ) {
+        return this.leaves.getBalanceSummary(
+            employeeId,
+            year ? parseInt(year, 10) : undefined,
+        );
+    }
+
     @Get('leave-requests')
     @Permissions('employee:read')
     @ApiOperation({ summary: 'List all leave requests (HR queue)' })

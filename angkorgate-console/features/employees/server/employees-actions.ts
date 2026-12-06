@@ -16,6 +16,9 @@ import type {
   ScheduleOverride,
   LeaveRequest,
   LeavePolicy,
+  LeaveBalanceSummary,
+  PublicHoliday,
+  CreatePublicHolidayInput,
   LeaveType,
   AttendanceLog,
   AttendancePolicy,
@@ -50,6 +53,7 @@ import {
   UpdateScheduleSchema,
   CreateLeaveRequestSchema,
   CreateScheduleOverrideSchema,
+  CreatePublicHolidaySchema,
 } from "../types/employees.schemas"
 
 function cleanOptionalStrings<T extends object>(obj: T): T {
@@ -751,6 +755,60 @@ export async function updateLeavePolicyAction(
     return { success: true, data: updated }
   } catch (error: unknown) {
     return { success: false, message: getErrorMessage(error, "Failed to update leave policy") }
+  }
+}
+
+export async function getEmployeeLeaveBalance(
+  employeeId: string,
+  year?: number
+): Promise<LeaveBalanceSummary | null> {
+  try {
+    const qs = year ? `?year=${encodeURIComponent(String(year))}` : ""
+    return await apiClient.get<LeaveBalanceSummary>(
+      `/employees/${encodeURIComponent(employeeId)}/leave-balance${qs}`
+    )
+  } catch {
+    return null
+  }
+}
+
+// --- Public Holidays ---
+
+export async function getPublicHolidays(year?: number): Promise<PublicHoliday[]> {
+  try {
+    const qs = year ? `?year=${encodeURIComponent(String(year))}` : ""
+    const res = await apiClient.get<PublicHoliday[]>(`/employees/holidays${qs}`)
+    return Array.isArray(res) ? res : []
+  } catch {
+    return []
+  }
+}
+
+export async function createPublicHolidayAction(
+  data: CreatePublicHolidayInput
+): Promise<{ success: boolean; message?: string; data?: PublicHoliday }> {
+  try {
+    const parsed = CreatePublicHolidaySchema.parse(data)
+    const created = await apiClient.post<PublicHoliday>(
+      "/employees/holidays",
+      cleanOptionalStrings(parsed)
+    )
+    revalidatePath("/employees")
+    return { success: true, data: created }
+  } catch (error: unknown) {
+    return { success: false, message: getErrorMessage(error, "Failed to create public holiday") }
+  }
+}
+
+export async function deletePublicHolidayAction(
+  id: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    await apiClient.delete(`/employees/holidays/${encodeURIComponent(id)}`)
+    revalidatePath("/employees")
+    return { success: true }
+  } catch (error: unknown) {
+    return { success: false, message: getErrorMessage(error, "Failed to delete public holiday") }
   }
 }
 

@@ -206,6 +206,42 @@ export interface LeavePolicy {
   updatedAt?: string
 }
 
+export interface LeaveBalanceItem {
+  leaveType: "ANNUAL" | "SICK" | "MATERNITY"
+  allowanceDays: number
+  usedDays: number
+  pendingDays: number
+  remainingDays: number
+}
+
+export interface LeaveBalanceSummary {
+  year: number
+  annualLeaveQuota: number
+  sickLeaveQuota: number
+  usedAnnualDays: number
+  usedSickDays: number
+  remainingAnnualDays: number
+  remainingSickDays: number
+  items: LeaveBalanceItem[]
+}
+
+export interface PublicHoliday {
+  id: string
+  date: string
+  name: string
+  description?: string | null
+  isRecurring: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface CreatePublicHolidayInput {
+  date: string
+  name: string
+  description?: string
+  isRecurring?: boolean
+}
+
 export interface LeaveRequest {
   id: string
   employeeId: string
@@ -250,6 +286,10 @@ export interface Employee {
   employmentStatus: EmploymentStatus
   employmentType?: EmploymentType
   managerId?: string | null
+  annualLeaveQuota?: number
+  sickLeaveQuota?: number
+  usedAnnualDays?: number
+  usedSickDays?: number
   positions?: EmployeePosition[]
   schedules?: EmployeeSchedule[]
   createdAt?: string

@@ -50,6 +50,7 @@ import {
   setScheduleOverrideAction,
   deleteScheduleOverrideAction,
   getEmployeeLeaveRequests,
+  getEmployeeLeaveBalance,
   createLeaveRequestAction,
 } from "../server/employees-actions"
 import type {
@@ -58,6 +59,7 @@ import type {
   EmployeeSchedule,
   ScheduleOverride,
   LeaveRequest,
+  LeaveBalanceSummary,
   LeaveType,
   EmploymentStatus,
   Department,
@@ -143,6 +145,7 @@ export function EmployeeDetailsDialog({
   const [ovLoading, setOvLoading] = useState(false)
 
   const [leaves, setLeaves] = useState<LeaveRequest[]>([])
+  const [leaveBalance, setLeaveBalance] = useState<LeaveBalanceSummary | null>(null)
   const [leaveType, setLeaveType] = useState<LeaveType>("ANNUAL")
   const [leaveStart, setLeaveStart] = useState("")
   const [leaveEnd, setLeaveEnd] = useState("")
@@ -163,12 +166,14 @@ export function EmployeeDetailsDialog({
       getEmployeeSchedules(employee.id),
       getScheduleOverrides(employee.id),
       getEmployeeLeaveRequests(employee.id),
-    ]).then(([pos, sched, ovs, lvs]) => {
+      getEmployeeLeaveBalance(employee.id),
+    ]).then(([pos, sched, ovs, lvs, bal]) => {
       if (cancelled) return
       setPositions(pos)
       setSchedules(sched)
       setOverrides(ovs)
       setLeaves(lvs)
+      setLeaveBalance(bal)
     })
     return () => {
       cancelled = true
@@ -439,8 +444,12 @@ export function EmployeeDetailsDialog({
     })
     setLeaveLoading(false)
     if (res.success) {
-      const refreshed = await getEmployeeLeaveRequests(employee.id)
+      const [refreshed, refreshedBal] = await Promise.all([
+        getEmployeeLeaveRequests(employee.id),
+        getEmployeeLeaveBalance(employee.id),
+      ])
       setLeaves(refreshed)
+      setLeaveBalance(refreshedBal)
       setLeaveStart("")
       setLeaveEnd("")
       setLeaveReason("")
@@ -957,11 +966,32 @@ export function EmployeeDetailsDialog({
             </form>
           </div>
 
-          {/* Leave Requests */}
+          {/* Leave Requests & Balances */}
           <div className="space-y-2">
             <h4 className="font-heading font-semibold text-sm">
               Leave Requests ({leaves.length})
             </h4>
+            {leaveBalance && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {leaveBalance.items.map((item) => (
+                  <div
+                    key={item.leaveType}
+                    className="rounded-md border border-border/50 bg-muted/20 p-2 text-xs font-mono"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-foreground">{item.leaveType}</span>
+                      <span className="text-[11px] text-primary font-semibold">
+                        {item.remainingDays}d left
+                      </span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-muted-foreground">
+                      Used {item.usedDays} / {item.allowanceDays}d
+                      {item.pendingDays > 0 ? ` (${item.pendingDays}d pending)` : ""}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             {leaves.length > 0 && (
               <div className="space-y-1 max-h-32 overflow-y-auto">
                 {leaves.map((lv) => (

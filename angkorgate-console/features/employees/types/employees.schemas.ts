@@ -170,3 +170,10 @@ export const CreateScheduleOverrideSchema = z.object({
   endTime: z.string().regex(TIME_REGEX).optional().or(z.literal("")),
   reason: z.string().trim().max(200).optional().or(z.literal("")),
 })
+
+export const CreatePublicHolidaySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
+  name: z.string().trim().min(1, "Holiday name is required").max(150),
+  description: z.string().trim().max(500).optional().or(z.literal("")),
+  isRecurring: z.boolean().optional(),
+})

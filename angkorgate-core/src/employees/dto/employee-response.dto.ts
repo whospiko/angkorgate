@@ -49,6 +49,18 @@ export class EmployeeResponseDto {
     @ApiPropertyOptional({ description: 'Direct manager Employee UUID', nullable: true })
     managerId: string | null;
 
+    @ApiProperty({ description: 'Annual leave quota in days', example: 18 })
+    annualLeaveQuota: number;
+
+    @ApiProperty({ description: 'Sick leave quota in days', example: 10 })
+    sickLeaveQuota: number;
+
+    @ApiProperty({ description: 'Used annual leave days', example: 0 })
+    usedAnnualDays: number;
+
+    @ApiProperty({ description: 'Used sick leave days', example: 0 })
+    usedSickDays: number;
+
     @ApiProperty({ description: 'Record creation timestamp', example: '2026-11-21T10:00:00.000Z' })
     createdAt: Date;
 
@@ -78,6 +90,10 @@ export class EmployeeResponseDto {
         dto.employmentStatus = e.employmentStatus;
         dto.employmentType = e.employmentType ?? 'FULL_TIME';
         dto.managerId = e.managerId ?? null;
+        dto.annualLeaveQuota = e.annualLeaveQuota ?? 18;
+        dto.sickLeaveQuota = e.sickLeaveQuota ?? 10;
+        dto.usedAnnualDays = e.usedAnnualDays ?? 0;
+        dto.usedSickDays = e.usedSickDays ?? 0;
         dto.createdAt = e.createdAt;
         dto.updatedAt = e.updatedAt;
         if (Array.isArray(e.positions)) {

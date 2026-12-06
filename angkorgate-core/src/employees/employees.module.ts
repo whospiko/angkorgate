@@ -9,6 +9,7 @@ import { WorkSchedule } from "./entities/work-schedule.entity";
 import { ScheduleOverride } from "./entities/schedule-override.entity";
 import { LeaveRequest } from "./entities/leave-request.entity";
 import { LeavePolicy } from "./entities/leave-policy.entity";
+import { PublicHoliday } from "./entities/public-holiday.entity";
 import { AttendanceLog } from "./entities/attendance-log.entity";
 import { AttendancePolicy } from "./entities/attendance-policy.entity";
 import { User } from "../users/entities/user.entity";
@@ -25,12 +26,14 @@ import { EmployeesController } from "./controllers/employees.controller";
 import { PositionsController } from "./controllers/positions.controller";
 import { SchedulesController } from "./controllers/schedules.controller";
 import { LeaveRequestsController } from "./controllers/leave-requests.controller";
+import { PublicHolidaysController } from "./controllers/public-holidays.controller";
 import { DepartmentsService } from "./services/departments.service";
 import { JobTitlesService } from "./services/job-titles.service";
 import { EmployeesService } from "./services/employees.service";
 import { PositionsService } from "./services/positions.service";
 import { SchedulesService } from "./services/schedules.service";
 import { LeaveRequestsService } from "./services/leave-requests.service";
+import { PublicHolidaysService } from "./services/public-holidays.service";
 
 @Module({
     imports: [
@@ -44,6 +47,7 @@ import { LeaveRequestsService } from "./services/leave-requests.service";
             ScheduleOverride,
             LeaveRequest,
             LeavePolicy,
+            PublicHoliday,
             AttendanceLog,
             AttendancePolicy,
             User, // ← for FK on employee.userId
@@ -59,6 +63,7 @@ import { LeaveRequestsService } from "./services/leave-requests.service";
         EmployeeSelfServiceController,
         RosterController,
         AttendancePoliciesController,
+        PublicHolidaysController,
         EmployeesController,
         PositionsController,
         SchedulesController,
@@ -71,11 +76,13 @@ import { LeaveRequestsService } from "./services/leave-requests.service";
         PositionsService,
         SchedulesService,
         LeaveRequestsService,
+        PublicHolidaysService,
     ],
     exports: [
         EmployeesService,
         SchedulesService,
         LeaveRequestsService,
+        PublicHolidaysService,
         DepartmentsService,
         JobTitlesService,
     ],

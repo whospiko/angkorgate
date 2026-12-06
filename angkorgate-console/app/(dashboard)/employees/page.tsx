@@ -4,6 +4,7 @@ import {
   getOrgChart,
   getLeaveRequests,
   getLeavePolicies,
+  getPublicHolidays,
   getTeamRosterAction,
   getAttendanceLogsAction,
   getJobTitles,
@@ -34,6 +35,7 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
   const params = (await searchParams) || {}
   const isHrTab =
     params.tab === "leaves" ||
+    params.tab === "holidays" ||
     params.tab === "departments" ||
     params.tab === "roster"
   await requireErpHrAccess({
@@ -43,12 +45,13 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
 
   const page = params.page ? Math.max(1, parseInt(params.page, 10) || 1) : 1
 
-  const [departments, departmentTree, orgChart, leaveRequests, leavePolicies, initialRoster, initialAttendance, jobTitles, employeesData, roles, usersData] = await Promise.all([
+  const [departments, departmentTree, orgChart, leaveRequests, leavePolicies, publicHolidays, initialRoster, initialAttendance, jobTitles, employeesData, roles, usersData] = await Promise.all([
     getDepartments(),
     getDepartmentTree(),
     getOrgChart(),
     getLeaveRequests(),
     getLeavePolicies(),
+    getPublicHolidays(),
     getTeamRosterAction(),
     getAttendanceLogsAction(),
     getJobTitles(),
@@ -83,6 +86,7 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
         orgChart={orgChart}
         leaveRequests={leaveRequests}
         leavePolicies={leavePolicies}
+        publicHolidays={publicHolidays}
         initialRoster={initialRoster}
         initialAttendance={initialAttendance}
         jobTitles={jobTitles}

@@ -89,6 +89,18 @@ export class Employee {
     })
     employmentStatus: EmploymentStatus;
 
+    @Column({ name: 'annual_leave_quota', type: 'int', default: 18 })
+    annualLeaveQuota: number;
+
+    @Column({ name: 'sick_leave_quota', type: 'int', default: 10 })
+    sickLeaveQuota: number;
+
+    @Column({ name: 'used_annual_days', type: 'int', default: 0 })
+    usedAnnualDays: number;
+
+    @Column({ name: 'used_sick_days', type: 'int', default: 0 })
+    usedSickDays: number;
+
     @CreateDateColumn({ name: 'created_at', type: colTimestamptz() })
     createdAt: Date;
 

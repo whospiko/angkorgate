@@ -45,6 +45,7 @@ import type {
   Employee,
   LeaveRequest,
   LeavePolicy,
+  PublicHoliday,
   TeamRosterData,
   AttendanceLog,
 } from "../types/employees.types"
@@ -63,6 +64,7 @@ import { JobTitlesManager } from "./job-titles-manager"
 import { OrgChartView } from "./org-chart-view"
 import { TeamRosterView } from "./team-roster-view"
 import { LeaveQueueManager } from "./leave-queue-manager"
+import { PublicHolidaysManager } from "./public-holidays-manager"
 import type { Role } from "@/features/rbac/types/rbac.types"
 import type { User } from "@/features/users/types/users.types"
 
@@ -72,6 +74,7 @@ interface EmployeesOverviewProps {
   orgChart?: OrgChartNode[]
   leaveRequests?: LeaveRequest[]
   leavePolicies?: LeavePolicy[]
+  publicHolidays?: PublicHoliday[]
   initialRoster?: TeamRosterData
   initialAttendance?: AttendanceLog[]
   jobTitles: JobTitle[]
@@ -94,6 +97,7 @@ export function EmployeesOverview({
   orgChart = [],
   leaveRequests = [],
   leavePolicies = [],
+  publicHolidays = [],
   initialRoster = { startDate: "", endDate: "", dates: [], employees: [] },
   initialAttendance = [],
   jobTitles,
@@ -241,6 +245,7 @@ export function EmployeesOverview({
           <TabsTrigger value="roster">Team Roster</TabsTrigger>
           <TabsTrigger value="org-chart">Org Chart</TabsTrigger>
           <TabsTrigger value="leaves">Leave Queue ({leaveRequests.filter((l) => l.status === "PENDING").length})</TabsTrigger>
+          <TabsTrigger value="holidays">Public Holidays ({publicHolidays.length})</TabsTrigger>
           <TabsTrigger value="departments">Departments ({departments.length})</TabsTrigger>
           <TabsTrigger value="job-titles">Job Titles ({jobTitles.length})</TabsTrigger>
         </TabsList>
@@ -558,6 +563,11 @@ export function EmployeesOverview({
         {/* Tab 3: Leave Queue */}
         <TabsContent value="leaves">
           <LeaveQueueManager leaveRequests={leaveRequests} leavePolicies={leavePolicies} />
+        </TabsContent>
+
+        {/* Tab 4: Public Holidays */}
+        <TabsContent value="holidays">
+          <PublicHolidaysManager holidays={publicHolidays} />
         </TabsContent>
 
         {/* Tab 4: Departments */}
