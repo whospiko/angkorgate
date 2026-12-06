@@ -9,6 +9,8 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -24,8 +26,11 @@ import {
   RiBriefcase4Line,
   RiContactsBook2Line,
   RiUserLine,
+  RiArrowLeftLine,
+  RiArrowRightUpLine,
+  RiStethoscopeLine,
 } from "@remixicon/react"
-import { RiArrowLeftLine } from "@remixicon/react"
+import { PORTALS } from "@/lib/portals"
 import { portalIcon, usePortal } from "@/components/portal-context"
 import { BrandLogo, useBranding } from "@/features/system"
 import { cn } from "@/lib/utils"
@@ -328,7 +333,56 @@ export function AppSidebar({
         )}
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navMain} />
+        {activePortal === "all" ? (
+          <>
+            <SidebarGroup>
+              <SidebarGroupLabel>Admin Center</SidebarGroupLabel>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive
+                    render={<Link href="/dashboard" />}
+                    tooltip="Overview"
+                  >
+                    <RiDashboardLine className="size-4" />
+                    <span>Overview</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
+
+            <SidebarGroup>
+              <SidebarGroupLabel>Portals</SidebarGroupLabel>
+              <SidebarMenu>
+                {PORTALS.filter((p) => p.id !== "all").map((portal) => (
+                  <SidebarMenuItem key={portal.id}>
+                    <SidebarMenuButton
+                      onClick={() => switchPortal(portal.id, true)}
+                      tooltip={portal.name}
+                    >
+                      {portalIcon(portal.id, "size-4")}
+                      <span>{portal.shortName}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    onClick={() =>
+                      window.open("http://localhost:3001", "_blank", "noopener,noreferrer")
+                    }
+                    tooltip="AngkorSmile Dental Clinic"
+                  >
+                    <RiStethoscopeLine className="size-4 text-teal-600" />
+                    <span>Dental Clinic</span>
+                    <RiArrowRightUpLine className="ml-auto size-3.5 text-muted-foreground" />
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
+          </>
+        ) : (
+          <NavMain items={navMain} />
+        )}
         <NavSecondary items={navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
