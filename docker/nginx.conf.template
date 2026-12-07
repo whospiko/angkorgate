@@ -31,7 +31,7 @@ http {
 
     map $http_upgrade $connection_upgrade {
         default upgrade;
-        ""      close;
+        ""      "";
     }
 
     # Distinguish browser/Next.js RSC/Server-Action requests from REST/SDK API requests on shared paths
@@ -87,13 +87,15 @@ http {
         listen 0.0.0.0:__GATEWAY_PORT__;
         server_name _;
 
-        # Standard reverse-proxy headers
+        # Standard reverse-proxy & WebSocket headers (inherited by all locations)
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $forwarded_proto;
         proxy_set_header X-Forwarded-Host $forwarded_host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 90s;
 
         # Named upstreams for internal routing
@@ -103,8 +105,6 @@ http {
         }
 
         location @console {
-            proxy_set_header Upgrade $http_upgrade;
-            proxy_set_header Connection $connection_upgrade;
             proxy_pass http://console_backend;
         }
 
@@ -247,8 +247,6 @@ http {
 
         # 9. Next.js Console & Account Portal (default catch-all)
         location / {
-            proxy_set_header Upgrade $http_upgrade;
-            proxy_set_header Connection $connection_upgrade;
             proxy_pass http://console_backend;
         }
     }
