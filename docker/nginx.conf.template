@@ -1,0 +1,255 @@
+worker_processes auto;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    sendfile on;
+    tcp_nopush on;
+    keepalive_timeout 65;
+    client_max_body_size 15m;
+
+    # Log to container stdout/stderr
+    access_log /dev/stdout;
+
+    # Preserve outer reverse-proxy headers when fronted by Cloudflare/Nginx/Traefik
+    map $http_x_forwarded_proto $forwarded_proto {
+        default $http_x_forwarded_proto;
+        ""      $scheme;
+    }
+
+    map $http_x_forwarded_host $forwarded_host {
+        default $http_x_forwarded_host;
+        ""      $http_host;
+    }
+
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        ""      close;
+    }
+
+    # Distinguish browser/Next.js RSC/Server-Action requests from REST/SDK API requests on shared paths
+    map $http_authorization $has_auth {
+        default 1;
+        ""      0;
+    }
+    map $http_x_api_key $has_apikey {
+        default 1;
+        ""      0;
+    }
+    map $http_rsc $is_rsc {
+        default 1;
+        ""      0;
+    }
+    map $http_next_action $is_next_action {
+        default 1;
+        ""      0;
+    }
+    map $request_method $is_non_get {
+        default 1;
+        GET     0;
+        HEAD    0;
+    }
+    map $http_accept $wants_json_only {
+        default              0;
+        "~*application/json" 1;
+    }
+    map $http_accept $accepts_html {
+        default        0;
+        "~*text/html"  1;
+    }
+
+    map "$has_auth:$has_apikey:$is_non_get:$is_next_action:$wants_json_only:$accepts_html:$is_rsc" $shared_route_target {
+        ~^1:             core;
+        ~^0:1:           core;
+        ~^0:0:1:0:       core;
+        ~^0:0:.:.:1:0:0$ core;
+        default          console;
+    }
+
+    upstream core_backend {
+        server 127.0.0.1:__CORE_PORT__;
+        keepalive 32;
+    }
+
+    upstream console_backend {
+        server 127.0.0.1:__CONSOLE_PORT__;
+        keepalive 32;
+    }
+
+    server {
+        listen 0.0.0.0:__GATEWAY_PORT__;
+        server_name _;
+
+        # Standard reverse-proxy headers
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header X-Forwarded-Host $forwarded_host;
+        proxy_read_timeout 90s;
+
+        # Named upstreams for internal routing
+        location @core {
+            proxy_buffering off;
+            proxy_pass http://core_backend;
+        }
+
+        location @console {
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_pass http://console_backend;
+        }
+
+        # 1. OIDC Discovery & Protocol Endpoints
+        location ^~ /.well-known/ {
+            proxy_buffering off;
+            proxy_pass http://core_backend;
+        }
+
+        # Console OIDC management pages (exact paths)
+        location = /oidc {
+            proxy_pass http://console_backend;
+        }
+        location = /oidc/discovery {
+            proxy_pass http://console_backend;
+        }
+
+        # OIDC Provider protocol endpoints
+        location ^~ /oidc/ {
+            proxy_buffering off;
+            proxy_pass http://core_backend;
+        }
+
+        # 2. Swagger UI & OpenAPI Spec (does not collide with /api-keys or /api-explorer)
+        location = /api {
+            proxy_pass http://core_backend;
+        }
+        location ^~ /api/ {
+            proxy_pass http://core_backend;
+        }
+        location = /api-json {
+            proxy_pass http://core_backend;
+        }
+
+        # 3. Core Admin APIs
+        location ^~ /admin/ {
+            proxy_pass http://core_backend;
+        }
+
+        # 4. Auth Routes (Console callbacks/UI vs Core Auth APIs)
+        location = /auth/sso {
+            proxy_buffering off;
+            proxy_pass http://console_backend;
+        }
+        location = /auth/callback {
+            proxy_buffering off;
+            proxy_pass http://console_backend;
+        }
+        location = /auth/magic-link {
+            proxy_pass http://console_backend;
+        }
+        location = /auth/accept-invite {
+            error_page 418 = @core;
+            if ($shared_route_target = core) {
+                return 418;
+            }
+            proxy_pass http://console_backend;
+        }
+        location ^~ /auth/ {
+            proxy_buffering off;
+            proxy_pass http://core_backend;
+        }
+
+        # 5. RBAC (Console page = /rbac vs Core API /rbac/*)
+        location = /rbac {
+            proxy_pass http://console_backend;
+        }
+        location ^~ /rbac/ {
+            proxy_pass http://core_backend;
+        }
+
+        # 6. System (Console pages vs Core endpoints)
+        location = /system/health {
+            proxy_pass http://console_backend;
+        }
+        location = /system/cache {
+            proxy_pass http://console_backend;
+        }
+        location ^~ /system/ {
+            proxy_pass http://core_backend;
+        }
+        location = /cache/status {
+            proxy_pass http://core_backend;
+        }
+
+        # 7. Core-only Domain APIs
+        location ^~ /audit-logs {
+            proxy_pass http://core_backend;
+        }
+        location ^~ /customers {
+            proxy_pass http://core_backend;
+        }
+        location ^~ /attribute-schemas {
+            proxy_pass http://core_backend;
+        }
+        location ^~ /departments {
+            proxy_pass http://core_backend;
+        }
+        location ^~ /job-titles {
+            proxy_pass http://core_backend;
+        }
+        location ^~ /attendance-policies {
+            proxy_pass http://core_backend;
+        }
+        location ^~ /leave-requests {
+            proxy_pass http://core_backend;
+        }
+        location ^~ /leave-policies {
+            proxy_pass http://core_backend;
+        }
+
+        # 8. Shared Routes (/users*, /employees, /webhooks)
+        location = /employees {
+            error_page 418 = @core;
+            if ($shared_route_target = core) {
+                return 418;
+            }
+            proxy_pass http://console_backend;
+        }
+        location ^~ /employees/ {
+            proxy_pass http://core_backend;
+        }
+        location = /webhooks {
+            error_page 418 = @core;
+            if ($shared_route_target = core) {
+                return 418;
+            }
+            proxy_pass http://console_backend;
+        }
+        location ^~ /webhooks/ {
+            proxy_pass http://core_backend;
+        }
+        location ~ ^/users(/|$) {
+            error_page 418 = @core;
+            if ($shared_route_target = core) {
+                return 418;
+            }
+            proxy_pass http://console_backend;
+        }
+
+        # 9. Next.js Console & Account Portal (default catch-all)
+        location / {
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_pass http://console_backend;
+        }
+    }
+}

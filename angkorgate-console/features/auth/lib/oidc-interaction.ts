@@ -1,10 +1,10 @@
+import { getPublicCoreUrl } from "@/lib/env"
+
 export async function completeOidcInteractionWithToken(
   interactionUid: string,
   accessToken: string
 ): Promise<string> {
-  const coreUrl = (
-    process.env.NEXT_PUBLIC_CORE_API_URL || "http://localhost:8080"
-  ).replace(/\/+$/, "")
+  const coreUrl = getPublicCoreUrl()
 
   const res = await fetch(
     `${coreUrl}/oidc/interaction/${encodeURIComponent(interactionUid)}/token-login`,

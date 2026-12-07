@@ -72,11 +72,51 @@ angkorgate/
 
 ## ⚡ Quick Start
 
-### Prerequisites
+### 🐳 Option A: Single-Command Docker (Keycloak-Style)
+
+Run AngkorGate (Core API + Admin Console + SQLite + internal reverse proxy) in a single container on `http://127.0.0.1:8080`:
+
+```bash
+# 1. Build the unified image from the repository root
+docker build -t angkorgate:latest .
+
+# 2. Start in zero-config dev mode (auto-generates secrets, seeds SQLite & dev accounts)
+docker run --rm -p 127.0.0.1:8080:8080 angkorgate:latest start-dev
+```
+
+Persist SQLite & OIDC signing keys across restarts, or customize the bootstrap admin / public URL:
+
+```bash
+docker run -d --name angkorgate \
+  -p 127.0.0.1:8080:8080 \
+  -v angkorgate_data:/data \
+  -e AG_BOOTSTRAP_ADMIN_EMAIL=admin@example.com \
+  -e AG_BOOTSTRAP_ADMIN_PASSWORD=SuperSecretPassword123 \
+  angkorgate:latest start-dev
+```
+
+All endpoints are served cleanly from `http://127.0.0.1:8080`:
+- **Console & Login:** `http://127.0.0.1:8080/login`
+- **Admin Dashboard:** `http://127.0.0.1:8080/dashboard`
+- **Account Portal:** `http://127.0.0.1:8080/account`
+- **OIDC Discovery:** `http://127.0.0.1:8080/.well-known/openid-configuration` (and `/oidc/.well-known/openid-configuration`)
+- **Swagger API:** `http://127.0.0.1:8080/api`
+
+For production mode with external PostgreSQL & Redis (`start`), use `--hostname` / `AG_PUBLIC_URL` or see [`docker-compose.example.yaml`](docker-compose.example.yaml):
+
+```bash
+docker compose -f docker-compose.example.yaml up --build
+```
+
+---
+
+### 💻 Option B: Local Source Development
+
+#### Prerequisites
 - **Node.js** 20+ and **npm**
 - **PostgreSQL** & **Redis** (optional for local dev — `angkorgate-core` supports SQLite out of the box)
 
-### 1. One-Command Setup & Start (from `angkorgate/` root)
+#### 1. One-Command Setup & Start (from `angkorgate/` root)
 
 ```bash
 # Copies .env.example files, auto-generates 64-char hex JWT/MFA secrets, and installs all dependencies

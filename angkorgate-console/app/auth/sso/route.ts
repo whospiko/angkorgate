@@ -1,6 +1,6 @@
 import crypto from "node:crypto"
 import { NextResponse, type NextRequest } from "next/server"
-import { getConsoleUrl } from "@/lib/env"
+import { getConsoleUrl, shouldUseSecureCookies } from "@/lib/env"
 
 function toBase64Url(buf: Buffer): string {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
@@ -13,20 +13,22 @@ export async function GET(request: NextRequest) {
       ? redirectParam
       : "/account"
 
-  const coreUrl = (
-    process.env.NEXT_PUBLIC_CORE_API_URL ||
-    process.env.CORE_API_URL ||
-    "http://localhost:8080"
-  ).replace(/\/+$/, "")
-
   const consoleOrigin = (() => {
-    const host = request.headers.get("host")
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()
+    const host = forwardedHost || request.headers.get("host")?.split(",")[0]?.trim()
     if (host) {
       const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "http"
       return `${proto}://${host}`
     }
     return getConsoleUrl()
   })().replace(/\/+$/, "")
+
+  const configuredPublicCore = process.env.NEXT_PUBLIC_CORE_API_URL?.trim()
+  const coreUrl = (
+    configuredPublicCore && configuredPublicCore !== "__SAME_ORIGIN__"
+      ? configuredPublicCore
+      : process.env.PUBLIC_CORE_URL?.trim() || consoleOrigin
+  ).replace(/\/+$/, "")
 
   const codeVerifier = toBase64Url(crypto.randomBytes(32))
   const codeChallenge = toBase64Url(crypto.createHash("sha256").update(codeVerifier).digest())
@@ -50,7 +52,7 @@ export async function GET(request: NextRequest) {
     JSON.stringify({ codeVerifier, state, redirectTo: safeRedirect, callbackUri }),
     {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: shouldUseSecureCookies(),
       sameSite: "lax",
       path: "/",
       maxAge: 300,

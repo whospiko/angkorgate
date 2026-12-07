@@ -1,48 +1,75 @@
-version: '3.8'
-
 services:
-  # 1. The Database for the Auth Server
+  # 1. PostgreSQL Database
   angkorgate-db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_USER:
-      POSTGRES_PASSWORD:
-      POSTGRES_DB:
+      POSTGRES_USER: angkorgate
+      POSTGRES_PASSWORD: change_me_in_production
+      POSTGRES_DB: angkorgate
+    volumes:
+      - angkorgate_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U angkorgate -d angkorgate"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
-  # 2. Your Core Engine (Auth & OIDC Provider)
-  angkorgate-core:
-    build: ./angkorgate-core
-    ports:
-      - "8080:8080" # Standard Keycloak port
-    environment:
-      - PORT=8080
-      - DB_HOST=angkorgate-db
-      - DB_NAME=clinic
-      - DB_USER=myuser
-      - DB_PASSWORD=mypass1234
-      - JWT_ACCESS_SECRET=044f00bb36c436c2be0d49edd97f6991cac1433fe19fea152abbf84d5e50156073cf896d7fa3f2589a4d5ea689e9a201
-      - APP_WEB_URL=http://localhost:3000 # Points to the Next.js console
-      - OIDC_ISSUER=http://localhost:8080/oidc
-      - REDIS_ENABLED=true
-      - REDIS_HOST=angkorgate-redis
-      - REDIS_PORT=6379
-    depends_on:
-      - angkorgate-db
-      - angkorgate-redis
-
-  # 3. Redis Cache & Distributed Store
+  # 2. Redis Cache & Distributed Session Store
   angkorgate-redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    restart: always
+    restart: unless-stopped
+    volumes:
+      - angkorgate_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
-  # 4. Your Admin Dashboard (Next.js)
-  angkorgate-console:
-    build: ./angkorgate-console
+  # 3. Unified AngkorGate IAM Gateway (Core + Console + Nginx on :8080)
+  angkorgate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: angkorgate:latest
+    command: ["start"]
+    restart: unless-stopped
     ports:
-      - "3000:3000" # Runs Next.js on port 3000
+      - "127.0.0.1:8080:8080"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8080 # Points to AngkorGate Core
+      # Database (PostgreSQL)
+      DB_TYPE: postgres
+      DB_HOST: angkorgate-db
+      DB_PORT: 5432
+      DB_USERNAME: angkorgate
+      DB_PASSWORD: change_me_in_production
+      DB_NAME: angkorgate
+
+      # Redis
+      REDIS_ENABLED: "true"
+      REDIS_HOST: angkorgate-redis
+      REDIS_PORT: 6379
+
+      # Secrets (generate strong 64-char hex values via: openssl rand -hex 32)
+      JWT_ACCESS_SECRET: replace_with_64_char_hex_jwt_access_secret_min_32_chars_0001
+      JWT_REFRESH_SECRET: replace_with_64_char_hex_jwt_refresh_secret_min_32_chars_002
+      MFA_ENCRYPTION_KEY: replace_with_64_char_hex_mfa_encryption_key_min_32_chars_03
+
+      # Public URL & OIDC Issuer
+      AG_PUBLIC_URL: http://localhost:8080
+      OIDC_ISSUER: http://localhost:8080/oidc
+      # Set COOKIE_SECURE=false only for plain HTTP local testing; leave unset/true behind HTTPS TLS
+      COOKIE_SECURE: "false"
+    volumes:
+      - angkorgate_data:/data
     depends_on:
-      - angkorgate-core
+      angkorgate-db:
+        condition: service_healthy
+      angkorgate-redis:
+        condition: service_healthy
+
+volumes:
+  angkorgate_pgdata:
+  angkorgate_redis:
+  angkorgate_data:

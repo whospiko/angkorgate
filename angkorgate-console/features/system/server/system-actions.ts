@@ -4,6 +4,7 @@ import "server-only"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { apiClient, ApiError } from "@/lib/api-client"
+import { shouldUseSecureCookies } from "@/lib/env"
 import type { SystemHealth, CacheStatus, OpenApiSpec } from "../types/system.types"
 import type {
   SetupStatus,
@@ -187,7 +188,7 @@ export async function executeSetupAction(
 
   // Set auth cookies for the new Super Admin
   const cookieStore = await cookies()
-  const isProd = process.env.NODE_ENV === "production"
+  const isProd = shouldUseSecureCookies()
 
   cookieStore.set("angkorgate_token", setupData.tokens.accessToken, {
     httpOnly: true,

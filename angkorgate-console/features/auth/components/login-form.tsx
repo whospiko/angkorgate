@@ -30,6 +30,7 @@ import {
   getPasskeyAuthOptionsAction,
   verifyPasskeyAuthAction,
 } from "../server/passkey-actions"
+import { getPublicCoreUrl } from "@/lib/env"
 import { completeOidcInteractionWithToken } from "../lib/oidc-interaction"
 import { OAuthProviders } from "./oauth-providers"
 import { PasswordlessLogin } from "./passwordless-login"
@@ -200,8 +201,7 @@ export function LoginForm({
     const password = formData.get("password") as string
 
     try {
-      const coreUrl =
-        process.env.NEXT_PUBLIC_CORE_API_URL || "http://localhost:8080"
+      const coreUrl = getPublicCoreUrl()
       const res = await fetch(
         `${coreUrl}/oidc/interaction/${interactionParam}/login`,
         {

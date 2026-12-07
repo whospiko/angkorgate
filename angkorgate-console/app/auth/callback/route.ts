@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { apiClient } from "@/lib/api-client"
-import { getConsoleUrl, getCoreApiUrl } from "@/lib/env"
+import { getConsoleUrl, getCoreApiUrl, shouldUseSecureCookies } from "@/lib/env"
 import type { UserSummary } from "@/features/auth/types/auth.schemas"
 import type { BrandingConfig } from "@/features/system/types/branding.types"
 
@@ -8,25 +8,39 @@ function isLocalHost(host: string): boolean {
   return host.startsWith("localhost") || host.startsWith("127.0.0.1")
 }
 
+function defaultProtoForHost(host: string, request: NextRequest): string {
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim()
+  if (forwardedProto) {
+    return forwardedProto
+  }
+  return isLocalHost(host) ? "http" : "https"
+}
+
 function getPublicOrigin(request: NextRequest, fallbackWebUrl?: string): string {
   const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()
-  if (forwardedHost && !isLocalHost(forwardedHost)) {
-    const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https"
-    return `${forwardedProto}://${forwardedHost}`
+  if (forwardedHost) {
+    return `${defaultProtoForHost(forwardedHost, request)}://${forwardedHost}`
   }
 
   const host = request.headers.get("host")?.split(",")[0]?.trim()
   if (host && !isLocalHost(host)) {
-    const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https"
-    return `${forwardedProto}://${host}`
+    return `${defaultProtoForHost(host, request)}://${host}`
   }
 
   if (fallbackWebUrl && fallbackWebUrl.startsWith("http")) {
     return fallbackWebUrl
   }
 
-  if (process.env.NEXT_PUBLIC_CONSOLE_URL || process.env.CONSOLE_URL) {
+  if (
+    process.env.NEXT_PUBLIC_CONSOLE_URL ||
+    process.env.CONSOLE_URL ||
+    process.env.AG_PUBLIC_URL
+  ) {
     return getConsoleUrl()
+  }
+
+  if (host) {
+    return `${defaultProtoForHost(host, request)}://${host}`
   }
 
   return request.url
@@ -123,7 +137,7 @@ export async function GET(request: NextRequest) {
         }))
 
       const response = NextResponse.redirect(new URL(targetRedirect, originBase))
-      const isProd = process.env.NODE_ENV === "production"
+      const isProd = shouldUseSecureCookies()
 
       response.cookies.delete("angkorgate_sso_tx")
       response.cookies.set("angkorgate_token", sessionData.accessToken, {
@@ -230,7 +244,7 @@ export async function GET(request: NextRequest) {
       : "/account"
 
     const response = NextResponse.redirect(new URL(destination, effectiveOrigin))
-    const isProd = process.env.NODE_ENV === "production"
+    const isProd = shouldUseSecureCookies()
 
     response.cookies.set("angkorgate_token", accessToken, {
       httpOnly: true,

@@ -1,0 +1,27 @@
+# Dependencies & build outputs (built cleanly inside multi-stage Dockerfile)
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/.turbo
+
+# VCS & OS junk
+.git
+.gitignore
+**/.DS_Store
+
+# Local environment secrets & dev databases
+**/.env
+**/.env.*
+!**/.env.example
+**/*.sqlite
+**/*.sqlite-*
+**/*.db
+**/oidc-keys
+**/*.log
+
+# Non-container workspace directories
+examples
+packages
+docs
+docker-compose.example.yaml

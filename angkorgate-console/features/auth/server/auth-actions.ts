@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation"
 import { cookies } from "next/headers"
 import { apiClient, ApiError } from "@/lib/api-client"
+import { shouldUseSecureCookies } from "@/lib/env"
 import { getBranding } from "@/features/system/server/system-actions"
 import {
   LoginSchema,
@@ -82,7 +83,7 @@ export async function loginAction(
   )
 
   const cookieStore = await cookies()
-  const isProd = process.env.NODE_ENV === "production"
+  const isProd = shouldUseSecureCookies()
 
   // Access Token cookie
   cookieStore.set("angkorgate_token", authData.accessToken, {

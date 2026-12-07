@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { getCoreApiUrl } from "@/lib/env"
+import { getCoreApiUrl, shouldUseSecureCookies } from "@/lib/env"
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
@@ -90,7 +90,7 @@ function applyRefreshedCookies(
   response: NextResponse,
   data: RefreshedAuthData
 ) {
-  const isProd = process.env.NODE_ENV === "production"
+  const isProd = shouldUseSecureCookies()
   response.cookies.set("angkorgate_token", data.accessToken, {
     httpOnly: true,
     secure: isProd,

@@ -1,6 +1,7 @@
 import "server-only"
 
 import { apiClient } from "@/lib/api-client"
+import { shouldUseSecureCookies } from "@/lib/env"
 import type { AuthSuccessData } from "../types/auth.schemas"
 
 /**
@@ -47,7 +48,7 @@ export async function establishAuthSession(
   try {
     const { cookies } = await import("next/headers")
     const cookieStore = await cookies()
-    const isProd = process.env.NODE_ENV === "production"
+    const isProd = shouldUseSecureCookies()
 
     cookieStore.set("angkorgate_token", authData.accessToken, {
       httpOnly: true,

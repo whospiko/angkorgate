@@ -1,6 +1,7 @@
 "use server"
 
 import { apiClient, ApiError } from "@/lib/api-client"
+import { shouldUseSecureCookies } from "@/lib/env"
 import type { Passkey, PasskeyAuthOptionsResponse } from "../types/passkey.types"
 import type { AuthSuccessData } from "../types/auth.schemas"
 
@@ -198,7 +199,7 @@ export async function verifyPasskeyAuthAction(
   try {
     const { cookies } = await import("next/headers")
     const cookieStore = await cookies()
-    const isProd = process.env.NODE_ENV === "production"
+    const isProd = shouldUseSecureCookies()
 
     // Set cookies
     cookieStore.set("angkorgate_token", authData.accessToken, {

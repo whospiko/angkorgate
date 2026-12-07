@@ -149,10 +149,44 @@ export class DevBootstrapService {
         return seededScopes;
     }
 
+    private getBootstrapOrigins(): string[] {
+        const defaults = [
+            'http://localhost:8080',
+            'http://127.0.0.1:8080',
+            'http://localhost:4000',
+            'http://localhost:3000',
+            'http://localhost:5173',
+        ];
+        const configured = [
+            this.config.get<string>('CONSOLE_URL'),
+            this.config.get<string>('APP_WEB_URL'),
+            this.config.get<string>('AG_PUBLIC_URL'),
+        ]
+            .map((v) => v?.trim().replace(/\/+$/, ''))
+            .filter((v): v is string => Boolean(v && v.startsWith('http')));
+
+        return Array.from(new Set([...configured, ...defaults]));
+    }
+
+    private mergeUnique(existing: string[] | null | undefined, extras: string[]): { merged: string[]; changed: boolean } {
+        const list = [...(existing || [])];
+        let changed = false;
+        for (const item of extras) {
+            if (!list.includes(item)) {
+                list.push(item);
+                changed = true;
+            }
+        }
+        return { merged: list, changed };
+    }
+
     private async seedClientApps(): Promise<void> {
         const appRepo = this.dataSource.getRepository(AppSetting);
         const scopeRepo = this.dataSource.getRepository(Scope);
         const defaultScopes = await scopeRepo.find({ where: { isDefault: true } });
+        const origins = this.getBootstrapOrigins();
+        const defaultCallbacks = origins.map((o) => `${o}/callback`);
+        const consoleAuthCallbacks = origins.map((o) => `${o}/auth/callback`);
 
         // 1. Clinic Demo App (Backend / Resource Server)
         const clinicAppCode = this.config.get<string>('OIDC_CLIENT_ID') || 'clinic-app';
@@ -168,15 +202,22 @@ export class DevBootstrapService {
                 directAccessGrantsEnabled: true,
                 serviceAccountsEnabled: true,
                 requirePkce: true,
-                validRedirectUris: ['http://localhost:4000/callback', 'http://localhost:3000/callback', 'http://localhost:5173/callback'],
-                validPostLogoutRedirectUris: ['http://localhost:4000', 'http://localhost:3000', 'http://localhost:5173'],
-                webOrigins: ['http://localhost:4000', 'http://localhost:3000', 'http://localhost:5173'],
+                validRedirectUris: defaultCallbacks,
+                validPostLogoutRedirectUris: origins,
+                webOrigins: origins,
                 allowedScopes: defaultScopes,
             });
             await appRepo.save(clinicApp);
         }
 
         // 2. AngkorGate Admin Console (SPA / Frontend)
+        const consoleRedirects = [
+            ...consoleAuthCallbacks,
+            ...defaultCallbacks,
+            'https://oidcdebugger.com/debug',
+        ];
+        const consoleWebOrigins = [...origins, 'https://oidcdebugger.com'];
+
         let consoleApp = await appRepo.findOne({ where: { appCode: 'angkorgate-console' } });
         if (!consoleApp) {
             consoleApp = appRepo.create({
@@ -189,21 +230,22 @@ export class DevBootstrapService {
                 directAccessGrantsEnabled: false,
                 serviceAccountsEnabled: false,
                 requirePkce: true,
-                validRedirectUris: [
-                    'http://localhost:4000/callback',
-                    'http://localhost:4000/auth/callback',
-                    'http://localhost:3000/callback',
-                    'http://localhost:5173/callback',
-                    'https://oidcdebugger.com/debug',
-                ],
-                validPostLogoutRedirectUris: ['http://localhost:4000', 'http://localhost:3000', 'http://localhost:5173'],
-                webOrigins: ['http://localhost:4000', 'http://localhost:3000', 'http://localhost:5173', 'https://oidcdebugger.com'],
+                validRedirectUris: consoleRedirects,
+                validPostLogoutRedirectUris: origins,
+                webOrigins: consoleWebOrigins,
                 allowedScopes: defaultScopes,
             });
             await appRepo.save(consoleApp);
-        } else if (!consoleApp.validRedirectUris?.includes('https://oidcdebugger.com/debug')) {
-            consoleApp.validRedirectUris = [...(consoleApp.validRedirectUris || []), 'https://oidcdebugger.com/debug'];
-            await appRepo.save(consoleApp);
+        } else {
+            const redirects = this.mergeUnique(consoleApp.validRedirectUris, consoleRedirects);
+            const postLogout = this.mergeUnique(consoleApp.validPostLogoutRedirectUris, origins);
+            const webOrigins = this.mergeUnique(consoleApp.webOrigins, consoleWebOrigins);
+            if (redirects.changed || postLogout.changed || webOrigins.changed) {
+                consoleApp.validRedirectUris = redirects.merged;
+                consoleApp.validPostLogoutRedirectUris = postLogout.merged;
+                consoleApp.webOrigins = webOrigins.merged;
+                await appRepo.save(consoleApp);
+            }
         }
 
         // 3. Demo App for OIDC Debugger & Testing
@@ -221,13 +263,11 @@ export class DevBootstrapService {
                 requirePkce: false,
                 validRedirectUris: [
                     'https://oidcdebugger.com/debug',
-                    'http://localhost:3000/callback',
                     'http://localhost:3001/callback',
-                    'http://localhost:4000/callback',
-                    'http://localhost:5173/callback',
+                    ...defaultCallbacks,
                 ],
-                validPostLogoutRedirectUris: ['https://oidcdebugger.com', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:4000'],
-                webOrigins: ['https://oidcdebugger.com', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:4000'],
+                validPostLogoutRedirectUris: ['https://oidcdebugger.com', 'http://localhost:3001', ...origins],
+                webOrigins: ['https://oidcdebugger.com', 'http://localhost:3001', ...origins],
                 allowedScopes: defaultScopes,
             });
             await appRepo.save(demoApp);
