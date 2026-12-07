@@ -3,16 +3,60 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "examples/**"
+      - ".agents/**"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "examples/**"
+      - ".agents/**"
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect Changed Modules
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.filter.outputs.core }}
+      console: ${{ steps.filter.outputs.console }}
+      packages: ${{ steps.filter.outputs.packages }}
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            core:
+              - 'angkorgate-core/**'
+              - '.github/workflows/ci.yml'
+            console:
+              - 'angkorgate-console/**'
+              - '.github/workflows/ci.yml'
+            packages:
+              - 'packages/**'
+              - 'scripts/**'
+              - '.github/workflows/ci.yml'
+            docker:
+              - 'Dockerfile'
+              - '.dockerignore'
+              - 'docker/**'
+              - 'angkorgate-core/**'
+              - 'angkorgate-console/**'
+              - '.github/workflows/ci.yml'
+
   core:
     name: Core (Lint, Jest, Build, SQLite Smoke)
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +100,8 @@ jobs:
 
   console:
     name: Console (Typecheck, Tests, Build)
+    needs: changes
+    if: needs.changes.outputs.console == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -88,6 +134,8 @@ jobs:
 
   packages:
     name: SDK Packages (Typecheck, Test, Build, Dry-Run Pack)
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -125,7 +173,14 @@ jobs:
   docker-smoke:
     name: Docker Single-Container Smoke Test
     runs-on: ubuntu-latest
-    needs: [core, console]
+    needs: [changes, core, console]
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.changes.result == 'success' &&
+      (needs.core.result == 'success' || needs.core.result == 'skipped') &&
+      (needs.console.result == 'success' || needs.console.result == 'skipped') &&
+      needs.changes.outputs.docker == 'true'
     steps:
       - uses: actions/checkout@v4
 
