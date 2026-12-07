@@ -1,0 +1,149 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core (Lint, Jest, Build, SQLite Smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: angkorgate-core/package-lock.json
+
+      - name: Install Core dependencies
+        working-directory: angkorgate-core
+        run: npm ci
+
+      - name: Lint Core (oxlint)
+        working-directory: angkorgate-core
+        run: npm run lint
+
+      - name: Run Core unit tests
+        working-directory: angkorgate-core
+        run: npm test
+
+      - name: Build Core
+        working-directory: angkorgate-core
+        run: npm run build
+
+      - name: Run SQLite E2E smoke test
+        working-directory: angkorgate-core
+        run: npm run smoke:sqlite
+
+  console:
+    name: Console (Typecheck, Tests, Build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: angkorgate-console/package-lock.json
+
+      - name: Install Console dependencies
+        working-directory: angkorgate-console
+        run: npm ci
+
+      - name: Typecheck Console
+        working-directory: angkorgate-console
+        run: npm run typecheck
+
+      - name: Run Console tests
+        working-directory: angkorgate-console
+        run: npm test
+
+      - name: Build Console (same-origin standalone)
+        working-directory: angkorgate-console
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_CORE_API_URL: __SAME_ORIGIN__
+          NEXT_PUBLIC_CONSOLE_URL: __SAME_ORIGIN__
+        run: npm run build
+
+  packages:
+    name: SDK Packages (Typecheck, Test, Build, Dry-Run Pack)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: packages/*/package-lock.json
+
+      - name: Install and build foundational SDKs (sdk, react)
+        run: |
+          npm --prefix packages/sdk ci
+          npm --prefix packages/sdk run typecheck
+          npm --prefix packages/sdk test
+          npm --prefix packages/sdk run build
+
+          npm --prefix packages/react ci
+          npm --prefix packages/react run typecheck
+          npm --prefix packages/react test
+          npm --prefix packages/react run build
+
+      - name: Install, test, and build framework SDKs (next, express, nestjs)
+        run: |
+          for dir in packages/next packages/express packages/nestjs; do
+            npm --prefix "$dir" ci
+            npm --prefix "$dir" run typecheck
+            npm --prefix "$dir" test
+            npm --prefix "$dir" run build
+          done
+
+      - name: Verify npm publish manifests (dry-run)
+        run: node scripts/publish-packages.mjs --dry-run
+
+  docker-smoke:
+    name: Docker Single-Container Smoke Test
+    runs-on: ubuntu-latest
+    needs: [core, console]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build local Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          push: false
+          tags: angkorgate:ci-smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Boot start-dev container and verify endpoints
+        run: |
+          docker run -d --name ag-ci -p 127.0.0.1:8080:8080 angkorgate:ci-smoke start-dev
+          trap 'docker logs ag-ci || true; docker rm -f ag-ci || true' EXIT
+
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8080/system/setup-status >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+
+          curl -fsS http://127.0.0.1:8080/oidc/.well-known/openid-configuration | grep -q '"jwks_uri"'
+          curl -fsS http://127.0.0.1:8080/oidc/jwks | grep -q '"RS256"'
+          curl -fsS http://127.0.0.1:8080/api-json | grep -q '"AngkorGate IAM API"'
+          curl -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/login | grep -q '^200$'

@@ -1,0 +1,113 @@
+name: Publish Packages (npm)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+      - "sdk-v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "SemVer version to publish (leave empty to use package.json version)"
+        required: false
+        default: ""
+      npm_tag:
+        description: "npm dist-tag (latest, next, beta)"
+        required: false
+        default: "latest"
+      dry_run:
+        description: "Run npm publish --dry-run instead of publishing"
+        type: boolean
+        required: true
+        default: true
+
+concurrency:
+  group: publish-npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Test, Build & Publish @angkorgate/* to npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+          cache-dependency-path: packages/*/package-lock.json
+
+      - name: Resolve release version and dist-tag
+        id: release
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          NPM_TAG="${{ github.event.inputs.npm_tag }}"
+          DRY_RUN="${{ github.event.inputs.dry_run }}"
+
+          if [[ "${GITHUB_REF}" == refs/tags/sdk-v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/sdk-v}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          fi
+
+          if [[ -z "$NPM_TAG" ]]; then
+            if [[ "$VERSION" == *-* ]]; then
+              NPM_TAG="next"
+            else
+              NPM_TAG="latest"
+            fi
+          fi
+
+          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            DRY_RUN="false"
+          fi
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "npm_tag=${NPM_TAG}" >> "$GITHUB_OUTPUT"
+          echo "dry_run=${DRY_RUN}" >> "$GITHUB_OUTPUT"
+
+      - name: Install, test, and build sdk & react
+        run: |
+          for dir in packages/sdk packages/react; do
+            npm --prefix "$dir" ci
+            npm --prefix "$dir" run typecheck
+            npm --prefix "$dir" test
+            npm --prefix "$dir" run build
+          done
+
+      - name: Install, test, and build next, express, & nestjs
+        run: |
+          for dir in packages/next packages/express packages/nestjs; do
+            npm --prefix "$dir" ci
+            npm --prefix "$dir" run typecheck
+            npm --prefix "$dir" test
+            npm --prefix "$dir" run build
+          done
+
+      - name: Validate NPM_TOKEN secret when publishing
+        if: steps.release.outputs.dry_run != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "ERROR: Repository secret NPM_TOKEN is required to publish packages to npm." >&2
+            exit 1
+          fi
+
+      - name: Publish @angkorgate/* packages in dependency order
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          ARGS=(--tag "${{ steps.release.outputs.npm_tag }}")
+          if [[ -n "${{ steps.release.outputs.version }}" ]]; then
+            ARGS+=(--version "${{ steps.release.outputs.version }}")
+          fi
+          if [[ "${{ steps.release.outputs.dry_run }}" == "true" ]]; then
+            ARGS+=(--dry-run)
+          fi
+          node scripts/publish-packages.mjs "${ARGS[@]}"
