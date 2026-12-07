@@ -74,14 +74,14 @@ angkorgate/
 
 ### 🐳 Option A: Single-Command Docker (Keycloak-Style)
 
-Run AngkorGate (Core API + Admin Console + SQLite + internal reverse proxy) in a single container on `http://127.0.0.1:8080`:
+Run AngkorGate (Core API + Admin Console + SQLite + internal reverse proxy) in a single container on `http://127.0.0.1:8080` directly from GitHub Container Registry (no clone or build needed):
 
 ```bash
-# 1. Build the unified image from the repository root
-docker build -t angkorgate:latest .
+# Pull & start in zero-config dev mode (auto-generates secrets, seeds SQLite & dev accounts)
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/whospiko/angkorgate:latest start-dev
 
-# 2. Start in zero-config dev mode (auto-generates secrets, seeds SQLite & dev accounts)
-docker run --rm -p 127.0.0.1:8080:8080 angkorgate:latest start-dev
+# Optional: build from source instead of pulling GHCR
+# docker build -t angkorgate:latest .
 ```
 
 Persist SQLite & OIDC signing keys across restarts, or customize the bootstrap admin / public URL:
@@ -92,7 +92,7 @@ docker run -d --name angkorgate \
   -v angkorgate_data:/data \
   -e AG_BOOTSTRAP_ADMIN_EMAIL=admin@example.com \
   -e AG_BOOTSTRAP_ADMIN_PASSWORD=SuperSecretPassword123 \
-  angkorgate:latest start-dev
+  ghcr.io/whospiko/angkorgate:latest start-dev
 ```
 
 All endpoints are served cleanly from `http://127.0.0.1:8080`:
@@ -115,7 +115,7 @@ docker run -d --name angkorgate \
   -e JWT_ACCESS_SECRET=<openssl-rand-hex-32> \
   -e JWT_REFRESH_SECRET=<openssl-rand-hex-32> \
   -e MFA_ENCRYPTION_KEY=<openssl-rand-hex-32> \
-  angkorgate:latest start --hostname=https://auth.example.com
+  ghcr.io/whospiko/angkorgate:latest start --hostname=https://auth.example.com
 ```
 
 ---
