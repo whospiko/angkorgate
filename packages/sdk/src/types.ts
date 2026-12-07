@@ -1,3 +1,21 @@
+export interface LinkedCustomerSummary {
+  id: string;
+  customerCode: string;
+  type: CustomerType | string;
+  status?: CustomerStatus | string;
+  fullName?: string | null;
+}
+
+export interface LinkedEmployeeSummary {
+  id: string;
+  employeeCode: string;
+  employmentStatus?: EmploymentStatus | string;
+  employmentType?: EmploymentType | string;
+  fullName?: string | null;
+  departmentCode?: string | null;
+  jobTitleCode?: string | null;
+}
+
 export interface AngkorGateUser {
   id: string;
   sub: string;
@@ -5,6 +23,13 @@ export interface AngkorGateUser {
   name: string | null;
   preferredUsername?: string | null;
   emailVerified?: boolean;
+  phone?: string | null;
+  phoneVerified?: boolean;
+  mfaEnabled?: boolean;
+  passkeysCount?: number;
+  createdAt?: string;
+  customer?: LinkedCustomerSummary | null;
+  employee?: LinkedEmployeeSummary | null;
   roles: string[];
   permissions: string[];
   claims: Record<string, unknown>;
@@ -49,18 +74,49 @@ export interface OidcDiscoveryDocument {
   [key: string]: unknown;
 }
 
+export interface CoreUserSummary {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  roles: string[];
+  mustChangePassword: boolean;
+}
+
 export interface CoreAuthResponse {
   accessToken: string;
   refreshToken: string;
   accessTokenExpiresIn: number;
   refreshTokenExpiresIn: number;
-  user: {
-    id: string;
-    email: string | null;
-    phone: string | null;
-    roles: string[];
-    mustChangePassword: boolean;
-  };
+  user: CoreUserSummary;
+}
+
+export interface MfaChallengeDto {
+  mfaRequired: true;
+  mfaToken: string;
+  backupCodesRemaining: number;
+}
+
+export type CoreLoginResponse = CoreAuthResponse | MfaChallengeDto;
+
+export interface MfaLoginSuccessResponse extends CoreAuthResponse {
+  mfaUsed: "totp" | "backup_code";
+  backupCodesRemaining: number;
+}
+
+export interface UserProfileRecord {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  fullName: string | null;
+  roles: string[];
+  permissions: string[];
+  isEmailVerified: boolean;
+  isPhoneVerified: boolean;
+  mfaEnabled: boolean;
+  passkeysCount: number;
+  createdAt: string;
+  customer?: LinkedCustomerSummary | null;
+  employee?: LinkedEmployeeSummary | null;
 }
 
 export type SessionDeviceType =
@@ -89,6 +145,25 @@ export interface RevokeSessionsResult {
   revokedCount: number;
 }
 
+export interface VerifyTokenOptions {
+  /**
+   * Expected JWT `iss` claim (overrides client-level `issuer`).
+   */
+  issuer?: string | string[];
+  /**
+   * Expected JWT `aud` claim (overrides client-level `audience`).
+   */
+  audience?: string | string[];
+  /**
+   * Explicitly treat `token` as an AngkorGate API key (`x-api-key`), even if it lacks `ag_live_` / `ag_test_` prefix.
+   */
+  isApiKey?: boolean;
+  /**
+   * Optional custom path to probe when verifying an API key (defaults to `/employees/me` with `/customers?limit=1` fallback).
+   */
+  apiKeyVerifyPath?: string;
+}
+
 export interface AngkorGateClientConfig {
   baseUrl: string;
   clientId?: string;
@@ -106,13 +181,211 @@ export interface AngkorGateClientConfig {
   tokenCacheMaxEntries?: number;
   /**
    * When true, 3-part JWT access tokens are verified locally against GET /oidc/jwks
-   * using Web Crypto before falling back to /oidc/me (opaque tokens still use /oidc/me).
+   * using Web Crypto before falling back to remote verification.
    */
   useJwks?: boolean;
   /**
    * In-memory TTL (ms) for cached JWKS keys. Defaults to 300_000 (5 minutes).
    */
   jwksCacheTtlMs?: number;
+  /**
+   * Optional expected JWT `iss` claim(s) validated during local JWKS verification.
+   */
+  issuer?: string | string[];
+  /**
+   * Optional expected JWT `aud` claim(s) validated during local JWKS verification.
+   */
+  audience?: string | string[];
+  /**
+   * When true (default when `clientId` + `clientSecret` are configured), opaque tokens that
+   * fail `/oidc/me` and `/auth/me` are checked via RFC 7662 `POST /oidc/introspect`.
+   */
+  introspectOpaqueTokens?: boolean;
+}
+
+// --- Auth, Self-Service, MFA, Passkey, Passwordless, Step-Up & OIDC Types ---
+
+export interface RegisterCustomerInput {
+  email?: string;
+  phone?: string;
+  password: string;
+  fullName: string;
+  dateOfBirth: string;
+  gender?: string;
+}
+
+export interface UpdateProfileInput {
+  fullName?: string;
+  phone?: string;
+}
+
+export interface ChangePasswordInput {
+  oldPassword: string;
+  newPassword: string;
+}
+
+export interface ResendVerificationInput {
+  email?: string;
+  phone?: string;
+}
+
+export interface ResetPasswordInput {
+  token: string;
+  newPassword: string;
+}
+
+export interface AcceptInviteInput {
+  token: string;
+  password: string;
+}
+
+export interface MessageResult {
+  message: string;
+}
+
+export interface MfaStatusRecord {
+  isEnabled: boolean;
+  enabledAt: string | null;
+  lastUsedAt: string | null;
+  remainingBackupCodes: number;
+}
+
+export interface MfaSetupResponse {
+  secret: string;
+  otpauthUrl: string;
+  qrCodeDataUrl: string;
+  backupCodes: string[];
+}
+
+export interface RegenerateBackupCodesResponse {
+  backupCodes: string[];
+}
+
+export interface RequestEmailChangeInput {
+  newEmail: string;
+  mfaCode?: string;
+}
+
+export interface PendingEmailChangeStatus {
+  pending: boolean;
+  newEmail?: string;
+  expiresAt?: string;
+}
+
+export interface PasskeyRecord {
+  id: string;
+  credentialId: string;
+  friendlyName?: string | null;
+  deviceType?: string | null;
+  backedUp?: boolean;
+  createdAt: string;
+  lastUsedAt?: string | null;
+}
+
+export interface PasskeyRegisterOptionsInput {
+  userDisplayName?: string;
+  targetUserId?: string;
+}
+
+export interface PasskeyVerifyRegistrationInput {
+  response: Record<string, unknown>;
+  friendlyName?: string;
+  targetUserId?: string;
+}
+
+export interface PasskeyVerifyAuthInput {
+  challengeId: string;
+  response: Record<string, unknown>;
+}
+
+export interface RequestMagicLinkInput {
+  email: string;
+  redirectUrl?: string;
+}
+
+export interface RequestOtpInput {
+  channel: "email" | "sms";
+  email?: string;
+  phone?: string;
+}
+
+export interface VerifyOtpInput {
+  channel: "email" | "sms";
+  email?: string;
+  phone?: string;
+  code: string;
+}
+
+export interface PasswordlessRequestResponse {
+  message: string;
+  channel: "magic_link" | "email_otp" | "sms_otp";
+  expiresInSeconds: number;
+}
+
+export type StepUpVerificationMethod = "password" | "totp" | "email_otp" | "passkey";
+
+export interface StepUpStatus {
+  verified: boolean;
+  expiresAt?: string | null;
+  availableMethods?: StepUpVerificationMethod[];
+  [key: string]: unknown;
+}
+
+export interface StepUpVerifyInput {
+  method: "password" | "totp" | "email_otp";
+  password?: string;
+  code?: string;
+}
+
+export interface StepUpPasskeyVerifyInput {
+  challengeId: string;
+  response: Record<string, unknown>;
+}
+
+export interface OauthProvidersListResult {
+  providers: Array<{
+    code: string;
+    name?: string;
+    enabled?: boolean;
+    [key: string]: unknown;
+  }>;
+  callbackBaseUrl: string;
+  webUrl: string;
+}
+
+export interface OauthTicketResponse {
+  accessToken: string;
+  refreshToken: string;
+  userId: string;
+  provider: string;
+  webUrl: string;
+}
+
+export interface LinkedOauthAccount {
+  id?: string;
+  provider: string;
+  providerUserId?: string;
+  email?: string | null;
+  displayName?: string | null;
+  createdAt?: string;
+  [key: string]: unknown;
+}
+
+export interface OidcInteractionDetails {
+  uid: string;
+  prompt: { name: string; details?: Record<string, unknown> };
+  params: Record<string, unknown>;
+}
+
+export interface OidcInteractionResult {
+  success: boolean;
+  redirectTo: string;
+}
+
+export interface OidcSettingsRecord {
+  issuer: string;
+  consoleUrl: string;
+  [key: string]: unknown;
 }
 
 // --- ERP & HR Directory Types ---
@@ -121,6 +394,20 @@ export type CustomerType = "PATIENT" | "GUEST" | "CUSTOMER";
 export type CustomerStatus = "ACTIVE" | "INACTIVE" | "ARCHIVED";
 export type EmploymentStatus = "ACTIVE" | "ON_LEAVE" | "RESIGNED" | "TERMINATED";
 export type EmploymentType = "FULL_TIME" | "PART_TIME" | "CONTRACTOR" | "INTERN";
+
+export interface CustomerContactRecord {
+  id: string;
+  customerId: string;
+  fullName: string;
+  relationship?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  isPrimary: boolean;
+  attributes?: Record<string, unknown>;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 export interface CustomerRecord {
   id: string;
@@ -134,21 +421,81 @@ export interface CustomerRecord {
   email?: string | null;
   address?: string | null;
   nationalId?: string | null;
+  avatarUrl?: string | null;
   status: CustomerStatus;
   isMinor?: boolean;
+  contacts?: CustomerContactRecord[];
+  attributes?: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;
 }
 
-export interface CustomerContactRecord {
-  id: string;
-  customerId: string;
+export interface CreateCustomerContactInput {
   fullName: string;
-  relationship?: string | null;
-  phone?: string | null;
-  email?: string | null;
-  address?: string | null;
+  relationship?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  isPrimary?: boolean;
+}
+
+export type UpdateCustomerContactInput = Partial<CreateCustomerContactInput>;
+
+export interface BulkImportCustomersInput {
+  rows: CreateCustomerInput[];
+  skipDuplicates?: boolean;
+}
+
+export interface MergeCustomersInput {
+  primaryCustomerId: string;
+  duplicateCustomerId: string;
+}
+
+export type AttributeTargetType = "CUSTOMER" | "EMPLOYEE_POSITION";
+
+export interface AttributeSchemaRecord {
+  id: string;
+  targetType: AttributeTargetType;
+  domain: string;
+  key: string;
+  label: string;
+  dataType: string;
+  required?: boolean;
+  options?: unknown;
+  [key: string]: unknown;
+}
+
+export interface UpsertAttributeSchemaInput {
+  targetType: AttributeTargetType;
+  domain: string;
+  key: string;
+  label?: string;
+  dataType?: string;
+  required?: boolean;
+  options?: unknown;
+  [key: string]: unknown;
+}
+
+export interface WorkScheduleRecord {
+  id: string;
+  employeeId: string;
+  departmentId?: string | null;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface EmployeePositionRecord {
+  id: string;
+  employeeId?: string;
   isPrimary: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
+  jobTitle?: { code: string; name: string; category?: string | null };
+  department?: { code: string; name: string } | null;
 }
 
 export interface EmployeeRecord {
@@ -158,20 +505,88 @@ export interface EmployeeRecord {
   fullName: string;
   gender?: string | null;
   dateOfBirth?: string | null;
+  nationalId?: string | null;
   phone?: string | null;
   address?: string | null;
+  avatarUrl?: string | null;
   hireDate?: string | null;
+  terminationDate?: string | null;
   employmentStatus: EmploymentStatus;
   employmentType: EmploymentType;
   managerId?: string | null;
-  positions?: Array<{
-    id: string;
-    isPrimary: boolean;
-    jobTitle?: { code: string; name: string; category?: string | null };
-    department?: { code: string; name: string } | null;
-  }>;
+  annualLeaveQuota?: number;
+  sickLeaveQuota?: number;
+  usedAnnualDays?: number;
+  usedSickDays?: number;
+  positions?: EmployeePositionRecord[];
+  schedules?: WorkScheduleRecord[];
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface CreateEmployeeInput {
+  userId?: string;
+  employeeCode?: string;
+  fullName: string;
+  gender?: "MALE" | "FEMALE" | "OTHER";
+  dateOfBirth?: string;
+  nationalId?: string;
+  phone?: string;
+  address?: string;
+  avatarUrl?: string;
+  hireDate?: string;
+  employmentType?: EmploymentType;
+  managerId?: string | null;
+}
+
+export type UpdateEmployeeInput = Partial<CreateEmployeeInput> & {
+  employmentStatus?: EmploymentStatus;
+  terminationDate?: string | null;
+  annualLeaveQuota?: number;
+  sickLeaveQuota?: number;
+};
+
+export interface BulkImportEmployeesInput {
+  rows: CreateEmployeeInput[];
+  skipDuplicates?: boolean;
+}
+
+export interface AssignPositionInput {
+  jobTitleCode: string;
+  departmentCode?: string;
+  isPrimary?: boolean;
+  startDate?: string;
+  endDate?: string;
+}
+
+export type UpdatePositionInput = Partial<AssignPositionInput>;
+
+export interface CreateScheduleInput {
+  departmentId?: string;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  isActive?: boolean;
+}
+
+export type UpdateScheduleInput = Partial<CreateScheduleInput>;
+
+export interface ScheduleOverrideRecord {
+  id: string;
+  employeeId: string;
+  date: string;
+  isAvailable: boolean;
+  startTime?: string | null;
+  endTime?: string | null;
+  reason?: string | null;
+}
+
+export interface CreateScheduleOverrideInput {
+  date: string;
+  isAvailable: boolean;
+  startTime?: string;
+  endTime?: string;
+  reason?: string;
 }
 
 export interface PaginatedDirectoryResult<T> {
@@ -229,7 +644,18 @@ export interface DepartmentRecord {
   description?: string | null;
   parentId?: string | null;
   isActive: boolean;
+  children?: DepartmentRecord[];
 }
+
+export interface CreateDepartmentInput {
+  code: string;
+  name: string;
+  description?: string;
+  parentId?: string | null;
+  isActive?: boolean;
+}
+
+export type UpdateDepartmentInput = Partial<Omit<CreateDepartmentInput, "code">>;
 
 export interface JobTitleRecord {
   id: string;
@@ -239,6 +665,16 @@ export interface JobTitleRecord {
   description?: string | null;
   isActive: boolean;
 }
+
+export interface CreateJobTitleInput {
+  code: string;
+  name: string;
+  category?: string;
+  description?: string;
+  isActive?: boolean;
+}
+
+export type UpdateJobTitleInput = Partial<Omit<CreateJobTitleInput, "code">>;
 
 export interface AttendanceLogRecord {
   id: string;
@@ -252,6 +688,67 @@ export interface AttendanceLogRecord {
   sessionIndex?: number | null;
   notes?: string | null;
 }
+
+export interface AttendanceClockInput {
+  notes?: string;
+  source?: "WEB" | "KIOSK" | "API";
+}
+
+export interface SelfServiceClockInInput {
+  notes?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface UpdateAttendanceLogInput {
+  clockInAt?: string;
+  clockOutAt?: string | null;
+  status?: "ON_TIME" | "LATE";
+  lateMinutes?: number;
+  notes?: string | null;
+  reason: string;
+}
+
+export interface AttendanceSessionRule {
+  label: string;
+  checkInTime: string;
+  checkOutTime: string;
+}
+
+export interface AttendancePolicyRecord {
+  id: string;
+  name: string;
+  departmentId?: string | null;
+  isDefault: boolean;
+  graceMinutes: number;
+  earlyLeaveGraceMinutes: number;
+  sessions: AttendanceSessionRule[];
+  isActive: boolean;
+  allowSelfServiceWeb?: boolean;
+  allowedIps?: string[] | null;
+  requireGeofence?: boolean;
+  officeLatitude?: number | null;
+  officeLongitude?: number | null;
+  geofenceRadiusMeters?: number;
+}
+
+export interface CreateAttendancePolicyInput {
+  name: string;
+  departmentId?: string | null;
+  isDefault?: boolean;
+  graceMinutes?: number;
+  earlyLeaveGraceMinutes?: number;
+  sessions: AttendanceSessionRule[];
+  isActive?: boolean;
+  allowSelfServiceWeb?: boolean;
+  allowedIps?: string[] | null;
+  requireGeofence?: boolean;
+  officeLatitude?: number | null;
+  officeLongitude?: number | null;
+  geofenceRadiusMeters?: number;
+}
+
+export type UpdateAttendancePolicyInput = Partial<CreateAttendancePolicyInput>;
 
 export interface AttendanceSummaryRecord {
   startDate: string;
@@ -282,6 +779,518 @@ export interface TeamRosterResult {
       note?: string;
     }>;
   }>;
+}
+
+export type LeaveType = "ANNUAL" | "SICK" | "UNPAID" | "MATERNITY" | "OTHER";
+export type QuotaLeaveType = "ANNUAL" | "SICK" | "MATERNITY";
+export type LeaveRequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+
+export interface LeaveRequestRecord {
+  id: string;
+  employeeId: string;
+  leaveType: LeaveType;
+  startDate: string;
+  endDate: string;
+  status: LeaveRequestStatus;
+  reason?: string | null;
+  reviewNote?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  attachmentName?: string | null;
+  attachmentMimeType?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateLeaveRequestInput {
+  leaveType: LeaveType;
+  startDate: string;
+  endDate: string;
+  reason?: string;
+  attachmentName?: string;
+  attachmentMimeType?: "application/pdf" | "image/png" | "image/jpeg";
+  attachmentDataUrl?: string;
+}
+
+export interface ReviewLeaveRequestInput {
+  decision: "APPROVED" | "REJECTED";
+  reviewNote?: string;
+}
+
+export interface LeavePolicyRecord {
+  id: string;
+  leaveType: QuotaLeaveType;
+  annualQuotaDays: number;
+  enforceQuota: boolean;
+}
+
+export interface UpdateLeavePolicyInput {
+  annualQuotaDays: number;
+  enforceQuota?: boolean;
+}
+
+export interface LeaveBalanceSummary {
+  year: number;
+  annualLeaveQuota: number;
+  sickLeaveQuota: number;
+  usedAnnualDays: number;
+  usedSickDays: number;
+  remainingAnnualDays: number;
+  remainingSickDays: number;
+  items: Array<{
+    leaveType: QuotaLeaveType;
+    allowanceDays: number;
+    usedDays: number;
+    pendingDays: number;
+    remainingDays: number;
+  }>;
+}
+
+export interface PublicHolidayRecord {
+  id: string;
+  date: string;
+  name: string;
+  description?: string | null;
+  isRecurring: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreatePublicHolidayInput {
+  date: string;
+  name: string;
+  description?: string;
+  isRecurring?: boolean;
+}
+
+export type EmployeeDocumentType = "contract" | "id_card" | "certificate" | "other";
+
+export interface EmployeeDocumentRecord {
+  id: string;
+  employeeId: string;
+  title: string;
+  docType: EmployeeDocumentType;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  storagePath?: string;
+  expiryDate: string | null;
+  notes: string | null;
+  uploadedBy: string | null;
+  createdAt: string;
+}
+
+export interface ExpiringEmployeeDocumentRecord extends EmployeeDocumentRecord {
+  employee?: Pick<EmployeeRecord, "id" | "employeeCode" | "fullName">;
+  daysUntilExpiry?: number;
+}
+
+export interface UploadEmployeeDocumentInput {
+  file: Blob | Uint8Array | ArrayBuffer;
+  fileName?: string;
+  mimeType?: string;
+  title: string;
+  docType: EmployeeDocumentType;
+  expiryDate?: string;
+  notes?: string;
+}
+
+export interface DownloadedDocumentFile {
+  data: ArrayBuffer;
+  contentType: string;
+  contentDisposition: string | null;
+}
+
+// --- Users, RBAC, Webhooks, Audit, API Keys, Apps, Scopes, System ---
+
+export interface UserRecord {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  fullName?: string | null;
+  isActive: boolean;
+  isEmailVerified: boolean;
+  isPhoneVerified: boolean;
+  lastLoginAt: string | null;
+  mustChangePassword: boolean;
+  failedAttempts: number;
+  lockedUntil: string | null;
+  roles?: string[];
+  oauthProviders?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QueryUsersParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  isActive?: boolean;
+  isEmailVerified?: boolean;
+}
+
+export interface CreateUserInput {
+  email?: string;
+  phone?: string;
+  password: string;
+  isActive?: boolean;
+  isEmailVerified?: boolean;
+  isPhoneVerified?: boolean;
+  mustChangePassword?: boolean;
+}
+
+export interface UpdateUserInput {
+  email?: string;
+  phone?: string;
+  isActive?: boolean;
+  isEmailVerified?: boolean;
+  isPhoneVerified?: boolean;
+  mustChangePassword?: boolean;
+}
+
+export interface InviteUserInput {
+  email: string;
+  roles?: string[];
+  expiresInHours?: number;
+}
+
+export interface InviteUserResult {
+  userId: string;
+  email: string;
+  expiresAt: string;
+  inviteUrl?: string;
+  [key: string]: unknown;
+}
+
+export interface AdminResetPasswordInput {
+  newPassword: string;
+  mustChangePassword?: boolean;
+}
+
+export interface RoleRecord {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  isSystem: boolean;
+  createdAt: string;
+}
+
+export interface CreateRoleInput {
+  code: string;
+  name: string;
+  description?: string;
+}
+
+export type UpdateRoleInput = Partial<Omit<CreateRoleInput, "code">>;
+
+export interface PermissionRecord {
+  id: string;
+  code: string;
+  name?: string;
+  description?: string | null;
+  module?: string | null;
+}
+
+export interface CreatePermissionInput {
+  code: string;
+  name?: string;
+  description?: string;
+  module?: string;
+}
+
+export interface PermissionOverrideRecord {
+  id?: string;
+  userId: string;
+  permissionCode: string;
+  effect: "GRANT" | "REVOKE";
+}
+
+export interface OverridePermissionInput {
+  userId: string;
+  permissionCode: string;
+  effect: "GRANT" | "REVOKE";
+}
+
+export type WebhookEventName =
+  | "customer.created"
+  | "employee.onboarded"
+  | "employee.updated"
+  | "employee.terminated"
+  | "leave.requested"
+  | "leave.approved"
+  | "leave.rejected"
+  | "leave.cancelled"
+  | "attendance.clocked_in"
+  | "attendance.clocked_out";
+
+export interface WebhookPayload<T = Record<string, unknown>> {
+  id?: string;
+  event: WebhookEventName | (string & {});
+  timestamp?: string;
+  data: T;
+  [key: string]: unknown;
+}
+
+export interface WebhookEndpointRecord {
+  id: string;
+  name: string;
+  url: string;
+  secret?: string;
+  events: string[];
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateWebhookEndpointInput {
+  name: string;
+  url: string;
+  events: string[];
+  secret?: string;
+  isActive?: boolean;
+}
+
+export type UpdateWebhookEndpointInput = Partial<CreateWebhookEndpointInput>;
+
+export interface WebhookDeliveryRecord {
+  id: string;
+  endpointId: string;
+  event: string;
+  status: string;
+  attempts?: number;
+  responseStatus?: number | null;
+  error?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  actorId: string | null;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  oldValue: Record<string, unknown> | null;
+  newValue: Record<string, unknown> | null;
+  ipAddress: string | null;
+  createdAt: string;
+}
+
+export interface QueryAuditLogsParams {
+  actorId?: string;
+  entity?: string;
+  entityId?: string;
+  action?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+}
+
+export type ApiKeyStatus = "ACTIVE" | "REVOKED" | "EXPIRED";
+
+export interface ApiKeyRecord {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  lastFour: string;
+  maskedKey: string;
+  userId: string;
+  userEmail?: string;
+  appCode: string | null;
+  status: ApiKeyStatus;
+  allowedResources: string[];
+  allowedMethods: Record<string, string[]>;
+  permissions: string[];
+  fieldProjections: Record<string, string[]>;
+  rateLimit: number;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  totalRequests: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApiKeyCreatedRecord extends ApiKeyRecord {
+  secretKey: string;
+}
+
+export interface CreateApiKeyInput {
+  name: string;
+  environment?: "live" | "test";
+  appCode?: string;
+  expirationDays?: number;
+  allowedResources?: string[];
+  allowedMethods?: Record<string, string[]>;
+  permissions?: string[];
+  fieldProjections?: Record<string, string[]>;
+  rateLimit?: number;
+}
+
+export interface UpdateApiKeyInput {
+  name?: string;
+  status?: ApiKeyStatus;
+  allowedResources?: string[];
+  allowedMethods?: Record<string, string[]>;
+  permissions?: string[];
+  fieldProjections?: Record<string, string[]>;
+  rateLimit?: number;
+  expiresAt?: string | null;
+}
+
+export interface ResourceSchemaMeta {
+  resource: string;
+  title: string;
+  description: string;
+  basePath: string;
+  supportedMethods: Array<"GET" | "POST" | "PATCH" | "PUT" | "DELETE">;
+  fields: Array<{
+    name: string;
+    label: string;
+    type: string;
+    isPii: boolean;
+    isDefault: boolean;
+  }>;
+}
+
+export interface AppRecord {
+  id?: string;
+  appCode: string;
+  name: string;
+  description?: string | null;
+  clientSecret?: string | null;
+  secondaryClientSecret?: string | null;
+  hasClientSecret?: boolean;
+  hasSecondaryClientSecret?: boolean;
+  rootUrl?: string | null;
+  homeUrl?: string | null;
+  validRedirectUris?: string[];
+  validPostLogoutRedirectUris?: string[];
+  webOrigins?: string[];
+  standardFlowEnabled?: boolean;
+  implicitFlowEnabled?: boolean;
+  directAccessGrantsEnabled?: boolean;
+  serviceAccountsEnabled?: boolean;
+  requirePkce?: boolean;
+  isPublicClient?: boolean;
+  oauthEnabled?: boolean;
+  enabledProviders?: string[];
+  passwordLoginEnabled?: boolean;
+  registrationEnabled?: boolean;
+  emailVerificationRequired?: boolean;
+  [key: string]: unknown;
+}
+
+export interface CreateAppInput {
+  appCode: string;
+  name: string;
+  description?: string;
+  clientSecret?: string;
+  rootUrl?: string;
+  homeUrl?: string;
+  validRedirectUris?: string[];
+  validPostLogoutRedirectUris?: string[];
+  webOrigins?: string[];
+  standardFlowEnabled?: boolean;
+  implicitFlowEnabled?: boolean;
+  directAccessGrantsEnabled?: boolean;
+  serviceAccountsEnabled?: boolean;
+  requirePkce?: boolean;
+  isPublicClient?: boolean;
+  scopeIds?: string[];
+  oauthEnabled?: boolean;
+  enabledProviders?: string[];
+  passwordLoginEnabled?: boolean;
+  registrationEnabled?: boolean;
+  emailVerificationRequired?: boolean;
+  allowedRedirectUrls?: string[];
+}
+
+export type UpdateAppSettingsInput = Partial<Omit<CreateAppInput, "appCode">>;
+
+export interface AppSecretReveal {
+  clientSecret: string | null;
+  secondaryClientSecret: string | null;
+  secondarySecretExpiresAt: string | null;
+}
+
+export interface ScopeRecord {
+  id: string;
+  name: string;
+  displayName?: string | null;
+  description?: string | null;
+  claims?: string[];
+  isDefault?: boolean;
+  createdAt?: string;
+}
+
+export interface CreateScopeInput {
+  name: string;
+  displayName?: string;
+  description?: string;
+  claims?: string[];
+  isDefault?: boolean;
+}
+
+export interface CacheStatusResult {
+  provider: string;
+  connected: boolean;
+  enabled: boolean;
+  prefix: string;
+  [key: string]: unknown;
+}
+
+export interface SystemHealthResult {
+  status: string;
+  cache: CacheStatusResult;
+}
+
+export interface SetupStatusResult {
+  isInitialized: boolean;
+  requiresAdmin: boolean;
+  appName: string;
+  logoUrl?: string | null;
+}
+
+export interface BrandingRecord {
+  appName: string;
+  appDescription?: string | null;
+  logoUrl?: string | null;
+  faviconUrl?: string | null;
+  organizationName?: string | null;
+  supportEmail?: string | null;
+  footerText?: string | null;
+  allowedDashboardRoles: string[];
+  enableErpHrModules: boolean;
+  sidebarGroupRoles: Record<string, string[]>;
+}
+
+export type UpdateBrandingInput = Partial<BrandingRecord>;
+
+export interface PublicAuthMethodsResult {
+  passkeyEnabled: boolean;
+  magicLinkEnabled: boolean;
+  emailOtpEnabled: boolean;
+  smsOtpEnabled: boolean;
+}
+
+export interface RuntimeSettingRecord {
+  key: string;
+  value: string;
+  isSecret?: boolean;
+  description?: string;
+  [key: string]: unknown;
+}
+
+export interface DevOutboxMessage {
+  id: string;
+  channel: "email" | "sms";
+  to: string;
+  subject?: string;
+  body: string;
+  createdAt: string;
+  [key: string]: unknown;
 }
 
 export interface OpenApiDocument {

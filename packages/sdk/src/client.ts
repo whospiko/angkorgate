@@ -1,5 +1,22 @@
+import { AngkorGateError } from "./errors";
 import { decodeJwtPayload } from "./oidc";
 import { normalizeStringArray } from "./rbac";
+import {
+  ApiKeysResource,
+  AppsResource,
+  AuditResource,
+  AuthResource,
+  CustomersResource,
+  EmployeesResource,
+  OidcResource,
+  RbacResource,
+  ScopesResource,
+  SystemResource,
+  UsersResource,
+  WebhooksResource,
+  type SdkRequestOptions,
+  type SdkTransport,
+} from "./resources";
 import type {
   AngkorGateClientConfig,
   AngkorGateSession,
@@ -7,34 +24,65 @@ import type {
   AttendanceLogRecord,
   AttendanceSummaryRecord,
   CoreAuthResponse,
+  CoreLoginResponse,
+  CreateCustomerContactInput,
   CreateCustomerInput,
+  CreateEmployeeInput,
+  CreateLeaveRequestInput,
+  CreatePublicHolidayInput,
   CustomerContactRecord,
   CustomerRecord,
+  CustomerStatus,
   DepartmentRecord,
+  DownloadedDocumentFile,
   EmployeeAvailabilityResult,
+  EmployeeDocumentRecord,
   EmployeeRecord,
+  EmploymentStatus,
+  ExpiringEmployeeDocumentRecord,
   IntrospectionResult,
   JobTitleRecord,
+  LeaveBalanceSummary,
+  LeavePolicyRecord,
+  LeaveRequestRecord,
+  LinkedCustomerSummary,
+  LinkedEmployeeSummary,
   ListCustomersParams,
   ListEmployeesParams,
+  MessageResult,
+  MfaChallengeDto,
+  MfaLoginSuccessResponse,
   OidcDiscoveryDocument,
   OidcTokenSet,
   OpenApiDocument,
   PaginatedDirectoryResult,
+  PublicHolidayRecord,
+  QuotaLeaveType,
+  RegisterCustomerInput,
+  ReviewLeaveRequestInput,
   RevokeSessionsResult,
   TeamRosterResult,
+  UpdateCustomerContactInput,
   UpdateCustomerInput,
+  UpdateEmployeeInput,
+  UpdateLeavePolicyInput,
+  UpdateProfileInput,
+  UploadEmployeeDocumentInput,
+  UserProfileRecord,
+  VerifyTokenOptions,
 } from "./types";
 
-export class AngkorGateError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number,
-    public readonly details?: unknown
-  ) {
-    super(message);
-    this.name = "AngkorGateError";
-  }
+export { AngkorGateError } from "./errors";
+
+export function isMfaChallenge(
+  response: CoreLoginResponse
+): response is MfaChallengeDto {
+  return (
+    typeof response === "object" &&
+    response !== null &&
+    "mfaRequired" in response &&
+    response.mfaRequired === true
+  );
 }
 
 interface CachedTokenEntry {
@@ -46,11 +94,15 @@ interface JwkKey extends JsonWebKey {
   kid?: string;
   alg?: string;
   use?: string;
+  crv?: string;
 }
 
 function base64UrlToUint8Array(input: string): Uint8Array {
   const base64 = input.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+  const padded = base64.padEnd(
+    base64.length + ((4 - (base64.length % 4)) % 4),
+    "="
+  );
   const binary =
     typeof atob === "function"
       ? atob(padded)
@@ -75,9 +127,17 @@ async function sha256Hex(value: string): Promise<string> {
   return hex;
 }
 
+function isApiKeyToken(token: string): boolean {
+  return token.startsWith("ag_live_") || token.startsWith("ag_test_");
+}
+
 function mapJwtAlgToWebCrypto(
-  alg: string
-): { importParams: RsaHashedImportParams; verifyParams: AlgorithmIdentifier } | null {
+  alg: string,
+  jwk?: JwkKey
+): {
+  importParams: RsaHashedImportParams | EcKeyImportParams;
+  verifyParams: AlgorithmIdentifier | RsaPssParams | EcdsaParams;
+} | null {
   switch (alg) {
     case "RS256":
       return {
@@ -94,9 +154,59 @@ function mapJwtAlgToWebCrypto(
         importParams: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-512" },
         verifyParams: "RSASSA-PKCS1-v1_5",
       };
+    case "PS256":
+      return {
+        importParams: { name: "RSA-PSS", hash: "SHA-256" },
+        verifyParams: { name: "RSA-PSS", saltLength: 32 },
+      };
+    case "PS384":
+      return {
+        importParams: { name: "RSA-PSS", hash: "SHA-384" },
+        verifyParams: { name: "RSA-PSS", saltLength: 48 },
+      };
+    case "PS512":
+      return {
+        importParams: { name: "RSA-PSS", hash: "SHA-512" },
+        verifyParams: { name: "RSA-PSS", saltLength: 64 },
+      };
+    case "ES256":
+      return {
+        importParams: { name: "ECDSA", namedCurve: jwk?.crv || "P-256" },
+        verifyParams: { name: "ECDSA", hash: "SHA-256" },
+      };
+    case "ES384":
+      return {
+        importParams: { name: "ECDSA", namedCurve: jwk?.crv || "P-384" },
+        verifyParams: { name: "ECDSA", hash: "SHA-384" },
+      };
+    case "ES512":
+      return {
+        importParams: { name: "ECDSA", namedCurve: jwk?.crv || "P-521" },
+        verifyParams: { name: "ECDSA", hash: "SHA-512" },
+      };
     default:
       return null;
   }
+}
+
+function extractErrorMessage(
+  payload: unknown,
+  fallback: string
+): string {
+  if (payload && typeof payload === "object") {
+    const record = payload as Record<string, unknown>;
+    const msg = record.message ?? record.error_description ?? record.error;
+    if (Array.isArray(msg)) {
+      return msg.map(String).join("; ");
+    }
+    if (typeof msg === "string" && msg.trim()) {
+      return msg;
+    }
+  }
+  if (typeof payload === "string" && payload.trim()) {
+    return payload;
+  }
+  return fallback;
 }
 
 export class AngkorGateClient {
@@ -108,9 +218,25 @@ export class AngkorGateClient {
   private readonly tokenCacheMaxEntries: number;
   private readonly useJwks: boolean;
   private readonly jwksCacheTtlMs: number;
+  private readonly issuer?: string | string[];
+  private readonly audience?: string | string[];
+  private readonly introspectOpaqueTokens: boolean;
 
   private readonly tokenCache = new Map<string, CachedTokenEntry>();
   private jwksCache: { keys: JwkKey[]; expiresAt: number } | null = null;
+
+  readonly auth: AuthResource;
+  readonly oidc: OidcResource;
+  readonly customers: CustomersResource;
+  readonly employees: EmployeesResource;
+  readonly users: UsersResource;
+  readonly rbac: RbacResource;
+  readonly webhooks: WebhooksResource;
+  readonly audit: AuditResource;
+  readonly apiKeys: ApiKeysResource;
+  readonly apps: AppsResource;
+  readonly scopes: ScopesResource;
+  readonly system: SystemResource;
 
   constructor(config: AngkorGateClientConfig) {
     this.baseUrl = config.baseUrl.replace(/\/+$/, "");
@@ -121,6 +247,30 @@ export class AngkorGateClient {
     this.tokenCacheMaxEntries = config.tokenCacheMaxEntries ?? 1000;
     this.useJwks = config.useJwks ?? false;
     this.jwksCacheTtlMs = config.jwksCacheTtlMs ?? 300_000;
+    this.issuer = config.issuer;
+    this.audience = config.audience;
+    this.introspectOpaqueTokens =
+      config.introspectOpaqueTokens ?? Boolean(config.clientId && config.clientSecret);
+
+    const transport: SdkTransport = {
+      request: <T>(path: string, options?: SdkRequestOptions) =>
+        this.requestApi<T>(path, options),
+      download: (path: string, token?: string | null) =>
+        this.downloadApi(path, token),
+    };
+
+    this.auth = new AuthResource(transport);
+    this.oidc = new OidcResource(transport);
+    this.customers = new CustomersResource(transport);
+    this.employees = new EmployeesResource(transport);
+    this.users = new UsersResource(transport);
+    this.rbac = new RbacResource(transport);
+    this.webhooks = new WebhooksResource(transport);
+    this.audit = new AuditResource(transport);
+    this.apiKeys = new ApiKeysResource(transport);
+    this.apps = new AppsResource(transport);
+    this.scopes = new ScopesResource(transport);
+    this.system = new SystemResource(transport);
   }
 
   clearTokenCache(): void {
@@ -141,6 +291,114 @@ export class AngkorGateClient {
       return (payload as { data: T }).data;
     }
     return payload as T;
+  }
+
+  private buildAuthHeader(tokenOrApiKey: string): Record<string, string> {
+    if (isApiKeyToken(tokenOrApiKey)) {
+      return { "x-api-key": tokenOrApiKey };
+    }
+    return { Authorization: `Bearer ${tokenOrApiKey}` };
+  }
+
+  private async requestApi<T>(
+    path: string,
+    options: SdkRequestOptions = {}
+  ): Promise<T> {
+    const query = new URLSearchParams();
+    if (options.query) {
+      for (const [key, val] of Object.entries(options.query)) {
+        if (val !== undefined && val !== null) {
+          query.set(key, String(val));
+        }
+      }
+    }
+    const qs = query.toString();
+    const separator = path.includes("?") ? "&" : "?";
+    const url = `${this.baseUrl}${path}${qs ? `${separator}${qs}` : ""}`;
+
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      ...(options.token ? this.buildAuthHeader(options.token) : {}),
+      ...(options.headers || {}),
+    };
+
+    let body: BodyInit | undefined;
+    if (options.body !== undefined) {
+      if (typeof FormData !== "undefined" && options.body instanceof FormData) {
+        body = options.body;
+      } else {
+        headers["Content-Type"] = "application/json";
+        body = JSON.stringify(options.body);
+      }
+    }
+
+    const res = await this.fetchFn(url, {
+      method: options.method || "GET",
+      headers,
+      body,
+    });
+
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
+    const text = await res.text().catch(() => "");
+    let parsed: unknown = null;
+    if (text) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        parsed = text;
+      }
+    }
+
+    if (!res.ok) {
+      throw new AngkorGateError(
+        extractErrorMessage(parsed, `Request failed (${res.status})`),
+        res.status,
+        parsed
+      );
+    }
+
+    if (options.unwrap === false) {
+      return parsed as T;
+    }
+    return this.unwrapEnvelope<T>(parsed);
+  }
+
+  private async downloadApi(
+    path: string,
+    token?: string | null
+  ): Promise<DownloadedDocumentFile> {
+    const headers: Record<string, string> = {
+      ...(token ? this.buildAuthHeader(token) : {}),
+    };
+    const res = await this.fetchFn(`${this.baseUrl}${path}`, {
+      method: "GET",
+      headers,
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      let parsed: unknown = text || null;
+      if (text) {
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          parsed = text;
+        }
+      }
+      throw new AngkorGateError(
+        extractErrorMessage(parsed, `Download failed (${res.status})`),
+        res.status,
+        parsed
+      );
+    }
+    return {
+      data: await res.arrayBuffer(),
+      contentType:
+        res.headers.get("content-type") || "application/octet-stream",
+      contentDisposition: res.headers.get("content-disposition"),
+    };
   }
 
   private basicAuthHeader(clientId?: string, clientSecret?: string): string {
@@ -169,6 +427,51 @@ export class AngkorGateClient {
           : null;
     if (!sub) return null;
 
+    const emailVerified =
+      typeof claims.email_verified === "boolean"
+        ? claims.email_verified
+        : typeof claims.isEmailVerified === "boolean"
+          ? claims.isEmailVerified
+          : undefined;
+
+    const phone =
+      typeof claims.phone === "string"
+        ? claims.phone
+        : typeof claims.phone_number === "string"
+          ? claims.phone_number
+          : claims.phone === null
+            ? null
+            : undefined;
+
+    const phoneVerified =
+      typeof claims.phone_verified === "boolean"
+        ? claims.phone_verified
+        : typeof claims.isPhoneVerified === "boolean"
+          ? claims.isPhoneVerified
+          : undefined;
+
+    const rawCustomer =
+      claims.customer !== undefined
+        ? claims.customer
+        : claims["https://angkorgate.com/customer"];
+    const customer =
+      rawCustomer && typeof rawCustomer === "object"
+        ? (rawCustomer as LinkedCustomerSummary)
+        : rawCustomer === null
+          ? null
+          : undefined;
+
+    const rawEmployee =
+      claims.employee !== undefined
+        ? claims.employee
+        : claims["https://angkorgate.com/employee"];
+    const employee =
+      rawEmployee && typeof rawEmployee === "object"
+        ? (rawEmployee as LinkedEmployeeSummary)
+        : rawEmployee === null
+          ? null
+          : undefined;
+
     return {
       id: sub,
       sub,
@@ -185,10 +488,20 @@ export class AngkorGateClient {
         typeof claims.preferred_username === "string"
           ? claims.preferred_username
           : null,
-      emailVerified:
-        typeof claims.email_verified === "boolean"
-          ? claims.email_verified
-          : undefined,
+      emailVerified,
+      ...(phone !== undefined ? { phone } : {}),
+      ...(phoneVerified !== undefined ? { phoneVerified } : {}),
+      ...(typeof claims.mfaEnabled === "boolean"
+        ? { mfaEnabled: claims.mfaEnabled }
+        : {}),
+      ...(typeof claims.passkeysCount === "number"
+        ? { passkeysCount: claims.passkeysCount }
+        : {}),
+      ...(typeof claims.createdAt === "string"
+        ? { createdAt: claims.createdAt }
+        : {}),
+      ...(customer !== undefined ? { customer } : {}),
+      ...(employee !== undefined ? { employee } : {}),
       roles: normalizeStringArray(
         claims.roles ?? claims["https://angkorgate.com/roles"]
       ),
@@ -226,8 +539,22 @@ export class AngkorGateClient {
     return keys;
   }
 
+  private matchesExpectedClaim(
+    actual: unknown,
+    expected: string | string[] | undefined
+  ): boolean {
+    if (!expected) return true;
+    const allowed = Array.isArray(expected) ? expected : [expected];
+    if (allowed.length === 0) return true;
+    if (Array.isArray(actual)) {
+      return actual.some((item) => typeof item === "string" && allowed.includes(item));
+    }
+    return typeof actual === "string" && allowed.includes(actual);
+  }
+
   private async verifyJwtWithJwks(
-    token: string
+    token: string,
+    options?: VerifyTokenOptions
   ): Promise<{ matched: boolean; user: AngkorGateUser | null }> {
     const parts = token.split(".");
     if (parts.length !== 3) {
@@ -243,15 +570,15 @@ export class AngkorGateClient {
     }
 
     const alg = header.alg || "RS256";
-    const cryptoAlg = mapJwtAlgToWebCrypto(alg);
-    if (!cryptoAlg) {
+    if (!mapJwtAlgToWebCrypto(alg)) {
       return { matched: false, user: null };
     }
 
     let keys = await this.getJwksKeys(false);
     let jwk = header.kid
       ? keys.find((k) => k.kid === header.kid)
-      : keys.find((k) => !k.use || k.use === "sig");
+      : keys.find((k) => (!k.use || k.use === "sig") && (!k.alg || k.alg === alg)) ??
+        keys.find((k) => !k.use || k.use === "sig");
 
     if (!jwk && header.kid) {
       keys = await this.getJwksKeys(true);
@@ -259,6 +586,11 @@ export class AngkorGateClient {
     }
 
     if (!jwk) {
+      return { matched: false, user: null };
+    }
+
+    const cryptoAlg = mapJwtAlgToWebCrypto(alg, jwk);
+    if (!cryptoAlg) {
       return { matched: false, user: null };
     }
 
@@ -297,6 +629,16 @@ export class AngkorGateClient {
       return { matched: true, user: null };
     }
 
+    const expectedIssuer = options?.issuer ?? this.issuer;
+    if (!this.matchesExpectedClaim(payload.iss, expectedIssuer)) {
+      return { matched: true, user: null };
+    }
+
+    const expectedAudience = options?.audience ?? this.audience;
+    if (!this.matchesExpectedClaim(payload.aud, expectedAudience)) {
+      return { matched: true, user: null };
+    }
+
     return { matched: true, user: this.userFromClaims(payload) };
   }
 
@@ -315,19 +657,32 @@ export class AngkorGateClient {
   }
 
   /**
-   * Verifies an AngkorGate Bearer token:
+   * Verifies an AngkorGate Bearer token or API key:
    * 1. Checks short-lived SHA-256 TTL cache (when `tokenCacheTtlMs > 0`).
-   * 2. If `useJwks` is enabled and token is a 3-part JWT, verifies locally against `/oidc/jwks`.
-   * 3. Otherwise verifies via `GET /oidc/me` (with `GET /auth/me` fallback).
+   * 2. If `ag_live_` / `ag_test_` (or `options.isApiKey`), verifies via `x-api-key` against UnifiedAuthGuard endpoints.
+   * 3. If `useJwks` is enabled and token is a 3-part JWT, verifies locally against `/oidc/jwks` (with optional `issuer`/`audience`).
+   * 4. Otherwise verifies via `GET /oidc/me` -> `GET /auth/me` (throwing `AngkorGateError` on 5xx upstream failures).
+   * 5. For opaque tokens rejected by `/oidc/me` & `/auth/me`, falls back to `POST /oidc/introspect` when `clientId` + `clientSecret` are configured.
    */
-  async verifyToken(token: string): Promise<AngkorGateUser | null> {
+  async verifyToken(
+    token: string,
+    options?: VerifyTokenOptions
+  ): Promise<AngkorGateUser | null> {
     if (!token) return null;
 
     const now = Date.now();
     let cacheKey: string | null = null;
 
     if (this.tokenCacheTtlMs > 0) {
-      cacheKey = await sha256Hex(token);
+      const scopeSalt =
+        options?.issuer || options?.audience || options?.isApiKey
+          ? JSON.stringify({
+              iss: options.issuer,
+              aud: options.audience,
+              api: options.isApiKey,
+            })
+          : "";
+      cacheKey = await sha256Hex(`${token}${scopeSalt}`);
       const cached = this.tokenCache.get(cacheKey);
       if (cached && cached.expiresAt > now) {
         return cached.user;
@@ -339,9 +694,11 @@ export class AngkorGateClient {
 
     let resolvedUser: AngkorGateUser | null = null;
 
-    if (this.useJwks && token.split(".").length === 3) {
+    if (options?.isApiKey || isApiKeyToken(token)) {
+      resolvedUser = await this.verifyApiKey(token, options);
+    } else if (this.useJwks && token.split(".").length === 3) {
       try {
-        const jwksResult = await this.verifyJwtWithJwks(token);
+        const jwksResult = await this.verifyJwtWithJwks(token, options);
         if (jwksResult.matched) {
           resolvedUser = jwksResult.user;
         } else {
@@ -352,6 +709,15 @@ export class AngkorGateClient {
       }
     } else {
       resolvedUser = await this.verifyRemotely(token);
+      if (
+        !resolvedUser &&
+        this.introspectOpaqueTokens &&
+        this.clientId &&
+        this.clientSecret &&
+        token.split(".").length !== 3
+      ) {
+        resolvedUser = await this.verifyViaIntrospection(token);
+      }
     }
 
     if (resolvedUser && cacheKey && this.tokenCacheTtlMs > 0) {
@@ -387,6 +753,16 @@ export class AngkorGateClient {
       const claims = (await oidcRes.json()) as Record<string, unknown>;
       const user = this.userFromClaims(claims);
       if (user) return user;
+    } else if (oidcRes.status >= 500) {
+      const errBody = await oidcRes.json().catch(() => null);
+      throw new AngkorGateError(
+        extractErrorMessage(
+          errBody,
+          `AngkorGate /oidc/me upstream error (${oidcRes.status})`
+        ),
+        oidcRes.status,
+        errBody
+      );
     }
 
     const authRes = await this.fetchFn(`${this.baseUrl}/auth/me`, {
@@ -397,7 +773,20 @@ export class AngkorGateClient {
       },
     });
 
-    if (!authRes.ok) return null;
+    if (!authRes.ok) {
+      if (authRes.status >= 500) {
+        const errBody = await authRes.json().catch(() => null);
+        throw new AngkorGateError(
+          extractErrorMessage(
+            errBody,
+            `AngkorGate /auth/me upstream error (${authRes.status})`
+          ),
+          authRes.status,
+          errBody
+        );
+      }
+      return null;
+    }
 
     const raw = await authRes.json();
     const profile = this.unwrapEnvelope<Record<string, unknown>>(raw);
@@ -406,6 +795,112 @@ export class AngkorGateClient {
     }
 
     return this.userFromClaims(profile);
+  }
+
+  private async verifyViaIntrospection(
+    token: string
+  ): Promise<AngkorGateUser | null> {
+    try {
+      const intro = await this.introspectToken(token);
+      if (!intro || !intro.active) {
+        return null;
+      }
+      const sub =
+        typeof intro.sub === "string" && intro.sub
+          ? intro.sub
+          : typeof intro.client_id === "string" && intro.client_id
+            ? intro.client_id
+            : null;
+      if (!sub) return null;
+      return this.userFromClaims({ ...intro, sub });
+    } catch (err) {
+      if (err instanceof AngkorGateError && err.status >= 500) {
+        throw err;
+      }
+      return null;
+    }
+  }
+
+  private async verifyApiKey(
+    apiKey: string,
+    options?: VerifyTokenOptions
+  ): Promise<AngkorGateUser | null> {
+    const primaryPath = options?.apiKeyVerifyPath || "/employees/me";
+    const probe = async (path: string) =>
+      this.fetchFn(`${this.baseUrl}${path}`, {
+        method: "GET",
+        headers: {
+          "x-api-key": apiKey,
+          Accept: "application/json",
+        },
+      });
+
+    const buildApiKeyUser = (): AngkorGateUser => {
+      const keyPrefix = apiKey.slice(0, 12);
+      return {
+        id: `apikey:${keyPrefix}`,
+        sub: `apikey:${keyPrefix}`,
+        email: null,
+        name: "API Key",
+        roles: ["DEVELOPER", "API_KEY"],
+        permissions: [],
+        claims: {
+          isApiKey: true,
+          keyPrefix,
+        },
+      };
+    };
+
+    const res = await probe(primaryPath);
+    if (res.status >= 500) {
+      const errBody = await res.json().catch(() => null);
+      throw new AngkorGateError(
+        extractErrorMessage(
+          errBody,
+          `AngkorGate API key verification upstream error (${res.status})`
+        ),
+        res.status,
+        errBody
+      );
+    }
+
+    if (res.ok) {
+      const raw = await res.json().catch(() => null);
+      const unwrapped = this.unwrapEnvelope<Record<string, unknown> | null>(raw);
+      if (
+        unwrapped &&
+        typeof unwrapped === "object" &&
+        typeof unwrapped.sub === "string"
+      ) {
+        return this.userFromClaims(unwrapped) ?? buildApiKeyUser();
+      }
+      return buildApiKeyUser();
+    }
+
+    if (res.status === 403 && !options?.apiKeyVerifyPath) {
+      const fallbackRes = await probe("/customers?limit=1");
+      if (fallbackRes.status >= 500) {
+        const errBody = await fallbackRes.json().catch(() => null);
+        throw new AngkorGateError(
+          extractErrorMessage(
+            errBody,
+            `AngkorGate API key verification upstream error (${fallbackRes.status})`
+          ),
+          fallbackRes.status,
+          errBody
+        );
+      }
+      if (fallbackRes.ok || fallbackRes.status === 403) {
+        return buildApiKeyUser();
+      }
+      return null;
+    }
+
+    if (res.status === 403) {
+      return buildApiKeyUser();
+    }
+
+    return null;
   }
 
   /**
@@ -507,383 +1002,457 @@ export class AngkorGateClient {
     }
   }
 
-  /**
-   * Direct email/password login (POST /auth/login).
-   */
-  async login(credentials: {
+  // --- Top-level Auth & Session Convenience Methods ---
+
+  login(credentials: {
     email?: string;
     phone?: string;
     password: string;
-  }): Promise<CoreAuthResponse> {
-    const res = await this.fetchFn(`${this.baseUrl}/auth/login`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(credentials),
-    });
-
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new AngkorGateError(
-        (json as { message?: string } | null)?.message ||
-          `Login failed (${res.status})`,
-        res.status,
-        json
-      );
-    }
-
-    return this.unwrapEnvelope<CoreAuthResponse>(json);
+  }): Promise<CoreLoginResponse> {
+    return this.auth.login(credentials);
   }
 
-  /**
-   * Rotates a core refresh token (POST /auth/refresh).
-   * Throws AngkorGateError (401) if the token is expired or its family was revoked due to reuse.
-   */
-  async refresh(refreshToken: string): Promise<CoreAuthResponse> {
-    const res = await this.fetchFn(`${this.baseUrl}/auth/refresh`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ refreshToken }),
-    });
-
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new AngkorGateError(
-        (json as { message?: string } | null)?.message ||
-          `Refresh failed (${res.status})`,
-        res.status,
-        json
-      );
+  loginMfa(
+    mfaTokenOrInput: string | { mfaToken: string; code: string },
+    code?: string
+  ): Promise<MfaLoginSuccessResponse> {
+    if (typeof mfaTokenOrInput === "string") {
+      return this.auth.loginMfa(mfaTokenOrInput, code || "");
     }
-
-    return this.unwrapEnvelope<CoreAuthResponse>(json);
+    return this.auth.loginMfa(mfaTokenOrInput.mfaToken, mfaTokenOrInput.code);
   }
 
-  /**
-   * Lists enriched active sessions (parsed OS/Browser, IP, lastActiveAt) for the authenticated user.
-   */
-  async listSessions(
+  register(input: RegisterCustomerInput): Promise<CoreAuthResponse> {
+    return this.auth.register(input);
+  }
+
+  refresh(refreshToken: string): Promise<CoreAuthResponse> {
+    return this.auth.refresh(refreshToken);
+  }
+
+  logout(refreshToken: string): Promise<void> {
+    return this.auth.logout(refreshToken);
+  }
+
+  logoutAll(accessToken: string): Promise<void> {
+    return this.auth.logoutAll(accessToken);
+  }
+
+  getMe(accessToken: string): Promise<UserProfileRecord> {
+    return this.auth.getMe(accessToken);
+  }
+
+  updateMe(
+    accessToken: string,
+    input: UpdateProfileInput
+  ): Promise<UserProfileRecord> {
+    return this.auth.updateMe(accessToken, input);
+  }
+
+  getMyPermissions(accessToken: string): Promise<string[]> {
+    return this.auth.getMyPermissions(accessToken);
+  }
+
+  changePassword(
+    accessToken: string,
+    oldPassword: string,
+    newPassword: string
+  ): Promise<void> {
+    return this.auth.changePassword(accessToken, { oldPassword, newPassword });
+  }
+
+  verifyEmail(token: string): Promise<MessageResult> {
+    return this.auth.verifyEmail(token);
+  }
+
+  forgotPassword(email: string): Promise<MessageResult> {
+    return this.auth.forgotPassword(email);
+  }
+
+  resetPassword(token: string, newPassword: string): Promise<MessageResult> {
+    return this.auth.resetPassword({ token, newPassword });
+  }
+
+  acceptInvite(
+    token: string,
+    password: string
+  ): Promise<MessageResult | CoreAuthResponse> {
+    return this.auth.acceptInvite({ token, password });
+  }
+
+  listSessions(
     accessToken: string,
     currentRefreshToken?: string
   ): Promise<AngkorGateSession[]> {
-    const query = currentRefreshToken
-      ? `?currentRefreshToken=${encodeURIComponent(currentRefreshToken)}`
-      : "";
-    const res = await this.fetchFn(`${this.baseUrl}/auth/sessions${query}`, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "application/json",
-      },
-    });
-
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new AngkorGateError(
-        (json as { message?: string } | null)?.message ||
-          `Failed to list sessions (${res.status})`,
-        res.status,
-        json
-      );
-    }
-
-    const sessions = this.unwrapEnvelope<AngkorGateSession[]>(json);
-    return Array.isArray(sessions) ? sessions : [];
+    return this.auth.listSessions(accessToken, currentRefreshToken);
   }
 
-  /**
-   * Revokes a specific active session by ID (DELETE /auth/sessions/:id).
-   */
-  async revokeSession(accessToken: string, sessionId: string): Promise<void> {
-    const res = await this.fetchFn(
-      `${this.baseUrl}/auth/sessions/${encodeURIComponent(sessionId)}`,
-      {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          Accept: "application/json",
-        },
-      }
-    );
-
-    if (!res.ok) {
-      const json = await res.json().catch(() => null);
-      throw new AngkorGateError(
-        (json as { message?: string } | null)?.message ||
-          `Failed to revoke session (${res.status})`,
-        res.status,
-        json
-      );
-    }
+  revokeSession(accessToken: string, sessionId: string): Promise<void> {
+    return this.auth.revokeSession(accessToken, sessionId);
   }
 
-  /**
-   * Revokes all other active sessions while preserving the current refresh token family.
-   */
-  async revokeOtherSessions(
+  revokeOtherSessions(
     accessToken: string,
     currentRefreshToken: string
   ): Promise<RevokeSessionsResult> {
-    const res = await this.fetchFn(`${this.baseUrl}/auth/sessions/revoke-others`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ currentRefreshToken }),
-    });
-
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new AngkorGateError(
-        (json as { message?: string } | null)?.message ||
-          `Failed to revoke other sessions (${res.status})`,
-        res.status,
-        json
-      );
-    }
-
-    return this.unwrapEnvelope<RevokeSessionsResult>(json);
+    return this.auth.revokeOtherSessions(accessToken, currentRefreshToken);
   }
 
-  private async requestDirectory<T>(
-    tokenOrApiKey: string,
-    path: string,
-    init: RequestInit = {}
-  ): Promise<T> {
-    const res = await this.fetchFn(`${this.baseUrl}${path}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${tokenOrApiKey}`,
-        Accept: "application/json",
-        ...(init.body ? { "Content-Type": "application/json" } : {}),
-        ...(init.headers || {}),
-      },
-    });
-    const json = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new AngkorGateError(
-        (json as { message?: string } | null)?.message ||
-          `Request failed (${res.status})`,
-        res.status,
-        json
-      );
-    }
-    return this.unwrapEnvelope<T>(json);
-  }
+  // --- Top-level CRM Customers Convenience Methods ---
 
-  /**
-   * Lists CRM customers with optional filtering, pagination, and field projection.
-   */
-  async listCustomers(
+  listCustomers(
     tokenOrApiKey: string,
     params?: ListCustomersParams
   ): Promise<PaginatedDirectoryResult<CustomerRecord>> {
-    const q = new URLSearchParams();
-    if (params?.type) q.set("type", params.type);
-    if (params?.status) q.set("status", params.status);
-    if (params?.search) q.set("search", params.search);
-    if (params?.page) q.set("page", String(params.page));
-    if (params?.limit) q.set("limit", String(params.limit));
-    if (params?.fields?.length) q.set("fields", params.fields.join(","));
-    const qs = q.toString() ? `?${q.toString()}` : "";
-    return this.requestDirectory<PaginatedDirectoryResult<CustomerRecord>>(
-      tokenOrApiKey,
-      `/customers${qs}`
-    );
+    return this.customers.list(tokenOrApiKey, params);
   }
 
-  /**
-   * Fetches a single customer by UUID.
-   */
-  async getCustomer(
+  getCustomer(
     tokenOrApiKey: string,
     id: string,
     fields?: string[]
   ): Promise<CustomerRecord> {
-    const qs = fields?.length ? `?fields=${encodeURIComponent(fields.join(","))}` : "";
-    return this.requestDirectory<CustomerRecord>(
-      tokenOrApiKey,
-      `/customers/${encodeURIComponent(id)}${qs}`
-    );
+    return this.customers.get(tokenOrApiKey, id, fields);
   }
 
-  /**
-   * Lists authorized contacts/guardians for a customer.
-   */
-  async listCustomerContacts(
+  getCustomerByUser(
+    tokenOrApiKey: string,
+    userId: string
+  ): Promise<CustomerRecord | null> {
+    return this.customers.getByUserId(tokenOrApiKey, userId);
+  }
+
+  createCustomer(
+    tokenOrApiKey: string,
+    input: CreateCustomerInput
+  ): Promise<CustomerRecord> {
+    return this.customers.create(tokenOrApiKey, input);
+  }
+
+  updateCustomer(
+    tokenOrApiKey: string,
+    id: string,
+    input: UpdateCustomerInput
+  ): Promise<CustomerRecord> {
+    return this.customers.update(tokenOrApiKey, id, input);
+  }
+
+  deleteCustomer(tokenOrApiKey: string, id: string): Promise<void> {
+    return this.customers.delete(tokenOrApiKey, id);
+  }
+
+  setCustomerStatus(
+    tokenOrApiKey: string,
+    id: string,
+    status: CustomerStatus
+  ): Promise<void> {
+    return this.customers.setStatus(tokenOrApiKey, id, status);
+  }
+
+  linkCustomerUser(
+    tokenOrApiKey: string,
+    id: string,
+    userId: string | null
+  ): Promise<CustomerRecord> {
+    return this.customers.linkUser(tokenOrApiKey, id, userId);
+  }
+
+  listCustomerContacts(
     tokenOrApiKey: string,
     customerId: string
   ): Promise<CustomerContactRecord[]> {
-    return this.requestDirectory<CustomerContactRecord[]>(
+    return this.customers.listContacts(tokenOrApiKey, customerId);
+  }
+
+  addCustomerContact(
+    tokenOrApiKey: string,
+    customerId: string,
+    input: CreateCustomerContactInput
+  ): Promise<CustomerContactRecord> {
+    return this.customers.addContact(tokenOrApiKey, customerId, input);
+  }
+
+  updateCustomerContact(
+    tokenOrApiKey: string,
+    customerId: string,
+    contactId: string,
+    input: UpdateCustomerContactInput
+  ): Promise<CustomerContactRecord> {
+    return this.customers.updateContact(
       tokenOrApiKey,
-      `/customers/${encodeURIComponent(customerId)}/contacts`
+      customerId,
+      contactId,
+      input
     );
   }
 
-  /**
-   * Lists HR employees with optional filtering, pagination, and field projection.
-   */
-  async listEmployees(
+  removeCustomerContact(
+    tokenOrApiKey: string,
+    customerId: string,
+    contactId: string
+  ): Promise<void> {
+    return this.customers.removeContact(tokenOrApiKey, customerId, contactId);
+  }
+
+  getCustomerAttributes(
+    tokenOrApiKey: string,
+    customerId: string
+  ): Promise<Record<string, unknown>> {
+    return this.customers.getAttributes(tokenOrApiKey, customerId);
+  }
+
+  setCustomerAttribute(
+    tokenOrApiKey: string,
+    customerId: string,
+    key: string,
+    value: unknown
+  ): Promise<Record<string, unknown>> {
+    return this.customers.setAttribute(tokenOrApiKey, customerId, key, value);
+  }
+
+  deleteCustomerAttribute(
+    tokenOrApiKey: string,
+    customerId: string,
+    key: string
+  ): Promise<void> {
+    return this.customers.deleteAttribute(tokenOrApiKey, customerId, key);
+  }
+
+  // --- Top-level HR Employees Convenience Methods ---
+
+  listEmployees(
     tokenOrApiKey: string,
     params?: ListEmployeesParams
   ): Promise<PaginatedDirectoryResult<EmployeeRecord>> {
-    const q = new URLSearchParams();
-    if (params?.status) q.set("status", params.status);
-    if (params?.departmentCode) q.set("departmentCode", params.departmentCode);
-    if (params?.jobTitleCode) q.set("jobTitleCode", params.jobTitleCode);
-    if (params?.search) q.set("search", params.search);
-    if (params?.page) q.set("page", String(params.page));
-    if (params?.limit) q.set("limit", String(params.limit));
-    if (params?.fields?.length) q.set("fields", params.fields.join(","));
-    const qs = q.toString() ? `?${q.toString()}` : "";
-    return this.requestDirectory<PaginatedDirectoryResult<EmployeeRecord>>(
-      tokenOrApiKey,
-      `/employees${qs}`
-    );
+    return this.employees.list(tokenOrApiKey, params);
   }
 
-  /**
-   * Fetches a single employee by UUID.
-   */
-  async getEmployee(
+  getEmployee(
     tokenOrApiKey: string,
     id: string,
     fields?: string[]
   ): Promise<EmployeeRecord> {
-    const qs = fields?.length ? `?fields=${encodeURIComponent(fields.join(","))}` : "";
-    return this.requestDirectory<EmployeeRecord>(
-      tokenOrApiKey,
-      `/employees/${encodeURIComponent(id)}${qs}`
-    );
+    return this.employees.get(tokenOrApiKey, id, fields);
   }
 
-  /**
-   * Checks whether an employee is available at a given YYYY-MM-DD date and HH:mm time,
-   * accounting for schedule overrides, approved leave requests, and recurring shifts.
-   */
-  async getEmployeeAvailability(
+  getEmployeeByUser(
+    tokenOrApiKey: string,
+    userId: string
+  ): Promise<EmployeeRecord | null> {
+    return this.employees.getByUserId(tokenOrApiKey, userId);
+  }
+
+  createEmployee(
+    tokenOrApiKey: string,
+    input: CreateEmployeeInput
+  ): Promise<EmployeeRecord> {
+    return this.employees.create(tokenOrApiKey, input);
+  }
+
+  updateEmployee(
+    tokenOrApiKey: string,
+    id: string,
+    input: UpdateEmployeeInput
+  ): Promise<EmployeeRecord> {
+    return this.employees.update(tokenOrApiKey, id, input);
+  }
+
+  deleteEmployee(tokenOrApiKey: string, id: string): Promise<void> {
+    return this.employees.delete(tokenOrApiKey, id);
+  }
+
+  linkEmployeeUser(
+    tokenOrApiKey: string,
+    id: string,
+    userId: string | null
+  ): Promise<EmployeeRecord> {
+    return this.employees.linkUser(tokenOrApiKey, id, userId);
+  }
+
+  setEmployeeStatus(
+    tokenOrApiKey: string,
+    id: string,
+    status: EmploymentStatus
+  ): Promise<void> {
+    return this.employees.setStatus(tokenOrApiKey, id, status);
+  }
+
+  getEmployeeAvailability(
     tokenOrApiKey: string,
     employeeId: string,
     date: string,
     time: string
   ): Promise<EmployeeAvailabilityResult> {
-    const q = new URLSearchParams({ date, time });
-    return this.requestDirectory<EmployeeAvailabilityResult>(
-      tokenOrApiKey,
-      `/employees/${encodeURIComponent(employeeId)}/schedules/availability?${q.toString()}`
-    );
+    return this.employees.getAvailability(tokenOrApiKey, employeeId, date, time);
   }
 
-  /**
-   * Creates a new CRM customer / patient / guest record in AngkorGate.
-   */
-  async createCustomer(
+  listDepartments(tokenOrApiKey: string): Promise<DepartmentRecord[]> {
+    return this.employees.listDepartments(tokenOrApiKey);
+  }
+
+  listJobTitles(
     tokenOrApiKey: string,
-    input: CreateCustomerInput
-  ): Promise<CustomerRecord> {
-    return this.requestDirectory<CustomerRecord>(tokenOrApiKey, "/customers", {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
+    category?: string
+  ): Promise<JobTitleRecord[]> {
+    return this.employees.listJobTitles(tokenOrApiKey, category);
   }
 
-  /**
-   * Updates an existing CRM customer / patient / guest record in AngkorGate.
-   */
-  async updateCustomer(
-    tokenOrApiKey: string,
-    id: string,
-    input: UpdateCustomerInput
-  ): Promise<CustomerRecord> {
-    return this.requestDirectory<CustomerRecord>(
-      tokenOrApiKey,
-      `/customers/${encodeURIComponent(id)}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(input),
-      }
-    );
-  }
-
-  /**
-   * Lists active organizational departments (e.g., Cardiology, Front Desk, POS).
-   */
-  async listDepartments(tokenOrApiKey: string): Promise<DepartmentRecord[]> {
-    return this.requestDirectory<DepartmentRecord[]>(tokenOrApiKey, "/departments");
-  }
-
-  /**
-   * Lists active job titles / clinical roles.
-   */
-  async listJobTitles(tokenOrApiKey: string): Promise<JobTitleRecord[]> {
-    return this.requestDirectory<JobTitleRecord[]>(tokenOrApiKey, "/job-titles");
-  }
-
-  /**
-   * Fetches the weekly/monthly team shift roster calendar.
-   */
-  async getTeamRoster(
+  getTeamRoster(
     tokenOrApiKey: string,
     params?: { startDate?: string; endDate?: string; departmentCode?: string }
   ): Promise<TeamRosterResult> {
-    const q = new URLSearchParams();
-    if (params?.startDate) q.set("startDate", params.startDate);
-    if (params?.endDate) q.set("endDate", params.endDate);
-    if (params?.departmentCode) q.set("departmentCode", params.departmentCode);
-    const qs = q.toString() ? `?${q.toString()}` : "";
-    return this.requestDirectory<TeamRosterResult>(
-      tokenOrApiKey,
-      `/employees/roster${qs}`
-    );
+    return this.employees.getTeamRoster(tokenOrApiKey, params);
   }
 
-  /**
-   * Lists staff attendance clock-in/out logs.
-   */
-  async listAttendanceLogs(
+  listAttendanceLogs(
     tokenOrApiKey: string,
     params?: {
       employeeId?: string;
       limit?: number;
       startDate?: string;
       endDate?: string;
+      includeDeleted?: boolean;
     }
   ): Promise<AttendanceLogRecord[]> {
-    const q = new URLSearchParams();
-    if (params?.employeeId) q.set("employeeId", params.employeeId);
-    if (params?.limit) q.set("limit", String(params.limit));
-    if (params?.startDate) q.set("startDate", params.startDate);
-    if (params?.endDate) q.set("endDate", params.endDate);
-    const qs = q.toString() ? `?${q.toString()}` : "";
-    return this.requestDirectory<AttendanceLogRecord[]>(
-      tokenOrApiKey,
-      `/employees/attendance${qs}`
-    );
+    return this.employees.listAttendanceLogs(tokenOrApiKey, params);
   }
 
-  /**
-   * Fetches aggregated attendance summary (on-time, late, worked hours).
-   */
-  async getAttendanceSummary(
+  getAttendanceSummary(
     tokenOrApiKey: string,
     params?: { startDate?: string; endDate?: string; employeeId?: string }
   ): Promise<AttendanceSummaryRecord> {
-    const q = new URLSearchParams();
-    if (params?.startDate) q.set("startDate", params.startDate);
-    if (params?.endDate) q.set("endDate", params.endDate);
-    if (params?.employeeId) q.set("employeeId", params.employeeId);
-    const qs = q.toString() ? `?${q.toString()}` : "";
-    return this.requestDirectory<AttendanceSummaryRecord>(
+    return this.employees.getAttendanceSummary(tokenOrApiKey, params);
+  }
+
+  clockIn(
+    tokenOrApiKey: string,
+    employeeId: string,
+    input?: { notes?: string; source?: "WEB" | "KIOSK" | "API" }
+  ): Promise<AttendanceLogRecord> {
+    return this.employees.clockIn(tokenOrApiKey, employeeId, input);
+  }
+
+  clockOut(
+    tokenOrApiKey: string,
+    employeeId: string,
+    input?: { notes?: string; source?: "WEB" | "KIOSK" | "API" }
+  ): Promise<AttendanceLogRecord> {
+    return this.employees.clockOut(tokenOrApiKey, employeeId, input);
+  }
+
+  getEmployeeLeaveBalance(
+    tokenOrApiKey: string,
+    employeeId: string,
+    year?: number
+  ): Promise<LeaveBalanceSummary> {
+    return this.employees.getLeaveBalance(tokenOrApiKey, employeeId, year);
+  }
+
+  createLeaveRequest(
+    tokenOrApiKey: string,
+    employeeId: string,
+    input: CreateLeaveRequestInput
+  ): Promise<LeaveRequestRecord> {
+    return this.employees.createLeaveRequest(tokenOrApiKey, employeeId, input);
+  }
+
+  listLeaveRequests(
+    tokenOrApiKey: string,
+    params?: {
+      status?: string;
+      employeeId?: string;
+      page?: number;
+      limit?: number;
+    }
+  ): Promise<PaginatedDirectoryResult<LeaveRequestRecord>> {
+    return this.employees.listLeaveRequests(tokenOrApiKey, params);
+  }
+
+  reviewLeaveRequest(
+    tokenOrApiKey: string,
+    id: string,
+    input: ReviewLeaveRequestInput
+  ): Promise<LeaveRequestRecord> {
+    return this.employees.reviewLeaveRequest(tokenOrApiKey, id, input);
+  }
+
+  cancelLeaveRequest(
+    tokenOrApiKey: string,
+    id: string
+  ): Promise<LeaveRequestRecord> {
+    return this.employees.cancelLeaveRequest(tokenOrApiKey, id);
+  }
+
+  listLeavePolicies(tokenOrApiKey: string): Promise<LeavePolicyRecord[]> {
+    return this.employees.listLeavePolicies(tokenOrApiKey);
+  }
+
+  updateLeavePolicy(
+    tokenOrApiKey: string,
+    leaveType: QuotaLeaveType,
+    input: UpdateLeavePolicyInput
+  ): Promise<LeavePolicyRecord> {
+    return this.employees.updateLeavePolicy(tokenOrApiKey, leaveType, input);
+  }
+
+  listPublicHolidays(
+    tokenOrApiKey: string,
+    year?: number
+  ): Promise<PublicHolidayRecord[]> {
+    return this.employees.listHolidays(tokenOrApiKey, year);
+  }
+
+  createPublicHoliday(
+    tokenOrApiKey: string,
+    input: CreatePublicHolidayInput
+  ): Promise<PublicHolidayRecord> {
+    return this.employees.createHoliday(tokenOrApiKey, input);
+  }
+
+  deletePublicHoliday(tokenOrApiKey: string, id: string): Promise<void> {
+    return this.employees.deleteHoliday(tokenOrApiKey, id);
+  }
+
+  getExpiringDocuments(
+    tokenOrApiKey: string,
+    days?: number
+  ): Promise<ExpiringEmployeeDocumentRecord[]> {
+    return this.employees.getExpiringDocuments(tokenOrApiKey, days);
+  }
+
+  listEmployeeDocuments(
+    tokenOrApiKey: string,
+    employeeId: string
+  ): Promise<EmployeeDocumentRecord[]> {
+    return this.employees.listDocuments(tokenOrApiKey, employeeId);
+  }
+
+  uploadEmployeeDocument(
+    tokenOrApiKey: string,
+    employeeId: string,
+    input: UploadEmployeeDocumentInput
+  ): Promise<EmployeeDocumentRecord> {
+    return this.employees.uploadDocument(tokenOrApiKey, employeeId, input);
+  }
+
+  downloadEmployeeDocument(
+    tokenOrApiKey: string,
+    employeeId: string,
+    docId: string
+  ): Promise<DownloadedDocumentFile> {
+    return this.employees.downloadDocumentFile(
       tokenOrApiKey,
-      `/employees/attendance/summary${qs}`
+      employeeId,
+      docId
     );
+  }
+
+  deleteEmployeeDocument(
+    tokenOrApiKey: string,
+    employeeId: string,
+    docId: string
+  ): Promise<void> {
+    return this.employees.deleteDocument(tokenOrApiKey, employeeId, docId);
   }
 
   /**

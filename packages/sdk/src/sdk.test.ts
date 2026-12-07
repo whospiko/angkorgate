@@ -2,19 +2,25 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   AngkorGateClient,
+  AngkorGateError,
   buildAuthorizationUrl,
   buildEndSessionUrl,
   createPkceChallenge,
+  exchangeAuthorizationCode,
+  hasAllPermissions,
+  hasAllRoles,
   hasAnyPermission,
   hasAnyRole,
   hasPermission,
   hasRole,
   isJwtUnexpired,
+  isMfaChallenge,
+  refreshAccessToken,
   verifyWebhookSignature,
 } from "./index";
 
 describe("@angkorgate/sdk", () => {
-  it("builds PKCE authorization and end-session URLs", async () => {
+  it("builds PKCE authorization and end-session URLs with extended OIDC params", async () => {
     const challenge = await createPkceChallenge("verifier-abc");
     assert.ok(challenge.length > 20);
 
@@ -23,34 +29,162 @@ describe("@angkorgate/sdk", () => {
       clientId: "demo-app",
       redirectUri: "http://localhost:3001/callback",
       prompt: "none",
+      resource: ["https://api.clinic.local", "https://hr.clinic.local"],
+      login_hint: "piko@angkorgate.com",
+      ui_locales: "km en",
+      acr_values: "urn:angkorgate:mfa",
+      extraParams: { custom_param: "v1", ignored: undefined },
     });
 
     const parsed = new URL(url);
     assert.equal(parsed.pathname, "/oidc/auth");
     assert.equal(parsed.searchParams.get("prompt"), "none");
     assert.equal(parsed.searchParams.get("state"), transaction.state);
+    assert.deepEqual(parsed.searchParams.getAll("resource"), [
+      "https://api.clinic.local",
+      "https://hr.clinic.local",
+    ]);
+    assert.equal(parsed.searchParams.get("login_hint"), "piko@angkorgate.com");
+    assert.equal(parsed.searchParams.get("ui_locales"), "km en");
+    assert.equal(parsed.searchParams.get("acr_values"), "urn:angkorgate:mfa");
+    assert.equal(parsed.searchParams.get("custom_param"), "v1");
+    assert.equal(parsed.searchParams.has("ignored"), false);
 
     const logoutUrl = buildEndSessionUrl({
       baseUrl: "http://localhost:8080",
       postLogoutRedirectUri: "http://localhost:3001",
       idTokenHint: "id-tok",
+      state: "logout-state-1",
+      clientId: "demo-app",
     });
+    const parsedLogout = new URL(logoutUrl);
+    assert.equal(parsedLogout.pathname, "/oidc/session/end");
     assert.equal(
-      logoutUrl,
-      "http://localhost:8080/oidc/session/end?post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A3001&id_token_hint=id-tok"
+      parsedLogout.searchParams.get("post_logout_redirect_uri"),
+      "http://localhost:3001"
+    );
+    assert.equal(parsedLogout.searchParams.get("id_token_hint"), "id-tok");
+    assert.equal(parsedLogout.searchParams.get("state"), "logout-state-1");
+    assert.equal(parsedLogout.searchParams.get("client_id"), "demo-app");
+  });
+
+  it("supports clientSecret Basic auth and throws AngkorGateError in OIDC token helpers", async () => {
+    const requests: Array<{ auth: string | null; body: string }> = [];
+    const mockFetch: typeof fetch = async (_input, init) => {
+      const headers = new Headers(init?.headers);
+      const body = String(init?.body || "");
+      requests.push({ auth: headers.get("authorization"), body });
+
+      if (body.includes("code=bad-code")) {
+        return new Response(
+          JSON.stringify({
+            error: "invalid_grant",
+            error_description: "Code expired",
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (body.includes("refresh_token=bad-rt")) {
+        return new Response(
+          JSON.stringify({ message: "Refresh token revoked" }),
+          { status: 401, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          access_token: "oidc-at",
+          refresh_token: "oidc-rt",
+          expires_in: 300,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    };
+
+    const tokens = await exchangeAuthorizationCode({
+      baseUrl: "http://localhost:8080",
+      clientId: "svc-app",
+      clientSecret: "svc-secret",
+      code: "good-code",
+      redirectUri: "http://localhost:3001/cb",
+      codeVerifier: "verif",
+      fetchImpl: mockFetch,
+    });
+    assert.equal(tokens.access_token, "oidc-at");
+    assert.equal(
+      requests[0].auth,
+      `Basic ${Buffer.from("svc-app:svc-secret").toString("base64")}`
+    );
+    assert.equal(requests[0].body.includes("client_id="), false);
+
+    const refreshed = await refreshAccessToken({
+      baseUrl: "http://localhost:8080",
+      clientId: "svc-app",
+      clientSecret: "svc-secret",
+      refreshToken: "good-rt",
+      fetchImpl: mockFetch,
+    });
+    assert.equal(refreshed.refresh_token, "oidc-rt");
+    assert.equal(
+      requests[1].auth,
+      `Basic ${Buffer.from("svc-app:svc-secret").toString("base64")}`
+    );
+
+    await assert.rejects(
+      () =>
+        exchangeAuthorizationCode({
+          baseUrl: "http://localhost:8080",
+          clientId: "svc-app",
+          code: "bad-code",
+          redirectUri: "http://localhost:3001/cb",
+          codeVerifier: "verif",
+          fetchImpl: mockFetch,
+        }),
+      (err: unknown) =>
+        err instanceof AngkorGateError &&
+        err.status === 400 &&
+        err.message === "Code expired"
+    );
+
+    await assert.rejects(
+      () =>
+        refreshAccessToken({
+          baseUrl: "http://localhost:8080",
+          clientId: "svc-app",
+          refreshToken: "bad-rt",
+          fetchImpl: mockFetch,
+        }),
+      (err: unknown) =>
+        err instanceof AngkorGateError &&
+        err.status === 401 &&
+        err.message === "Refresh token revoked"
     );
   });
 
-  it("evaluates RBAC roles and permissions", () => {
+  it("evaluates RBAC roles and permissions including hasAllRoles and hasAllPermissions", () => {
     const user = {
-      roles: ["ADMIN"],
+      roles: ["ADMIN", "DOCTOR"],
       permissions: ["billing:read", "todos:write"],
     };
     assert.equal(hasRole(user, "admin"), true);
     assert.equal(hasAnyRole(user, ["CUSTOMER", "ADMIN"]), true);
+    assert.equal(hasAllRoles(user, ["admin", "doctor"]), true);
+    assert.equal(hasAllRoles(user, ["admin", "nurse"]), false);
+    assert.equal(hasAllRoles(null, ["admin"]), false);
+
     assert.equal(hasPermission(user, "billing:read"), true);
     assert.equal(hasPermission(user, "billing:delete"), false);
     assert.equal(hasAnyPermission(user, ["todos:write"]), true);
+    assert.equal(
+      hasAllPermissions(user, ["billing:read", "todos:write"]),
+      true
+    );
+    assert.equal(
+      hasAllPermissions(user, ["billing:read", "billing:delete"]),
+      false
+    );
+    assert.equal(hasAllPermissions(undefined, ["billing:read"]), false);
   });
 
   it("caches verified tokens by SHA-256 hash within TTL and clears on demand", async () => {
@@ -90,8 +224,93 @@ describe("@angkorgate/sdk", () => {
     assert.equal(calls, 2);
   });
 
-  it("verifies RS256 JWTs locally against /oidc/jwks without calling /oidc/me", async () => {
-    const keyPair = await crypto.subtle.generateKey(
+  it("maps UserProfileDto.isEmailVerified & extended user fields and throws AngkorGateError on 5xx in verifyRemotely", async () => {
+    let mode: "auth-me" | "502-oidc" | "503-auth" | "401" = "auth-me";
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/oidc/me")) {
+        if (mode === "502-oidc") {
+          return new Response(JSON.stringify({ message: "OIDC down" }), {
+            status: 502,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response("Unauthorized", { status: 401 });
+      }
+      if (url.endsWith("/auth/me")) {
+        if (mode === "503-auth") {
+          return new Response(JSON.stringify({ message: "DB unavailable" }), {
+            status: 503,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (mode === "401") {
+          return new Response("Unauthorized", { status: 401 });
+        }
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "u-9",
+              email: "dr@clinic.local",
+              phone: "+85512345678",
+              fullName: "Dr. Sok",
+              roles: ["DOCTOR"],
+              permissions: ["customer:read"],
+              isEmailVerified: true,
+              isPhoneVerified: false,
+              mfaEnabled: true,
+              passkeysCount: 2,
+              createdAt: "2026-01-01T00:00:00.000Z",
+              employee: {
+                id: "emp-9",
+                employeeCode: "EMP-0009",
+                employmentStatus: "ACTIVE",
+              },
+              customer: null,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const client = new AngkorGateClient({
+      baseUrl: "http://localhost:8080",
+      fetchImpl: mockFetch,
+      tokenCacheTtlMs: 0,
+    });
+
+    const user = await client.verifyToken("core-jwt-tok");
+    assert.equal(user?.id, "u-9");
+    assert.equal(user?.name, "Dr. Sok");
+    assert.equal(user?.emailVerified, true);
+    assert.equal(user?.phone, "+85512345678");
+    assert.equal(user?.phoneVerified, false);
+    assert.equal(user?.mfaEnabled, true);
+    assert.equal(user?.passkeysCount, 2);
+    assert.equal(user?.employee?.employeeCode, "EMP-0009");
+    assert.equal(user?.customer, null);
+
+    mode = "401";
+    assert.equal(await client.verifyToken("bad-tok"), null);
+
+    mode = "502-oidc";
+    await assert.rejects(
+      () => client.verifyToken("any-tok"),
+      (err: unknown) => err instanceof AngkorGateError && err.status === 502
+    );
+
+    mode = "503-auth";
+    await assert.rejects(
+      () => client.verifyToken("any-tok"),
+      (err: unknown) => err instanceof AngkorGateError && err.status === 503
+    );
+  });
+
+  it("verifies RS256, PS256, and ES256 JWTs locally against /oidc/jwks with issuer and audience checks", async () => {
+    // 1. RS256
+    const rsPair = await crypto.subtle.generateKey(
       {
         name: "RSASSA-PKCS1-v1_5",
         modulusLength: 2048,
@@ -101,36 +320,113 @@ describe("@angkorgate/sdk", () => {
       true,
       ["sign", "verify"]
     );
-
-    const publicJwk = (await crypto.subtle.exportKey(
+    const rsJwk = (await crypto.subtle.exportKey(
       "jwk",
-      keyPair.publicKey
+      rsPair.publicKey
     )) as JsonWebKey & { kid?: string; alg?: string; use?: string };
-    publicJwk.kid = "key-1";
-    publicJwk.alg = "RS256";
-    publicJwk.use = "sig";
+    rsJwk.kid = "rs-key-1";
+    rsJwk.alg = "RS256";
+    rsJwk.use = "sig";
 
-    const header = Buffer.from(
-      JSON.stringify({ alg: "RS256", typ: "JWT", kid: "key-1" })
-    ).toString("base64url");
-    const payload = Buffer.from(
-      JSON.stringify({
-        sub: "jwt-user-1",
-        email: "jwt@angkorgate.com",
-        roles: ["ADMIN"],
-        permissions: ["todos:read:all"],
-        exp: Math.floor(Date.now() / 1000) + 600,
-      })
-    ).toString("base64url");
-
-    const sigBuf = await crypto.subtle.sign(
-      "RSASSA-PKCS1-v1_5",
-      keyPair.privateKey,
-      new TextEncoder().encode(`${header}.${payload}`)
+    // 2. PS256
+    const psPair = await crypto.subtle.generateKey(
+      {
+        name: "RSA-PSS",
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      true,
+      ["sign", "verify"]
     );
-    const sig = Buffer.from(sigBuf).toString("base64url");
-    const validJwt = `${header}.${payload}.${sig}`;
-    const tamperedJwt = `${header}.${payload}.invalidSignature`;
+    const psJwk = (await crypto.subtle.exportKey(
+      "jwk",
+      psPair.publicKey
+    )) as JsonWebKey & { kid?: string; alg?: string; use?: string };
+    psJwk.kid = "ps-key-1";
+    psJwk.alg = "PS256";
+    psJwk.use = "sig";
+
+    // 3. ES256
+    const esPair = await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"]
+    );
+    const esJwk = (await crypto.subtle.exportKey(
+      "jwk",
+      esPair.publicKey
+    )) as JsonWebKey & { kid?: string; alg?: string; use?: string };
+    esJwk.kid = "es-key-1";
+    esJwk.alg = "ES256";
+    esJwk.use = "sig";
+
+    const signJwt = async (
+      alg: string,
+      kid: string,
+      privateKey: CryptoKey,
+      signAlg: AlgorithmIdentifier | RsaPssParams | EcdsaParams,
+      claims: Record<string, unknown>
+    ) => {
+      const header = Buffer.from(
+        JSON.stringify({ alg, typ: "JWT", kid })
+      ).toString("base64url");
+      const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+      const sigBuf = await crypto.subtle.sign(
+        signAlg,
+        privateKey,
+        new TextEncoder().encode(`${header}.${payload}`)
+      );
+      return `${header}.${payload}.${Buffer.from(sigBuf).toString("base64url")}`;
+    };
+
+    const exp = Math.floor(Date.now() / 1000) + 600;
+    const validRsJwt = await signJwt("RS256", "rs-key-1", rsPair.privateKey, "RSASSA-PKCS1-v1_5", {
+      sub: "jwt-user-1",
+      email: "jwt@angkorgate.com",
+      iss: "http://localhost:8080/oidc",
+      aud: "clinic-api",
+      roles: ["ADMIN"],
+      permissions: ["todos:read:all"],
+      exp,
+    });
+    const validPsJwt = await signJwt(
+      "PS256",
+      "ps-key-1",
+      psPair.privateKey,
+      { name: "RSA-PSS", saltLength: 32 },
+      {
+        sub: "ps-user-1",
+        iss: "http://localhost:8080/oidc",
+        aud: ["clinic-api", "other-api"],
+        exp,
+      }
+    );
+    const validEsJwt = await signJwt(
+      "ES256",
+      "es-key-1",
+      esPair.privateKey,
+      { name: "ECDSA", hash: "SHA-256" },
+      {
+        sub: "es-user-1",
+        iss: "http://localhost:8080/oidc",
+        aud: "clinic-api",
+        exp,
+      }
+    );
+    const wrongAudJwt = await signJwt(
+      "ES256",
+      "es-key-1",
+      esPair.privateKey,
+      { name: "ECDSA", hash: "SHA-256" },
+      {
+        sub: "es-user-1",
+        iss: "http://localhost:8080/oidc",
+        aud: "wrong-api",
+        exp,
+      }
+    );
+    const tamperedJwt = `${validRsJwt.split(".").slice(0, 2).join(".")}.invalidSignature`;
 
     let meCalls = 0;
     let jwksCalls = 0;
@@ -138,10 +434,10 @@ describe("@angkorgate/sdk", () => {
       const url = String(input);
       if (url.endsWith("/oidc/jwks")) {
         jwksCalls++;
-        return new Response(JSON.stringify({ keys: [publicJwk] }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
+        return new Response(
+          JSON.stringify({ keys: [rsJwk, psJwk, esJwk] }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
       }
       if (url.endsWith("/oidc/me")) {
         meCalls++;
@@ -153,19 +449,109 @@ describe("@angkorgate/sdk", () => {
       baseUrl: "http://localhost:8080",
       fetchImpl: mockFetch,
       useJwks: true,
+      issuer: "http://localhost:8080/oidc",
+      audience: "clinic-api",
     });
 
-    const verified = await client.verifyToken(validJwt);
-    assert.equal(verified?.id, "jwt-user-1");
-    assert.equal(verified?.email, "jwt@angkorgate.com");
-    assert.deepEqual(verified?.roles, ["ADMIN"]);
+    const verifiedRs = await client.verifyToken(validRsJwt);
+    assert.equal(verifiedRs?.id, "jwt-user-1");
+    assert.equal(verifiedRs?.email, "jwt@angkorgate.com");
+    assert.deepEqual(verifiedRs?.roles, ["ADMIN"]);
     assert.equal(jwksCalls, 1);
     assert.equal(meCalls, 0);
 
-    // Tampered signature must be rejected locally without falling back to /oidc/me
-    const rejected = await client.verifyToken(tamperedJwt);
-    assert.equal(rejected, null);
+    const verifiedPs = await client.verifyToken(validPsJwt);
+    assert.equal(verifiedPs?.id, "ps-user-1");
+
+    const verifiedEs = await client.verifyToken(validEsJwt);
+    assert.equal(verifiedEs?.id, "es-user-1");
+
+    assert.equal(await client.verifyToken(wrongAudJwt), null);
+    assert.equal(await client.verifyToken(tamperedJwt), null);
     assert.equal(meCalls, 0);
+  });
+
+  it("falls back to /oidc/introspect for opaque M2M tokens and verifies ag_live_/ag_test_ API keys", async () => {
+    const seenHeaders: Array<{ url: string; apiKey: string | null }> = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      seenHeaders.push({ url, apiKey: headers.get("x-api-key") });
+
+      if (url.endsWith("/oidc/me") || url.endsWith("/auth/me")) {
+        return new Response("Unauthorized", { status: 401 });
+      }
+      if (url.endsWith("/oidc/introspect")) {
+        const body = String(init?.body || "");
+        if (body.includes("token=m2m-opaque-1")) {
+          return new Response(
+            JSON.stringify({
+              active: true,
+              client_id: "clinic-backend",
+              scope: "openid roles",
+              exp: Math.floor(Date.now() / 1000) + 300,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response(JSON.stringify({ active: false }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/employees/me")) {
+        const key = headers.get("x-api-key");
+        if (key === "ag_live_valid_emp") {
+          return new Response(JSON.stringify({ data: null }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (key === "ag_test_cust_only") {
+          return new Response("Forbidden", { status: 403 });
+        }
+        return new Response("Unauthorized", { status: 401 });
+      }
+      if (url.includes("/customers?limit=1")) {
+        const key = headers.get("x-api-key");
+        if (key === "ag_test_cust_only") {
+          return new Response(JSON.stringify({ data: { data: [], total: 0 } }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response("Unauthorized", { status: 401 });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const client = new AngkorGateClient({
+      baseUrl: "http://localhost:8080",
+      clientId: "clinic-backend",
+      clientSecret: "secret-123",
+      fetchImpl: mockFetch,
+      tokenCacheTtlMs: 0,
+    });
+
+    const m2mUser = await client.verifyToken("m2m-opaque-1");
+    assert.equal(m2mUser?.id, "clinic-backend");
+    assert.equal(m2mUser?.claims.active, true);
+
+    assert.equal(await client.verifyToken("m2m-opaque-revoked"), null);
+
+    const empKeyUser = await client.verifyToken("ag_live_valid_emp");
+    assert.equal(empKeyUser?.id, "apikey:ag_live_vali");
+    assert.deepEqual(empKeyUser?.roles, ["DEVELOPER", "API_KEY"]);
+
+    const custKeyUser = await client.verifyToken("ag_test_cust_only");
+    assert.equal(custKeyUser?.id, "apikey:ag_test_cust");
+
+    assert.equal(await client.verifyToken("ag_live_invalid"), null);
+    assert.ok(
+      seenHeaders.some(
+        (h) => h.url.endsWith("/employees/me") && h.apiKey === "ag_live_valid_emp"
+      )
+    );
   });
 
   it("validates JWT expiration helper", () => {
@@ -176,12 +562,59 @@ describe("@angkorgate/sdk", () => {
     assert.equal(isJwtUnexpired("not-a-jwt"), false);
   });
 
-  it("refreshes tokens and manages enriched active sessions", async () => {
-    const calls: Array<{ url: string; method: string; body?: string }> = [];
+  it("handles MFA login challenge + loginMfa() and refreshes sessions", async () => {
+    const calls: Array<{
+      url: string;
+      method: string;
+      auth: string | null;
+      body?: string;
+    }> = [];
     const mockFetch: typeof fetch = async (input, init) => {
       const url = String(input);
       const method = init?.method || "GET";
-      calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
+      const headers = new Headers(init?.headers);
+      calls.push({
+        url,
+        method,
+        auth: headers.get("authorization"),
+        body: init?.body ? String(init.body) : undefined,
+      });
+
+      if (url.endsWith("/auth/login") && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              mfaRequired: true,
+              mfaToken: "mfa-pending-jwt",
+              backupCodesRemaining: 8,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.endsWith("/auth/login/mfa") && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              accessToken: "final-at",
+              refreshToken: "final-rt",
+              accessTokenExpiresIn: 900,
+              refreshTokenExpiresIn: 604800,
+              mfaUsed: "totp",
+              backupCodesRemaining: 8,
+              user: {
+                id: "u1",
+                email: "piko@angkorgate.com",
+                phone: null,
+                roles: ["ADMIN"],
+                mustChangePassword: false,
+              },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
 
       if (url.endsWith("/auth/refresh") && method === "POST") {
         return new Response(
@@ -245,6 +678,18 @@ describe("@angkorgate/sdk", () => {
       fetchImpl: mockFetch,
     });
 
+    const loginRes = await client.login({
+      email: "piko@angkorgate.com",
+      password: "Password123!",
+    });
+    assert.equal(isMfaChallenge(loginRes), true);
+    if (isMfaChallenge(loginRes)) {
+      const mfaRes = await client.loginMfa(loginRes.mfaToken, "123456");
+      assert.equal(mfaRes.accessToken, "final-at");
+      assert.equal(mfaRes.mfaUsed, "totp");
+      assert.equal(calls[1].auth, "Bearer mfa-pending-jwt");
+    }
+
     const refreshed = await client.refresh("old-rt");
     assert.equal(refreshed.refreshToken, "new-rt");
 
@@ -258,7 +703,7 @@ describe("@angkorgate/sdk", () => {
     assert.equal(revoked.revokedCount, 2);
 
     await client.revokeSession("new-at", "s2");
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 6);
   });
 
   it("queries ERP customers, HR employees, and availability with field projection", async () => {
@@ -324,6 +769,298 @@ describe("@angkorgate/sdk", () => {
     assert.equal(avail.reason, "Public Holiday");
   });
 
+  it("covers expanded Core namespaces: CRM, HR (leaves/holidays/documents/self-service), users, rbac, webhooks, audit, apiKeys, apps, scopes, system", async () => {
+    const requests: Array<{ method: string; path: string; isFormData: boolean }> =
+      [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      const method = init?.method || "GET";
+      requests.push({
+        method,
+        path: `${url.pathname}${url.search}`,
+        isFormData:
+          typeof FormData !== "undefined" && init?.body instanceof FormData,
+      });
+
+      if (url.pathname === "/customers/c1/status/INACTIVE" && method === "PATCH") {
+        return new Response(null, { status: 204 });
+      }
+      if (url.pathname === "/customers/c1/attributes/bloodType" && method === "PUT") {
+        return new Response(JSON.stringify({ data: { bloodType: "O+" } }), {
+          status: 200,
+        });
+      }
+      if (url.pathname === "/employees" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "emp-1",
+              employeeCode: "EMP-0001",
+              fullName: "Dr. Bopha",
+              employmentStatus: "ACTIVE",
+              employmentType: "FULL_TIME",
+              annualLeaveQuota: 18,
+            },
+          }),
+          { status: 201 }
+        );
+      }
+      if (url.pathname === "/employees/emp-1/leave-balance") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              year: 2026,
+              annualLeaveQuota: 18,
+              sickLeaveQuota: 10,
+              usedAnnualDays: 2,
+              usedSickDays: 0,
+              remainingAnnualDays: 16,
+              remainingSickDays: 10,
+              items: [],
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.pathname === "/employees/holidays" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "hol-1",
+              date: "2026-04-14",
+              name: "Khmer New Year",
+              isRecurring: true,
+            },
+          }),
+          { status: 201 }
+        );
+      }
+      if (url.pathname === "/employees/emp-1/documents" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "doc-1",
+              employeeId: "emp-1",
+              title: "Contract 2026",
+              docType: "contract",
+              fileName: "contract.pdf",
+              mimeType: "application/pdf",
+              fileSize: 4,
+              expiryDate: "2027-06-30",
+              notes: null,
+              uploadedBy: "u1",
+              createdAt: "2026-12-01T00:00:00.000Z",
+            },
+          }),
+          { status: 201 }
+        );
+      }
+      if (url.pathname === "/employees/emp-1/documents/doc-1/file") {
+        return new Response(new Uint8Array([37, 80, 68, 70]), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": 'inline; filename="contract.pdf"',
+          },
+        });
+      }
+      if (url.pathname === "/employees/me/attendance/clock-in" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "att-1",
+              employeeId: "emp-1",
+              clockInAt: "2026-12-07T08:00:00.000Z",
+              source: "WEB",
+              status: "ON_TIME",
+            },
+          }),
+          { status: 201 }
+        );
+      }
+      if (url.pathname === "/users/invite" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              userId: "u-2",
+              email: "new@clinic.local",
+              expiresAt: "2026-12-10T00:00:00.000Z",
+            },
+          }),
+          { status: 201 }
+        );
+      }
+      if (url.pathname === "/rbac/roles/assign" && method === "POST") {
+        return new Response(null, { status: 204 });
+      }
+      if (url.pathname === "/webhooks" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "wh-1",
+              name: "HIS Sync",
+              url: "https://his.local/wh",
+              events: ["customer.created"],
+              isActive: true,
+              createdAt: "2026-12-01T00:00:00.000Z",
+              updatedAt: "2026-12-01T00:00:00.000Z",
+            },
+          }),
+          { status: 201 }
+        );
+      }
+      if (url.pathname === "/audit-logs") {
+        return new Response(
+          JSON.stringify({ data: { data: [], total: 0, page: 1, limit: 20 } }),
+          { status: 200 }
+        );
+      }
+      if (url.pathname === "/admin/api-keys" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "ak-1",
+              name: "Clinic Backend",
+              secretKey: "ag_live_secret",
+            },
+          }),
+          { status: 201 }
+        );
+      }
+      if (url.pathname === "/admin/apps/clinic/reveal-secret") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              clientSecret: "sec-1",
+              secondaryClientSecret: null,
+              secondarySecretExpiresAt: null,
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.pathname === "/admin/scopes" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: { id: "sc-1", name: "read:patients" },
+          }),
+          { status: 201 }
+        );
+      }
+      if (url.pathname === "/") {
+        return new Response(
+          JSON.stringify({
+            status: "ok",
+            cache: {
+              provider: "redis",
+              connected: true,
+              enabled: true,
+              prefix: "angkorgate:",
+            },
+          }),
+          { status: 200 }
+        );
+      }
+
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const client = new AngkorGateClient({
+      baseUrl: "http://localhost:8080",
+      fetchImpl: mockFetch,
+    });
+
+    await client.setCustomerStatus("ag_test_123", "c1", "INACTIVE");
+    const attrRes = await client.setCustomerAttribute(
+      "ag_test_123",
+      "c1",
+      "bloodType",
+      "O+"
+    );
+    assert.equal(attrRes.bloodType, "O+");
+
+    const emp = await client.createEmployee("ag_test_123", {
+      fullName: "Dr. Bopha",
+      employmentType: "FULL_TIME",
+    });
+    assert.equal(emp.employeeCode, "EMP-0001");
+    assert.equal(emp.annualLeaveQuota, 18);
+
+    const bal = await client.getEmployeeLeaveBalance("ag_test_123", "emp-1", 2026);
+    assert.equal(bal.remainingAnnualDays, 16);
+
+    const hol = await client.createPublicHoliday("ag_test_123", {
+      date: "2026-04-14",
+      name: "Khmer New Year",
+      isRecurring: true,
+    });
+    assert.equal(hol.id, "hol-1");
+
+    const doc = await client.uploadEmployeeDocument("ag_test_123", "emp-1", {
+      file: new Uint8Array([37, 80, 68, 70]),
+      fileName: "contract.pdf",
+      mimeType: "application/pdf",
+      title: "Contract 2026",
+      docType: "contract",
+      expiryDate: "2027-06-30",
+    });
+    assert.equal(doc.id, "doc-1");
+
+    const downloaded = await client.downloadEmployeeDocument(
+      "ag_test_123",
+      "emp-1",
+      "doc-1"
+    );
+    assert.equal(downloaded.contentType, "application/pdf");
+    assert.equal(downloaded.data.byteLength, 4);
+
+    const clock = await client.employees.clockInMe("jwt-tok", {
+      notes: "Morning shift",
+    });
+    assert.equal(clock.status, "ON_TIME");
+
+    const invite = await client.users.invite("jwt-tok", {
+      email: "new@clinic.local",
+      roles: ["DOCTOR"],
+    });
+    assert.equal(invite.userId, "u-2");
+
+    await client.rbac.assignRole("jwt-tok", "u-2", "DOCTOR");
+
+    const wh = await client.webhooks.createEndpoint("jwt-tok", {
+      name: "HIS Sync",
+      url: "https://his.local/wh",
+      events: ["customer.created"],
+    });
+    assert.equal(wh.id, "wh-1");
+
+    const logs = await client.audit.query("jwt-tok", { entity: "user", page: 1 });
+    assert.equal(logs.total, 0);
+
+    const createdKey = await client.apiKeys.create("jwt-tok", {
+      name: "Clinic Backend",
+      environment: "live",
+    });
+    assert.equal(createdKey.secretKey, "ag_live_secret");
+
+    const revealed = await client.apps.revealSecret("jwt-tok", "clinic");
+    assert.equal(revealed.clientSecret, "sec-1");
+
+    const scope = await client.scopes.create("jwt-tok", {
+      name: "read:patients",
+    });
+    assert.equal(scope.name, "read:patients");
+
+    const health = await client.system.health();
+    assert.equal(health.status, "ok");
+    assert.equal(health.cache.provider, "redis");
+
+    const uploadReq = requests.find(
+      (r) => r.path === "/employees/emp-1/documents" && r.method === "POST"
+    );
+    assert.equal(uploadReq?.isFormData, true);
+  });
+
   it("supports createCustomer, getOpenApiSpec, and verifyWebhookSignature", async () => {
     const mockFetch: typeof fetch = async (input, init) => {
       const url = typeof input === "string" ? input : input.toString();
@@ -374,6 +1111,9 @@ describe("@angkorgate/sdk", () => {
     const { createHmac } = await import("node:crypto");
     const sig = `sha256=${createHmac("sha256", "whsec_demo").update(payload).digest("hex")}`;
     assert.equal(await verifyWebhookSignature(payload, sig, "whsec_demo"), true);
-    assert.equal(await verifyWebhookSignature(payload, "sha256=deadbeef", "whsec_demo"), false);
+    assert.equal(
+      await verifyWebhookSignature(payload, "sha256=deadbeef", "whsec_demo"),
+      false
+    );
   });
 });

@@ -1,3 +1,4 @@
+import { AngkorGateError } from "./errors";
 import type { OidcTokenSet, OidcTransaction } from "./types";
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -6,6 +7,42 @@ function toBase64Url(bytes: Uint8Array): string {
     binary += String.fromCharCode(bytes[i]);
   }
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function encodeBasicAuth(clientId: string, clientSecret: string): string {
+  const raw = `${clientId}:${clientSecret}`;
+  const encoded =
+    typeof btoa === "function"
+      ? btoa(raw)
+      : Buffer.from(raw, "utf-8").toString("base64");
+  return `Basic ${encoded}`;
+}
+
+async function parseOidcError(
+  res: Response,
+  fallbackMessage: string
+): Promise<AngkorGateError> {
+  const text = await res.text().catch(() => "");
+  let details: unknown = text || undefined;
+  let message = `${fallbackMessage} (${res.status})`;
+
+  if (text) {
+    try {
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      details = parsed;
+      const candidate =
+        parsed.error_description ?? parsed.message ?? parsed.error;
+      if (typeof candidate === "string" && candidate.trim()) {
+        message = candidate;
+      } else {
+        message = text;
+      }
+    } catch {
+      message = text;
+    }
+  }
+
+  return new AngkorGateError(message, res.status, details);
 }
 
 export function randomBase64Url(byteLength = 32): string {
@@ -54,7 +91,15 @@ export async function buildAuthorizationUrl(params: {
   redirectUri: string;
   scope?: string;
   redirectTo?: string;
-  prompt?: "none" | "login" | "consent";
+  prompt?: "none" | "login" | "consent" | "select_account" | (string & {});
+  resource?: string | string[];
+  login_hint?: string;
+  loginHint?: string;
+  ui_locales?: string;
+  uiLocales?: string;
+  acr_values?: string;
+  acrValues?: string;
+  extraParams?: Record<string, string | undefined>;
 }): Promise<{ url: string; transaction: OidcTransaction }> {
   const state = randomBase64Url(24);
   const nonce = randomBase64Url(24);
@@ -76,6 +121,33 @@ export async function buildAuthorizationUrl(params: {
   if (params.prompt) {
     query.set("prompt", params.prompt);
   }
+  if (params.resource) {
+    const resources = Array.isArray(params.resource)
+      ? params.resource
+      : [params.resource];
+    for (const r of resources) {
+      if (r) query.append("resource", r);
+    }
+  }
+  const loginHint = params.login_hint ?? params.loginHint;
+  if (loginHint) {
+    query.set("login_hint", loginHint);
+  }
+  const uiLocales = params.ui_locales ?? params.uiLocales;
+  if (uiLocales) {
+    query.set("ui_locales", uiLocales);
+  }
+  const acrValues = params.acr_values ?? params.acrValues;
+  if (acrValues) {
+    query.set("acr_values", acrValues);
+  }
+  if (params.extraParams) {
+    for (const [k, v] of Object.entries(params.extraParams)) {
+      if (v !== undefined) {
+        query.set(k, v);
+      }
+    }
+  }
 
   return {
     url: `${cleanBase}/oidc/auth?${query.toString()}`,
@@ -93,6 +165,8 @@ export function buildEndSessionUrl(params: {
   baseUrl: string;
   postLogoutRedirectUri?: string;
   idTokenHint?: string | null;
+  state?: string;
+  clientId?: string;
 }): string {
   const cleanBase = params.baseUrl.replace(/\/+$/, "");
   const query = new URLSearchParams();
@@ -102,6 +176,12 @@ export function buildEndSessionUrl(params: {
   if (params.idTokenHint) {
     query.set("id_token_hint", params.idTokenHint);
   }
+  if (params.state) {
+    query.set("state", params.state);
+  }
+  if (params.clientId) {
+    query.set("client_id", params.clientId);
+  }
   const qs = query.toString();
   return `${cleanBase}/oidc/session/end${qs ? `?${qs}` : ""}`;
 }
@@ -109,6 +189,7 @@ export function buildEndSessionUrl(params: {
 export async function exchangeAuthorizationCode(params: {
   baseUrl: string;
   clientId: string;
+  clientSecret?: string;
   code: string;
   redirectUri: string;
   codeVerifier: string;
@@ -116,24 +197,31 @@ export async function exchangeAuthorizationCode(params: {
 }): Promise<OidcTokenSet> {
   const fetchFn = params.fetchImpl || fetch;
   const cleanBase = params.baseUrl.replace(/\/+$/, "");
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Accept: "application/json",
+  };
+  const body = new URLSearchParams({
+    grant_type: "authorization_code",
+    code: params.code,
+    redirect_uri: params.redirectUri,
+    code_verifier: params.codeVerifier,
+  });
+
+  if (params.clientSecret) {
+    headers.Authorization = encodeBasicAuth(params.clientId, params.clientSecret);
+  } else {
+    body.set("client_id", params.clientId);
+  }
+
   const res = await fetchFn(`${cleanBase}/oidc/token`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Accept: "application/json",
-    },
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
-      client_id: params.clientId,
-      code: params.code,
-      redirect_uri: params.redirectUri,
-      code_verifier: params.codeVerifier,
-    }).toString(),
+    headers,
+    body: body.toString(),
   });
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(errText || `OIDC token exchange failed (${res.status})`);
+    throw await parseOidcError(res, "OIDC token exchange failed");
   }
 
   return (await res.json()) as OidcTokenSet;
@@ -142,26 +230,35 @@ export async function exchangeAuthorizationCode(params: {
 export async function refreshAccessToken(params: {
   baseUrl: string;
   clientId: string;
+  clientSecret?: string;
   refreshToken: string;
   fetchImpl?: typeof fetch;
 }): Promise<OidcTokenSet> {
   const fetchFn = params.fetchImpl || fetch;
   const cleanBase = params.baseUrl.replace(/\/+$/, "");
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Accept: "application/json",
+  };
+  const body = new URLSearchParams({
+    grant_type: "refresh_token",
+    refresh_token: params.refreshToken,
+  });
+
+  if (params.clientSecret) {
+    headers.Authorization = encodeBasicAuth(params.clientId, params.clientSecret);
+  } else {
+    body.set("client_id", params.clientId);
+  }
+
   const res = await fetchFn(`${cleanBase}/oidc/token`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Accept: "application/json",
-    },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      client_id: params.clientId,
-      refresh_token: params.refreshToken,
-    }).toString(),
+    headers,
+    body: body.toString(),
   });
 
   if (!res.ok) {
-    throw new Error(`Token refresh failed (${res.status})`);
+    throw await parseOidcError(res, "Token refresh failed");
   }
 
   return (await res.json()) as OidcTokenSet;

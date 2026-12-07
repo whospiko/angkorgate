@@ -2,9 +2,9 @@
 
 Framework-agnostic TypeScript / JavaScript SDK for **AngkorGate IAM**—supporting Node.js, Express, Fastify, Hono, Bun, Deno, and browsers.
 
-- **Zero runtime dependencies** (uses standard Web `fetch` and Web Crypto `crypto.subtle`)
+- **Zero runtime dependencies** (uses standard Web `fetch`, `FormData`, and Web Crypto `crypto.subtle`)
 - **Dual ESM + CJS builds** with full TypeScript declarations (`.d.ts`)
-- **Covers**: OIDC/SSO Authorization Code + PKCE, Token Verification (`/oidc/me` & `/auth/me`), M2M Client Credentials, RFC 7662 Introspection, RFC 7009 Revocation, OIDC Discovery, Direct Login, and RBAC Role/Permission helpers.
+- **Covers**: OIDC/SSO Authorization Code + PKCE, Local JWKS (`RS256/RS384/RS512`, `PS256/PS384/PS512`, `ES256/ES384/ES512`) & Remote Token/API Key Verification, M2M Client Credentials, RFC 7662 Introspection, RFC 7009 Revocation, Direct & MFA Login, Sessions, Passkeys, Passwordless, Step-Up, CRM Customers/Contacts/Attributes, HR Employees/Schedules/Attendance/Leaves/Holidays/Documents, Users, RBAC, Webhooks, Audit Logs, API Keys, Apps, Scopes, and System Health.
 
 ---
 
@@ -22,10 +22,10 @@ npm install @angkorgate/sdk
 
 ### 1. `AngkorGateClient`
 
-Main client for server-side token verification, M2M flows, introspection, revocation, discovery, and direct login.
+Main client for server-side token & API key verification, OIDC/M2M flows, authentication, and Core IAM/CRM/HR APIs.
 
 ```ts
-import { AngkorGateClient, AngkorGateError } from "@angkorgate/sdk";
+import { AngkorGateClient, AngkorGateError, isMfaChallenge } from "@angkorgate/sdk";
 
 const angkorgate = new AngkorGateClient({
   baseUrl: "http://localhost:8080",
@@ -33,74 +33,75 @@ const angkorgate = new AngkorGateClient({
   clientSecret: "my-secret",    // optional (required for M2M / introspect)
   tokenCacheTtlMs: 30_000,      // optional SHA-256 TTL cache (default 30s; 0 disables)
   tokenCacheMaxEntries: 1000,   // optional max cached tokens (default 1000)
-  useJwks: true,                // optional local RS256/RS384/RS512 JWT verification via /oidc/jwks
+  useJwks: true,                // optional local RS*/PS*/ES* JWT verification via /oidc/jwks
   jwksCacheTtlMs: 300_000,      // optional JWKS cache TTL (default 5m)
+  issuer: "http://localhost:8080/oidc", // optional expected `iss` claim(s)
+  audience: "my-api",                   // optional expected `aud` claim(s)
+  introspectOpaqueTokens: true, // optional RFC 7662 fallback when clientId+clientSecret are set
   fetchImpl: fetch,             // optional custom fetch implementation
 });
 ```
 
-#### Methods
+#### Token Verification & OIDC Core Methods
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `verifyToken(token)` | `GET /oidc/me` → fallback `GET /auth/me` (or local `/oidc/jwks`) | Validates a Bearer token using the SHA-256 TTL cache, optional local JWKS verification (`useJwks: true`), and `/oidc/me` → `/auth/me` fallback. |
+| `verifyToken(token, options?)` | `/oidc/jwks`, `GET /oidc/me` → `GET /auth/me`, `/oidc/introspect`, or `x-api-key` | Validates JWTs, opaque tokens (with optional `/oidc/introspect` fallback), and `ag_live_`/`ag_test_` API keys. Throws `AngkorGateError` on 5xx upstream failures. |
 | `clearTokenCache()` / `clearJwksCache()` | — | Clears in-memory token verification or JWKS caches. |
 | `getDiscovery()` | `GET /oidc/.well-known/openid-configuration` | Fetches the OIDC Discovery configuration document (`OidcDiscoveryDocument`). |
-| `getClientCredentialsToken(options?)` | `POST /oidc/token` | Performs M2M `grant_type=client_credentials` exchange using HTTP Basic auth. Accepts `{ clientId?, clientSecret?, scope? }`. |
-| `introspectToken(token, options?)` | `POST /oidc/introspect` | RFC 7662 token introspection. Returns `IntrospectionResult` (`{ active, sub, client_id, scope, exp, iat, ... }`). |
-| `revokeToken(token, options?)` | `POST /oidc/revoke` | RFC 7009 token revocation. Supports confidential clients (`Basic` auth) or public clients (`client_id`). |
-| `login({ email?, phone?, password })` | `POST /auth/login` | Direct email/phone + password login returning `CoreAuthResponse` (`{ accessToken, refreshToken, accessTokenExpiresIn, refreshTokenExpiresIn, user }`). |
+| `getClientCredentialsToken(options?)` | `POST /oidc/token` | Performs M2M `grant_type=client_credentials` exchange using HTTP Basic auth. |
+| `introspectToken(token, options?)` | `POST /oidc/introspect` | RFC 7662 token introspection (`IntrospectionResult`). |
+| `revokeToken(token, options?)` | `POST /oidc/revoke` | RFC 7009 token revocation. |
+| `getOpenApiSpec(path?)` | `GET /api-json` | Fetches AngkorGate's live OpenAPI 3.0 JSON specification. |
+
+#### Direct Auth, MFA & Session Methods
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `login({ email?, phone?, password })` | `POST /auth/login` | Returns `CoreAuthResponse \| MfaChallengeDto` (use `isMfaChallenge(res)` to narrow). |
+| `loginMfa(mfaToken, code)` | `POST /auth/login/mfa` | Completes an MFA login challenge using the `mfaToken` Bearer header + TOTP/backup code. |
+| `register(input)` | `POST /auth/register` | Registers a new customer account. |
+| `refresh(refreshToken)` | `POST /auth/refresh` | Rotates a refresh token pair (`CoreAuthResponse`). |
+| `logout(refreshToken)` / `logoutAll(accessToken)` | `POST /auth/logout`, `POST /auth/logout-all` | Revokes a single refresh session or all sessions for the user. |
+| `getMe(accessToken)` / `updateMe(accessToken, input)` / `getMyPermissions(accessToken)` | `GET/PATCH /auth/me`, `GET /auth/me/permissions` | Self-service profile and effective permissions. |
+| `changePassword` / `verifyEmail` / `forgotPassword` / `resetPassword` / `acceptInvite` | `/auth/*` | Account password, email verification, and onboarding flows. |
+| `listSessions` / `revokeSession` / `revokeOtherSessions` | `/auth/sessions*` | Inspects enriched active sessions (OS/browser/IP) and revokes sessions. |
+
+#### Resource Namespaces & Convenience Methods
+
+`AngkorGateClient` exposes modular resource namespaces covering all Core modules, plus top-level convenience methods for common CRM/HR operations:
+
+- `client.auth`: Full `/auth/*` flows (MFA setup/verify/disable/backup codes, email change, passkeys/WebAuthn, magic links & email/SMS OTP, step-up verification, OAuth federation & linked accounts).
+- `client.oidc`: `/oidc/sso-session`, `/oidc/interaction/:uid*`, `/admin/oidc/settings`.
+- `client.customers` (also flat helpers like `listCustomers`, `getCustomer`, `getCustomerByUser`, `createCustomer`, `updateCustomer`, `deleteCustomer`, `setCustomerStatus`, `linkCustomerUser`, `listCustomerContacts`, `addCustomerContact`, `updateCustomerContact`, `removeCustomerContact`, `getCustomerAttributes`, `setCustomerAttribute`, `deleteCustomerAttribute`): Full `/customers*` + `/attribute-schemas*` (incl. `findDuplicates`, `exportCsv`, `importBulk`, `merge`, contact attributes).
+- `client.employees` (also flat helpers like `listEmployees`, `getEmployee`, `getEmployeeByUser`, `createEmployee`, `updateEmployee`, `deleteEmployee`, `linkEmployeeUser`, `setEmployeeStatus`, `getEmployeeAvailability`, `listDepartments`, `listJobTitles`, `getTeamRoster`, `listAttendanceLogs`, `getAttendanceSummary`, `clockIn`, `clockOut`, `getEmployeeLeaveBalance`, `createLeaveRequest`, `listLeaveRequests`, `reviewLeaveRequest`, `cancelLeaveRequest`, `listLeavePolicies`, `updateLeavePolicy`, `listPublicHolidays`, `createPublicHoliday`, `deletePublicHoliday`, `getExpiringDocuments`, `listEmployeeDocuments`, `uploadEmployeeDocument`, `downloadEmployeeDocument`, `deleteEmployeeDocument`): Full `/employees*`, `/employees/me/*` self-service, positions, schedules, overrides, attendance logs/timesheets/policies, departments tree/seed, and job titles.
+- `client.users`: `/users*` CRUD, `/users/invite`, unlock, activate/deactivate, admin password reset, and `/users/:id/sessions*`.
+- `client.rbac`: `/rbac/roles*`, `/rbac/permissions*`, role/user assignments, and `/rbac/overrides*`.
+- `client.webhooks`: `/webhooks*` endpoint management, deliveries, test ping, and retry.
+- `client.audit`: `/audit-logs*` query, entity history, actions, and lookup.
+- `client.apiKeys`: `/admin/api-keys*` resources, CRUD, and revocation.
+- `client.apps`: `/admin/apps*` CRUD, secret reveal/rotation, scopes, and feature toggles.
+- `client.scopes`: `/admin/scopes*` CRUD.
+- `client.system`: `/` health, `/cache/status`, `/system/*` setup, branding, auth methods, runtime config, dev outbox, maintenance mode, and cache purge.
 
 All HTTP errors throw `AngkorGateError` (`message`, `status`, `details`).
 
 ---
 
-### 2. RBAC Helpers (`roles` & `permissions`)
+### 2. RBAC & Webhook Helpers
 
-Case-insensitive role checks and exact permission checks for `AngkorGateUser` (or any object with `{ roles }` / `{ permissions }`):
+Case-insensitive role checks and exact permission checks for `AngkorGateUser`:
 
 | Function | Signature | Behavior |
 | :--- | :--- | :--- |
 | `hasRole(user, role)` | `(user, string) => boolean` | Case-insensitive check against `user.roles`. |
 | `hasAnyRole(user, roles)` | `(user, string[]) => boolean` | Returns `true` if the user has at least one matching role. |
+| `hasAllRoles(user, roles)` | `(user, string[]) => boolean` | Returns `true` if the user holds every specified role. |
 | `hasPermission(user, permission)` | `(user, string) => boolean` | Exact string match against `user.permissions`. |
 | `hasAnyPermission(user, permissions)` | `(user, string[]) => boolean` | Returns `true` if the user has at least one matching permission. |
+| `hasAllPermissions(user, permissions)` | `(user, string[]) => boolean` | Returns `true` if the user holds every specified permission. |
 | `normalizeStringArray(val)` | `(unknown) => string[]` | Filters unknown values into `string[]`. |
-
-#### Example: Express Middleware
-
-```ts
-import {
-  AngkorGateClient,
-  hasRole,
-  hasAnyRole,
-  hasAnyPermission,
-} from "@angkorgate/sdk";
-
-const angkorgate = new AngkorGateClient({ baseUrl: "http://localhost:8080" });
-
-export async function requireAuth(req, res, next) {
-  const token = req.headers.authorization?.replace(/^Bearer\s+/i, "").trim();
-  if (!token) return res.status(401).json({ error: "Missing Bearer token" });
-
-  const user = await angkorgate.verifyToken(token);
-  if (!user) return res.status(401).json({ error: "Invalid or expired token" });
-
-  req.authUser = user;
-  next();
-}
-
-export function requireAdminOrBilling(req, res, next) {
-  const user = req.authUser;
-  if (
-    !hasAnyRole(user, ["ADMIN"]) &&
-    !hasAnyPermission(user, ["billing:read"])
-  ) {
-    return res.status(403).json({ error: "Forbidden" });
-  }
-  next();
-}
-```
+| `verifyWebhookSignature(rawBody, header, secret)` | `(string \| Uint8Array, string \| null \| undefined, string) => Promise<boolean>` | Verifies `X-AngkorGate-Signature` (`sha256=<hex>`) using constant-time Web Crypto HMAC-SHA256. |
 
 ---
 
@@ -111,21 +112,24 @@ Low-level helpers for building OIDC Authorization Code + PKCE flows in browsers,
 | Function | Description |
 | :--- | :--- |
 | `randomBase64Url(byteLength = 32)` | Generates cryptographically random base64url strings (`state`, `nonce`, `code_verifier`). |
-| `createPkceChallenge(verifier)` | Computes the `S256` PKCE `code_challenge` from a `code_verifier` via `crypto.subtle.digest("SHA-256", ...)`. |
-| `buildAuthorizationUrl({ baseUrl, clientId, redirectUri, scope?, redirectTo?, prompt? })` | Builds the `/oidc/auth` URL with `S256` PKCE and returns `{ url, transaction }`. Supports `prompt: "none" \| "login" \| "consent"`. |
-| `exchangeAuthorizationCode({ baseUrl, clientId, code, redirectUri, codeVerifier, fetchImpl? })` | Exchanges an authorization `code` + `codeVerifier` at `POST /oidc/token` for `OidcTokenSet`. |
-| `refreshAccessToken({ baseUrl, clientId, refreshToken, fetchImpl? })` | Exchanges a `refresh_token` at `POST /oidc/token` for a new `OidcTokenSet`. |
-| `buildEndSessionUrl({ baseUrl, postLogoutRedirectUri?, idTokenHint? })` | Builds the `/oidc/session/end` RP-Initiated Logout URL. |
+| `createPkceChallenge(verifier)` | Computes the `S256` PKCE `code_challenge` via `crypto.subtle.digest("SHA-256", ...)`. |
+| `buildAuthorizationUrl({ baseUrl, clientId, redirectUri, scope?, redirectTo?, prompt?, resource?, login_hint?, ui_locales?, acr_values?, extraParams? })` | Builds the `/oidc/auth` URL with `S256` PKCE and returns `{ url, transaction }`. |
+| `exchangeAuthorizationCode({ baseUrl, clientId, clientSecret?, code, redirectUri, codeVerifier, fetchImpl? })` | Exchanges an authorization `code` + `codeVerifier` at `POST /oidc/token` (supports `Basic` auth when `clientSecret` is provided). Throws `AngkorGateError` on failure. |
+| `refreshAccessToken({ baseUrl, clientId, clientSecret?, refreshToken, fetchImpl? })` | Exchanges a `refresh_token` at `POST /oidc/token` (supports `Basic` auth when `clientSecret` is provided). Throws `AngkorGateError` on failure. |
+| `buildEndSessionUrl({ baseUrl, postLogoutRedirectUri?, idTokenHint?, state?, clientId? })` | Builds the `/oidc/session/end` RP-Initiated Logout URL. |
 | `decodeJwtPayload<T>(token)` | Decodes the base64url payload of a 3-part JWT without verifying signature (`T \| null`). |
 | `isJwtUnexpired(token)` | Returns `true` if `token` is a valid 3-part JWT and `exp` is in the future (or omitted). |
 
-#### Example: PKCE Flow
+---
+
+### 4. Example: PKCE & Webhook Verification
 
 ```ts
 import {
   buildAuthorizationUrl,
   exchangeAuthorizationCode,
   buildEndSessionUrl,
+  verifyWebhookSignature,
 } from "@angkorgate/sdk";
 
 // 1. Start SSO login
@@ -134,8 +138,8 @@ const { url, transaction } = await buildAuthorizationUrl({
   clientId: "demo-app",
   redirectUri: "http://localhost:3001/callback",
   scope: "openid profile email roles offline_access",
+  login_hint: "user@clinic.local",
 });
-// Save `transaction` in sessionStorage, then redirect to `url`
 
 // 2. On /callback?code=...&state=...
 const tokens = await exchangeAuthorizationCode({
@@ -151,44 +155,16 @@ const logoutUrl = buildEndSessionUrl({
   baseUrl: "http://localhost:8080",
   postLogoutRedirectUri: "http://localhost:3001",
   idTokenHint: tokens.id_token,
+  clientId: "demo-app",
 });
+
+// 4. Verify incoming webhook
+const isValid = await verifyWebhookSignature(
+  rawBody,
+  req.headers["x-angkorgate-signature"],
+  process.env.ANGKORGATE_WEBHOOK_SECRET!
+);
 ```
-
----
-
-### 4. M2M, Introspection & Revocation Examples
-
-```ts
-const m2m = new AngkorGateClient({
-  baseUrl: "http://localhost:8080",
-  clientId: "clinic-api",
-  clientSecret: process.env.CLIENT_SECRET!,
-});
-
-// Mint M2M token
-const { access_token } = await m2m.getClientCredentialsToken({
-  scope: "openid roles",
-});
-
-// Introspect token (RFC 7662)
-const info = await m2m.introspectToken(access_token);
-console.log(info.active, info.sub, info.scope);
-
-// Revoke token (RFC 7009)
-await m2m.revokeToken(access_token);
-```
-
----
-
-### 5. Exported TypeScript Types
-
-- `AngkorGateClientConfig`
-- `AngkorGateUser`
-- `OidcTokenSet`
-- `OidcTransaction`
-- `IntrospectionResult`
-- `OidcDiscoveryDocument`
-- `CoreAuthResponse`
 
 ---
 

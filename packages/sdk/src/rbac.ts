@@ -21,6 +21,14 @@ export function hasAnyRole(
   return roles.some((role) => hasRole(user, role));
 }
 
+export function hasAllRoles(
+  user: Pick<AngkorGateUser, "roles"> | null | undefined,
+  roles: string[]
+): boolean {
+  if (!user) return false;
+  return roles.every((role) => hasRole(user, role));
+}
+
 export function hasPermission(
   user: Pick<AngkorGateUser, "permissions"> | null | undefined,
   permission: string
@@ -34,4 +42,12 @@ export function hasAnyPermission(
   permissions: string[]
 ): boolean {
   return permissions.some((perm) => hasPermission(user, perm));
+}
+
+export function hasAllPermissions(
+  user: Pick<AngkorGateUser, "permissions"> | null | undefined,
+  permissions: string[]
+): boolean {
+  if (!user) return false;
+  return permissions.every((perm) => hasPermission(user, perm));
 }
