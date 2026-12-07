@@ -58,7 +58,7 @@ angkorgate/
 ├── packages/              # Official SDK & framework integrations (sdk, react, next, express, nestjs)
 ├── examples/              # End-to-end sample apps (next-js-fetch, next-sdk, nest-sdk)
 ├── docs/                  # Architecture & integration documentation
-└── docker-compose.example.yaml
+└── Dockerfile             # Single-container gateway (Core + Console + Nginx)
 ```
 
 ### 🛠️ Tech Stack
@@ -102,10 +102,20 @@ All endpoints are served cleanly from `http://127.0.0.1:8080`:
 - **OIDC Discovery:** `http://127.0.0.1:8080/.well-known/openid-configuration` (and `/oidc/.well-known/openid-configuration`)
 - **Swagger API:** `http://127.0.0.1:8080/api`
 
-For production mode with external PostgreSQL & Redis (`start`), use `--hostname` / `AG_PUBLIC_URL` or see [`docker-compose.example.yaml`](docker-compose.example.yaml):
+For production mode with external PostgreSQL & Redis (`start`), pass your database/Redis connection, secrets, and `--hostname`:
 
 ```bash
-docker compose -f docker-compose.example.yaml up --build
+docker run -d --name angkorgate \
+  --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -v angkorgate_data:/data \
+  -e DB_TYPE=postgres -e DB_HOST=<pg-host> -e DB_PORT=5432 \
+  -e DB_USERNAME=<db-user> -e DB_PASSWORD=<db-pass> -e DB_NAME=angkorgate \
+  -e REDIS_ENABLED=true -e REDIS_HOST=<redis-host> -e REDIS_PORT=6379 \
+  -e JWT_ACCESS_SECRET=<openssl-rand-hex-32> \
+  -e JWT_REFRESH_SECRET=<openssl-rand-hex-32> \
+  -e MFA_ENCRYPTION_KEY=<openssl-rand-hex-32> \
+  angkorgate:latest start --hostname=https://auth.example.com
 ```
 
 ---
