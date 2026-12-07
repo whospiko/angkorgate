@@ -14,8 +14,22 @@
     },
     "./server": {
       "types": "./dist/server.d.ts",
-      "import": "./dist/server.js",
-      "require": "./dist/server.cjs"
+      "react-server": {
+        "import": "./dist/server.js",
+        "require": "./dist/server.cjs"
+      },
+      "edge-light": {
+        "import": "./dist/server.js",
+        "require": "./dist/server.cjs"
+      },
+      "node": {
+        "import": "./dist/server.js",
+        "require": "./dist/server.cjs"
+      },
+      "default": {
+        "import": "./dist/server-only-guard.js",
+        "require": "./dist/server-only-guard.cjs"
+      }
     }
   },
   "files": [
@@ -23,7 +37,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "./node_modules/.bin/tsup",
+    "build": "rm -rf dist && ./node_modules/.bin/tsup",
     "typecheck": "./node_modules/.bin/tsc --noEmit",
     "test": "./node_modules/.bin/tsx --test \"src/**/*.test.ts\""
   },
