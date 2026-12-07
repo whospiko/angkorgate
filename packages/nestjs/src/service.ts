@@ -1,24 +1,72 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   AngkorGateClient,
+  ApiKeysResource,
+  AppsResource,
+  AuditResource,
+  AuthResource,
+  CustomersResource,
+  EmployeesResource,
+  OidcResource,
+  RbacResource,
+  ScopesResource,
+  SystemResource,
+  WebhooksResource,
   verifyWebhookSignature,
   type AngkorGateClientConfig,
+  type AngkorGateSession,
   type AngkorGateUser,
   type AttendanceLogRecord,
   type AttendanceSummaryRecord,
+  type CoreAuthResponse,
+  type CoreLoginResponse,
+  type CreateCustomerContactInput,
   type CreateCustomerInput,
+  type CreateEmployeeInput,
+  type CreateLeaveRequestInput,
+  type CreatePublicHolidayInput,
   type CustomerContactRecord,
   type CustomerRecord,
+  type CustomerStatus,
   type DepartmentRecord,
+  type DownloadedDocumentFile,
   type EmployeeAvailabilityResult,
+  type EmployeeDocumentRecord,
   type EmployeeRecord,
+  type EmploymentStatus,
+  type ExpiringEmployeeDocumentRecord,
+  type IntrospectionResult,
+  type InviteUserInput,
+  type InviteUserResult,
   type JobTitleRecord,
+  type LeaveBalanceSummary,
+  type LeavePolicyRecord,
+  type LeaveRequestRecord,
   type ListCustomersParams,
   type ListEmployeesParams,
+  type MessageResult,
+  type MfaLoginSuccessResponse,
+  type OidcDiscoveryDocument,
+  type OidcTokenSet,
   type OpenApiDocument,
   type PaginatedDirectoryResult,
+  type PublicHolidayRecord,
+  type QueryUsersParams,
+  type QuotaLeaveType,
+  type RegisterCustomerInput,
+  type ReviewLeaveRequestInput,
+  type RevokeSessionsResult,
+  type SystemHealthResult,
   type TeamRosterResult,
+  type UpdateCustomerContactInput,
   type UpdateCustomerInput,
+  type UpdateEmployeeInput,
+  type UpdateLeavePolicyInput,
+  type UpdateProfileInput,
+  type UploadEmployeeDocumentInput,
+  type UserProfileRecord,
+  type UserRecord,
+  type VerifyTokenOptions,
 } from "@angkorgate/sdk";
 import { ANGKORGATE_OPTIONS } from "./constants";
 
@@ -36,15 +84,25 @@ export interface AngkorGateModuleOptions extends AngkorGateClientConfig {
    */
   optional?: boolean;
   /**
+   * When false, `AngkorGateAuthGuard` ignores `x-api-key` and `ag_` API keys. Defaults to `true`.
+   */
+  acceptApiKey?: boolean;
+  /**
    * Registers `AngkorGateModule` globally across all NestJS modules.
    */
   isGlobal?: boolean;
 }
 
+interface CachedM2mEntry {
+  token: string;
+  expiresAt: number;
+}
+
 @Injectable()
 export class AngkorGateService {
   readonly client: AngkorGateClient;
-  private cachedM2mToken: { token: string; expiresAt: number } | null = null;
+  private readonly m2mTokenCache = new Map<string, CachedM2mEntry>();
+  private readonly m2mInFlight = new Map<string, Promise<string>>();
 
   constructor(
     @Inject(ANGKORGATE_OPTIONS)
@@ -53,31 +111,252 @@ export class AngkorGateService {
     this.client = new AngkorGateClient(options);
   }
 
-  async verifyToken(token: string): Promise<AngkorGateUser | null> {
-    return this.client.verifyToken(token);
+  /**
+   * Returns the underlying `AngkorGateClient` instance.
+   */
+  getClient(): AngkorGateClient {
+    return this.client;
+  }
+
+  // --- SDK Resource Getters ---
+
+  get auth(): AuthResource {
+    return this.client.auth;
+  }
+
+  get oidc(): OidcResource {
+    return this.client.oidc;
+  }
+
+  get customers(): CustomersResource {
+    return this.client.customers;
+  }
+
+  get employees(): EmployeesResource {
+    return this.client.employees;
+  }
+
+  get users(): AngkorGateClient["users"] {
+    return this.client.users;
+  }
+
+  get rbac(): RbacResource {
+    return this.client.rbac;
+  }
+
+  get webhooks(): WebhooksResource {
+    return this.client.webhooks;
+  }
+
+  get audit(): AuditResource {
+    return this.client.audit;
+  }
+
+  get apiKeys(): ApiKeysResource {
+    return this.client.apiKeys;
+  }
+
+  get apps(): AppsResource {
+    return this.client.apps;
+  }
+
+  get scopes(): ScopesResource {
+    return this.client.scopes;
+  }
+
+  get system(): SystemResource {
+    return this.client.system;
+  }
+
+  // --- Token Verification, Discovery & Cache Controls ---
+
+  async verifyToken(
+    token: string,
+    options?: VerifyTokenOptions
+  ): Promise<AngkorGateUser | null> {
+    return this.client.verifyToken(token, options);
+  }
+
+  getDiscovery(): Promise<OidcDiscoveryDocument> {
+    return this.client.getDiscovery();
+  }
+
+  getClientCredentialsToken(options?: {
+    clientId?: string;
+    clientSecret?: string;
+    scope?: string;
+  }): Promise<OidcTokenSet> {
+    return this.client.getClientCredentialsToken(options);
+  }
+
+  introspectToken(
+    token: string,
+    options?: { clientId?: string; clientSecret?: string }
+  ): Promise<IntrospectionResult> {
+    return this.client.introspectToken(token, options);
+  }
+
+  revokeToken(
+    token: string,
+    options?: { clientId?: string; clientSecret?: string }
+  ): Promise<void> {
+    return this.client.revokeToken(token, options);
+  }
+
+  clearTokenCache(): void {
+    this.client.clearTokenCache();
+  }
+
+  clearJwksCache(): void {
+    this.client.clearJwksCache();
+  }
+
+  clearM2mTokenCache(): void {
+    this.m2mTokenCache.clear();
   }
 
   /**
-   * Resolves a server-to-server credential: uses configured `apiKey` if provided,
-   * otherwise fetches & caches an M2M `client_credentials` token.
+   * Resolves a server-to-server credential: uses `overrideToken` or configured `apiKey`
+   * if provided, otherwise fetches & caches an M2M `client_credentials` token per scope
+   * with in-flight promise deduplication.
    */
-  async resolveServiceCredential(overrideToken?: string): Promise<string> {
+  async resolveServiceCredential(
+    overrideToken?: string,
+    scope?: string
+  ): Promise<string> {
     if (overrideToken) return overrideToken;
     if (this.options.apiKey) return this.options.apiKey;
 
+    const normalizedScope = scope?.trim() || "";
+    const cacheKey = normalizedScope || "__default__";
     const now = Date.now();
-    if (this.cachedM2mToken && this.cachedM2mToken.expiresAt > now + 10_000) {
-      return this.cachedM2mToken.token;
+    const cached = this.m2mTokenCache.get(cacheKey);
+    if (cached && cached.expiresAt > now + 10_000) {
+      return cached.token;
+    }
+    if (cached) {
+      this.m2mTokenCache.delete(cacheKey);
     }
 
-    const tokenSet = await this.client.getClientCredentialsToken();
-    const ttlMs = (tokenSet.expires_in ?? 300) * 1000;
-    this.cachedM2mToken = {
-      token: tokenSet.access_token,
-      expiresAt: now + ttlMs,
-    };
-    return tokenSet.access_token;
+    const existing = this.m2mInFlight.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+
+    const inFlight = this.client
+      .getClientCredentialsToken(
+        normalizedScope ? { scope: normalizedScope } : undefined
+      )
+      .then((tokenSet) => {
+        const ttlMs = (tokenSet.expires_in ?? 300) * 1000;
+        this.m2mTokenCache.set(cacheKey, {
+          token: tokenSet.access_token,
+          expiresAt: Date.now() + ttlMs,
+        });
+        return tokenSet.access_token;
+      })
+      .finally(() => {
+        this.m2mInFlight.delete(cacheKey);
+      });
+
+    this.m2mInFlight.set(cacheKey, inFlight);
+    return inFlight;
   }
+
+  // --- Auth & Session Wrappers ---
+
+  login(credentials: {
+    email?: string;
+    phone?: string;
+    password: string;
+  }): Promise<CoreLoginResponse> {
+    return this.client.login(credentials);
+  }
+
+  loginMfa(
+    mfaTokenOrInput: string | { mfaToken: string; code: string },
+    code?: string
+  ): Promise<MfaLoginSuccessResponse> {
+    return this.client.loginMfa(mfaTokenOrInput, code);
+  }
+
+  register(input: RegisterCustomerInput): Promise<CoreAuthResponse> {
+    return this.client.register(input);
+  }
+
+  refresh(refreshToken: string): Promise<CoreAuthResponse> {
+    return this.client.refresh(refreshToken);
+  }
+
+  logout(refreshToken: string): Promise<void> {
+    return this.client.logout(refreshToken);
+  }
+
+  logoutAll(accessToken: string): Promise<void> {
+    return this.client.logoutAll(accessToken);
+  }
+
+  getMe(accessToken: string): Promise<UserProfileRecord> {
+    return this.client.getMe(accessToken);
+  }
+
+  updateMe(
+    accessToken: string,
+    input: UpdateProfileInput
+  ): Promise<UserProfileRecord> {
+    return this.client.updateMe(accessToken, input);
+  }
+
+  getMyPermissions(accessToken: string): Promise<string[]> {
+    return this.client.getMyPermissions(accessToken);
+  }
+
+  changePassword(
+    accessToken: string,
+    oldPassword: string,
+    newPassword: string
+  ): Promise<void> {
+    return this.client.changePassword(accessToken, oldPassword, newPassword);
+  }
+
+  verifyEmail(token: string): Promise<MessageResult> {
+    return this.client.verifyEmail(token);
+  }
+
+  forgotPassword(email: string): Promise<MessageResult> {
+    return this.client.forgotPassword(email);
+  }
+
+  resetPassword(token: string, newPassword: string): Promise<MessageResult> {
+    return this.client.resetPassword(token, newPassword);
+  }
+
+  acceptInvite(
+    token: string,
+    password: string
+  ): Promise<MessageResult | CoreAuthResponse> {
+    return this.client.acceptInvite(token, password);
+  }
+
+  listSessions(
+    accessToken: string,
+    currentRefreshToken?: string
+  ): Promise<AngkorGateSession[]> {
+    return this.client.listSessions(accessToken, currentRefreshToken);
+  }
+
+  revokeSession(accessToken: string, sessionId: string): Promise<void> {
+    return this.client.revokeSession(accessToken, sessionId);
+  }
+
+  revokeOtherSessions(
+    accessToken: string,
+    currentRefreshToken: string
+  ): Promise<RevokeSessionsResult> {
+    return this.client.revokeOtherSessions(accessToken, currentRefreshToken);
+  }
+
+  // --- CRM Customers Wrappers ---
 
   async listCustomers(
     params?: ListCustomersParams,
@@ -94,6 +373,14 @@ export class AngkorGateService {
   ): Promise<CustomerRecord> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
     return this.client.getCustomer(cred, id, fields);
+  }
+
+  async getCustomerByUser(
+    userId: string,
+    tokenOrApiKey?: string
+  ): Promise<CustomerRecord | null> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getCustomerByUser(cred, userId);
   }
 
   async createCustomer(
@@ -113,6 +400,29 @@ export class AngkorGateService {
     return this.client.updateCustomer(cred, id, input);
   }
 
+  async deleteCustomer(id: string, tokenOrApiKey?: string): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deleteCustomer(cred, id);
+  }
+
+  async setCustomerStatus(
+    id: string,
+    status: CustomerStatus,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.setCustomerStatus(cred, id, status);
+  }
+
+  async linkCustomerUser(
+    id: string,
+    userId: string | null,
+    tokenOrApiKey?: string
+  ): Promise<CustomerRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.linkCustomerUser(cred, id, userId);
+  }
+
   async listCustomerContacts(
     customerId: string,
     tokenOrApiKey?: string
@@ -120,6 +430,68 @@ export class AngkorGateService {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
     return this.client.listCustomerContacts(cred, customerId);
   }
+
+  async addCustomerContact(
+    customerId: string,
+    input: CreateCustomerContactInput,
+    tokenOrApiKey?: string
+  ): Promise<CustomerContactRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.addCustomerContact(cred, customerId, input);
+  }
+
+  async updateCustomerContact(
+    customerId: string,
+    contactId: string,
+    input: UpdateCustomerContactInput,
+    tokenOrApiKey?: string
+  ): Promise<CustomerContactRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.updateCustomerContact(
+      cred,
+      customerId,
+      contactId,
+      input
+    );
+  }
+
+  async removeCustomerContact(
+    customerId: string,
+    contactId: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.removeCustomerContact(cred, customerId, contactId);
+  }
+
+  async getCustomerAttributes(
+    customerId: string,
+    tokenOrApiKey?: string
+  ): Promise<Record<string, unknown>> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getCustomerAttributes(cred, customerId);
+  }
+
+  async setCustomerAttribute(
+    customerId: string,
+    key: string,
+    value: unknown,
+    tokenOrApiKey?: string
+  ): Promise<Record<string, unknown>> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.setCustomerAttribute(cred, customerId, key, value);
+  }
+
+  async deleteCustomerAttribute(
+    customerId: string,
+    key: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deleteCustomerAttribute(cred, customerId, key);
+  }
+
+  // --- HR Employees, Attendance, Leave & Documents Wrappers ---
 
   async listEmployees(
     params?: ListEmployeesParams,
@@ -138,6 +510,54 @@ export class AngkorGateService {
     return this.client.getEmployee(cred, id, fields);
   }
 
+  async getEmployeeByUser(
+    userId: string,
+    tokenOrApiKey?: string
+  ): Promise<EmployeeRecord | null> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getEmployeeByUser(cred, userId);
+  }
+
+  async createEmployee(
+    input: CreateEmployeeInput,
+    tokenOrApiKey?: string
+  ): Promise<EmployeeRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.createEmployee(cred, input);
+  }
+
+  async updateEmployee(
+    id: string,
+    input: UpdateEmployeeInput,
+    tokenOrApiKey?: string
+  ): Promise<EmployeeRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.updateEmployee(cred, id, input);
+  }
+
+  async deleteEmployee(id: string, tokenOrApiKey?: string): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deleteEmployee(cred, id);
+  }
+
+  async linkEmployeeUser(
+    id: string,
+    userId: string | null,
+    tokenOrApiKey?: string
+  ): Promise<EmployeeRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.linkEmployeeUser(cred, id, userId);
+  }
+
+  async setEmployeeStatus(
+    id: string,
+    status: EmploymentStatus,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.setEmployeeStatus(cred, id, status);
+  }
+
   async getEmployeeAvailability(
     employeeId: string,
     date: string,
@@ -153,9 +573,12 @@ export class AngkorGateService {
     return this.client.listDepartments(cred);
   }
 
-  async listJobTitles(tokenOrApiKey?: string): Promise<JobTitleRecord[]> {
+  async listJobTitles(
+    tokenOrApiKey?: string,
+    category?: string
+  ): Promise<JobTitleRecord[]> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.listJobTitles(cred);
+    return this.client.listJobTitles(cred, category);
   }
 
   async getTeamRoster(
@@ -172,6 +595,7 @@ export class AngkorGateService {
       limit?: number;
       startDate?: string;
       endDate?: string;
+      includeDeleted?: boolean;
     },
     tokenOrApiKey?: string
   ): Promise<AttendanceLogRecord[]> {
@@ -186,6 +610,179 @@ export class AngkorGateService {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
     return this.client.getAttendanceSummary(cred, params);
   }
+
+  async clockIn(
+    employeeId: string,
+    input?: { notes?: string; source?: "WEB" | "KIOSK" | "API" },
+    tokenOrApiKey?: string
+  ): Promise<AttendanceLogRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.clockIn(cred, employeeId, input);
+  }
+
+  async clockOut(
+    employeeId: string,
+    input?: { notes?: string; source?: "WEB" | "KIOSK" | "API" },
+    tokenOrApiKey?: string
+  ): Promise<AttendanceLogRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.clockOut(cred, employeeId, input);
+  }
+
+  async getEmployeeLeaveBalance(
+    employeeId: string,
+    year?: number,
+    tokenOrApiKey?: string
+  ): Promise<LeaveBalanceSummary> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getEmployeeLeaveBalance(cred, employeeId, year);
+  }
+
+  async createLeaveRequest(
+    employeeId: string,
+    input: CreateLeaveRequestInput,
+    tokenOrApiKey?: string
+  ): Promise<LeaveRequestRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.createLeaveRequest(cred, employeeId, input);
+  }
+
+  async listLeaveRequests(
+    params?: {
+      status?: string;
+      employeeId?: string;
+      page?: number;
+      limit?: number;
+    },
+    tokenOrApiKey?: string
+  ): Promise<PaginatedDirectoryResult<LeaveRequestRecord>> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.listLeaveRequests(cred, params);
+  }
+
+  async reviewLeaveRequest(
+    id: string,
+    input: ReviewLeaveRequestInput,
+    tokenOrApiKey?: string
+  ): Promise<LeaveRequestRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.reviewLeaveRequest(cred, id, input);
+  }
+
+  async cancelLeaveRequest(
+    id: string,
+    tokenOrApiKey?: string
+  ): Promise<LeaveRequestRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.cancelLeaveRequest(cred, id);
+  }
+
+  async listLeavePolicies(
+    tokenOrApiKey?: string
+  ): Promise<LeavePolicyRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.listLeavePolicies(cred);
+  }
+
+  async updateLeavePolicy(
+    leaveType: QuotaLeaveType,
+    input: UpdateLeavePolicyInput,
+    tokenOrApiKey?: string
+  ): Promise<LeavePolicyRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.updateLeavePolicy(cred, leaveType, input);
+  }
+
+  async listPublicHolidays(
+    year?: number,
+    tokenOrApiKey?: string
+  ): Promise<PublicHolidayRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.listPublicHolidays(cred, year);
+  }
+
+  async createPublicHoliday(
+    input: CreatePublicHolidayInput,
+    tokenOrApiKey?: string
+  ): Promise<PublicHolidayRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.createPublicHoliday(cred, input);
+  }
+
+  async deletePublicHoliday(
+    id: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deletePublicHoliday(cred, id);
+  }
+
+  async getExpiringDocuments(
+    days?: number,
+    tokenOrApiKey?: string
+  ): Promise<ExpiringEmployeeDocumentRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getExpiringDocuments(cred, days);
+  }
+
+  async listEmployeeDocuments(
+    employeeId: string,
+    tokenOrApiKey?: string
+  ): Promise<EmployeeDocumentRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.listEmployeeDocuments(cred, employeeId);
+  }
+
+  async uploadEmployeeDocument(
+    employeeId: string,
+    input: UploadEmployeeDocumentInput,
+    tokenOrApiKey?: string
+  ): Promise<EmployeeDocumentRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.uploadEmployeeDocument(cred, employeeId, input);
+  }
+
+  async downloadEmployeeDocument(
+    employeeId: string,
+    docId: string,
+    tokenOrApiKey?: string
+  ): Promise<DownloadedDocumentFile> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.downloadEmployeeDocument(cred, employeeId, docId);
+  }
+
+  async deleteEmployeeDocument(
+    employeeId: string,
+    docId: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deleteEmployeeDocument(cred, employeeId, docId);
+  }
+
+  // --- Users & System Convenience Wrappers ---
+
+  async listUsers(
+    params?: QueryUsersParams,
+    tokenOrApiKey?: string
+  ): Promise<PaginatedDirectoryResult<UserRecord>> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.list(cred, params);
+  }
+
+  async inviteUser(
+    input: InviteUserInput,
+    tokenOrApiKey?: string
+  ): Promise<InviteUserResult> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.invite(cred, input);
+  }
+
+  getSystemHealth(): Promise<SystemHealthResult> {
+    return this.client.system.health();
+  }
+
+  // --- OpenAPI & Webhooks ---
 
   async getOpenApiSpec(path = "/api-json"): Promise<OpenApiDocument> {
     return this.client.getOpenApiSpec(path);
