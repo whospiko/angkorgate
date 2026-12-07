@@ -198,6 +198,8 @@ npm run lint
 npm run build
 ```
 
+For releasing new versions to npm and GHCR, see [`docs/release.md`](docs/release.md).
+
 ---
 
 ## 🤝 Contributing
