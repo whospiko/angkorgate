@@ -14,10 +14,10 @@ export async function getPublicAuthMethods(): Promise<PublicAuthMethods> {
     return await apiClient.get<PublicAuthMethods>("/system/auth-methods")
   } catch {
     return {
-      passkeyEnabled: true,
-      magicLinkEnabled: true,
-      emailOtpEnabled: true,
-      smsOtpEnabled: true,
+      passkeyEnabled: false,
+      magicLinkEnabled: false,
+      emailOtpEnabled: false,
+      smsOtpEnabled: false,
     }
   }
 }

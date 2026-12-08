@@ -1,13 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
-import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { PasskeyService } from './passkey.service';
 import { UserPasskey } from '../entities/user-passkey.entity';
 import { UsersService } from '../../users/services/users.service';
 import { AuthService } from './auth.service';
 import { CacheService } from '../../cache/cache.service';
 import { AuditService } from '../../audit/services/audit.service';
+import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import * as simplewebauthn from '@simplewebauthn/server';
 
 jest.mock('@simplewebauthn/server', () => ({
@@ -91,6 +92,15 @@ describe('PasskeyService', () => {
                 { provide: AuthService, useValue: authService },
                 { provide: CacheService, useValue: cacheService },
                 { provide: AuditService, useValue: auditService },
+                {
+                    provide: RuntimeConfigService,
+                    useValue: {
+                        get: jest.fn(),
+                        getBoolean: jest.fn((key: string, fallback: boolean) =>
+                            key === 'WEBAUTHN_ENABLED' ? true : fallback,
+                        ),
+                    },
+                },
                 {
                     provide: ConfigService,
                     useValue: {
@@ -272,6 +282,19 @@ describe('PasskeyService', () => {
         it('should throw NotFoundException when deleting non-existent passkey', async () => {
             passkeyRepo.findOne.mockResolvedValue(null);
             await expect(service.deleteUserPasskey('u-1234', 'pk-bad')).rejects.toThrow(NotFoundException);
+        });
+
+        it('should throw ForbiddenException when WEBAUTHN_ENABLED is disabled or unset', async () => {
+            const disabledService = new PasskeyService(
+                passkeyRepo,
+                usersService,
+                authService,
+                cacheService,
+                { get: jest.fn() } as any,
+                auditService,
+            );
+            await expect(disabledService.generateAuthenticationOptions()).rejects.toThrow(ForbiddenException);
+            await expect(disabledService.generateRegistrationOptions('u-1234')).rejects.toThrow(ForbiddenException);
         });
     });
 });

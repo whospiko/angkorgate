@@ -66,10 +66,10 @@ export function LoginForm({
   oauthBaseUrl,
   oauthWebUrl,
   authMethods = {
-    passkeyEnabled: true,
-    magicLinkEnabled: true,
-    emailOtpEnabled: true,
-    smsOtpEnabled: true,
+    passkeyEnabled: false,
+    magicLinkEnabled: false,
+    emailOtpEnabled: false,
+    smsOtpEnabled: false,
   },
   existingOidcSession = null,
   ...props

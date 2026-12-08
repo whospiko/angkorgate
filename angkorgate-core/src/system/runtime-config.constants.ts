@@ -152,7 +152,7 @@ export const RUNTIME_SETTING_DEFINITIONS: RuntimeSettingDefinition[] = [
         label: 'Enable Magic Link Sign-In',
         description: 'Allow users to sign in via one-click signed email links.',
         inputType: 'boolean',
-        defaultValue: 'true',
+        defaultValue: 'false',
     },
     {
         key: 'PASSWORDLESS_EMAIL_OTP_ENABLED',
@@ -160,7 +160,7 @@ export const RUNTIME_SETTING_DEFINITIONS: RuntimeSettingDefinition[] = [
         label: 'Enable Email OTP Sign-In',
         description: 'Allow users to sign in via 6-digit numeric codes sent to email.',
         inputType: 'boolean',
-        defaultValue: 'true',
+        defaultValue: 'false',
     },
     {
         key: 'PASSWORDLESS_SMS_OTP_ENABLED',
@@ -168,7 +168,7 @@ export const RUNTIME_SETTING_DEFINITIONS: RuntimeSettingDefinition[] = [
         label: 'Enable SMS OTP Sign-In',
         description: 'Allow users to sign in via 6-digit numeric codes sent via SMS.',
         inputType: 'boolean',
-        defaultValue: 'true',
+        defaultValue: 'false',
     },
     {
         key: 'APP_WEB_URL',
@@ -227,7 +227,7 @@ export const RUNTIME_SETTING_DEFINITIONS: RuntimeSettingDefinition[] = [
         label: 'Enable Passkey / Biometrics Sign-In',
         description: 'Allow users to register and sign in with WebAuthn passkeys (Touch ID, Face ID, Security Keys).',
         inputType: 'boolean',
-        defaultValue: 'true',
+        defaultValue: 'false',
     },
     {
         key: 'WEBAUTHN_RP_NAME',

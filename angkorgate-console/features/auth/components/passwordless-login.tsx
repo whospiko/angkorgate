@@ -44,9 +44,9 @@ export function PasswordlessLogin({
   redirectUrl = "/dashboard",
   interaction = null,
   enabledMethods = {
-    magicLinkEnabled: true,
-    emailOtpEnabled: true,
-    smsOtpEnabled: true,
+    magicLinkEnabled: false,
+    emailOtpEnabled: false,
+    smsOtpEnabled: false,
   },
   onBackToPassword,
 }: PasswordlessLoginProps) {

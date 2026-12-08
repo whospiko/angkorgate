@@ -53,6 +53,10 @@ describe('RuntimeConfigService', () => {
         expect(service.get('MAIL_PROVIDER')).toBe('console');
         expect(service.getNumber('PASSWORDLESS_OTP_TTL_MINUTES', 10)).toBe(10);
         expect(service.getBoolean('PASSWORDLESS_AUTO_REGISTER', false)).toBe(false);
+        expect(service.getBoolean('WEBAUTHN_ENABLED', true)).toBe(false);
+        expect(service.getBoolean('PASSWORDLESS_MAGIC_LINK_ENABLED', true)).toBe(false);
+        expect(service.getBoolean('PASSWORDLESS_EMAIL_OTP_ENABLED', true)).toBe(false);
+        expect(service.getBoolean('PASSWORDLESS_SMS_OTP_ENABLED', true)).toBe(false);
     });
 
     it('encrypts secrets at rest, masks them in getAllMasked, and returns plaintext via get()', async () => {

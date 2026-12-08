@@ -130,7 +130,7 @@ export class PasswordlessService {
         dto: RequestMagicLinkDto,
         ctx: LoginContext,
     ): Promise<PasswordlessRequestResponseDto> {
-        if (!(this.runtimeConfig?.getBoolean('PASSWORDLESS_MAGIC_LINK_ENABLED', true) ?? true)) {
+        if (!(this.runtimeConfig?.getBoolean('PASSWORDLESS_MAGIC_LINK_ENABLED', false) ?? false)) {
             throw new ForbiddenException('Magic Link sign-in is currently disabled by administrator.');
         }
         const email = dto.email.trim().toLowerCase();
@@ -229,7 +229,7 @@ export class PasswordlessService {
         token: string,
         ctx: LoginContext,
     ): Promise<AuthResponseDto & { redirectUrl?: string | null }> {
-        if (!(this.runtimeConfig?.getBoolean('PASSWORDLESS_MAGIC_LINK_ENABLED', true) ?? true)) {
+        if (!(this.runtimeConfig?.getBoolean('PASSWORDLESS_MAGIC_LINK_ENABLED', false) ?? false)) {
             throw new ForbiddenException('Magic Link sign-in is currently disabled by administrator.');
         }
         let payload: MagicLinkJwtPayload;
@@ -288,10 +288,10 @@ export class PasswordlessService {
         dto: RequestOtpDto,
         ctx: LoginContext,
     ): Promise<PasswordlessRequestResponseDto> {
-        if (dto.channel === 'sms' && !(this.runtimeConfig?.getBoolean('PASSWORDLESS_SMS_OTP_ENABLED', true) ?? true)) {
+        if (dto.channel === 'sms' && !(this.runtimeConfig?.getBoolean('PASSWORDLESS_SMS_OTP_ENABLED', false) ?? false)) {
             throw new ForbiddenException('SMS OTP sign-in is currently disabled by administrator.');
         }
-        if (dto.channel === 'email' && !(this.runtimeConfig?.getBoolean('PASSWORDLESS_EMAIL_OTP_ENABLED', true) ?? true)) {
+        if (dto.channel === 'email' && !(this.runtimeConfig?.getBoolean('PASSWORDLESS_EMAIL_OTP_ENABLED', false) ?? false)) {
             throw new ForbiddenException('Email OTP sign-in is currently disabled by administrator.');
         }
         const channel: PasswordlessChannel = dto.channel === 'sms' ? 'sms_otp' : 'email_otp';
@@ -379,10 +379,10 @@ export class PasswordlessService {
      * Verify a 6-digit numeric OTP and issue session tokens.
      */
     async verifyOtp(dto: VerifyOtpDto, ctx: LoginContext): Promise<AuthResponseDto> {
-        if (dto.channel === 'sms' && !(this.runtimeConfig?.getBoolean('PASSWORDLESS_SMS_OTP_ENABLED', true) ?? true)) {
+        if (dto.channel === 'sms' && !(this.runtimeConfig?.getBoolean('PASSWORDLESS_SMS_OTP_ENABLED', false) ?? false)) {
             throw new ForbiddenException('SMS OTP sign-in is currently disabled by administrator.');
         }
-        if (dto.channel === 'email' && !(this.runtimeConfig?.getBoolean('PASSWORDLESS_EMAIL_OTP_ENABLED', true) ?? true)) {
+        if (dto.channel === 'email' && !(this.runtimeConfig?.getBoolean('PASSWORDLESS_EMAIL_OTP_ENABLED', false) ?? false)) {
             throw new ForbiddenException('Email OTP sign-in is currently disabled by administrator.');
         }
         const channel: PasswordlessChannel = dto.channel === 'sms' ? 'sms_otp' : 'email_otp';

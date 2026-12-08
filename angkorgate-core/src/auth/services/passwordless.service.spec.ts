@@ -16,6 +16,7 @@ import { CustomersService } from '../../customers/services/customers.service';
 import { MailService } from '../../notifications/services/mail.service';
 import { SmsService } from '../../notifications/services/sms.service';
 import { AuditService } from '../../audit/services/audit.service';
+import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import { PasswordlessToken } from '../entities/passwordless-token.entity';
 import { LoginAttempt } from '../entities/login-attempt.entity';
 import { hashSha256 } from '../../common/utils/crypto.util';
@@ -126,6 +127,22 @@ describe('PasswordlessService', () => {
                 { provide: SmsService, useValue: sms },
                 { provide: AuditService, useValue: audit },
                 { provide: AuthService, useValue: authService },
+                {
+                    provide: RuntimeConfigService,
+                    useValue: {
+                        get: jest.fn(),
+                        getNumber: jest.fn((_k: string, fallback: number) => fallback),
+                        getBoolean: jest.fn((key: string, fallback: boolean) =>
+                            [
+                                'PASSWORDLESS_MAGIC_LINK_ENABLED',
+                                'PASSWORDLESS_EMAIL_OTP_ENABLED',
+                                'PASSWORDLESS_SMS_OTP_ENABLED',
+                            ].includes(key)
+                                ? true
+                                : fallback,
+                        ),
+                    },
+                },
             ],
         }).compile();
 

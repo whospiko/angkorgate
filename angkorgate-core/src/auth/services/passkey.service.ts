@@ -40,7 +40,7 @@ export class PasskeyService {
     ) { }
 
     private assertPasskeyEnabled(): void {
-        const enabled = this.runtimeConfig?.getBoolean('WEBAUTHN_ENABLED', true) ?? true;
+        const enabled = this.runtimeConfig?.getBoolean('WEBAUTHN_ENABLED', false) ?? false;
         if (!enabled) {
             throw new ForbiddenException('Passkey authentication is currently disabled by administrator.');
         }

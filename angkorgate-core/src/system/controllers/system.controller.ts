@@ -101,10 +101,10 @@ export class SystemController {
         smsOtpEnabled: boolean;
     }> {
         return {
-            passkeyEnabled: this.runtimeConfig.getBoolean('WEBAUTHN_ENABLED', true),
-            magicLinkEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_MAGIC_LINK_ENABLED', true),
-            emailOtpEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_EMAIL_OTP_ENABLED', true),
-            smsOtpEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_SMS_OTP_ENABLED', true),
+            passkeyEnabled: this.runtimeConfig.getBoolean('WEBAUTHN_ENABLED', false),
+            magicLinkEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_MAGIC_LINK_ENABLED', false),
+            emailOtpEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_EMAIL_OTP_ENABLED', false),
+            smsOtpEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_SMS_OTP_ENABLED', false),
         };
     }
 
