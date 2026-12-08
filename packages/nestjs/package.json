@@ -1,6 +1,6 @@
 {
   "name": "@angkorgate/nestjs",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "NestJS module, guards, decorators, and OpenAPI/ERP data-sharing service for AngkorGate IAM.",
   "author": "Heng Kakada",
   "license": "MIT",
