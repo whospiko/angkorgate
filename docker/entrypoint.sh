@@ -11,7 +11,7 @@ Usage:
 
 Commands:
   start-dev   Start AngkorGate in zero-config local dev mode (SQLite, auto-generated
-              secrets, seeded dev users/roles/OIDC apps, Redis disabled by default).
+              secrets, seeded dev users/roles/Console OIDC client, Redis disabled by default).
   start       Start AngkorGate in production mode (PostgreSQL by default, runs
               TypeORM migrations on startup, requires explicit secrets & DB config).
 
@@ -201,6 +201,12 @@ PUBLIC_HOST="${PUBLIC_HOST%%/*}"
 
 export WEBAUTHN_RP_ID="${WEBAUTHN_RP_ID:-${PUBLIC_HOST:-localhost}}"
 export WEBAUTHN_ORIGINS="${WEBAUTHN_ORIGINS:-http://localhost:${GATEWAY_PORT},http://127.0.0.1:${GATEWAY_PORT},${EFFECTIVE_PUBLIC_URL}}"
+
+# Match production defaults on first boot: disable Passkey and Passwordless sign-in unless explicitly enabled
+export WEBAUTHN_ENABLED="${WEBAUTHN_ENABLED:-false}"
+export PASSWORDLESS_MAGIC_LINK_ENABLED="${PASSWORDLESS_MAGIC_LINK_ENABLED:-false}"
+export PASSWORDLESS_EMAIL_OTP_ENABLED="${PASSWORDLESS_EMAIL_OTP_ENABLED:-false}"
+export PASSWORDLESS_SMS_OTP_ENABLED="${PASSWORDLESS_SMS_OTP_ENABLED:-false}"
 
 # Render Nginx gateway config
 sed \

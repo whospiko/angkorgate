@@ -107,15 +107,37 @@ async function runDevModeSmokeTest() {
         }
         console.log(`  ✓ OIDC Discovery Issuer: ${oidcRes.body.issuer}`);
 
-        // 7. Verify Client Apps Seeded
-        console.log('[Check 7] Verifying seeded OIDC Client Applications...');
+        // 7. Verify Client Apps Seeded Cleanly & Default Auth Methods Disabled
+        console.log('[Check 7] Verifying clean OIDC Client Applications & default auth methods...');
         const appsRes = await request(server)
             .get('/admin/apps')
             .set('Authorization', `Bearer ${token}`)
             .expect(200);
 
         const appsBody = appsRes.body?.data ?? appsRes.body;
-        console.log(`  ✓ Seeded apps found: ${Array.isArray(appsBody) ? appsBody.map((a: any) => a.appCode).join(', ') : (appsBody.items ? appsBody.items.map((a: any) => a.appCode).join(', ') : 'OK')}`);
+        const appCodes = Array.isArray(appsBody)
+            ? appsBody.map((a: any) => a.appCode)
+            : Array.isArray(appsBody?.items)
+              ? appsBody.items.map((a: any) => a.appCode)
+              : [];
+        if (!appCodes.includes('angkorgate-console') || appCodes.includes('clinic-app') || appCodes.includes('demo-app')) {
+            throw new Error(`Expected clean app boot with only angkorgate-console, got: ${JSON.stringify(appCodes)}`);
+        }
+        console.log(`  ✓ Clean app boot verified (only: ${appCodes.join(', ')})`);
+
+        const authMethodsRes = await request(server)
+            .get('/system/auth-methods')
+            .expect(200);
+        const authMethods = authMethodsRes.body?.data ?? authMethodsRes.body;
+        if (
+            authMethods.passkeyEnabled !== false ||
+            authMethods.magicLinkEnabled !== false ||
+            authMethods.emailOtpEnabled !== false ||
+            authMethods.smsOtpEnabled !== false
+        ) {
+            throw new Error(`Expected passkey and passwordless disabled by default, got: ${JSON.stringify(authMethods)}`);
+        }
+        console.log('  ✓ Passkey and Magic Link/OTP disabled by default on SQLite dev boot.');
 
         // 8. Verify User Registration
         console.log('[Check 8] Testing New User Registration & User Management...');

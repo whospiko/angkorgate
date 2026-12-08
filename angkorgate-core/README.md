@@ -88,10 +88,10 @@ npm run start:dev-postgres
 ```
 
 On first boot in dev mode, AngkorGate automatically creates and seeds:
-- **Default Admin Account**: `admin@angkorgate.local` / `AdminPass123!`
-- **Default OIDC Client App**: `clinic-app` (`your-secret-key`)
+- **Default Admin Account**: `admin@angkorgate.local` / `admin1234`
 - **Default SPA Console App**: `angkorgate-console` (public client with PKCE)
 - **Standard OIDC Scopes & RBAC Roles**: (`openid`, `profile`, `email`, `roles`, etc.)
+- **Password-only Login Default**: Passkeys (`WEBAUTHN_ENABLED`) and Magic Link / OTP (`PASSWORDLESS_*_ENABLED`) default to `false` to match production
 - **Swagger UI**: Accessible at [http://localhost:8080/api](http://localhost:8080/api)
 - **OIDC Discovery**: [http://localhost:8080/oidc/.well-known/openid-configuration](http://localhost:8080/oidc/.well-known/openid-configuration)
 
@@ -106,8 +106,9 @@ PORT=8080
 
 # OIDC Provider
 OIDC_ISSUER=http://localhost:8080/oidc
-OIDC_CLIENT_ID=clinic-app
-OIDC_CLIENT_SECRET=your-secret-key
+# Optional: auto-register an extra static OIDC client via env
+# OIDC_CLIENT_ID=my-app
+# OIDC_CLIENT_SECRET=replace-with-strong-secret
 
 # Optional: supply an existing RSA private key PEM or JWKS in environment
 # OIDC_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"

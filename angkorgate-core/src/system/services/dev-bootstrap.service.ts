@@ -51,15 +51,18 @@ export class DevBootstrapService {
 
         // PostgreSQL uses TypeORM migrations for schema, and initial admin onboarding is handled via frontend /setup
         if (dbType === 'postgres') {
+            await this.ensureConsoleClientAppSafely();
             this.logger.log('[DevBootstrap] PostgreSQL active: skipping dev bootstrap (schema managed by migrations, admin setup handled via frontend /setup).');
             return;
         }
 
-        // In dev mode, always ensure dev admin exists for smooth local testing
-        let shouldCreateAdmin = true;
-        if (process.env.NODE_ENV === 'production') {
-            const createAdminEnv = process.env.CREATE_DEV_ADMIN;
-            shouldCreateAdmin = createAdminEnv === 'true' || createAdminEnv === '1';
+        const createAdminEnv = process.env.CREATE_DEV_ADMIN;
+        let shouldCreateAdmin =
+            process.env.NODE_ENV !== 'production' &&
+            createAdminEnv !== 'false' &&
+            createAdminEnv !== '0';
+        if (createAdminEnv === 'true' || createAdminEnv === '1') {
+            shouldCreateAdmin = true;
         }
 
         // Check if RBAC roles exist
@@ -77,7 +80,8 @@ export class DevBootstrapService {
             }
             this.printBanner(storage, shouldCreateAdmin);
         } else {
-            // Ensure system config and dev users exist
+            // Ensure first-party console client, system config, and dev users exist
+            await this.seedClientApps();
             await this.ensureSystemConfig(shouldCreateAdmin);
             if (shouldCreateAdmin) {
                 await this.seedDevUsers();
@@ -180,7 +184,17 @@ export class DevBootstrapService {
         return { merged: list, changed };
     }
 
-    private async seedClientApps(): Promise<void> {
+    private async ensureConsoleClientAppSafely(): Promise<void> {
+        try {
+            await this.ensureConsoleClientApp();
+        } catch (err) {
+            this.logger.debug(
+                `[DevBootstrap] Skipping console OIDC client ensure before migrations: ${(err as Error).message}`,
+            );
+        }
+    }
+
+    private async ensureConsoleClientApp(): Promise<void> {
         const appRepo = this.dataSource.getRepository(AppSetting);
         const scopeRepo = this.dataSource.getRepository(Scope);
         const defaultScopes = await scopeRepo.find({ where: { isDefault: true } });
@@ -188,35 +202,9 @@ export class DevBootstrapService {
         const defaultCallbacks = origins.map((o) => `${o}/callback`);
         const consoleAuthCallbacks = origins.map((o) => `${o}/auth/callback`);
 
-        // 1. Clinic Demo App (Backend / Resource Server)
-        const clinicAppCode = this.config.get<string>('OIDC_CLIENT_ID') || 'clinic-app';
-        let clinicApp = await appRepo.findOne({ where: { appCode: clinicAppCode } });
-        if (!clinicApp) {
-            clinicApp = appRepo.create({
-                appCode: clinicAppCode,
-                name: 'Clinic Demo App',
-                description: 'Default OIDC client application for testing and development',
-                clientSecret: this.config.get<string>('OIDC_CLIENT_SECRET') || 'your-secret-key',
-                isPublicClient: false,
-                standardFlowEnabled: true,
-                directAccessGrantsEnabled: true,
-                serviceAccountsEnabled: true,
-                requirePkce: true,
-                validRedirectUris: defaultCallbacks,
-                validPostLogoutRedirectUris: origins,
-                webOrigins: origins,
-                allowedScopes: defaultScopes,
-            });
-            await appRepo.save(clinicApp);
-        }
-
-        // 2. AngkorGate Admin Console (SPA / Frontend)
-        const consoleRedirects = [
-            ...consoleAuthCallbacks,
-            ...defaultCallbacks,
-            'https://oidcdebugger.com/debug',
-        ];
-        const consoleWebOrigins = [...origins, 'https://oidcdebugger.com'];
+        const consoleRedirects = Array.from(
+            new Set([...consoleAuthCallbacks, ...defaultCallbacks]),
+        );
 
         let consoleApp = await appRepo.findOne({ where: { appCode: 'angkorgate-console' } });
         if (!consoleApp) {
@@ -232,14 +220,14 @@ export class DevBootstrapService {
                 requirePkce: true,
                 validRedirectUris: consoleRedirects,
                 validPostLogoutRedirectUris: origins,
-                webOrigins: consoleWebOrigins,
+                webOrigins: origins,
                 allowedScopes: defaultScopes,
             });
             await appRepo.save(consoleApp);
         } else {
             const redirects = this.mergeUnique(consoleApp.validRedirectUris, consoleRedirects);
             const postLogout = this.mergeUnique(consoleApp.validPostLogoutRedirectUris, origins);
-            const webOrigins = this.mergeUnique(consoleApp.webOrigins, consoleWebOrigins);
+            const webOrigins = this.mergeUnique(consoleApp.webOrigins, origins);
             if (redirects.changed || postLogout.changed || webOrigins.changed) {
                 consoleApp.validRedirectUris = redirects.merged;
                 consoleApp.validPostLogoutRedirectUris = postLogout.merged;
@@ -247,8 +235,22 @@ export class DevBootstrapService {
                 await appRepo.save(consoleApp);
             }
         }
+    }
 
-        // 3. Demo App for OIDC Debugger & Testing
+    private async seedClientApps(): Promise<void> {
+        await this.ensureConsoleClientApp();
+
+        // Demo clients are opt-in only so clean installs start with just the Admin Console client.
+        if (process.env.SEED_DEMO_APPS !== 'true') {
+            return;
+        }
+
+        const appRepo = this.dataSource.getRepository(AppSetting);
+        const scopeRepo = this.dataSource.getRepository(Scope);
+        const defaultScopes = await scopeRepo.find({ where: { isDefault: true } });
+        const origins = this.getBootstrapOrigins();
+        const defaultCallbacks = origins.map((o) => `${o}/callback`);
+
         let demoApp = await appRepo.findOne({ where: { appCode: 'demo-app' } });
         if (!demoApp) {
             demoApp = appRepo.create({

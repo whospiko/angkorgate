@@ -19,6 +19,7 @@ import { StepUpPasskeyVerifyDto, StepUpVerifyDto, StepUpVerificationMethod } fro
 import { UserPasskey } from '../entities/user-passkey.entity';
 import { MfaService } from './mfa.service';
 import { PasskeyService } from './passkey.service';
+import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 
 export const STEP_UP_TTL_SECONDS = 300; // 5 minutes sudo window
 const STEP_UP_OTP_TTL_SECONDS = 300;
@@ -67,6 +68,7 @@ export class StepUpService {
         private readonly passkeyRepo: Repository<UserPasskey>,
         @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
         @Optional() private readonly cache?: CacheService,
+        @Optional() private readonly runtimeConfig?: RuntimeConfigService,
     ) { }
 
     private stepUpKey(userId: string): string {
@@ -164,6 +166,7 @@ export class StepUpService {
         }
 
         const hasPassword = Boolean(passwordHash && BCRYPT_HASH_RE.test(passwordHash));
+        const passkeyEnabled = this.runtimeConfig?.getBoolean('WEBAUTHN_ENABLED', false) ?? true;
 
         return {
             verified: sudo.verified,
@@ -171,7 +174,7 @@ export class StepUpService {
             method: sudo.method,
             availableMethods: {
                 password: hasPassword,
-                passkey: passkeyCount > 0,
+                passkey: passkeyEnabled && passkeyCount > 0,
                 totp: hasMfa,
                 emailOtp: Boolean(user.email),
             },
