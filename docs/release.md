@@ -9,9 +9,9 @@ Quick reference for bumping versions, publishing `@angkorgate/*` SDK packages to
 | Event | Workflow | What Runs |
 | :--- | :--- | :--- |
 | Push / PR to `main` (code changes) | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Path-filtered CI (`core`, `console`, `packages` + dry-run pack, `docker-smoke`). Skips `**.md`, `docs/**`, `examples/**`. |
-| Push tag `vX.Y.Z` (e.g. `v0.0.1`, `v0.1.0`) | `docker-ghcr.yml` + `publish-packages.yml` | Builds & pushes multi-arch Docker image to `ghcr.io/whospiko/angkorgate` **and** publishes all 5 `@angkorgate/*` packages to npm. |
-| Push tag `sdk-vX.Y.Z` (e.g. `sdk-v0.0.2`) | [`.github/workflows/publish-packages.yml`](../.github/workflows/publish-packages.yml) | Publishes **only** the 5 `@angkorgate/*` npm packages (skips Docker GHCR build). |
-| GitHub UI `Run workflow` | `docker-ghcr.yml` or `publish-packages.yml` | Manual Docker push (optional `multi_arch` / `tag`) or npm publish (defaults to `dry_run: true`). |
+| Push tag `vX.Y.Z` (e.g. `v0.0.2`, `v0.1.0`) | `docker-ghcr.yml`, `publish-packages.yml`, `sync-site.yml` | Builds & pushes multi-arch Docker image to `ghcr.io/whospiko/angkorgate`, publishes all 5 `@angkorgate/*` packages to npm, and dispatches a version bump to `whospiko/angkorgate-site`. |
+| Push tag `sdk-vX.Y.Z` (e.g. `sdk-v0.0.3`) | [`publish-packages.yml`](../.github/workflows/publish-packages.yml) + [`sync-site.yml`](../.github/workflows/sync-site.yml) | Publishes **only** the 5 `@angkorgate/*` npm packages (skips Docker GHCR build) and updates the SDK version on `whospiko/angkorgate-site`. |
+| GitHub UI `Run workflow` | `docker-ghcr.yml`, `publish-packages.yml`, or `sync-site.yml` | Manual Docker push (optional `multi_arch` / `tag`), npm publish (defaults to `dry_run: true`), or manual site version sync (`tag`). |
 
 ---
 
@@ -25,6 +25,7 @@ Quick reference for bumping versions, publishing `@angkorgate/*` SDK packages to
    - Save into GitHub repo secrets: `gh secret set NPM_TOKEN` (or `Settings -> Secrets and variables -> Actions -> NPM_TOKEN`).
    - *Note*: Regenerate before the 90-day expiration, or configure npm Trusted Publishing (OIDC) after the initial publish.
 3. **GitHub Actions Permissions**: `Settings -> Actions -> General -> Workflow permissions` set to **Read and write permissions** (required for `packages: write` on GHCR).
+4. **Site Auto-Sync Token (`SITE_SYNC_TOKEN`)**: Fine-grained or classic GitHub PAT saved in `whospiko/angkorgate` secrets (`gh secret set SITE_SYNC_TOKEN`) with **Contents: Read and write** access on `whospiko/angkorgate-site` so [`sync-site.yml`](../.github/workflows/sync-site.yml) can trigger `repository_dispatch` (`angkorgate-release`) -> [`angkorgate-site/.github/workflows/sync-version.yml`](https://github.com/whospiko/angkorgate-site/blob/main/.github/workflows/sync-version.yml). If `SITE_SYNC_TOKEN` is unset, `sync-site.yml` logs a warning and skips without failing the release.
 
 ---
 
