@@ -227,31 +227,20 @@ export function AccountProfileTab({
               </div>
             </div>
 
-            {/* Linked Entity Card (Customer or Employee) */}
-            {(profile.customer || profile.employee) && (
+            {/* Linked Directory Record */}
+            {profile.employee && (
               <div className="p-3 rounded-lg border border-border/60 bg-muted/20 text-xs font-mono space-y-1">
                 <div className="flex items-center gap-1.5 text-muted-foreground font-semibold">
                   <RiInformationLine className="h-3.5 w-3.5 text-primary" />
                   LINKED DIRECTORY RECORD
                 </div>
-                {profile.customer && (
-                  <p className="text-foreground">
-                    Customer Account:{" "}
-                    <span className="text-primary font-bold">
-                      {profile.customer.customerCode}
-                    </span>{" "}
-                    ({profile.customer.type}) — Status: {profile.customer.status || "ACTIVE"}
-                  </p>
-                )}
-                {profile.employee && (
-                  <p className="text-foreground">
-                    Employee Record:{" "}
-                    <span className="text-primary font-bold">
-                      {profile.employee.employeeCode}
-                    </span>{" "}
-                    — Status: {profile.employee.employmentStatus || "ACTIVE"}
-                  </p>
-                )}
+                <p className="text-foreground">
+                  Employee Record:{" "}
+                  <span className="text-primary font-bold">
+                    {profile.employee.employeeCode}
+                  </span>{" "}
+                  — Status: {profile.employee.employmentStatus || "ACTIVE"}
+                </p>
               </div>
             )}
 

@@ -7,13 +7,6 @@ import type {
   ScheduleOverride,
 } from "@/features/employees"
 
-export interface LinkedCustomerSummary {
-  id: string
-  customerCode: string
-  type: string
-  status?: string
-}
-
 export interface LinkedEmployeeSummary {
   id: string
   employeeCode: string
@@ -32,7 +25,6 @@ export interface UserProfile {
   mfaEnabled: boolean
   passkeysCount: number
   createdAt: string
-  customer?: LinkedCustomerSummary | null
   employee?: LinkedEmployeeSummary | null
 }
 

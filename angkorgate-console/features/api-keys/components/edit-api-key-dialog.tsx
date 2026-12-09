@@ -43,16 +43,16 @@ export function EditApiKeyDialog({
   const [name, setName] = useState(apiKey.name)
   const [rateLimit, setRateLimit] = useState(apiKey.rateLimit || 120)
   const [allowedResources, setAllowedResources] = useState<string[]>(
-    apiKey.allowedResources || ["customers", "employees"]
+    apiKey.allowedResources || ["employees"]
   )
   const [allowedMethods, setAllowedMethods] = useState<Record<string, string[]>>(
-    apiKey.allowedMethods || { customers: ["GET"], employees: ["GET"] }
+    apiKey.allowedMethods || { employees: ["GET"] }
   )
   const [fieldProjections, setFieldProjections] = useState<
     Record<string, string[]>
   >(apiKey.fieldProjections || {})
   const [activeTab, setActiveTab] = useState<string>(
-    allowedResources[0] || "customers"
+    allowedResources[0] || "employees"
   )
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -83,12 +83,6 @@ export function EditApiKeyDialog({
 
     // Build permissions list
     const permissions: string[] = []
-    if (allowedMethods.customers?.includes("GET")) permissions.push("customer:read")
-    if (
-      allowedMethods.customers?.some((m) => ["POST", "PATCH", "PUT", "DELETE"].includes(m))
-    ) {
-      permissions.push("customer:write")
-    }
     if (allowedMethods.employees?.includes("GET")) permissions.push("employee:read")
     if (
       allowedMethods.employees?.some((m) => ["POST", "PATCH", "PUT", "DELETE"].includes(m))
@@ -164,7 +158,7 @@ export function EditApiKeyDialog({
 
           <div className="space-y-2 pt-2 border-t border-border/40">
             <Label className="text-xs font-medium">Granular Method Access</Label>
-            {["customers", "employees"].map((res) => {
+            {["employees"].map((res) => {
               const methods = allowedMethods[res] || []
               return (
                 <div
@@ -202,7 +196,7 @@ export function EditApiKeyDialog({
             <div className="flex items-center justify-between">
               <Label className="text-xs font-medium">Field Projections</Label>
               <div className="flex gap-1.5">
-                {["customers", "employees"].map((r) => (
+                {["employees"].map((r) => (
                   <Button
                     key={r}
                     type="button"

@@ -35,7 +35,6 @@ import {
 } from "../server/webhooks-actions"
 
 const AVAILABLE_EVENTS = [
-  { id: "customer.created", label: "customer.created (ERP / Clinic Patient)" },
   { id: "employee.onboarded", label: "employee.onboarded (HR Staff)" },
   { id: "employee.updated", label: "employee.updated (HR Staff)" },
   { id: "employee.terminated", label: "employee.terminated (Offboarding)" },
@@ -57,7 +56,6 @@ export function WebhooksManager({
   const [url, setUrl] = useState("")
   const [secret, setSecret] = useState("")
   const [events, setEvents] = useState<string[]>([
-    "customer.created",
     "employee.onboarded",
     "leave.approved",
   ])

@@ -43,21 +43,6 @@ interface CreateApiKeyDialogProps {
   defaultOpen?: boolean
 }
 
-const DEFAULT_SAMPLE_CUSTOMER = {
-  id: "c8e6b3b2-7634-4bc1-9c8e-32f281204a11",
-  customerCode: "PAT-0042",
-  type: "PATIENT",
-  fullName: "Alice Walker",
-  gender: "FEMALE",
-  status: "ACTIVE",
-  dateOfBirth: "1992-05-15",
-  phone: "+85512345678",
-  email: "alice.walker@example.com",
-  nationalId: "CAM-987654321",
-  address: "Phnom Penh, Cambodia",
-  createdAt: "2026-11-20T10:15:30.000Z",
-}
-
 const DEFAULT_SAMPLE_EMPLOYEE = {
   id: "e9f7a1b4-2345-4de2-8a9f-43e192315b22",
   employeeCode: "EMP-0018",
@@ -97,18 +82,15 @@ export function CreateApiKeyDialog({
 
   // Step 2: Method & Resource Matrix
   const [selectedResources, setSelectedResources] = useState<string[]>([
-    "customers",
     "employees",
   ])
   const [allowedMethods, setAllowedMethods] = useState<Record<string, string[]>>({
-    customers: ["GET"],
     employees: ["GET"],
   })
 
   // Step 3: Field Projections
-  const [activeResourceTab, setActiveResourceTab] = useState<string>("customers")
+  const [activeResourceTab, setActiveResourceTab] = useState<string>("employees")
   const [fieldProjections, setFieldProjections] = useState<Record<string, string[]>>({
-    customers: ["id", "customerCode", "fullName", "gender", "status"],
     employees: ["id", "employeeCode", "fullName", "gender", "employmentStatus"],
   })
 
@@ -119,26 +101,6 @@ export function CreateApiKeyDialog({
 
   // Fallback resources if backend did not supply
   const effectiveResources = schemaResources.length > 0 ? schemaResources : [
-    {
-      resource: "customers",
-      title: "Customers & CRM",
-      description: "Patient, Guest, and Customer profiles",
-      basePath: "/customers",
-      supportedMethods: ["GET", "POST", "PATCH", "DELETE"] as any,
-      fields: [
-        { name: "id", label: "UUID", type: "uuid", isPii: false, isDefault: true },
-        { name: "customerCode", label: "Customer Code", type: "string", isPii: false, isDefault: true },
-        { name: "type", label: "Type", type: "string", isPii: false, isDefault: true },
-        { name: "fullName", label: "Full Name", type: "string", isPii: false, isDefault: true },
-        { name: "gender", label: "Gender", type: "string", isPii: false, isDefault: true },
-        { name: "status", label: "Status", type: "string", isPii: false, isDefault: true },
-        { name: "dateOfBirth", label: "Date of Birth", type: "date", isPii: true, isDefault: false },
-        { name: "phone", label: "Phone", type: "string", isPii: true, isDefault: false },
-        { name: "email", label: "Email", type: "string", isPii: true, isDefault: false },
-        { name: "nationalId", label: "National ID", type: "string", isPii: true, isDefault: false },
-        { name: "address", label: "Address", type: "string", isPii: true, isDefault: false },
-      ],
-    },
     {
       resource: "employees",
       title: "Employees & Organization",
@@ -213,10 +175,7 @@ export function CreateApiKeyDialog({
 
   // Generate mock JSON for live preview terminal
   const currentPreviewData = () => {
-    const sample =
-      activeResourceTab === "customers"
-        ? DEFAULT_SAMPLE_CUSTOMER
-        : DEFAULT_SAMPLE_EMPLOYEE
+    const sample = DEFAULT_SAMPLE_EMPLOYEE
     const allowed = fieldProjections[activeResourceTab] || []
     if (allowed.length === 0) {
       return JSON.stringify(sample, null, 2)
@@ -242,12 +201,6 @@ export function CreateApiKeyDialog({
 
     // Build permissions list based on enabled methods
     const permissions: string[] = []
-    if (allowedMethods.customers?.includes("GET")) permissions.push("customer:read")
-    if (
-      allowedMethods.customers?.some((m) => ["POST", "PATCH", "PUT", "DELETE"].includes(m))
-    ) {
-      permissions.push("customer:write")
-    }
     if (allowedMethods.employees?.includes("GET")) permissions.push("employee:read")
     if (
       allowedMethods.employees?.some((m) => ["POST", "PATCH", "PUT", "DELETE"].includes(m))
@@ -646,7 +599,7 @@ export function CreateApiKeyDialog({
 
                 <TabsContent value="curl" className="mt-2">
                   <pre className="p-3 rounded-lg border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
-                    {`curl -X GET "http://localhost:8080/customers" \\
+                    {`curl -X GET "http://localhost:8080/employees" \\
   -H "x-api-key: ${
     showCreatedSecret
       ? createdKey.secretKey
@@ -658,7 +611,7 @@ export function CreateApiKeyDialog({
 
                 <TabsContent value="ts" className="mt-2">
                   <pre className="p-3 rounded-lg border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
-                    {`const response = await fetch("http://localhost:8080/customers", {
+                    {`const response = await fetch("http://localhost:8080/employees", {
   headers: {
     "x-api-key": "${
       showCreatedSecret
@@ -684,7 +637,7 @@ headers = {
     }",
     "Accept": "application/json"
 }
-response = requests.get("http://localhost:8080/customers", headers=headers)
+response = requests.get("http://localhost:8080/employees", headers=headers)
 print(response.json())`}
                   </pre>
                 </TabsContent>

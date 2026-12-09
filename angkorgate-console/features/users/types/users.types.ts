@@ -95,18 +95,6 @@ export type InviteUserInput = z.input<typeof InviteUserSchema>
 
 export type LinkedAccount =
   | {
-      type: "customer"
-      data: {
-        id: string
-        customerCode?: string
-        fullName: string
-        type?: string
-        status?: string
-        phone?: string | null
-        email?: string | null
-      }
-    }
-  | {
       type: "employee"
       data: {
         id: string

@@ -253,27 +253,6 @@ export async function getUserLinkedAccount(userId: string): Promise<LinkedAccoun
     // Not linked to employee
   }
 
-  // Check customer profile
-  try {
-    const cust = await apiClient.get<any>(`/customers/by-user/${userId}`)
-    if (cust && cust.id) {
-      return {
-        type: "customer",
-        data: {
-          id: cust.id,
-          customerCode: cust.customerCode,
-          fullName: cust.fullName,
-          type: cust.type || "CUSTOMER",
-          status: cust.status || "ACTIVE",
-          phone: cust.phone || null,
-          email: cust.email || null,
-        },
-      }
-    }
-  } catch {
-    // Not linked to customer
-  }
-
   return { type: "none" }
 }
 

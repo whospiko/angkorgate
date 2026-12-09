@@ -415,7 +415,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
         <CardContent>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <p className="font-mono text-xs text-muted-foreground max-w-xl">
-              Deleting this account removes access immediately. If linked to an employee or customer record, those records may retain reference depending on database foreign key constraints.
+              Deleting this account removes access immediately. If linked to an employee record, that record will be unlinked automatically.
             </p>
 
             <Button

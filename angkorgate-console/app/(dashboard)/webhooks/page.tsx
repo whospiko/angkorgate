@@ -14,7 +14,7 @@ export default async function WebhooksPage() {
           HR & ERP Webhooks
         </h1>
         <p className="text-xs text-muted-foreground">
-          Stream signed real-time events (`customer.created`, `employee.onboarded`, `leave.approved`) to external HIS/EMR, Hotel PMS, or POS systems.
+          Stream signed real-time events (`employee.onboarded`, `leave.approved`) to external HIS/EMR, Hotel PMS, or POS systems.
         </p>
       </div>
 

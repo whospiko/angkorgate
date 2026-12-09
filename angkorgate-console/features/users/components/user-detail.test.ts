@@ -120,49 +120,13 @@ describe("features/users: User Detail Schemas & Tabs View", () => {
       assert.ok(html.includes("Security"))
     })
 
-    test("renders user detail view with Customer linked account", () => {
-      const linkedCustomer: LinkedAccount = {
-        type: "customer",
-        data: {
-          id: "cust-202",
-          customerCode: "CUST-0099",
-          fullName: "Dara Sok",
-          type: "PATIENT",
-          status: "ACTIVE",
-        },
-      }
-
-      const html = ReactDOMServer.renderToString(
-        React.createElement(UserDetailTabsView, {
-          user: mockUser,
-          allRoles: mockRoles,
-          allPermissions: mockPermissions,
-          linkedAccount: linkedCustomer,
-          defaultTab: "information",
-        })
-      )
-
-      assert.ok(html.includes("Dara Sok"))
-      assert.ok(html.includes("CUST-0099"))
-      assert.ok(html.includes("CRM Customer"))
-    })
-
     test("renders user detail view with connected social identities", () => {
       const html = ReactDOMServer.renderToString(
         React.createElement(UserDetailTabsView, {
-          user: { ...mockUser, email: null, phone: null },
+          user: { ...mockUser, email: null, phone: null, fullName: "Heng Kakada" },
           allRoles: mockRoles,
           allPermissions: mockPermissions,
-          linkedAccount: {
-            type: "customer",
-            data: {
-              id: "cust-tg",
-              customerCode: "CUS-0003",
-              fullName: "Heng Kakada",
-              type: "CUSTOMER",
-              status: "ACTIVE",
-            },
-          },
+          linkedAccount: { type: "none" },
           oauthAccounts: [
             {
               id: "oa-1",

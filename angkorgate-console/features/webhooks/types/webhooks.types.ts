@@ -1,5 +1,4 @@
 export type WebhookEventType =
-  | "customer.created"
   | "employee.onboarded"
   | "employee.updated"
   | "employee.terminated"

@@ -118,12 +118,6 @@ export function UserDetailTabsView({
                     Employee ({linkedAccount.data.employeeCode})
                   </Badge>
                 )}
-                {linkedAccount.type === "customer" && (
-                  <Badge variant="outline" className="font-mono text-[10px] gap-1 text-blue-600 dark:text-blue-400 border-blue-500/30 bg-blue-500/5">
-                    <RiUserLine className="size-3" />
-                    Customer ({linkedAccount.data.customerCode || linkedAccount.data.type})
-                  </Badge>
-                )}
 
                 {oauthAccounts.map((acc) => (
                   <Badge
@@ -216,7 +210,7 @@ export function UserDetailTabsView({
 
           <span className="hidden md:inline-block font-mono text-[11px] text-muted-foreground">
             {activeTab === "information"
-              ? "Account details and linked customer / employee profile association"
+              ? "Account details and linked employee profile association"
               : activeTab === "assign"
               ? "Assign security roles and audit granted capabilities"
               : "Password management, brute-force reset, and credential security"}

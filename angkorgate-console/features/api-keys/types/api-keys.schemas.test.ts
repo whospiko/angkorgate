@@ -16,24 +16,23 @@ describe("features/api-keys: API Key Types & Logic", () => {
 
   it("evaluates granular method permissions for API Key", () => {
     const apiKey: Partial<ApiKey> = {
-      allowedResources: ["customers"],
+      allowedResources: ["employees"],
       allowedMethods: {
-        customers: ["GET"],
-        employees: ["GET", "POST"],
+        employees: ["GET"],
       },
     }
 
-    const isGetCustomerAllowed = apiKey.allowedMethods?.customers?.includes("GET")
-    const isPostCustomerAllowed = apiKey.allowedMethods?.customers?.includes("POST")
+    const isGetEmployeeAllowed = apiKey.allowedMethods?.employees?.includes("GET")
+    const isPostEmployeeAllowed = apiKey.allowedMethods?.employees?.includes("POST")
 
-    assert.strictEqual(isGetCustomerAllowed, true)
-    assert.strictEqual(isPostCustomerAllowed, false)
+    assert.strictEqual(isGetEmployeeAllowed, true)
+    assert.strictEqual(isPostEmployeeAllowed, false)
   })
 
   it("filters response fields according to projection allowlist", () => {
-    const sampleCustomer = {
+    const sampleEmployee = {
       id: "123",
-      customerCode: "PAT-0001",
+      employeeCode: "EMP-0001",
       fullName: "Alice",
       gender: "FEMALE",
       dateOfBirth: "1990-01-01",
@@ -41,17 +40,17 @@ describe("features/api-keys: API Key Types & Logic", () => {
       phone: "+85512345678",
     }
 
-    const allowedFields = ["customerCode", "fullName", "gender"]
+    const allowedFields = ["employeeCode", "fullName", "gender"]
     const projected: Record<string, any> = {}
 
-    for (const key of Object.keys(sampleCustomer)) {
+    for (const key of Object.keys(sampleEmployee)) {
       if (allowedFields.includes(key)) {
-        projected[key] = (sampleCustomer as any)[key]
+        projected[key] = (sampleEmployee as any)[key]
       }
     }
 
     assert.deepStrictEqual(projected, {
-      customerCode: "PAT-0001",
+      employeeCode: "EMP-0001",
       fullName: "Alice",
       gender: "FEMALE",
     })

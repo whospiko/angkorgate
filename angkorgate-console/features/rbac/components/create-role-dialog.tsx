@@ -141,7 +141,7 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
               <Label htmlFor="create-role-desc">Description</Label>
               <Input
                 id="create-role-desc"
-                placeholder="Full operational access to customers and employee records"
+                placeholder="Full operational access to users and employee records"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />

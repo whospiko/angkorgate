@@ -109,12 +109,6 @@ export function UserInfoTab({
                 Staff Employee
               </Badge>
             )}
-            {linkedAccount.type === "customer" && (
-              <Badge variant="outline" className="font-mono text-xs gap-1 border-blue-500/40 bg-blue-500/5 text-blue-600 dark:text-blue-400 w-fit">
-                <RiUserLine className="size-3.5" />
-                CRM Customer / {linkedAccount.data.type || "PATIENT"}
-              </Badge>
-            )}
             {linkedAccount.type === "none" && (
               <Badge variant="secondary" className="font-mono text-xs gap-1 w-fit">
                 <RiInformationLine className="size-3.5" />
@@ -123,7 +117,7 @@ export function UserInfoTab({
             )}
           </div>
           <CardDescription className="text-xs font-mono">
-            Tracks whether this authentication identity is linked to an operational staff employee or customer CRM record.
+            Tracks whether this authentication identity is linked to an operational staff employee record.
           </CardDescription>
         </CardHeader>
 
@@ -161,37 +155,6 @@ export function UserInfoTab({
                   <span>View in Staff Directory</span>
                   <RiExternalLinkLine className="size-3.5" />
                 </Button>
-              </div>
-            </div>
-          ) : linkedAccount.type === "customer" ? (
-            <div className="rounded-lg border border-border/50 bg-muted/20 p-4 space-y-4 font-mono text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Customer Name</span>
-                  <span className="font-medium text-foreground text-sm">{linkedAccount.data.fullName}</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Customer Code</span>
-                  <span className="font-semibold text-foreground text-sm">{linkedAccount.data.customerCode || "N/A"}</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Customer Type</span>
-                  <Badge variant="outline" className="text-[10px] mt-0.5">
-                    {linkedAccount.data.type || "CUSTOMER"}
-                  </Badge>
-                </div>
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Record Status</span>
-                  <Badge variant="secondary" className="text-[10px] mt-0.5">
-                    {linkedAccount.data.status || "ACTIVE"}
-                  </Badge>
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-border/40 flex items-center justify-between">
-                <span className="text-muted-foreground text-[11px]">
-                  Customer UUID: <code className="text-foreground">{linkedAccount.data.id}</code>
-                </span>
               </div>
             </div>
           ) : (
