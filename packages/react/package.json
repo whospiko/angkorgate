@@ -1,6 +1,6 @@
 {
   "name": "@angkorgate/react",
-  "version": "0.0.3",
+  "version": "0.1.0",
   "description": "Drop-in React SDK for AngkorGate OIDC/SSO, RBAC permissions, and user components.",
   "author": "Heng Kakada",
   "license": "MIT",
