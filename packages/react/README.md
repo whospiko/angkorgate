@@ -25,7 +25,7 @@ import {
 export function App() {
   return (
     <AngkorGateProvider
-      clientId="demo-app"
+      clientId="my-app" // Registered in Console /apps (demo-app requires SEED_DEMO_APPS=true)
       baseUrl="http://localhost:8080"
       consoleUrl="http://localhost:4000"
     >
@@ -125,7 +125,7 @@ export function SettingsPage() {
 
 - **`useAngkorGate()`**: Full context (`isLoaded`, `isSignedIn`, `isSigningOut`, `user`, `accessToken`, `idToken`, `error`, `accountPortalUrl`, `signIn`, `signOut`, `refreshSession`, `refreshUser`, `getToken`, `hasRole`, `hasAnyRole`, `hasAllRoles`, `hasPermission`, `hasAnyPermission`, `hasAllPermissions`).
 - **`useAuth()`**: Auth state & RBAC helpers (`isLoaded`, `isSignedIn`, `isSigningOut`, `userId`, `accessToken`, `signIn`, `signOut`, `getToken`, `hasRole`, `hasAnyRole`, `hasAllRoles`, `hasPermission`, `hasAnyPermission`, `hasAllPermissions`).
-- **`useUser()`**: `{ isLoaded, isSignedIn, user, refreshUser }`. `AngkorGateUser` includes `id`, `sub`, `email`, `name`, `preferredUsername`, `emailVerified`, `phone`, `phoneVerified`, `customer`, `employee`, `roles`, `permissions`, and `claims`.
+- **`useUser()`**: `{ isLoaded, isSignedIn, user, refreshUser }`. `AngkorGateUser` includes `id`, `sub`, `email`, `name`, `preferredUsername`, `emailVerified`, `phone`, `phoneVerified`, `employee`, `roles`, `permissions`, and `claims`.
 - **`useSession()`**: `{ isLoaded, isSignedIn, isSigningOut, user, accessToken, idToken, error, refreshSession, refreshUser, getToken, signOut }`.
 - **`useRequireAuth(options?)`**: Automatically calls `signIn(options)` when loaded and unauthenticated (skipping during `isSigningOut` or existing OIDC errors).
 - **`useAuthFetch(options?)`** / **`createAuthFetch(options)`**: Returns a `fetch`-compatible helper that injects `Authorization: Bearer <token>` via `getToken()` and automatically refreshes & retries once on `401`.

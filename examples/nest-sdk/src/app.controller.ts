@@ -17,7 +17,7 @@ import {
   Public,
   RequirePermissions,
 } from "@angkorgate/nestjs";
-import type { AngkorGateUser, CustomerType } from "@angkorgate/sdk";
+import type { AngkorGateUser } from "@angkorgate/sdk";
 
 @Controller()
 @UseGuards(AngkorGateAuthGuard, AngkorGatePermissionsGuard)
@@ -48,34 +48,31 @@ export class AppController {
     };
   }
 
-  @Get("customers")
-  @RequirePermissions("customer:read")
-  listCustomers(
-    @Query("type") type?: CustomerType,
+  @Get("users")
+  @RequirePermissions("user:read")
+  listUsers(
     @Query("search") search?: string,
     @Query("page") page?: string
   ) {
-    return this.angkorGate.listCustomers({
-      type,
+    return this.angkorGate.listUsers({
       search,
       page: page ? Number(page) : 1,
       limit: 20,
+      fields: ["id", "email", "fullName", "roles", "isActive"],
     });
   }
 
-  @Post("customers")
-  @RequirePermissions("customer:write")
-  createCustomer(
+  @Post("users")
+  @RequirePermissions("user:write")
+  createUser(
     @Body()
     body: {
-      type?: CustomerType;
-      fullName: string;
-      dateOfBirth: string;
-      phone?: string;
       email?: string;
+      phone?: string;
+      password: string;
     }
   ) {
-    return this.angkorGate.createCustomer(body);
+    return this.angkorGate.createUser(body);
   }
 
   @Get("employees")

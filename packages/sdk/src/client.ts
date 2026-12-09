@@ -6,8 +6,8 @@ import {
   AppsResource,
   AuditResource,
   AuthResource,
-  CustomersResource,
   EmployeesResource,
+  OAuthAdminResource,
   OidcResource,
   RbacResource,
   ScopesResource,
@@ -24,17 +24,14 @@ import type {
   AngkorGateUser,
   AttendanceLogRecord,
   AttendanceSummaryRecord,
+  AttributeSchemaRecord,
+  AttributeTargetType,
   CoreAuthResponse,
   CoreLoginResponse,
-  CreateCustomerContactInput,
-  CreateCustomerInput,
   CreateEmployeeInput,
   CreateLeaveRequestInput,
   CreatePublicHolidayInput,
   CreateUserInput,
-  CustomerContactRecord,
-  CustomerRecord,
-  CustomerStatus,
   DepartmentRecord,
   DownloadedDocumentFile,
   EmployeeAvailabilityResult,
@@ -49,9 +46,7 @@ import type {
   LeaveBalanceSummary,
   LeavePolicyRecord,
   LeaveRequestRecord,
-  LinkedCustomerSummary,
   LinkedEmployeeSummary,
-  ListCustomersParams,
   ListEmployeesParams,
   MessageResult,
   MfaChallengeDto,
@@ -63,17 +58,16 @@ import type {
   PublicHolidayRecord,
   QueryUsersParams,
   QuotaLeaveType,
-  RegisterCustomerInput,
+  RegisterInput,
   ReviewLeaveRequestInput,
   RevokeSessionsResult,
   TeamRosterResult,
-  UpdateCustomerContactInput,
-  UpdateCustomerInput,
   UpdateEmployeeInput,
   UpdateLeavePolicyInput,
   UpdateProfileInput,
   UpdateUserInput,
   UploadEmployeeDocumentInput,
+  UpsertAttributeSchemaInput,
   UserProfileRecord,
   UserRecord,
   VerifyTokenOptions,
@@ -234,7 +228,7 @@ export class AngkorGateClient {
 
   readonly auth: AuthResource;
   readonly oidc: OidcResource;
-  readonly customers: CustomersResource;
+  readonly oauthProviders: OAuthAdminResource;
   readonly employees: EmployeesResource;
   readonly users: UsersResource;
   readonly rbac: RbacResource;
@@ -268,7 +262,7 @@ export class AngkorGateClient {
 
     this.auth = new AuthResource(transport);
     this.oidc = new OidcResource(transport);
-    this.customers = new CustomersResource(transport);
+    this.oauthProviders = new OAuthAdminResource(transport);
     this.employees = new EmployeesResource(transport);
     this.users = new UsersResource(transport);
     this.rbac = new RbacResource(transport);
@@ -457,17 +451,6 @@ export class AngkorGateClient {
           ? claims.isPhoneVerified
           : undefined;
 
-    const rawCustomer =
-      claims.customer !== undefined
-        ? claims.customer
-        : claims["https://angkorgate.com/customer"];
-    const customer =
-      rawCustomer && typeof rawCustomer === "object"
-        ? (rawCustomer as LinkedCustomerSummary)
-        : rawCustomer === null
-          ? null
-          : undefined;
-
     const rawEmployee =
       claims.employee !== undefined
         ? claims.employee
@@ -507,7 +490,6 @@ export class AngkorGateClient {
       ...(typeof claims.createdAt === "string"
         ? { createdAt: claims.createdAt }
         : {}),
-      ...(customer !== undefined ? { customer } : {}),
       ...(employee !== undefined ? { employee } : {}),
       roles: normalizeStringArray(
         claims.roles ?? claims["https://angkorgate.com/roles"]
@@ -1029,7 +1011,7 @@ export class AngkorGateClient {
     return this.auth.loginMfa(mfaTokenOrInput.mfaToken, mfaTokenOrInput.code);
   }
 
-  register(input: RegisterCustomerInput): Promise<CoreAuthResponse> {
+  register(input: RegisterInput): Promise<CoreAuthResponse> {
     return this.auth.register(input);
   }
 
@@ -1103,126 +1085,6 @@ export class AngkorGateClient {
     currentRefreshToken: string
   ): Promise<RevokeSessionsResult> {
     return this.auth.revokeOtherSessions(accessToken, currentRefreshToken);
-  }
-
-  // --- Top-level CRM Customers Convenience Methods ---
-
-  listCustomers(
-    tokenOrApiKey: string,
-    params?: ListCustomersParams
-  ): Promise<PaginatedDirectoryResult<CustomerRecord>> {
-    return this.customers.list(tokenOrApiKey, params);
-  }
-
-  getCustomer(
-    tokenOrApiKey: string,
-    id: string,
-    fields?: string[]
-  ): Promise<CustomerRecord> {
-    return this.customers.get(tokenOrApiKey, id, fields);
-  }
-
-  getCustomerByUser(
-    tokenOrApiKey: string,
-    userId: string
-  ): Promise<CustomerRecord | null> {
-    return this.customers.getByUserId(tokenOrApiKey, userId);
-  }
-
-  createCustomer(
-    tokenOrApiKey: string,
-    input: CreateCustomerInput
-  ): Promise<CustomerRecord> {
-    return this.customers.create(tokenOrApiKey, input);
-  }
-
-  updateCustomer(
-    tokenOrApiKey: string,
-    id: string,
-    input: UpdateCustomerInput
-  ): Promise<CustomerRecord> {
-    return this.customers.update(tokenOrApiKey, id, input);
-  }
-
-  deleteCustomer(tokenOrApiKey: string, id: string): Promise<void> {
-    return this.customers.delete(tokenOrApiKey, id);
-  }
-
-  setCustomerStatus(
-    tokenOrApiKey: string,
-    id: string,
-    status: CustomerStatus
-  ): Promise<void> {
-    return this.customers.setStatus(tokenOrApiKey, id, status);
-  }
-
-  linkCustomerUser(
-    tokenOrApiKey: string,
-    id: string,
-    userId: string | null
-  ): Promise<CustomerRecord> {
-    return this.customers.linkUser(tokenOrApiKey, id, userId);
-  }
-
-  listCustomerContacts(
-    tokenOrApiKey: string,
-    customerId: string
-  ): Promise<CustomerContactRecord[]> {
-    return this.customers.listContacts(tokenOrApiKey, customerId);
-  }
-
-  addCustomerContact(
-    tokenOrApiKey: string,
-    customerId: string,
-    input: CreateCustomerContactInput
-  ): Promise<CustomerContactRecord> {
-    return this.customers.addContact(tokenOrApiKey, customerId, input);
-  }
-
-  updateCustomerContact(
-    tokenOrApiKey: string,
-    customerId: string,
-    contactId: string,
-    input: UpdateCustomerContactInput
-  ): Promise<CustomerContactRecord> {
-    return this.customers.updateContact(
-      tokenOrApiKey,
-      customerId,
-      contactId,
-      input
-    );
-  }
-
-  removeCustomerContact(
-    tokenOrApiKey: string,
-    customerId: string,
-    contactId: string
-  ): Promise<void> {
-    return this.customers.removeContact(tokenOrApiKey, customerId, contactId);
-  }
-
-  getCustomerAttributes(
-    tokenOrApiKey: string,
-    customerId: string
-  ): Promise<Record<string, unknown>> {
-    return this.customers.getAttributes(tokenOrApiKey, customerId);
-  }
-
-  setCustomerAttribute(
-    tokenOrApiKey: string,
-    customerId: string,
-    key: string,
-    value: unknown
-  ): Promise<Record<string, unknown>> {
-    return this.customers.setAttribute(tokenOrApiKey, customerId, key, value);
-  }
-
-  deleteCustomerAttribute(
-    tokenOrApiKey: string,
-    customerId: string,
-    key: string
-  ): Promise<void> {
-    return this.customers.deleteAttribute(tokenOrApiKey, customerId, key);
   }
 
   // --- Top-level HR Employees Convenience Methods ---
@@ -1460,6 +1322,30 @@ export class AngkorGateClient {
     docId: string
   ): Promise<void> {
     return this.employees.deleteDocument(tokenOrApiKey, employeeId, docId);
+  }
+
+  listAttributeSchemas(
+    tokenOrApiKey: string,
+    params?: { targetType?: AttributeTargetType; domain?: string }
+  ): Promise<AttributeSchemaRecord[]> {
+    return this.employees.listAttributeSchemas(tokenOrApiKey, params);
+  }
+
+  upsertAttributeSchema(
+    tokenOrApiKey: string,
+    input: UpsertAttributeSchemaInput
+  ): Promise<AttributeSchemaRecord> {
+    return this.employees.upsertAttributeSchema(tokenOrApiKey, input);
+  }
+
+  seedAttributeSchemas(
+    tokenOrApiKey: string
+  ): Promise<AttributeSchemaRecord[]> {
+    return this.employees.seedAttributeSchemas(tokenOrApiKey);
+  }
+
+  deleteAttributeSchema(tokenOrApiKey: string, id: string): Promise<void> {
+    return this.employees.deleteAttributeSchema(tokenOrApiKey, id);
   }
 
   // --- Top-level Users Open API Convenience Methods ---

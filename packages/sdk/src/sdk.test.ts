@@ -255,7 +255,7 @@ describe("@angkorgate/sdk", () => {
               phone: "+85512345678",
               fullName: "Dr. Sok",
               roles: ["DOCTOR"],
-              permissions: ["customer:read"],
+              permissions: ["employee:read"],
               isEmailVerified: true,
               isPhoneVerified: false,
               mfaEnabled: true,
@@ -266,7 +266,6 @@ describe("@angkorgate/sdk", () => {
                 employeeCode: "EMP-0009",
                 employmentStatus: "ACTIVE",
               },
-              customer: null,
             },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } }
@@ -290,7 +289,7 @@ describe("@angkorgate/sdk", () => {
     assert.equal(user?.mfaEnabled, true);
     assert.equal(user?.passkeysCount, 2);
     assert.equal(user?.employee?.employeeCode, "EMP-0009");
-    assert.equal(user?.customer, null);
+    assert.deepEqual(user?.permissions, ["employee:read"]);
 
     mode = "401";
     assert.equal(await client.verifyToken("bad-tok"), null);
@@ -706,24 +705,23 @@ describe("@angkorgate/sdk", () => {
     assert.equal(calls.length, 6);
   });
 
-  it("queries ERP customers, HR employees, and availability with field projection", async () => {
+  it("queries HR employees, availability, and Users Open API with field projection", async () => {
     const requestedUrls: string[] = [];
     const mockFetch: typeof fetch = async (input) => {
       const url = String(input);
       requestedUrls.push(url);
 
-      if (url.includes("/customers?")) {
+      if (url.includes("/employees?")) {
         return new Response(
           JSON.stringify({
             data: {
               data: [
                 {
-                  id: "c1",
-                  customerCode: "PAT-0001",
-                  type: "PATIENT",
+                  id: "emp-1",
+                  employeeCode: "EMP-0001",
                   fullName: "Sok Dara",
-                  dateOfBirth: "1995-01-01",
-                  status: "ACTIVE",
+                  employmentStatus: "ACTIVE",
+                  employmentType: "FULL_TIME",
                 },
               ],
               total: 1,
@@ -785,14 +783,13 @@ describe("@angkorgate/sdk", () => {
       fetchImpl: mockFetch,
     });
 
-    const customers = await client.listCustomers("ag_test_123", {
-      type: "PATIENT",
-      fields: ["id", "customerCode", "fullName"],
+    const employees = await client.listEmployees("ag_test_123", {
+      fields: ["id", "employeeCode", "fullName"],
       limit: 10,
     });
-    assert.equal(customers.total, 1);
-    assert.equal(customers.data[0].customerCode, "PAT-0001");
-    assert.ok(requestedUrls[0].includes("fields=id%2CcustomerCode%2CfullName"));
+    assert.equal(employees.total, 1);
+    assert.equal(employees.data[0].employeeCode, "EMP-0001");
+    assert.ok(requestedUrls[0].includes("fields=id%2CemployeeCode%2CfullName"));
 
     const avail = await client.getEmployeeAvailability(
       "ag_test_123",
@@ -820,7 +817,7 @@ describe("@angkorgate/sdk", () => {
     );
   });
 
-  it("covers expanded Core namespaces: CRM, HR (leaves/holidays/documents/self-service), users, rbac, webhooks, audit, apiKeys, apps, scopes, system", async () => {
+  it("covers expanded Core namespaces: HR (leaves/holidays/documents/schemas/self-service), users, oauthProviders, rbac, webhooks, audit, apiKeys, apps, scopes, system", async () => {
     const requests: Array<{ method: string; path: string; isFormData: boolean }> =
       [];
     const mockFetch: typeof fetch = async (input, init) => {
@@ -833,13 +830,19 @@ describe("@angkorgate/sdk", () => {
           typeof FormData !== "undefined" && init?.body instanceof FormData,
       });
 
-      if (url.pathname === "/customers/c1/status/INACTIVE" && method === "PATCH") {
-        return new Response(null, { status: 204 });
+      if (url.pathname === "/attribute-schemas/seed" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: [{ id: "sch-1", targetType: "EMPLOYEE_POSITION", domain: "CLINIC", key: "license_no", label: "License", dataType: "string" }],
+          }),
+          { status: 201 }
+        );
       }
-      if (url.pathname === "/customers/c1/attributes/bloodType" && method === "PUT") {
-        return new Response(JSON.stringify({ data: { bloodType: "O+" } }), {
-          status: 200,
-        });
+      if (url.pathname === "/admin/oauth/providers/settings" && method === "GET") {
+        return new Response(
+          JSON.stringify({ data: { oauthEnabled: true, callbackBaseUrl: null, webUrl: "http://localhost:4000" } }),
+          { status: 200 }
+        );
       }
       if (url.pathname === "/employees" && method === "POST") {
         return new Response(
@@ -951,7 +954,7 @@ describe("@angkorgate/sdk", () => {
               id: "wh-1",
               name: "HIS Sync",
               url: "https://his.local/wh",
-              events: ["customer.created"],
+              events: ["employee.onboarded"],
               isActive: true,
               createdAt: "2026-12-01T00:00:00.000Z",
               updatedAt: "2026-12-01T00:00:00.000Z",
@@ -1021,14 +1024,11 @@ describe("@angkorgate/sdk", () => {
       fetchImpl: mockFetch,
     });
 
-    await client.setCustomerStatus("ag_test_123", "c1", "INACTIVE");
-    const attrRes = await client.setCustomerAttribute(
-      "ag_test_123",
-      "c1",
-      "bloodType",
-      "O+"
-    );
-    assert.equal(attrRes.bloodType, "O+");
+    const schemas = await client.seedAttributeSchemas("jwt-tok");
+    assert.equal(schemas[0].targetType, "EMPLOYEE_POSITION");
+
+    const oauthSettings = await client.oauthProviders.getSettings("jwt-tok");
+    assert.equal(oauthSettings.oauthEnabled, true);
 
     const emp = await client.createEmployee("ag_test_123", {
       fullName: "Dr. Bopha",
@@ -1081,7 +1081,7 @@ describe("@angkorgate/sdk", () => {
     const wh = await client.webhooks.createEndpoint("jwt-tok", {
       name: "HIS Sync",
       url: "https://his.local/wh",
-      events: ["customer.created"],
+      events: ["employee.onboarded"],
     });
     assert.equal(wh.id, "wh-1");
 
@@ -1112,19 +1112,16 @@ describe("@angkorgate/sdk", () => {
     assert.equal(uploadReq?.isFormData, true);
   });
 
-  it("supports createCustomer, getOpenApiSpec, and verifyWebhookSignature", async () => {
+  it("supports createUser, getOpenApiSpec, and verifyWebhookSignature", async () => {
     const mockFetch: typeof fetch = async (input, init) => {
       const url = typeof input === "string" ? input : input.toString();
-      if (url.endsWith("/customers") && init?.method === "POST") {
+      if (url.endsWith("/users") && init?.method === "POST") {
         const body = JSON.parse(String(init.body));
         return new Response(
           JSON.stringify({
-            id: "cust-9",
-            customerCode: "PAT-0009",
-            type: body.type || "PATIENT",
-            fullName: body.fullName,
-            dateOfBirth: body.dateOfBirth,
-            status: "ACTIVE",
+            id: "u-9",
+            email: body.email,
+            isActive: true,
           }),
           { status: 201, headers: { "Content-Type": "application/json" } }
         );
@@ -1134,7 +1131,7 @@ describe("@angkorgate/sdk", () => {
           JSON.stringify({
             openapi: "3.0.0",
             info: { title: "AngkorGate IAM Core", version: "1.0" },
-            paths: { "/customers": {} },
+            paths: { "/users": {}, "/employees": {} },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
@@ -1147,18 +1144,17 @@ describe("@angkorgate/sdk", () => {
       fetchImpl: mockFetch,
     });
 
-    const created = await client.createCustomer("ag_test_123", {
-      type: "PATIENT",
-      fullName: "Sokha Meas",
-      dateOfBirth: "1995-03-10",
+    const created = await client.createUser("ag_test_123", {
+      email: "sokha@clinic.local",
+      password: "StrongPassword123!",
     });
-    assert.equal(created.customerCode, "PAT-0009");
+    assert.equal(created.id, "u-9");
 
     const spec = await client.getOpenApiSpec();
     assert.equal(spec.openapi, "3.0.0");
-    assert.ok(spec.paths["/customers"]);
+    assert.ok(spec.paths["/users"]);
 
-    const payload = JSON.stringify({ event: "customer.created", id: "cust-9" });
+    const payload = JSON.stringify({ event: "employee.onboarded", id: "emp-9" });
     const { createHmac } = await import("node:crypto");
     const sig = `sha256=${createHmac("sha256", "whsec_demo").update(payload).digest("hex")}`;
     assert.equal(await verifyWebhookSignature(payload, sig, "whsec_demo"), true);

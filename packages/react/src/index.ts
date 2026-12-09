@@ -59,7 +59,6 @@ export {
 export type {
   AngkorGateConfig,
   AngkorGateContextValue,
-  AngkorGateCustomerClaim,
   AngkorGateEmployeeClaim,
   AngkorGateUser,
   AuthFetchFn,

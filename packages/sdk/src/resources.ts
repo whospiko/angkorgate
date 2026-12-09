@@ -15,7 +15,6 @@ import type {
   AttributeTargetType,
   AuditLogRecord,
   BrandingRecord,
-  BulkImportCustomersInput,
   BulkImportEmployeesInput,
   CacheStatusResult,
   ChangePasswordInput,
@@ -24,12 +23,11 @@ import type {
   CreateApiKeyInput,
   CreateAppInput,
   CreateAttendancePolicyInput,
-  CreateCustomerContactInput,
-  CreateCustomerInput,
   CreateDepartmentInput,
   CreateEmployeeInput,
   CreateJobTitleInput,
   CreateLeaveRequestInput,
+  CreateOAuthProviderInput,
   CreatePermissionInput,
   CreatePublicHolidayInput,
   CreateRoleInput,
@@ -38,9 +36,6 @@ import type {
   CreateScopeInput,
   CreateUserInput,
   CreateWebhookEndpointInput,
-  CustomerContactRecord,
-  CustomerRecord,
-  CustomerStatus,
   DepartmentRecord,
   DevOutboxMessage,
   DownloadedDocumentFile,
@@ -57,13 +52,14 @@ import type {
   LeavePolicyRecord,
   LeaveRequestRecord,
   LinkedOauthAccount,
-  ListCustomersParams,
   ListEmployeesParams,
-  MergeCustomersInput,
   MessageResult,
   MfaLoginSuccessResponse,
   MfaSetupResponse,
   MfaStatusRecord,
+  OAuthGlobalSettingsRecord,
+  OAuthProviderRecord,
+  OAuthProviderSecretReveal,
   OauthProvidersListResult,
   OauthTicketResponse,
   OidcInteractionDetails,
@@ -85,7 +81,7 @@ import type {
   QueryUsersParams,
   QuotaLeaveType,
   RegenerateBackupCodesResponse,
-  RegisterCustomerInput,
+  RegisterInput,
   RequestEmailChangeInput,
   RequestMagicLinkInput,
   RequestOtpInput,
@@ -110,12 +106,12 @@ import type {
   UpdateAttendanceLogInput,
   UpdateAttendancePolicyInput,
   UpdateBrandingInput,
-  UpdateCustomerContactInput,
-  UpdateCustomerInput,
   UpdateDepartmentInput,
   UpdateEmployeeInput,
   UpdateJobTitleInput,
   UpdateLeavePolicyInput,
+  UpdateOAuthProviderInput,
+  UpdateOAuthSettingsInput,
   UpdatePositionInput,
   UpdateProfileInput,
   UpdateRoleInput,
@@ -170,7 +166,7 @@ export class AuthResource {
     });
   }
 
-  register(input: RegisterCustomerInput): Promise<CoreAuthResponse> {
+  register(input: RegisterInput): Promise<CoreAuthResponse> {
     return this.transport.request<CoreAuthResponse>("/auth/register", {
       method: "POST",
       body: input,
@@ -665,313 +661,104 @@ export class OidcResource {
   }
 }
 
-export class CustomersResource {
+export class OAuthAdminResource {
   constructor(private readonly transport: SdkTransport) {}
 
-  list(
-    tokenOrApiKey: string,
-    params?: ListCustomersParams
-  ): Promise<PaginatedDirectoryResult<CustomerRecord>> {
-    return this.transport.request<PaginatedDirectoryResult<CustomerRecord>>(
-      "/customers",
-      {
-        token: tokenOrApiKey,
-        query: {
-          type: params?.type,
-          status: params?.status,
-          search: params?.search,
-          page: params?.page,
-          limit: params?.limit,
-          fields: params?.fields?.length ? params.fields.join(",") : undefined,
-        },
-      }
+  list(accessToken: string): Promise<OAuthProviderRecord[]> {
+    return this.transport.request<OAuthProviderRecord[]>(
+      "/admin/oauth/providers",
+      { token: accessToken }
     );
   }
 
-  get(
-    tokenOrApiKey: string,
-    id: string,
-    fields?: string[]
-  ): Promise<CustomerRecord> {
-    return this.transport.request<CustomerRecord>(`/customers/${enc(id)}`, {
-      token: tokenOrApiKey,
-      query: { fields: fields?.length ? fields.join(",") : undefined },
-    });
+  get(accessToken: string, code: string): Promise<OAuthProviderRecord> {
+    return this.transport.request<OAuthProviderRecord>(
+      `/admin/oauth/providers/${enc(code)}`,
+      { token: accessToken }
+    );
   }
 
-  getByUserId(
-    tokenOrApiKey: string,
-    userId: string
-  ): Promise<CustomerRecord | null> {
-    return this.transport.request<CustomerRecord | null>(
-      `/customers/by-user/${enc(userId)}`,
-      { token: tokenOrApiKey }
+  revealSecret(
+    accessToken: string,
+    code: string
+  ): Promise<OAuthProviderSecretReveal> {
+    return this.transport.request<OAuthProviderSecretReveal>(
+      `/admin/oauth/providers/${enc(code)}/reveal-secret`,
+      { token: accessToken }
     );
   }
 
   create(
-    tokenOrApiKey: string,
-    input: CreateCustomerInput
-  ): Promise<CustomerRecord> {
-    return this.transport.request<CustomerRecord>("/customers", {
-      method: "POST",
-      token: tokenOrApiKey,
-      body: input,
-    });
+    accessToken: string,
+    input: CreateOAuthProviderInput
+  ): Promise<OAuthProviderRecord> {
+    return this.transport.request<OAuthProviderRecord>(
+      "/admin/oauth/providers",
+      { method: "POST", token: accessToken, body: input }
+    );
   }
 
   update(
-    tokenOrApiKey: string,
-    id: string,
-    input: UpdateCustomerInput
-  ): Promise<CustomerRecord> {
-    return this.transport.request<CustomerRecord>(`/customers/${enc(id)}`, {
-      method: "PATCH",
-      token: tokenOrApiKey,
-      body: input,
-    });
+    accessToken: string,
+    code: string,
+    input: UpdateOAuthProviderInput
+  ): Promise<OAuthProviderRecord> {
+    return this.transport.request<OAuthProviderRecord>(
+      `/admin/oauth/providers/${enc(code)}`,
+      { method: "PATCH", token: accessToken, body: input }
+    );
   }
 
-  delete(tokenOrApiKey: string, id: string): Promise<void> {
-    return this.transport.request<void>(`/customers/${enc(id)}`, {
-      method: "DELETE",
-      token: tokenOrApiKey,
-    });
+  toggle(accessToken: string, code: string): Promise<void> {
+    return this.transport.request<void>(
+      `/admin/oauth/providers/${enc(code)}/toggle`,
+      { method: "PATCH", token: accessToken }
+    );
   }
 
-  setStatus(
-    tokenOrApiKey: string,
-    id: string,
-    status: CustomerStatus
+  delete(accessToken: string, code: string): Promise<void> {
+    return this.transport.request<void>(
+      `/admin/oauth/providers/${enc(code)}`,
+      { method: "DELETE", token: accessToken }
+    );
+  }
+
+  getSettings(accessToken: string): Promise<OAuthGlobalSettingsRecord> {
+    return this.transport.request<OAuthGlobalSettingsRecord>(
+      "/admin/oauth/providers/settings",
+      { token: accessToken }
+    );
+  }
+
+  updateSettings(
+    accessToken: string,
+    input: UpdateOAuthSettingsInput
+  ): Promise<OAuthGlobalSettingsRecord> {
+    return this.transport.request<OAuthGlobalSettingsRecord>(
+      "/admin/oauth/providers/settings",
+      { method: "PATCH", token: accessToken, body: input }
+    );
+  }
+
+  listUserAccounts(
+    accessToken: string,
+    userId: string
+  ): Promise<LinkedOauthAccount[]> {
+    return this.transport.request<LinkedOauthAccount[]>(
+      `/admin/oauth/providers/users/${enc(userId)}/accounts`,
+      { token: accessToken }
+    );
+  }
+
+  unlinkUserAccount(
+    accessToken: string,
+    userId: string,
+    provider: string
   ): Promise<void> {
     return this.transport.request<void>(
-      `/customers/${enc(id)}/status/${enc(status)}`,
-      { method: "PATCH", token: tokenOrApiKey }
+      `/admin/oauth/providers/users/${enc(userId)}/accounts/${enc(provider)}`,
+      { method: "DELETE", token: accessToken }
     );
-  }
-
-  linkUser(
-    tokenOrApiKey: string,
-    id: string,
-    userId: string | null
-  ): Promise<CustomerRecord> {
-    return this.transport.request<CustomerRecord>(
-      `/customers/${enc(id)}/user`,
-      { method: "PATCH", token: tokenOrApiKey, body: { userId } }
-    );
-  }
-
-  findDuplicates(
-    tokenOrApiKey: string,
-    params: { phone?: string; email?: string; nationalId?: string }
-  ): Promise<CustomerRecord[]> {
-    return this.transport.request<CustomerRecord[]>("/customers/duplicates", {
-      token: tokenOrApiKey,
-      query: params,
-    });
-  }
-
-  exportCsv(
-    tokenOrApiKey: string,
-    params?: { search?: string; status?: string; type?: string }
-  ): Promise<unknown> {
-    return this.transport.request<unknown>("/customers/export", {
-      token: tokenOrApiKey,
-      query: params,
-    });
-  }
-
-  importBulk(
-    tokenOrApiKey: string,
-    input: BulkImportCustomersInput
-  ): Promise<Record<string, unknown>> {
-    return this.transport.request<Record<string, unknown>>(
-      "/customers/import",
-      { method: "POST", token: tokenOrApiKey, body: input }
-    );
-  }
-
-  merge(
-    tokenOrApiKey: string,
-    input: MergeCustomersInput
-  ): Promise<CustomerRecord> {
-    return this.transport.request<CustomerRecord>("/customers/merge", {
-      method: "POST",
-      token: tokenOrApiKey,
-      body: input,
-    });
-  }
-
-  getSuggestedAttributeSchemas(
-    tokenOrApiKey: string
-  ): Promise<Record<string, unknown>> {
-    return this.transport.request<Record<string, unknown>>(
-      "/customers/attribute-schemas",
-      { token: tokenOrApiKey }
-    );
-  }
-
-  getAttributes(
-    tokenOrApiKey: string,
-    customerId: string
-  ): Promise<Record<string, unknown>> {
-    return this.transport.request<Record<string, unknown>>(
-      `/customers/${enc(customerId)}/attributes`,
-      { token: tokenOrApiKey }
-    );
-  }
-
-  setAttribute(
-    tokenOrApiKey: string,
-    customerId: string,
-    key: string,
-    value: unknown
-  ): Promise<Record<string, unknown>> {
-    return this.transport.request<Record<string, unknown>>(
-      `/customers/${enc(customerId)}/attributes/${enc(key)}`,
-      { method: "PUT", token: tokenOrApiKey, body: { value } }
-    );
-  }
-
-  deleteAttribute(
-    tokenOrApiKey: string,
-    customerId: string,
-    key: string
-  ): Promise<void> {
-    return this.transport.request<void>(
-      `/customers/${enc(customerId)}/attributes/${enc(key)}`,
-      { method: "DELETE", token: tokenOrApiKey }
-    );
-  }
-
-  // --- Contacts ---
-  listContacts(
-    tokenOrApiKey: string,
-    customerId: string
-  ): Promise<CustomerContactRecord[]> {
-    return this.transport.request<CustomerContactRecord[]>(
-      `/customers/${enc(customerId)}/contacts`,
-      { token: tokenOrApiKey }
-    );
-  }
-
-  addContact(
-    tokenOrApiKey: string,
-    customerId: string,
-    input: CreateCustomerContactInput
-  ): Promise<CustomerContactRecord> {
-    return this.transport.request<CustomerContactRecord>(
-      `/customers/${enc(customerId)}/contacts`,
-      { method: "POST", token: tokenOrApiKey, body: input }
-    );
-  }
-
-  getContact(
-    tokenOrApiKey: string,
-    customerId: string,
-    contactId: string
-  ): Promise<CustomerContactRecord> {
-    return this.transport.request<CustomerContactRecord>(
-      `/customers/${enc(customerId)}/contacts/${enc(contactId)}`,
-      { token: tokenOrApiKey }
-    );
-  }
-
-  updateContact(
-    tokenOrApiKey: string,
-    customerId: string,
-    contactId: string,
-    input: UpdateCustomerContactInput
-  ): Promise<CustomerContactRecord> {
-    return this.transport.request<CustomerContactRecord>(
-      `/customers/${enc(customerId)}/contacts/${enc(contactId)}`,
-      { method: "PATCH", token: tokenOrApiKey, body: input }
-    );
-  }
-
-  removeContact(
-    tokenOrApiKey: string,
-    customerId: string,
-    contactId: string
-  ): Promise<void> {
-    return this.transport.request<void>(
-      `/customers/${enc(customerId)}/contacts/${enc(contactId)}`,
-      { method: "DELETE", token: tokenOrApiKey }
-    );
-  }
-
-  getContactAttributes(
-    tokenOrApiKey: string,
-    customerId: string,
-    contactId: string
-  ): Promise<Record<string, unknown>> {
-    return this.transport.request<Record<string, unknown>>(
-      `/customers/${enc(customerId)}/contacts/${enc(contactId)}/attributes`,
-      { token: tokenOrApiKey }
-    );
-  }
-
-  setContactAttribute(
-    tokenOrApiKey: string,
-    customerId: string,
-    contactId: string,
-    key: string,
-    value: unknown
-  ): Promise<Record<string, unknown>> {
-    return this.transport.request<Record<string, unknown>>(
-      `/customers/${enc(customerId)}/contacts/${enc(contactId)}/attributes/${enc(key)}`,
-      { method: "PUT", token: tokenOrApiKey, body: { value } }
-    );
-  }
-
-  deleteContactAttribute(
-    tokenOrApiKey: string,
-    customerId: string,
-    contactId: string,
-    key: string
-  ): Promise<void> {
-    return this.transport.request<void>(
-      `/customers/${enc(customerId)}/contacts/${enc(contactId)}/attributes/${enc(key)}`,
-      { method: "DELETE", token: tokenOrApiKey }
-    );
-  }
-
-  // --- Attribute Schemas ---
-  listAttributeSchemas(
-    tokenOrApiKey: string,
-    params?: { targetType?: AttributeTargetType; domain?: string }
-  ): Promise<AttributeSchemaRecord[]> {
-    return this.transport.request<AttributeSchemaRecord[]>(
-      "/attribute-schemas",
-      { token: tokenOrApiKey, query: params }
-    );
-  }
-
-  upsertAttributeSchema(
-    tokenOrApiKey: string,
-    input: UpsertAttributeSchemaInput
-  ): Promise<AttributeSchemaRecord> {
-    return this.transport.request<AttributeSchemaRecord>("/attribute-schemas", {
-      method: "POST",
-      token: tokenOrApiKey,
-      body: input,
-    });
-  }
-
-  seedAttributeSchemas(
-    tokenOrApiKey: string
-  ): Promise<AttributeSchemaRecord[]> {
-    return this.transport.request<AttributeSchemaRecord[]>(
-      "/attribute-schemas/seed",
-      { method: "POST", token: tokenOrApiKey }
-    );
-  }
-
-  deleteAttributeSchema(tokenOrApiKey: string, id: string): Promise<void> {
-    return this.transport.request<void>(`/attribute-schemas/${enc(id)}`, {
-      method: "DELETE",
-      token: tokenOrApiKey,
-    });
   }
 }
 
@@ -1842,6 +1629,45 @@ export class EmployeesResource {
 
   deleteJobTitle(tokenOrApiKey: string, code: string): Promise<void> {
     return this.transport.request<void>(`/job-titles/${enc(code)}`, {
+      method: "DELETE",
+      token: tokenOrApiKey,
+    });
+  }
+
+  // --- Position Attribute Schemas (/attribute-schemas*) ---
+
+  listAttributeSchemas(
+    tokenOrApiKey: string,
+    params?: { targetType?: AttributeTargetType; domain?: string }
+  ): Promise<AttributeSchemaRecord[]> {
+    return this.transport.request<AttributeSchemaRecord[]>(
+      "/attribute-schemas",
+      { token: tokenOrApiKey, query: params }
+    );
+  }
+
+  upsertAttributeSchema(
+    tokenOrApiKey: string,
+    input: UpsertAttributeSchemaInput
+  ): Promise<AttributeSchemaRecord> {
+    return this.transport.request<AttributeSchemaRecord>("/attribute-schemas", {
+      method: "POST",
+      token: tokenOrApiKey,
+      body: input,
+    });
+  }
+
+  seedAttributeSchemas(
+    tokenOrApiKey: string
+  ): Promise<AttributeSchemaRecord[]> {
+    return this.transport.request<AttributeSchemaRecord[]>(
+      "/attribute-schemas/seed",
+      { method: "POST", token: tokenOrApiKey }
+    );
+  }
+
+  deleteAttributeSchema(tokenOrApiKey: string, id: string): Promise<void> {
+    return this.transport.request<void>(`/attribute-schemas/${enc(id)}`, {
       method: "DELETE",
       token: tokenOrApiKey,
     });

@@ -85,9 +85,9 @@ import {
   type AngkorGateUser,
 } from "@angkorgate/nestjs";
 
-@Controller("patients")
+@Controller("directory")
 @UseGuards(AngkorGateAuthGuard, AngkorGateRolesGuard, AngkorGatePermissionsGuard)
-export class PatientsController {
+export class DirectoryController {
   constructor(private readonly angkorGate: AngkorGateService) {}
 
   @Get("public-catalog")
@@ -96,20 +96,20 @@ export class PatientsController {
     return { authenticated: Boolean(user) };
   }
 
-  @Get()
-  @RequirePermissions("customer:read")
-  listPatients(@CurrentAuthUser() user: AngkorGateUser) {
-    return this.angkorGate.listCustomers({
-      type: "PATIENT",
-      fields: ["id", "customerCode", "fullName", "phone", "dateOfBirth"],
+  @Get("employees")
+  @RequirePermissions("employee:read")
+  listEmployees(@CurrentAuthUser() user: AngkorGateUser) {
+    return this.angkorGate.listEmployees({
+      status: "ACTIVE",
+      fields: ["id", "employeeCode", "fullName", "employmentStatus"],
     });
   }
 
-  @Post()
-  @RequireAllRoles("DOCTOR", "STAFF")
-  @RequireAllPermissions("customer:read", "customer:write")
-  createPatient(@Body() body: { fullName: string; dateOfBirth: string; phone?: string }) {
-    return this.angkorGate.createCustomer({ ...body, type: "PATIENT" });
+  @Post("users")
+  @RequireAllRoles("ADMIN", "HR")
+  @RequireAllPermissions("user:read", "user:write")
+  createUser(@Body() body: { email: string; password: string }) {
+    return this.angkorGate.createUser(body);
   }
 
   @Post("webhooks")
@@ -126,6 +126,6 @@ export class PatientsController {
 `AngkorGateService` automatically resolves and caches M2M `client_credentials` tokens per scope (with in-flight request deduplication) when `apiKey` is not configured, and exposes:
 
 - `angkorGate.getClient()` — underlying `AngkorGateClient`
-- Resource namespaces: `.auth`, `.oidc`, `.customers`, `.employees`, `.users`, `.rbac`, `.webhooks`, `.audit`, `.apiKeys`, `.apps`, `.scopes`, `.system`
+- Resource namespaces: `.auth`, `.oidc`, `.oauthProviders`, `.employees`, `.users`, `.rbac`, `.webhooks`, `.audit`, `.apiKeys`, `.apps`, `.scopes`, `.system`
 - Auth & session wrappers: `login()`, `loginMfa()`, `register()`, `refresh()`, `logout()`, `logoutAll()`, `getMe()`, `updateMe()`, `getMyPermissions()`, `changePassword()`, `listSessions()`, `revokeSession()`, `revokeOtherSessions()`
 - HR & Users Open API wrappers: employees, attendance/clock-in/out, leave requests/balances/policies, public holidays, employee documents, and users (`listUsers`, `getUser`, `createUser`, `inviteUser`, `updateUser`, `deleteUser`, `getUserRoles`, `unlockUser`, `resetUserPassword`, `activateUser`, `deactivateUser`, and session management) via `x-api-key` or M2M tokens.

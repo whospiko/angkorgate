@@ -136,6 +136,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { verifyAngkorGateRequest } from "@angkorgate/nextjs/server";
 
 export async function GET(request: NextRequest) {
+  // Supports Bearer JWTs, session cookies, and x-api-key / ag_live_ API keys
   const user = await verifyAngkorGateRequest(request);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

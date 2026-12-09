@@ -1,11 +1,3 @@
-export interface LinkedCustomerSummary {
-  id: string;
-  customerCode: string;
-  type: CustomerType | string;
-  status?: CustomerStatus | string;
-  fullName?: string | null;
-}
-
 export interface LinkedEmployeeSummary {
   id: string;
   employeeCode: string;
@@ -28,7 +20,6 @@ export interface AngkorGateUser {
   mfaEnabled?: boolean;
   passkeysCount?: number;
   createdAt?: string;
-  customer?: LinkedCustomerSummary | null;
   employee?: LinkedEmployeeSummary | null;
   roles: string[];
   permissions: string[];
@@ -115,7 +106,6 @@ export interface UserProfileRecord {
   mfaEnabled: boolean;
   passkeysCount: number;
   createdAt: string;
-  customer?: LinkedCustomerSummary | null;
   employee?: LinkedEmployeeSummary | null;
 }
 
@@ -205,7 +195,7 @@ export interface AngkorGateClientConfig {
 
 // --- Auth, Self-Service, MFA, Passkey, Passwordless, Step-Up & OIDC Types ---
 
-export interface RegisterCustomerInput {
+export interface RegisterInput {
   email?: string;
   phone?: string;
   password: string;
@@ -213,6 +203,9 @@ export interface RegisterCustomerInput {
   dateOfBirth: string;
   gender?: string;
 }
+
+/** @deprecated Use `RegisterInput` instead. */
+export type RegisterCustomerInput = RegisterInput;
 
 export interface UpdateProfileInput {
   fullName?: string;
@@ -371,6 +364,50 @@ export interface LinkedOauthAccount {
   [key: string]: unknown;
 }
 
+export interface OAuthProviderRecord {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  clientId: string;
+  clientSecret?: string | null;
+  hasClientSecret?: boolean;
+  hasPrivateKey?: boolean;
+  scopes?: string | null;
+  extraConfig?: Record<string, unknown> | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateOAuthProviderInput {
+  code: string;
+  name: string;
+  isActive?: boolean;
+  clientId: string;
+  clientSecret?: string;
+  scopes?: string;
+  extraConfig?: Record<string, unknown>;
+}
+
+export type UpdateOAuthProviderInput = Partial<Omit<CreateOAuthProviderInput, "code">>;
+
+export interface OAuthProviderSecretReveal {
+  clientSecret: string | null;
+  privateKey: string | null;
+}
+
+export interface OAuthGlobalSettingsRecord {
+  oauthEnabled: boolean;
+  callbackBaseUrl: string | null;
+  webUrl: string;
+}
+
+export type UpdateOAuthSettingsInput = Partial<{
+  oauthEnabled: boolean;
+  callbackBaseUrl: string;
+  webUrl: string;
+}>;
+
 export interface OidcInteractionDetails {
   uid: string;
   prompt: { name: string; details?: Record<string, unknown> };
@@ -388,70 +425,12 @@ export interface OidcSettingsRecord {
   [key: string]: unknown;
 }
 
-// --- ERP & HR Directory Types ---
+// --- HR & Workforce Directory Types ---
 
-export type CustomerType = "PATIENT" | "GUEST" | "CUSTOMER";
-export type CustomerStatus = "ACTIVE" | "INACTIVE" | "ARCHIVED";
 export type EmploymentStatus = "ACTIVE" | "ON_LEAVE" | "RESIGNED" | "TERMINATED";
 export type EmploymentType = "FULL_TIME" | "PART_TIME" | "CONTRACTOR" | "INTERN";
 
-export interface CustomerContactRecord {
-  id: string;
-  customerId: string;
-  fullName: string;
-  relationship?: string | null;
-  phone?: string | null;
-  email?: string | null;
-  address?: string | null;
-  isPrimary: boolean;
-  attributes?: Record<string, unknown>;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface CustomerRecord {
-  id: string;
-  customerCode: string;
-  userId?: string | null;
-  type: CustomerType;
-  fullName: string;
-  gender?: string | null;
-  dateOfBirth: string;
-  phone?: string | null;
-  email?: string | null;
-  address?: string | null;
-  nationalId?: string | null;
-  avatarUrl?: string | null;
-  status: CustomerStatus;
-  isMinor?: boolean;
-  contacts?: CustomerContactRecord[];
-  attributes?: Record<string, unknown>;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface CreateCustomerContactInput {
-  fullName: string;
-  relationship?: string;
-  phone?: string;
-  email?: string;
-  address?: string;
-  isPrimary?: boolean;
-}
-
-export type UpdateCustomerContactInput = Partial<CreateCustomerContactInput>;
-
-export interface BulkImportCustomersInput {
-  rows: CreateCustomerInput[];
-  skipDuplicates?: boolean;
-}
-
-export interface MergeCustomersInput {
-  primaryCustomerId: string;
-  duplicateCustomerId: string;
-}
-
-export type AttributeTargetType = "CUSTOMER" | "EMPLOYEE_POSITION";
+export type AttributeTargetType = "EMPLOYEE_POSITION";
 
 export interface AttributeSchemaRecord {
   id: string;
@@ -596,15 +575,6 @@ export interface PaginatedDirectoryResult<T> {
   limit: number;
 }
 
-export interface ListCustomersParams {
-  type?: CustomerType;
-  status?: CustomerStatus;
-  search?: string;
-  page?: number;
-  limit?: number;
-  fields?: string[];
-}
-
 export interface ListEmployeesParams {
   status?: EmploymentStatus;
   departmentCode?: string;
@@ -619,23 +589,6 @@ export interface EmployeeAvailabilityResult {
   available: boolean;
   reason?: string;
 }
-
-export interface CreateCustomerInput {
-  type?: CustomerType;
-  fullName: string;
-  gender?: string;
-  dateOfBirth: string;
-  phone?: string;
-  email?: string;
-  address?: string;
-  nationalId?: string;
-  customerCode?: string;
-  userId?: string | null;
-}
-
-export type UpdateCustomerInput = Partial<CreateCustomerInput> & {
-  status?: CustomerStatus;
-};
 
 export interface DepartmentRecord {
   id: string;
@@ -1014,7 +967,6 @@ export interface OverridePermissionInput {
 }
 
 export type WebhookEventName =
-  | "customer.created"
   | "employee.onboarded"
   | "employee.updated"
   | "employee.terminated"
@@ -1023,7 +975,8 @@ export type WebhookEventName =
   | "leave.rejected"
   | "leave.cancelled"
   | "attendance.clocked_in"
-  | "attendance.clocked_out";
+  | "attendance.clocked_out"
+  | "webhook.test";
 
 export interface WebhookPayload<T = Record<string, unknown>> {
   id?: string;

@@ -147,6 +147,14 @@ describe("@angkorgate/nestjs", () => {
         return new Response("Unauthorized", { status: 401 });
       }
 
+      if (url.endsWith("/custom/verify")) {
+        return headers["x-service-key"] === "ag_live_abc123"
+          ? new Response(JSON.stringify({ data: null }), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            })
+          : new Response("Unauthorized", { status: 401 });
+      }
       if (url.endsWith("/employees/me")) {
         if (
           headers["x-api-key"] === "ag_live_abc123" ||
@@ -310,6 +318,18 @@ describe("@angkorgate/nestjs", () => {
     );
 
     assert.ok(seenHeaders.some((h) => h.apiKey === "ag_live_abc123"));
+
+    // Custom apiKeyHeader + apiKeyVerifyPath parity
+    const customApiKeyGuard = new AngkorGateAuthGuard(service, reflector, {
+      baseUrl: "http://localhost:8080",
+      apiKeyHeader: "x-service-key",
+      apiKeyVerifyPath: "/custom/verify",
+    });
+    const customApiKeyCtx = createHttpContext(ctrl.patients as never, {
+      controllerClass: ClinicController,
+      headers: { "x-service-key": "ag_live_abc123" },
+    });
+    assert.equal(await customApiKeyGuard.canActivate(customApiKeyCtx), true);
   });
 
   it("throws 401 on invalid tokens and 502 BadGatewayException on upstream 5xx or network errors", async () => {
@@ -841,24 +861,18 @@ describe("@angkorgate/nestjs", () => {
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
       }
-      if (url.endsWith("/customers?type=PATIENT")) {
+      if (url.endsWith("/attribute-schemas/seed")) {
         return new Response(
           JSON.stringify({
-            data: {
-              data: [
-                {
-                  id: "c1",
-                  customerCode: "PAT-0001",
-                  type: "PATIENT",
-                  fullName: "Sophea Chan",
-                  dateOfBirth: "1992-04-11",
-                  status: "ACTIVE",
-                },
-              ],
-              total: 1,
-              page: 1,
-              limit: 20,
-            },
+            data: [{ id: "sch-1", targetType: "EMPLOYEE_POSITION", domain: "CLINIC", key: "license_no", label: "License", dataType: "string" }],
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.endsWith("/admin/oauth/providers/settings")) {
+        return new Response(
+          JSON.stringify({
+            data: { oauthEnabled: true, callbackBaseUrl: null, webUrl: "http://localhost:4000" },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
@@ -979,7 +993,7 @@ describe("@angkorgate/nestjs", () => {
     // getClient() & resource getters
     assert.ok(service.getClient() instanceof AngkorGateClient);
     assert.equal(service.auth, service.getClient().auth);
-    assert.equal(service.customers, service.getClient().customers);
+    assert.equal(service.oauthProviders, service.getClient().oauthProviders);
     assert.equal(service.employees, service.getClient().employees);
     assert.equal(service.users, service.getClient().users);
     assert.equal(service.rbac, service.getClient().rbac);
@@ -1002,10 +1016,6 @@ describe("@angkorgate/nestjs", () => {
     }
     const refreshed = await service.refresh("ref_1");
     assert.equal(refreshed.accessToken, "acc_2");
-
-    // Existing & new CRM / HR / Users / System / OpenAPI wrappers
-    const patients = await service.listCustomers({ type: "PATIENT" });
-    assert.equal(patients.data[0].customerCode, "PAT-0001");
 
     const leaveBalance = await service.getEmployeeLeaveBalance("emp-1");
     assert.equal(leaveBalance.remainingAnnualDays, 16);
@@ -1035,6 +1045,12 @@ describe("@angkorgate/nestjs", () => {
 
     const spec = await service.getOpenApiSpec();
     assert.equal(spec.openapi, "3.0.0");
+
+    const schemas = await service.seedAttributeSchemas();
+    assert.equal(schemas[0].targetType, "EMPLOYEE_POSITION");
+
+    const oauthSettings = await service.oauthProviders.getSettings("jwt-tok");
+    assert.equal(oauthSettings.oauthEnabled, true);
 
     assert.ok(requests.some((r) => r.auth === "ag_live_clinic_secret"));
   });

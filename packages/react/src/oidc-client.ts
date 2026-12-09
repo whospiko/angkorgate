@@ -1,5 +1,4 @@
 import type {
-  AngkorGateCustomerClaim,
   AngkorGateEmployeeClaim,
   AngkorGateUser,
   AuthFetchFn,
@@ -679,9 +678,6 @@ export function claimsToAngkorGateUser(
 ): AngkorGateUser | null {
   if (!claims || typeof claims.sub !== "string" || !claims.sub) return null;
 
-  const customerRaw = asPlainObject(
-    claims.customer ?? claims["https://angkorgate.com/customer"]
-  );
   const employeeRaw = asPlainObject(
     claims.employee ?? claims["https://angkorgate.com/employee"]
   );
@@ -718,7 +714,6 @@ export function claimsToAngkorGateUser(
         : typeof claims.isPhoneVerified === "boolean"
           ? claims.isPhoneVerified
           : undefined,
-    customer: customerRaw as AngkorGateCustomerClaim | null,
     employee: employeeRaw as AngkorGateEmployeeClaim | null,
     roles: normalizeStringArray(
       claims.roles ?? claims["https://angkorgate.com/roles"]

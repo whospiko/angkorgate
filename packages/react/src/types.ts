@@ -1,12 +1,3 @@
-export interface AngkorGateCustomerClaim {
-  id: string;
-  customerCode?: string;
-  type?: string;
-  status?: string;
-  fullName?: string;
-  [key: string]: unknown;
-}
-
 export interface AngkorGateEmployeeClaim {
   id: string;
   employeeCode?: string;
@@ -27,7 +18,6 @@ export interface AngkorGateUser {
   emailVerified?: boolean;
   phone?: string | null;
   phoneVerified?: boolean;
-  customer?: AngkorGateCustomerClaim | null;
   employee?: AngkorGateEmployeeClaim | null;
   roles: string[];
   permissions: string[];

@@ -382,7 +382,7 @@ describe("@angkorgate/react oidc-client", () => {
     assert.equal(localMap.get("angkorgate_refresh_token"), "fresh-ref");
   });
 
-  it("maps extended AngkorGateUser claims (phone, customer, employee, roles, permissions)", () => {
+  it("maps extended AngkorGateUser claims (phone, employee, roles, permissions)", () => {
     const user = claimsToAngkorGateUser({
       sub: "u-99",
       email: "doc@clinic.com",
@@ -392,7 +392,6 @@ describe("@angkorgate/react oidc-client", () => {
       phone_verified: true,
       roles: ["DOCTOR"],
       permissions: ["patients:read", "patients:write"],
-      customer: { id: "cust-1", customerCode: "C-001", type: "INDIVIDUAL" },
       employee: {
         id: "emp-1",
         employeeCode: "E-001",
@@ -405,7 +404,6 @@ describe("@angkorgate/react oidc-client", () => {
     assert.equal(user.phone, "+85512345678");
     assert.equal(user.phoneVerified, true);
     assert.equal(user.emailVerified, true);
-    assert.equal(user.customer?.customerCode, "C-001");
     assert.equal(user.employee?.departmentCode, "DENTAL");
     assert.deepEqual(user.roles, ["DOCTOR"]);
     assert.deepEqual(user.permissions, ["patients:read", "patients:write"]);

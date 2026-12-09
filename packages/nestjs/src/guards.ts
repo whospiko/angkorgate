@@ -121,8 +121,11 @@ function extractBearerToken(req: HttpRequestWithAuth): string | null {
   return token || null;
 }
 
-function extractApiKey(req: HttpRequestWithAuth): string | null {
-  const header = getHeader(req, "x-api-key")?.trim();
+function extractApiKey(
+  req: HttpRequestWithAuth,
+  headerName = "x-api-key"
+): string | null {
+  const header = getHeader(req, headerName)?.trim();
   return header || null;
 }
 
@@ -165,10 +168,11 @@ export class AngkorGateAuthGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest<HttpRequestWithAuth>();
     const acceptApiKey = this.options?.acceptApiKey !== false;
+    const apiKeyHeader = this.options?.apiKeyHeader || "x-api-key";
 
     const bearerToken = extractBearerToken(req);
-    const apiKeyHeader = acceptApiKey ? extractApiKey(req) : null;
-    const token = bearerToken ?? apiKeyHeader;
+    const apiKeyHeaderValue = acceptApiKey ? extractApiKey(req, apiKeyHeader) : null;
+    const token = bearerToken ?? apiKeyHeaderValue;
 
     if (!token) {
       if (isOptional) return true;
@@ -181,13 +185,18 @@ export class AngkorGateAuthGuard implements CanActivate {
 
     const isApiKey =
       acceptApiKey &&
-      ((!bearerToken && Boolean(apiKeyHeader)) ||
+      ((!bearerToken && Boolean(apiKeyHeaderValue)) ||
         (bearerToken !== null && isApiKeyPrefix(bearerToken)));
 
     let user: AngkorGateUser | null;
     try {
       user = isApiKey
-        ? await this.angkorGate.verifyToken(token, { isApiKey: true })
+        ? await this.angkorGate.verifyToken(token, {
+            isApiKey: true,
+            ...(this.options?.apiKeyVerifyPath !== undefined
+              ? { apiKeyVerifyPath: this.options.apiKeyVerifyPath }
+              : {}),
+          })
         : await this.angkorGate.verifyToken(token);
     } catch (err) {
       if (

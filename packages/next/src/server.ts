@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type {
-  AngkorGateCustomerClaim,
   AngkorGateEmployeeClaim,
   AngkorGateUser,
 } from "@angkorgate/react";
@@ -93,6 +92,46 @@ function extractBearerToken(headers?: Headers | null): string | null {
   return match?.[1]?.trim() || null;
 }
 
+function isApiKeyToken(token: string): boolean {
+  return token.startsWith("ag_live_") || token.startsWith("ag_test_");
+}
+
+function extractApiKeyHeader(
+  headers?: Headers | null,
+  headerName = "x-api-key"
+): string | null {
+  if (!headers) return null;
+  const val = headers.get(headerName)?.trim();
+  return val || null;
+}
+
+function extractRequestCredential(
+  headers: Headers | null | undefined,
+  cookieToken: string | null,
+  allowApiKey = true,
+  apiKeyHeader = "x-api-key"
+): { token: string; isApiKey: boolean } | null {
+  const bearer = extractBearerToken(headers);
+  if (bearer) {
+    const isApiKey = isApiKeyToken(bearer);
+    if (isApiKey && !allowApiKey) return null;
+    return { token: bearer, isApiKey };
+  }
+
+  if (allowApiKey) {
+    const apiKey = extractApiKeyHeader(headers, apiKeyHeader);
+    if (apiKey) {
+      return { token: apiKey, isApiKey: true };
+    }
+  }
+
+  if (cookieToken) {
+    return { token: cookieToken, isApiKey: false };
+  }
+
+  return null;
+}
+
 function normalizePathname(pathname: string): string {
   if (!pathname) return "/";
   const trimmed = pathname.trim();
@@ -165,9 +204,6 @@ function mapClaimsToUser(
         : null;
   if (!sub) return null;
 
-  const customerRaw = asPlainObject(
-    claims.customer ?? claims["https://angkorgate.com/customer"]
-  );
   const employeeRaw = asPlainObject(
     claims.employee ?? claims["https://angkorgate.com/employee"]
   );
@@ -206,7 +242,6 @@ function mapClaimsToUser(
         : typeof claims.isPhoneVerified === "boolean"
           ? claims.isPhoneVerified
           : undefined,
-    customer: customerRaw as AngkorGateCustomerClaim | null,
     employee: employeeRaw as AngkorGateEmployeeClaim | null,
     roles: normalizeStringArray(
       claims.roles ?? claims["https://angkorgate.com/roles"]
@@ -897,7 +932,107 @@ export interface VerifyTokenOptions {
   clockSkewSeconds?: number;
   throwOnUpstreamError?: boolean;
   fetchUserInfoOnJwt?: boolean;
+  isApiKey?: boolean;
+  apiKeyVerifyPath?: string;
   fetchImpl?: typeof fetch;
+}
+
+async function verifyApiKeyServer(
+  cleanBase: string,
+  apiKey: string,
+  fetchImpl: typeof fetch,
+  throwOnUpstreamError: boolean,
+  apiKeyVerifyPath?: string
+): Promise<AngkorGateUser | null> {
+  const probe = async (path: string) => {
+    const endpoint = `${cleanBase}${path}`;
+    let res: Response;
+    try {
+      res = await fetchImpl(endpoint, {
+        method: "GET",
+        headers: {
+          "x-api-key": apiKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      });
+    } catch (err) {
+      if (throwOnUpstreamError) {
+        throw new AngkorGateUpstreamError(
+          err instanceof Error ? err.message : "Failed to reach AngkorGate API key probe",
+          502,
+          endpoint
+        );
+      }
+      return null;
+    }
+
+    if (res.status >= 500) {
+      if (throwOnUpstreamError) {
+        throw new AngkorGateUpstreamError(
+          `${path} returned HTTP ${res.status}`,
+          res.status,
+          endpoint
+        );
+      }
+      return null;
+    }
+
+    return res;
+  };
+
+  const buildApiKeyUser = (): AngkorGateUser => {
+    const keyPrefix = apiKey.slice(0, 12);
+    return {
+      id: `apikey:${keyPrefix}`,
+      sub: `apikey:${keyPrefix}`,
+      email: null,
+      name: "API Key",
+      roles: ["DEVELOPER", "API_KEY"],
+      permissions: [],
+      claims: {
+        isApiKey: true,
+        keyPrefix,
+      },
+    };
+  };
+
+  const primaryPath = apiKeyVerifyPath || "/employees/me";
+  const res = await probe(primaryPath);
+  if (!res) return null;
+
+  if (res.ok) {
+    const raw = (await res.json().catch(() => null)) as
+      | ({ data?: Record<string, unknown> } & Record<string, unknown>)
+      | null;
+    const unwrapped =
+      raw && typeof raw === "object" && "data" in raw && raw.data !== undefined
+        ? raw.data
+        : raw;
+    if (
+      unwrapped &&
+      typeof unwrapped === "object" &&
+      typeof unwrapped.sub === "string"
+    ) {
+      return mapClaimsToUser(unwrapped, { requireSub: true }) ?? buildApiKeyUser();
+    }
+    return buildApiKeyUser();
+  }
+
+  if (res.status === 403 && !apiKeyVerifyPath) {
+    const fallbackRes = await probe("/users?limit=1");
+    if (!fallbackRes) return null;
+    if (fallbackRes.ok || fallbackRes.status === 403) {
+      return buildApiKeyUser();
+    }
+    return null;
+  }
+
+  if (res.status === 403) {
+    return buildApiKeyUser();
+  }
+
+  return null;
 }
 
 export async function verifyAngkorGateToken(
@@ -922,6 +1057,17 @@ export async function verifyAngkorGateToken(
   const jwksCacheTtlMs = opts.jwksCacheTtlMs ?? DEFAULT_JWKS_CACHE_TTL_MS;
   const clockSkewSeconds = opts.clockSkewSeconds ?? 30;
   const isJwt = token.split(".").length === 3;
+
+  if (opts.isApiKey || isApiKeyToken(token)) {
+    if (!cleanBase) return null;
+    return verifyApiKeyServer(
+      cleanBase,
+      token,
+      fetchImpl,
+      throwOnUpstreamError,
+      opts.apiKeyVerifyPath
+    );
+  }
 
   if (strategy === "jwks") {
     if (!isJwt || !jwksUrl) return null;
@@ -1485,6 +1631,8 @@ export function angkorgateMiddleware(
 export interface VerifyRequestOptions extends Omit<VerifyTokenOptions, "baseUrl"> {
   baseUrl?: string;
   cookiePrefix?: string;
+  allowApiKey?: boolean;
+  apiKeyHeader?: string;
 }
 
 export async function verifyAngkorGateRequest(
@@ -1492,15 +1640,22 @@ export async function verifyAngkorGateRequest(
   options: VerifyRequestOptions = {}
 ): Promise<AngkorGateUser | null> {
   const { accessCookie } = resolveOidcCookieNames(options.cookiePrefix);
-  const bearer = extractBearerToken(request.headers);
   const cookieToken =
     "cookies" in request && typeof request.cookies?.get === "function"
       ? request.cookies.get(accessCookie)?.value || null
       : null;
-  const token = bearer || cookieToken;
-  if (!token) return null;
+  const credential = extractRequestCredential(
+    request.headers,
+    cookieToken,
+    options.allowApiKey ?? true,
+    options.apiKeyHeader || "x-api-key"
+  );
+  if (!credential) return null;
 
-  return verifyAngkorGateToken(token, options);
+  return verifyAngkorGateToken(credential.token, {
+    ...options,
+    isApiKey: options.isApiKey ?? credential.isApiKey,
+  });
 }
 
 export interface AuthOptions extends Omit<VerifyTokenOptions, "baseUrl"> {
@@ -1690,6 +1845,8 @@ export interface WithAngkorGateAuthOptions
   extends Omit<VerifyTokenOptions, "baseUrl"> {
   baseUrl?: string;
   cookiePrefix?: string;
+  allowApiKey?: boolean;
+  apiKeyHeader?: string;
   role?: string;
   roles?: string[];
   anyRole?: string[];
@@ -1721,20 +1878,26 @@ export function withAngkorGateAuth<
     routeContext?: { params?: Promise<TParams> | TParams }
   ): Promise<Response> {
     const { accessCookie } = resolveOidcCookieNames(options.cookiePrefix);
-    const bearer = extractBearerToken(request.headers);
     const cookieToken = request.cookies.get(accessCookie)?.value || null;
-    const token = bearer || cookieToken;
+    const credential = extractRequestCredential(
+      request.headers,
+      cookieToken,
+      options.allowApiKey ?? true,
+      options.apiKeyHeader || "x-api-key"
+    );
 
-    if (!token) {
+    if (!credential) {
       return options.onUnauthorized
         ? options.onUnauthorized(request)
         : NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const token = credential.token;
     let user: AngkorGateUser | null;
     try {
       user = await verifyAngkorGateToken(token, {
         ...options,
+        isApiKey: options.isApiKey ?? credential.isApiKey,
         throwOnUpstreamError: options.throwOnUpstreamError ?? true,
       });
     } catch (err) {

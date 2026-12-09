@@ -259,7 +259,7 @@ describe("@angkorgate/nextjs server", () => {
     assert.equal(jwksCalls, 2);
   });
 
-  it("supports /oidc/introspect strategy and preserves phone, phoneVerified, customer, employee in /auth/me fallback", async () => {
+  it("supports /oidc/introspect strategy and preserves phone, phoneVerified, employee in /auth/me fallback", async () => {
     const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith("/oidc/introspect")) {
@@ -295,7 +295,6 @@ describe("@angkorgate/nextjs server", () => {
               isEmailVerified: true,
               roles: ["DOCTOR"],
               permissions: ["records:write"],
-              customer: { id: "c1", customerCode: "CUST-01", status: "ACTIVE" },
               employee: {
                 id: "e1",
                 employeeCode: "EMP-01",
@@ -335,7 +334,6 @@ describe("@angkorgate/nextjs server", () => {
     assert.equal(authMeUser?.phone, "+85512345678");
     assert.equal(authMeUser?.phoneVerified, true);
     assert.equal(authMeUser?.emailVerified, true);
-    assert.equal(authMeUser?.customer?.customerCode, "CUST-01");
     assert.equal(authMeUser?.employee?.employeeCode, "EMP-01");
   });
 
@@ -871,5 +869,77 @@ describe("@angkorgate/nextjs server", () => {
       (err: unknown) =>
         err instanceof AngkorGateUpstreamError && err.status === 502
     );
+  });
+
+  it("verifies x-api-key and Bearer ag_live_ keys in verifyAngkorGateRequest and withAngkorGateAuth with /users?limit=1 fallback", async () => {
+    const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const apiKey = new Headers(init?.headers).get("x-api-key");
+
+      if (url.endsWith("/employees/me")) {
+        if (apiKey === "ag_live_emp_key") {
+          return new Response(JSON.stringify({ data: null }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (apiKey === "ag_test_users_only") {
+          return new Response("Forbidden", { status: 403 });
+        }
+        return new Response("Unauthorized", { status: 401 });
+      }
+      if (url.endsWith("/users?limit=1")) {
+        if (apiKey === "ag_test_users_only") {
+          return new Response(JSON.stringify({ data: { data: [], total: 0 } }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response("Unauthorized", { status: 401 });
+      }
+      return new Response("Not Found", { status: 404 });
+    }) as typeof fetch;
+
+    const empReq = new NextRequest("http://localhost:3001/api/sync", {
+      headers: { "x-api-key": "ag_live_emp_key" },
+    });
+    const empUser = await verifyAngkorGateRequest(empReq, {
+      baseUrl: "https://auth.example.com",
+      fetchImpl: mockFetch,
+    });
+    assert.equal(empUser?.id, "apikey:ag_live_emp_");
+    assert.deepEqual(empUser?.roles, ["DEVELOPER", "API_KEY"]);
+
+    const handler = withAngkorGateAuth(
+      async (_req, ctx) =>
+        Response.json({ actor: ctx.userId, roles: ctx.user.roles }),
+      {
+        baseUrl: "https://auth.example.com",
+        role: "API_KEY",
+        fetchImpl: mockFetch,
+      }
+    );
+
+    const userKeyRes = await handler(
+      new NextRequest("http://localhost:3001/api/users", {
+        headers: { Authorization: "Bearer ag_test_users_only" },
+      })
+    );
+    assert.equal(userKeyRes.status, 200);
+
+    const disabledHandler = withAngkorGateAuth(
+      async () => Response.json({ ok: true }),
+      {
+        baseUrl: "https://auth.example.com",
+        allowApiKey: false,
+        fetchImpl: mockFetch,
+      }
+    );
+    const rejectedRes = await disabledHandler(
+      new NextRequest("http://localhost:3001/api/sync", {
+        headers: { "x-api-key": "ag_live_emp_key" },
+      })
+    );
+    assert.equal(rejectedRes.status, 401);
   });
 });

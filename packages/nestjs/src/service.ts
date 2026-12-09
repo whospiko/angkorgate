@@ -5,8 +5,8 @@ import {
   AppsResource,
   AuditResource,
   AuthResource,
-  CustomersResource,
   EmployeesResource,
+  OAuthAdminResource,
   OidcResource,
   RbacResource,
   ScopesResource,
@@ -20,17 +20,14 @@ import {
   type AngkorGateUser,
   type AttendanceLogRecord,
   type AttendanceSummaryRecord,
+  type AttributeSchemaRecord,
+  type AttributeTargetType,
   type CoreAuthResponse,
   type CoreLoginResponse,
-  type CreateCustomerContactInput,
-  type CreateCustomerInput,
   type CreateEmployeeInput,
   type CreateLeaveRequestInput,
   type CreatePublicHolidayInput,
   type CreateUserInput,
-  type CustomerContactRecord,
-  type CustomerRecord,
-  type CustomerStatus,
   type DepartmentRecord,
   type DownloadedDocumentFile,
   type EmployeeAvailabilityResult,
@@ -45,7 +42,6 @@ import {
   type LeaveBalanceSummary,
   type LeavePolicyRecord,
   type LeaveRequestRecord,
-  type ListCustomersParams,
   type ListEmployeesParams,
   type MessageResult,
   type MfaLoginSuccessResponse,
@@ -56,18 +52,17 @@ import {
   type PublicHolidayRecord,
   type QueryUsersParams,
   type QuotaLeaveType,
-  type RegisterCustomerInput,
+  type RegisterInput,
   type ReviewLeaveRequestInput,
   type RevokeSessionsResult,
   type SystemHealthResult,
   type TeamRosterResult,
-  type UpdateCustomerContactInput,
-  type UpdateCustomerInput,
   type UpdateEmployeeInput,
   type UpdateLeavePolicyInput,
   type UpdateProfileInput,
   type UpdateUserInput,
   type UploadEmployeeDocumentInput,
+  type UpsertAttributeSchemaInput,
   type UserProfileRecord,
   type UserRecord,
   type VerifyTokenOptions,
@@ -91,6 +86,14 @@ export interface AngkorGateModuleOptions extends AngkorGateClientConfig {
    * When false, `AngkorGateAuthGuard` ignores `x-api-key` and `ag_` API keys. Defaults to `true`.
    */
   acceptApiKey?: boolean;
+  /**
+   * Optional custom header checked for API keys when `acceptApiKey` is enabled. Defaults to `"x-api-key"`.
+   */
+  apiKeyHeader?: string;
+  /**
+   * Optional custom Core verification path probed when verifying incoming API keys.
+   */
+  apiKeyVerifyPath?: string;
   /**
    * Registers `AngkorGateModule` globally across all NestJS modules.
    */
@@ -132,8 +135,8 @@ export class AngkorGateService {
     return this.client.oidc;
   }
 
-  get customers(): CustomersResource {
-    return this.client.customers;
+  get oauthProviders(): OAuthAdminResource {
+    return this.client.oauthProviders;
   }
 
   get employees(): EmployeesResource {
@@ -284,7 +287,7 @@ export class AngkorGateService {
     return this.client.loginMfa(mfaTokenOrInput, code);
   }
 
-  register(input: RegisterCustomerInput): Promise<CoreAuthResponse> {
+  register(input: RegisterInput): Promise<CoreAuthResponse> {
     return this.client.register(input);
   }
 
@@ -360,141 +363,6 @@ export class AngkorGateService {
     return this.client.revokeOtherSessions(accessToken, currentRefreshToken);
   }
 
-  // --- CRM Customers Wrappers ---
-
-  async listCustomers(
-    params?: ListCustomersParams,
-    tokenOrApiKey?: string
-  ): Promise<PaginatedDirectoryResult<CustomerRecord>> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.listCustomers(cred, params);
-  }
-
-  async getCustomer(
-    id: string,
-    fields?: string[],
-    tokenOrApiKey?: string
-  ): Promise<CustomerRecord> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.getCustomer(cred, id, fields);
-  }
-
-  async getCustomerByUser(
-    userId: string,
-    tokenOrApiKey?: string
-  ): Promise<CustomerRecord | null> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.getCustomerByUser(cred, userId);
-  }
-
-  async createCustomer(
-    input: CreateCustomerInput,
-    tokenOrApiKey?: string
-  ): Promise<CustomerRecord> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.createCustomer(cred, input);
-  }
-
-  async updateCustomer(
-    id: string,
-    input: UpdateCustomerInput,
-    tokenOrApiKey?: string
-  ): Promise<CustomerRecord> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.updateCustomer(cred, id, input);
-  }
-
-  async deleteCustomer(id: string, tokenOrApiKey?: string): Promise<void> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.deleteCustomer(cred, id);
-  }
-
-  async setCustomerStatus(
-    id: string,
-    status: CustomerStatus,
-    tokenOrApiKey?: string
-  ): Promise<void> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.setCustomerStatus(cred, id, status);
-  }
-
-  async linkCustomerUser(
-    id: string,
-    userId: string | null,
-    tokenOrApiKey?: string
-  ): Promise<CustomerRecord> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.linkCustomerUser(cred, id, userId);
-  }
-
-  async listCustomerContacts(
-    customerId: string,
-    tokenOrApiKey?: string
-  ): Promise<CustomerContactRecord[]> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.listCustomerContacts(cred, customerId);
-  }
-
-  async addCustomerContact(
-    customerId: string,
-    input: CreateCustomerContactInput,
-    tokenOrApiKey?: string
-  ): Promise<CustomerContactRecord> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.addCustomerContact(cred, customerId, input);
-  }
-
-  async updateCustomerContact(
-    customerId: string,
-    contactId: string,
-    input: UpdateCustomerContactInput,
-    tokenOrApiKey?: string
-  ): Promise<CustomerContactRecord> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.updateCustomerContact(
-      cred,
-      customerId,
-      contactId,
-      input
-    );
-  }
-
-  async removeCustomerContact(
-    customerId: string,
-    contactId: string,
-    tokenOrApiKey?: string
-  ): Promise<void> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.removeCustomerContact(cred, customerId, contactId);
-  }
-
-  async getCustomerAttributes(
-    customerId: string,
-    tokenOrApiKey?: string
-  ): Promise<Record<string, unknown>> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.getCustomerAttributes(cred, customerId);
-  }
-
-  async setCustomerAttribute(
-    customerId: string,
-    key: string,
-    value: unknown,
-    tokenOrApiKey?: string
-  ): Promise<Record<string, unknown>> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.setCustomerAttribute(cred, customerId, key, value);
-  }
-
-  async deleteCustomerAttribute(
-    customerId: string,
-    key: string,
-    tokenOrApiKey?: string
-  ): Promise<void> {
-    const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.deleteCustomerAttribute(cred, customerId, key);
-  }
-
   // --- HR Employees, Attendance, Leave & Documents Wrappers ---
 
   async listEmployees(
@@ -542,6 +410,37 @@ export class AngkorGateService {
   async deleteEmployee(id: string, tokenOrApiKey?: string): Promise<void> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
     return this.client.deleteEmployee(cred, id);
+  }
+
+  async listAttributeSchemas(
+    params?: { targetType?: AttributeTargetType; domain?: string },
+    tokenOrApiKey?: string
+  ): Promise<AttributeSchemaRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.listAttributeSchemas(cred, params);
+  }
+
+  async upsertAttributeSchema(
+    input: UpsertAttributeSchemaInput,
+    tokenOrApiKey?: string
+  ): Promise<AttributeSchemaRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.upsertAttributeSchema(cred, input);
+  }
+
+  async seedAttributeSchemas(
+    tokenOrApiKey?: string
+  ): Promise<AttributeSchemaRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.seedAttributeSchemas(cred);
+  }
+
+  async deleteAttributeSchema(
+    id: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deleteAttributeSchema(cred, id);
   }
 
   async linkEmployeeUser(

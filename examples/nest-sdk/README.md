@@ -5,7 +5,7 @@ Simple NestJS API demonstrating **AngkorGate IAM** integration using `@angkorgat
 - `GET /health` — Public health check (`@Public()`)
 - `GET /me` — Returns authenticated AngkorGate user (`@CurrentAuthUser()`)
 - `GET /openapi` — Reads AngkorGate's `/api-json` OpenAPI spec
-- `GET /customers` & `POST /customers` — Shared CRM directory (`@RequirePermissions("customer:read" | "customer:write")`)
+- `GET /users` & `POST /users` — Shared Users Open API (`@RequirePermissions("user:read" | "user:write")`)
 - `GET /employees` — Shared HR directory (`@RequirePermissions("employee:read")`)
 - `POST /webhooks` — Verifies `X-AngkorGate-Signature` (`sha256=...`)
 
