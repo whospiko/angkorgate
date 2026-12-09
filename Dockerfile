@@ -3,7 +3,7 @@
 # ==============================================================================
 # Stage 1: Build angkorgate-core (NestJS + native addons)
 # ==============================================================================
-FROM node:22-bookworm-slim AS core-builder
+FROM node:24-trixie-slim AS core-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
@@ -22,7 +22,7 @@ RUN npm run build && npm prune --omit=dev
 # ==============================================================================
 # Stage 2: Build angkorgate-console (Next.js standalone)
 # ==============================================================================
-FROM node:22-bookworm-slim AS console-builder
+FROM node:24-trixie-slim AS console-builder
 
 WORKDIR /build/angkorgate-console
 
@@ -42,14 +42,24 @@ RUN npm run build
 # ==============================================================================
 # Stage 3: Single-Container Production/Dev Runtime
 # ==============================================================================
-FROM node:22-bookworm-slim AS runtime
+FROM node:24-trixie-slim AS runtime
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
     nginx-light \
     tini \
     curl \
     ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf \
+    /var/lib/apt/lists/* \
+    /usr/local/lib/node_modules/npm \
+    /usr/local/lib/node_modules/corepack \
+    /opt/yarn* \
+    /usr/local/bin/npm \
+    /usr/local/bin/npx \
+    /usr/local/bin/corepack \
+    /usr/local/bin/yarn \
+    /usr/local/bin/yarnpkg
 
 WORKDIR /app
 
