@@ -21,7 +21,7 @@ async function bootstrap() {
     origin: true,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key', 'X-Requested-With', 'Accept', 'Origin'],
   });
 
   // 1. Add Bearer Auth to your DocumentBuilder config
@@ -39,6 +39,15 @@ async function bootstrap() {
         in: 'header',
       },
       'bearerAuth', // Reference name used in @ApiBearerAuth('bearerAuth')
+    )
+    .addApiKey(
+      {
+        type: 'apiKey',
+        name: 'x-api-key',
+        in: 'header',
+        description: 'Developer API Key (ag_live_... / ag_test_...)',
+      },
+      'apiKeyAuth',
     )
     .addTag('Auth', 'Authentication, registration, tokens, and password management')
     .addTag('Auth - MFA', 'Multi-Factor Authentication (TOTP and backup codes)')

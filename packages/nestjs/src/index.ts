@@ -48,6 +48,7 @@ export {
   normalizeStringArray,
   verifyWebhookSignature,
   type AcceptInviteInput,
+  type AdminResetPasswordInput,
   type AngkorGateClientConfig,
   type AngkorGateSession,
   type AngkorGateUser,

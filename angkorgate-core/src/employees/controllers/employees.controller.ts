@@ -19,6 +19,7 @@ import {
     ApiParam,
     ApiQuery,
     ApiResponse,
+    ApiSecurity,
     ApiTags,
 } from '@nestjs/swagger';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
@@ -35,6 +36,7 @@ import { BulkImportEmployeesDto } from '../dto/bulk-import-employees.dto';
 
 @ApiTags('Employees')
 @ApiBearerAuth('bearerAuth')
+@ApiSecurity('apiKeyAuth')
 @UseGuards(UnifiedAuthGuard, PermissionsGuard)
 @UseInterceptors(FieldProjectionInterceptor)
 @Controller('employees')

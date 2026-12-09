@@ -128,4 +128,4 @@ export class PatientsController {
 - `angkorGate.getClient()` — underlying `AngkorGateClient`
 - Resource namespaces: `.auth`, `.oidc`, `.customers`, `.employees`, `.users`, `.rbac`, `.webhooks`, `.audit`, `.apiKeys`, `.apps`, `.scopes`, `.system`
 - Auth & session wrappers: `login()`, `loginMfa()`, `register()`, `refresh()`, `logout()`, `logoutAll()`, `getMe()`, `updateMe()`, `getMyPermissions()`, `changePassword()`, `listSessions()`, `revokeSession()`, `revokeOtherSessions()`
-- CRM & HR wrappers: customers, contacts, attributes, employees, attendance/clock-in/out, leave requests/balances/policies, public holidays, and employee documents.
+- HR & Users Open API wrappers: employees, attendance/clock-in/out, leave requests/balances/policies, public holidays, employee documents, and users (`listUsers`, `getUser`, `createUser`, `inviteUser`, `updateUser`, `deleteUser`, `getUserRoles`, `unlockUser`, `resetUserPassword`, `activateUser`, `deactivateUser`, and session management) via `x-api-key` or M2M tokens.

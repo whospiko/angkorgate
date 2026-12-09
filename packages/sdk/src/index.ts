@@ -32,6 +32,7 @@ export {
   RbacResource,
   ScopesResource,
   SystemResource,
+  UsersResource,
   WebhooksResource,
 } from "./resources";
 

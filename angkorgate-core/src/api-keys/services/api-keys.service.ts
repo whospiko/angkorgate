@@ -66,6 +66,30 @@ export class ApiKeysService {
                     { name: 'updatedAt', label: 'Updated At', type: 'timestamp', isPii: false, isDefault: false },
                 ],
             },
+            {
+                resource: 'users',
+                title: 'Users & Accounts',
+                description: 'User directory, verification flags, roles, and session management',
+                basePath: '/users',
+                supportedMethods: ['GET', 'POST', 'PATCH', 'DELETE'],
+                fields: [
+                    { name: 'id', label: 'UUID', type: 'uuid', isPii: false, isDefault: true },
+                    { name: 'email', label: 'Email Address', type: 'string', isPii: true, isDefault: true },
+                    { name: 'phone', label: 'Phone Number', type: 'string', isPii: true, isDefault: false },
+                    { name: 'fullName', label: 'Full Name', type: 'string', isPii: false, isDefault: true },
+                    { name: 'roles', label: 'Assigned Roles', type: 'array', isPii: false, isDefault: true },
+                    { name: 'isActive', label: 'Active Status', type: 'boolean', isPii: false, isDefault: true },
+                    { name: 'isEmailVerified', label: 'Email Verified', type: 'boolean', isPii: false, isDefault: false },
+                    { name: 'isPhoneVerified', label: 'Phone Verified', type: 'boolean', isPii: false, isDefault: false },
+                    { name: 'lastLoginAt', label: 'Last Login At', type: 'timestamp', isPii: false, isDefault: false },
+                    { name: 'mustChangePassword', label: 'Must Change Password', type: 'boolean', isPii: false, isDefault: false },
+                    { name: 'failedAttempts', label: 'Failed Attempts', type: 'number', isPii: false, isDefault: false },
+                    { name: 'lockedUntil', label: 'Locked Until', type: 'timestamp', isPii: false, isDefault: false },
+                    { name: 'oauthProviders', label: 'OAuth Providers', type: 'array', isPii: false, isDefault: false },
+                    { name: 'createdAt', label: 'Created At', type: 'timestamp', isPii: false, isDefault: false },
+                    { name: 'updatedAt', label: 'Updated At', type: 'timestamp', isPii: false, isDefault: false },
+                ],
+            },
         ];
     }
 
@@ -208,6 +232,7 @@ export class ApiKeysService {
 
             let matchedResource: string | null = null;
             if (cleanPath.includes('/employees')) matchedResource = 'employees';
+            else if (/^\/users(\/|$)/.test(cleanPath)) matchedResource = 'users';
 
             if (matchedResource) {
                 // Verify resource is allowed

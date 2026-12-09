@@ -13,6 +13,7 @@ import {
     Query,
     Req,
     UseGuards,
+    UseInterceptors,
 } from "@nestjs/common";
 import type { Request } from "express";
 import {
@@ -21,6 +22,7 @@ import {
     ApiParam,
     ApiQuery,
     ApiResponse,
+    ApiSecurity,
     ApiTags,
 } from "@nestjs/swagger";
 import { UsersService } from "../services/users.service";
@@ -33,7 +35,8 @@ import { QueryUsersDto } from "../dto/query-users.dto";
 import { AdminResetPasswordDto } from "../dto/admin-reset-password.dto";
 import { PermissionsGuard } from "../../rbac/guards/permissions.guard";
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
-import { JwtAuthGuard } from "../../auth/guards/jwt-auth.guard";
+import { UnifiedAuthGuard } from "../../auth/guards/unified-auth.guard";
+import { FieldProjectionInterceptor } from "../../common/interceptors/field-projection.interceptor";
 import { Audit } from "../../audit/decorators/audit.decorator";
 import { ApiOkEnvelope } from "../../common/dto/api-ok-response.decorator";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
@@ -42,7 +45,9 @@ import { RbacService } from "../../rbac/services/rbac.service";
 
 @ApiTags('Users')
 @ApiBearerAuth('bearerAuth')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@ApiSecurity('apiKeyAuth')
+@UseGuards(UnifiedAuthGuard, PermissionsGuard)
+@UseInterceptors(FieldProjectionInterceptor)
 @Controller("users")
 export class UsersController {
 
@@ -109,6 +114,7 @@ export class UsersController {
     @ApiOkEnvelope(UserResponseDto)
     @ApiOperation({ summary: 'Get user details by ID' })
     @ApiParam({ name: 'id', description: 'User UUID' })
+    @ApiQuery({ name: 'fields', required: false, description: 'Comma-separated fields for projection', example: 'id,email,fullName,roles' })
     @ApiResponse({ status: 200, description: 'User retrieved successfully', type: UserResponseDto })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks user:read permission)' })
@@ -116,9 +122,12 @@ export class UsersController {
     async findOne(
         @Param('id', ParseUUIDPipe) id: string,
     ): Promise<UserResponseDto> {
-        const user = await this.userService.findByIdOrFail(id);
-        const roles = await this.rbacService.getUserRoleCodes(id);
+        const [user, roles] = await Promise.all([
+            this.userService.findByIdOrFail(id),
+            this.rbacService.getUserRoleCodes(id),
+        ]);
         user.roles = roles;
+        await this.userService.enrichProfileDetails([user]);
         return user;
     }
 

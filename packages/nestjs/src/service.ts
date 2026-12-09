@@ -11,8 +11,10 @@ import {
   RbacResource,
   ScopesResource,
   SystemResource,
+  UsersResource,
   WebhooksResource,
   verifyWebhookSignature,
+  type AdminResetPasswordInput,
   type AngkorGateClientConfig,
   type AngkorGateSession,
   type AngkorGateUser,
@@ -25,6 +27,7 @@ import {
   type CreateEmployeeInput,
   type CreateLeaveRequestInput,
   type CreatePublicHolidayInput,
+  type CreateUserInput,
   type CustomerContactRecord,
   type CustomerRecord,
   type CustomerStatus,
@@ -63,6 +66,7 @@ import {
   type UpdateEmployeeInput,
   type UpdateLeavePolicyInput,
   type UpdateProfileInput,
+  type UpdateUserInput,
   type UploadEmployeeDocumentInput,
   type UserProfileRecord,
   type UserRecord,
@@ -136,7 +140,7 @@ export class AngkorGateService {
     return this.client.employees;
   }
 
-  get users(): AngkorGateClient["users"] {
+  get users(): UsersResource {
     return this.client.users;
   }
 
@@ -770,12 +774,107 @@ export class AngkorGateService {
     return this.client.users.list(cred, params);
   }
 
+  async getUser(
+    id: string,
+    fields?: string[],
+    tokenOrApiKey?: string
+  ): Promise<UserRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.get(cred, id, fields);
+  }
+
+  async createUser(
+    input: CreateUserInput,
+    tokenOrApiKey?: string
+  ): Promise<UserRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.create(cred, input);
+  }
+
   async inviteUser(
     input: InviteUserInput,
     tokenOrApiKey?: string
   ): Promise<InviteUserResult> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
     return this.client.users.invite(cred, input);
+  }
+
+  async updateUser(
+    id: string,
+    input: UpdateUserInput,
+    tokenOrApiKey?: string
+  ): Promise<UserRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.update(cred, id, input);
+  }
+
+  async deleteUser(id: string, tokenOrApiKey?: string): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.delete(cred, id);
+  }
+
+  async getUserRoles(id: string, tokenOrApiKey?: string): Promise<string[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.getRoles(cred, id);
+  }
+
+  async unlockUser(id: string, tokenOrApiKey?: string): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.unlock(cred, id);
+  }
+
+  async resetUserPassword(
+    id: string,
+    input: AdminResetPasswordInput,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.resetPassword(cred, id, input);
+  }
+
+  async activateUser(id: string, tokenOrApiKey?: string): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.activate(cred, id);
+  }
+
+  async deactivateUser(id: string, tokenOrApiKey?: string): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.deactivate(cred, id);
+  }
+
+  async listUserSessions(
+    userId: string,
+    currentRefreshToken?: string,
+    tokenOrApiKey?: string
+  ): Promise<AngkorGateSession[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.listSessions(cred, userId, currentRefreshToken);
+  }
+
+  async revokeOtherUserSessions(
+    userId: string,
+    input: { currentRefreshToken?: string; keepSessionId?: string },
+    tokenOrApiKey?: string
+  ): Promise<RevokeSessionsResult> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.revokeOtherSessions(cred, userId, input);
+  }
+
+  async revokeAllUserSessions(
+    userId: string,
+    tokenOrApiKey?: string
+  ): Promise<RevokeSessionsResult> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.revokeAllSessions(cred, userId);
+  }
+
+  async revokeUserSession(
+    userId: string,
+    sessionId: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.revokeSession(cred, userId, sessionId);
   }
 
   getSystemHealth(): Promise<SystemHealthResult> {

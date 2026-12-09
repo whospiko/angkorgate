@@ -920,6 +920,37 @@ describe("@angkorgate/nestjs", () => {
           { status: 201, headers: { "Content-Type": "application/json" } }
         );
       }
+      if (url.includes("/users/u-new")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "u-new",
+              email: "nurse@clinic.local",
+              isActive: true,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.includes("/users?")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              data: [
+                {
+                  id: "u-new",
+                  email: "nurse@clinic.local",
+                  isActive: true,
+                },
+              ],
+              total: 1,
+              page: 1,
+              limit: 20,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
       if (url.endsWith("/")) {
         return new Response(
           JSON.stringify({ status: "ok", uptime: 123 }),
@@ -987,6 +1018,17 @@ describe("@angkorgate/nestjs", () => {
       roles: ["NURSE"],
     });
     assert.equal(invite.userId, "u-new");
+
+    const usersList = await service.listUsers({
+      fields: ["id", "email", "isActive"],
+    });
+    assert.equal(usersList.data[0].email, "nurse@clinic.local");
+
+    const singleUser = await service.getUser("u-new", ["id", "email"]);
+    assert.equal(singleUser.id, "u-new");
+    assert.ok(
+      requests.some((r) => r.url.includes("/users/u-new?fields=id%2Cemail"))
+    );
 
     const health = await service.getSystemHealth();
     assert.equal(health.status, "ok");

@@ -17,10 +17,11 @@ import {
     ApiParam,
     ApiQuery,
     ApiResponse,
+    ApiSecurity,
     ApiTags,
 } from '@nestjs/swagger';
 import { AuthService } from '../services/auth.service';
-import { JwtAuthGuard } from '../guards/jwt-auth.guard';
+import { UnifiedAuthGuard } from '../guards/unified-auth.guard';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { Audit } from '../../audit/decorators/audit.decorator';
@@ -33,7 +34,8 @@ import {
 
 @ApiTags('Users')
 @ApiBearerAuth('bearerAuth')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@ApiSecurity('apiKeyAuth')
+@UseGuards(UnifiedAuthGuard, PermissionsGuard)
 @Controller('users')
 export class UserSessionsController {
     constructor(

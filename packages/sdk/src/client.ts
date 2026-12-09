@@ -18,6 +18,7 @@ import {
   type SdkTransport,
 } from "./resources";
 import type {
+  AdminResetPasswordInput,
   AngkorGateClientConfig,
   AngkorGateSession,
   AngkorGateUser,
@@ -30,6 +31,7 @@ import type {
   CreateEmployeeInput,
   CreateLeaveRequestInput,
   CreatePublicHolidayInput,
+  CreateUserInput,
   CustomerContactRecord,
   CustomerRecord,
   CustomerStatus,
@@ -41,6 +43,8 @@ import type {
   EmploymentStatus,
   ExpiringEmployeeDocumentRecord,
   IntrospectionResult,
+  InviteUserInput,
+  InviteUserResult,
   JobTitleRecord,
   LeaveBalanceSummary,
   LeavePolicyRecord,
@@ -57,6 +61,7 @@ import type {
   OpenApiDocument,
   PaginatedDirectoryResult,
   PublicHolidayRecord,
+  QueryUsersParams,
   QuotaLeaveType,
   RegisterCustomerInput,
   ReviewLeaveRequestInput,
@@ -67,8 +72,10 @@ import type {
   UpdateEmployeeInput,
   UpdateLeavePolicyInput,
   UpdateProfileInput,
+  UpdateUserInput,
   UploadEmployeeDocumentInput,
   UserProfileRecord,
+  UserRecord,
   VerifyTokenOptions,
 } from "./types";
 
@@ -878,7 +885,7 @@ export class AngkorGateClient {
     }
 
     if (res.status === 403 && !options?.apiKeyVerifyPath) {
-      const fallbackRes = await probe("/customers?limit=1");
+      const fallbackRes = await probe("/users?limit=1");
       if (fallbackRes.status >= 500) {
         const errBody = await fallbackRes.json().catch(() => null);
         throw new AngkorGateError(
@@ -1453,6 +1460,104 @@ export class AngkorGateClient {
     docId: string
   ): Promise<void> {
     return this.employees.deleteDocument(tokenOrApiKey, employeeId, docId);
+  }
+
+  // --- Top-level Users Open API Convenience Methods ---
+
+  listUsers(
+    tokenOrApiKey: string,
+    params?: QueryUsersParams
+  ): Promise<PaginatedDirectoryResult<UserRecord>> {
+    return this.users.list(tokenOrApiKey, params);
+  }
+
+  getUser(
+    tokenOrApiKey: string,
+    id: string,
+    fields?: string[]
+  ): Promise<UserRecord> {
+    return this.users.get(tokenOrApiKey, id, fields);
+  }
+
+  createUser(
+    tokenOrApiKey: string,
+    input: CreateUserInput
+  ): Promise<UserRecord> {
+    return this.users.create(tokenOrApiKey, input);
+  }
+
+  inviteUser(
+    tokenOrApiKey: string,
+    input: InviteUserInput
+  ): Promise<InviteUserResult> {
+    return this.users.invite(tokenOrApiKey, input);
+  }
+
+  updateUser(
+    tokenOrApiKey: string,
+    id: string,
+    input: UpdateUserInput
+  ): Promise<UserRecord> {
+    return this.users.update(tokenOrApiKey, id, input);
+  }
+
+  deleteUser(tokenOrApiKey: string, id: string): Promise<void> {
+    return this.users.delete(tokenOrApiKey, id);
+  }
+
+  getUserRoles(tokenOrApiKey: string, id: string): Promise<string[]> {
+    return this.users.getRoles(tokenOrApiKey, id);
+  }
+
+  unlockUser(tokenOrApiKey: string, id: string): Promise<void> {
+    return this.users.unlock(tokenOrApiKey, id);
+  }
+
+  resetUserPassword(
+    tokenOrApiKey: string,
+    id: string,
+    input: AdminResetPasswordInput
+  ): Promise<void> {
+    return this.users.resetPassword(tokenOrApiKey, id, input);
+  }
+
+  activateUser(tokenOrApiKey: string, id: string): Promise<void> {
+    return this.users.activate(tokenOrApiKey, id);
+  }
+
+  deactivateUser(tokenOrApiKey: string, id: string): Promise<void> {
+    return this.users.deactivate(tokenOrApiKey, id);
+  }
+
+  listUserSessions(
+    tokenOrApiKey: string,
+    userId: string,
+    currentRefreshToken?: string
+  ): Promise<AngkorGateSession[]> {
+    return this.users.listSessions(tokenOrApiKey, userId, currentRefreshToken);
+  }
+
+  revokeOtherUserSessions(
+    tokenOrApiKey: string,
+    userId: string,
+    input: { currentRefreshToken?: string; keepSessionId?: string }
+  ): Promise<RevokeSessionsResult> {
+    return this.users.revokeOtherSessions(tokenOrApiKey, userId, input);
+  }
+
+  revokeAllUserSessions(
+    tokenOrApiKey: string,
+    userId: string
+  ): Promise<RevokeSessionsResult> {
+    return this.users.revokeAllSessions(tokenOrApiKey, userId);
+  }
+
+  revokeUserSession(
+    tokenOrApiKey: string,
+    userId: string,
+    sessionId: string
+  ): Promise<void> {
+    return this.users.revokeSession(tokenOrApiKey, userId, sessionId);
   }
 
   /**

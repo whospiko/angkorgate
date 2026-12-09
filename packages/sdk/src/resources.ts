@@ -1852,138 +1852,153 @@ export class UsersResource {
   constructor(private readonly transport: SdkTransport) {}
 
   list(
-    accessToken: string,
+    tokenOrApiKey: string,
     params?: QueryUsersParams
   ): Promise<PaginatedDirectoryResult<UserRecord>> {
     return this.transport.request<PaginatedDirectoryResult<UserRecord>>(
       "/users",
-      { token: accessToken, query: params as Record<string, string | number | boolean | undefined> }
+      {
+        token: tokenOrApiKey,
+        query: {
+          page: params?.page,
+          limit: params?.limit,
+          search: params?.search,
+          isActive: params?.isActive,
+          isEmailVerified: params?.isEmailVerified,
+          fields: params?.fields?.length ? params.fields.join(",") : undefined,
+        },
+      }
     );
   }
 
-  get(accessToken: string, id: string): Promise<UserRecord> {
+  get(
+    tokenOrApiKey: string,
+    id: string,
+    fields?: string[]
+  ): Promise<UserRecord> {
     return this.transport.request<UserRecord>(`/users/${enc(id)}`, {
-      token: accessToken,
+      token: tokenOrApiKey,
+      query: { fields: fields?.length ? fields.join(",") : undefined },
     });
   }
 
-  create(accessToken: string, input: CreateUserInput): Promise<UserRecord> {
+  create(tokenOrApiKey: string, input: CreateUserInput): Promise<UserRecord> {
     return this.transport.request<UserRecord>("/users", {
       method: "POST",
-      token: accessToken,
+      token: tokenOrApiKey,
       body: input,
     });
   }
 
   invite(
-    accessToken: string,
+    tokenOrApiKey: string,
     input: InviteUserInput
   ): Promise<InviteUserResult> {
     return this.transport.request<InviteUserResult>("/users/invite", {
       method: "POST",
-      token: accessToken,
+      token: tokenOrApiKey,
       body: input,
     });
   }
 
   update(
-    accessToken: string,
+    tokenOrApiKey: string,
     id: string,
     input: UpdateUserInput
   ): Promise<UserRecord> {
     return this.transport.request<UserRecord>(`/users/${enc(id)}`, {
       method: "PATCH",
-      token: accessToken,
+      token: tokenOrApiKey,
       body: input,
     });
   }
 
-  getRoles(accessToken: string, id: string): Promise<string[]> {
+  getRoles(tokenOrApiKey: string, id: string): Promise<string[]> {
     return this.transport.request<string[]>(`/users/${enc(id)}/roles`, {
-      token: accessToken,
+      token: tokenOrApiKey,
     });
   }
 
-  unlock(accessToken: string, id: string): Promise<void> {
+  unlock(tokenOrApiKey: string, id: string): Promise<void> {
     return this.transport.request<void>(`/users/${enc(id)}/unlock`, {
       method: "PATCH",
-      token: accessToken,
+      token: tokenOrApiKey,
     });
   }
 
   resetPassword(
-    accessToken: string,
+    tokenOrApiKey: string,
     id: string,
     input: AdminResetPasswordInput
   ): Promise<void> {
     return this.transport.request<void>(`/users/${enc(id)}/reset-password`, {
       method: "POST",
-      token: accessToken,
+      token: tokenOrApiKey,
       body: input,
     });
   }
 
-  activate(accessToken: string, id: string): Promise<void> {
+  activate(tokenOrApiKey: string, id: string): Promise<void> {
     return this.transport.request<void>(`/users/${enc(id)}/activate`, {
       method: "PATCH",
-      token: accessToken,
+      token: tokenOrApiKey,
     });
   }
 
-  deactivate(accessToken: string, id: string): Promise<void> {
+  deactivate(tokenOrApiKey: string, id: string): Promise<void> {
     return this.transport.request<void>(`/users/${enc(id)}/deactivate`, {
       method: "PATCH",
-      token: accessToken,
+      token: tokenOrApiKey,
     });
   }
 
-  delete(accessToken: string, id: string): Promise<void> {
+  delete(tokenOrApiKey: string, id: string): Promise<void> {
     return this.transport.request<void>(`/users/${enc(id)}`, {
       method: "DELETE",
-      token: accessToken,
+      token: tokenOrApiKey,
     });
   }
 
   listSessions(
-    accessToken: string,
+    tokenOrApiKey: string,
     userId: string,
     currentRefreshToken?: string
   ): Promise<AngkorGateSession[]> {
     return this.transport.request<AngkorGateSession[]>(
       `/users/${enc(userId)}/sessions`,
-      { token: accessToken, query: { currentRefreshToken } }
+      { token: tokenOrApiKey, query: { currentRefreshToken } }
     );
   }
 
   revokeOtherSessions(
-    accessToken: string,
+    tokenOrApiKey: string,
     userId: string,
     input: { currentRefreshToken?: string; keepSessionId?: string }
   ): Promise<RevokeSessionsResult> {
     return this.transport.request<RevokeSessionsResult>(
       `/users/${enc(userId)}/sessions/revoke-others`,
-      { method: "POST", token: accessToken, body: input }
+      { method: "POST", token: tokenOrApiKey, body: input }
     );
   }
 
   revokeAllSessions(
-    accessToken: string,
+    tokenOrApiKey: string,
     userId: string
   ): Promise<RevokeSessionsResult> {
     return this.transport.request<RevokeSessionsResult>(
       `/users/${enc(userId)}/sessions/revoke-all`,
-      { method: "POST", token: accessToken }
+      { method: "POST", token: tokenOrApiKey }
     );
   }
 
   revokeSession(
-    accessToken: string,
+    tokenOrApiKey: string,
     userId: string,
     sessionId: string
   ): Promise<void> {
     return this.transport.request<void>(
       `/users/${enc(userId)}/sessions/${enc(sessionId)}`,
-      { method: "DELETE", token: accessToken }
+      { method: "DELETE", token: tokenOrApiKey }
     );
   }
 }

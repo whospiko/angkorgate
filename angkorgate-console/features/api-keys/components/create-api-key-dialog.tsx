@@ -35,6 +35,12 @@ import type {
   ApiKeyCreatedResponse,
   ResourceSchemaMeta,
 } from "../types/api-keys.types"
+import {
+  buildApiKeyPermissions,
+  DEFAULT_RESOURCE_PROJECTIONS,
+  FALLBACK_RESOURCE_SCHEMAS,
+  getSnippetResourcePath,
+} from "../lib/api-key-policy"
 import { SecretDisplayField } from "@/components/secret-field"
 
 interface CreateApiKeyDialogProps {
@@ -43,18 +49,38 @@ interface CreateApiKeyDialogProps {
   defaultOpen?: boolean
 }
 
-const DEFAULT_SAMPLE_EMPLOYEE = {
-  id: "e9f7a1b4-2345-4de2-8a9f-43e192315b22",
-  employeeCode: "EMP-0018",
-  fullName: "Dara Sok",
-  gender: "MALE",
-  employmentStatus: "ACTIVE",
-  dateOfBirth: "1988-11-04",
-  hireDate: "2023-01-15",
-  phone: "+85598765432",
-  nationalId: "CAM-123456789",
-  address: "Siem Reap, Cambodia",
-  createdAt: "2026-11-15T08:00:00.000Z",
+const SAMPLE_PREVIEW_RECORDS: Record<string, Record<string, unknown>> = {
+  employees: {
+    id: "e9f7a1b4-2345-4de2-8a9f-43e192315b22",
+    employeeCode: "EMP-0018",
+    fullName: "Dara Sok",
+    gender: "MALE",
+    employmentStatus: "ACTIVE",
+    dateOfBirth: "1988-11-04",
+    hireDate: "2023-01-15",
+    phone: "+85598765432",
+    nationalId: "CAM-123456789",
+    address: "Siem Reap, Cambodia",
+    createdAt: "2026-11-15T08:00:00.000Z",
+    updatedAt: "2026-11-20T09:30:00.000Z",
+  },
+  users: {
+    id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+    email: "dara.sok@angkorgate.local",
+    phone: "+85598765432",
+    fullName: "Dara Sok",
+    roles: ["EMPLOYEE"],
+    isActive: true,
+    isEmailVerified: true,
+    isPhoneVerified: false,
+    lastLoginAt: "2026-12-08T10:15:00.000Z",
+    mustChangePassword: false,
+    failedAttempts: 0,
+    lockedUntil: null,
+    oauthProviders: ["google"],
+    createdAt: "2026-11-15T08:00:00.000Z",
+    updatedAt: "2026-12-08T10:15:00.000Z",
+  },
 }
 
 export function CreateApiKeyDialog({
@@ -91,7 +117,8 @@ export function CreateApiKeyDialog({
   // Step 3: Field Projections
   const [activeResourceTab, setActiveResourceTab] = useState<string>("employees")
   const [fieldProjections, setFieldProjections] = useState<Record<string, string[]>>({
-    employees: ["id", "employeeCode", "fullName", "gender", "employmentStatus"],
+    employees: DEFAULT_RESOURCE_PROJECTIONS.employees,
+    users: DEFAULT_RESOURCE_PROJECTIONS.users,
   })
 
   // Step 4: Success / Secret Key Reveal
@@ -100,32 +127,29 @@ export function CreateApiKeyDialog({
   const [codeTab, setCodeTab] = useState<"curl" | "ts" | "python">("curl")
 
   // Fallback resources if backend did not supply
-  const effectiveResources = schemaResources.length > 0 ? schemaResources : [
-    {
-      resource: "employees",
-      title: "Employees & Organization",
-      description: "Staff directory and records",
-      basePath: "/employees",
-      supportedMethods: ["GET", "POST", "PATCH", "DELETE"] as any,
-      fields: [
-        { name: "id", label: "UUID", type: "uuid", isPii: false, isDefault: true },
-        { name: "employeeCode", label: "Employee Code", type: "string", isPii: false, isDefault: true },
-        { name: "fullName", label: "Full Name", type: "string", isPii: false, isDefault: true },
-        { name: "gender", label: "Gender", type: "string", isPii: false, isDefault: true },
-        { name: "employmentStatus", label: "Employment Status", type: "string", isPii: false, isDefault: true },
-        { name: "dateOfBirth", label: "Date of Birth", type: "date", isPii: true, isDefault: false },
-        { name: "hireDate", label: "Hire Date", type: "date", isPii: false, isDefault: false },
-        { name: "phone", label: "Phone", type: "string", isPii: true, isDefault: false },
-        { name: "nationalId", label: "National ID", type: "string", isPii: true, isDefault: false },
-        { name: "address", label: "Address", type: "string", isPii: true, isDefault: false },
-      ],
-    },
-  ]
+  const effectiveResources =
+    schemaResources.length > 0 ? schemaResources : FALLBACK_RESOURCE_SCHEMAS
 
   const handleToggleResource = (res: string) => {
-    setSelectedResources((prev) =>
-      prev.includes(res) ? prev.filter((r) => r !== res) : [...prev, res]
-    )
+    setSelectedResources((prev) => {
+      const next = prev.includes(res)
+        ? prev.filter((r) => r !== res)
+        : [...prev, res]
+      if (!prev.includes(res)) {
+        setAllowedMethods((m) => (m[res]?.length ? m : { ...m, [res]: ["GET"] }))
+        setFieldProjections((fp) =>
+          fp[res] !== undefined
+            ? fp
+            : { ...fp, [res]: DEFAULT_RESOURCE_PROJECTIONS[res] || [] }
+        )
+      }
+      if (!next.includes(activeResourceTab) && next.length > 0) {
+        setActiveResourceTab(next[0])
+      } else if (!prev.includes(res) && next.length === 1) {
+        setActiveResourceTab(res)
+      }
+      return next
+    })
   }
 
   const handleToggleMethod = (res: string, method: string) => {
@@ -175,7 +199,7 @@ export function CreateApiKeyDialog({
 
   // Generate mock JSON for live preview terminal
   const currentPreviewData = () => {
-    const sample = DEFAULT_SAMPLE_EMPLOYEE
+    const sample = SAMPLE_PREVIEW_RECORDS[activeResourceTab] || SAMPLE_PREVIEW_RECORDS.employees
     const allowed = fieldProjections[activeResourceTab] || []
     if (allowed.length === 0) {
       return JSON.stringify(sample, null, 2)
@@ -195,27 +219,34 @@ export function CreateApiKeyDialog({
       setStep(1)
       return
     }
+    if (selectedResources.length === 0) {
+      setError("Please select at least one API resource.")
+      setStep(2)
+      return
+    }
 
     setLoading(true)
     setError(null)
 
-    // Build permissions list based on enabled methods
-    const permissions: string[] = []
-    if (allowedMethods.employees?.includes("GET")) permissions.push("employee:read")
-    if (
-      allowedMethods.employees?.some((m) => ["POST", "PATCH", "PUT", "DELETE"].includes(m))
-    ) {
-      permissions.push("employee:write")
+    const scopedMethods: Record<string, string[]> = {}
+    const scopedProjections: Record<string, string[]> = {}
+    for (const resKey of selectedResources) {
+      scopedMethods[resKey] = allowedMethods[resKey] || ["GET"]
+      if (fieldProjections[resKey]) {
+        scopedProjections[resKey] = fieldProjections[resKey]
+      }
     }
+
+    const permissions = buildApiKeyPermissions(selectedResources, scopedMethods)
 
     const res = await createApiKeyAction({
       name: name.trim(),
       environment,
       expirationDays,
       allowedResources: selectedResources,
-      allowedMethods,
+      allowedMethods: scopedMethods,
       permissions,
-      fieldProjections,
+      fieldProjections: scopedProjections,
     })
 
     setLoading(false)
@@ -287,7 +318,7 @@ export function CreateApiKeyDialog({
             <div className="space-y-1.5">
               <Label className="text-sm font-medium">Key Name</Label>
               <Input
-                placeholder="e.g. Mobile App CRM Integration, Front-Desk Sync"
+                placeholder="e.g. Clinic User Sync, HR Portal Integration"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="font-mono text-sm"
@@ -599,7 +630,7 @@ export function CreateApiKeyDialog({
 
                 <TabsContent value="curl" className="mt-2">
                   <pre className="p-3 rounded-lg border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
-                    {`curl -X GET "http://localhost:8080/employees" \\
+                    {`curl -X GET "http://localhost:8080${getSnippetResourcePath(selectedResources, effectiveResources)}" \\
   -H "x-api-key: ${
     showCreatedSecret
       ? createdKey.secretKey
@@ -611,7 +642,7 @@ export function CreateApiKeyDialog({
 
                 <TabsContent value="ts" className="mt-2">
                   <pre className="p-3 rounded-lg border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
-                    {`const response = await fetch("http://localhost:8080/employees", {
+                    {`const response = await fetch("http://localhost:8080${getSnippetResourcePath(selectedResources, effectiveResources)}", {
   headers: {
     "x-api-key": "${
       showCreatedSecret
@@ -637,7 +668,7 @@ headers = {
     }",
     "Accept": "application/json"
 }
-response = requests.get("http://localhost:8080/employees", headers=headers)
+response = requests.get("http://localhost:8080${getSnippetResourcePath(selectedResources, effectiveResources)}", headers=headers)
 print(response.json())`}
                   </pre>
                 </TabsContent>

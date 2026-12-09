@@ -1168,6 +1168,73 @@ async function runSmokeTest() {
             .set('Authorization', `Bearer ${adminToken}`);
         assert('Reveal endpoint rejects again (403) after sudo lock is cleared', postLockReveal.status === 403);
 
+        // ══════════════════════════════════════════════════════════════════
+        logSection('13. Users & Employees Open API (x-api-key + Field Projection)');
+        // ══════════════════════════════════════════════════════════════════
+        const apiResourcesRes = await request(http)
+            .get('/admin/api-keys/resources')
+            .set('Authorization', `Bearer ${adminToken}`);
+        const apiResources = dataOf(apiResourcesRes);
+        assert(
+            'GET /admin/api-keys/resources includes both employees and users',
+            apiResourcesRes.status === 200 &&
+                Array.isArray(apiResources) &&
+                apiResources.some((r: any) => r.resource === 'employees') &&
+                apiResources.some((r: any) => r.resource === 'users'),
+        );
+
+        const userApiKeyRes = await request(http)
+            .post('/admin/api-keys')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                name: 'Smoke Users Open API Key',
+                allowedResources: ['users'],
+                allowedMethods: { users: ['GET'] },
+                permissions: ['user:read'],
+                fieldProjections: { users: ['id', 'email', 'isActive', 'roles'] },
+            });
+        const userApiKeyData = dataOf(userApiKeyRes);
+        const userSecretKey = userApiKeyData?.secretKey;
+        assert(
+            'POST /admin/api-keys creates users-scoped API key',
+            userApiKeyRes.status === 201 && typeof userSecretKey === 'string' && userSecretKey.startsWith('ag_live_'),
+        );
+
+        const usersOpenRes = await request(http)
+            .get('/users?limit=5&fields=id,email,phone,roles')
+            .set('x-api-key', userSecretKey);
+        const usersOpenData = dataOf(usersOpenRes);
+        const usersOpenItems = Array.isArray(usersOpenData) ? usersOpenData : usersOpenData?.data;
+        assert(
+            'GET /users accepts x-api-key and enforces field projection',
+            usersOpenRes.status === 200 &&
+                Array.isArray(usersOpenItems) &&
+                usersOpenItems.length > 0 &&
+                usersOpenItems[0].email !== undefined &&
+                usersOpenItems[0].phone === undefined &&
+                usersOpenItems[0].passwordHash === undefined,
+        );
+
+        const usersDetailOpenRes = await request(http)
+            .get(`/users/${adminUser.id}`)
+            .set('x-api-key', userSecretKey);
+        const usersDetailData = dataOf(usersDetailOpenRes);
+        assert(
+            'GET /users/:id accepts x-api-key and projects configured fields',
+            usersDetailOpenRes.status === 200 &&
+                usersDetailData?.id === adminUser.id &&
+                usersDetailData?.email === adminEmail &&
+                usersDetailData?.phone === undefined,
+        );
+
+        const blockedEmpOpenRes = await request(http)
+            .get('/employees')
+            .set('x-api-key', userSecretKey);
+        assert(
+            'Users-only API key is rejected (403) on /employees',
+            blockedEmpOpenRes.status === 403,
+        );
+
     } catch (err) {
         console.error(`\n${c.red}💥 Smoke test crashed unexpectedly:${c.reset}`, err);
         hasErrors = true;

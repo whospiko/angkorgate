@@ -51,4 +51,12 @@ export class QueryUsersDto {
     @Type(() => Boolean)
     @IsBoolean()
     isEmailVerified?: boolean;
+
+    @ApiPropertyOptional({
+        description: 'Comma-separated list of fields to include in response projection',
+        example: 'id,email,fullName,roles,isActive',
+    })
+    @IsOptional()
+    @IsString()
+    fields?: string;
 }

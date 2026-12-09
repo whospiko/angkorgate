@@ -159,7 +159,7 @@ export interface VerifyTokenOptions {
    */
   isApiKey?: boolean;
   /**
-   * Optional custom path to probe when verifying an API key (defaults to `/employees/me` with `/customers?limit=1` fallback).
+   * Optional custom path to probe when verifying an API key (defaults to `/employees/me` with `/users?limit=1` fallback).
    */
   apiKeyVerifyPath?: string;
 }
@@ -927,6 +927,7 @@ export interface QueryUsersParams {
   search?: string;
   isActive?: boolean;
   isEmailVerified?: boolean;
+  fields?: string[];
 }
 
 export interface CreateUserInput {

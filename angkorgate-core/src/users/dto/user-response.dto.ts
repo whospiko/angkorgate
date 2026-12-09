@@ -11,7 +11,7 @@ export class UserResponseDto {
     @ApiPropertyOptional({ description: 'User phone number', example: '+85512345678', nullable: true })
     phone: string | null;
 
-    @ApiPropertyOptional({ description: 'Display name from linked Customer or Employee profile', example: 'Heng Kakada', nullable: true })
+    @ApiPropertyOptional({ description: 'Display name from linked Employee profile', example: 'Heng Kakada', nullable: true })
     fullName?: string | null;
 
     @ApiProperty({ description: 'Indicates whether user account is active', example: true })

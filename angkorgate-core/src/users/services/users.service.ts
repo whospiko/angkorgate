@@ -101,48 +101,55 @@ export class UsersService {
         const [rows, total] = await qb.getManyAndCount();
         const data = rows.map(UserResponseDto.fromEntity);
 
-        if (data.length > 0) {
-            try {
-                const userIds = data.map((u) => u.id);
-                const [employees, oauthAccounts] = await Promise.all([
-                    this.dataSource
-                        .getRepository(Employee)
-                        .createQueryBuilder('e')
-                        .select(['e.userId', 'e.fullName'])
-                        .where('e.userId IN (:...userIds)', { userIds })
-                        .getMany(),
-                    this.dataSource
-                        .getRepository(OauthAccount)
-                        .createQueryBuilder('oa')
-                        .select(['oa.userId', 'oa.provider'])
-                        .where('oa.userId IN (:...userIds)', { userIds })
-                        .getMany(),
-                ]);
-
-                const nameMap = new Map<string, string>();
-                for (const e of employees) {
-                    if (e.userId && e.fullName) nameMap.set(e.userId, e.fullName);
-                }
-
-                const providersMap = new Map<string, string[]>();
-                for (const oa of oauthAccounts) {
-                    const list = providersMap.get(oa.userId) ?? [];
-                    if (!list.includes(oa.provider)) {
-                        list.push(oa.provider);
-                    }
-                    providersMap.set(oa.userId, list);
-                }
-
-                for (const item of data) {
-                    item.fullName = nameMap.get(item.id) ?? null;
-                    item.oauthProviders = providersMap.get(item.id) ?? [];
-                }
-            } catch {
-                // Ignore if DataSource repositories are mocked in unit tests
-            }
-        }
+        await this.enrichProfileDetails(data);
 
         return { data, total, page, limit };
+    }
+
+    /**
+     * Hydrate `fullName` (from linked Employee profile) and `oauthProviders` onto UserResponseDto items.
+     */
+    async enrichProfileDetails(items: UserResponseDto[]): Promise<void> {
+        if (items.length === 0) return;
+
+        try {
+            const userIds = items.map((u) => u.id);
+            const [employees, oauthAccounts] = await Promise.all([
+                this.dataSource
+                    .getRepository(Employee)
+                    .createQueryBuilder('e')
+                    .select(['e.userId', 'e.fullName'])
+                    .where('e.userId IN (:...userIds)', { userIds })
+                    .getMany(),
+                this.dataSource
+                    .getRepository(OauthAccount)
+                    .createQueryBuilder('oa')
+                    .select(['oa.userId', 'oa.provider'])
+                    .where('oa.userId IN (:...userIds)', { userIds })
+                    .getMany(),
+            ]);
+
+            const nameMap = new Map<string, string>();
+            for (const e of employees) {
+                if (e.userId && e.fullName) nameMap.set(e.userId, e.fullName);
+            }
+
+            const providersMap = new Map<string, string[]>();
+            for (const oa of oauthAccounts) {
+                const list = providersMap.get(oa.userId) ?? [];
+                if (!list.includes(oa.provider)) {
+                    list.push(oa.provider);
+                }
+                providersMap.set(oa.userId, list);
+            }
+
+            for (const item of items) {
+                item.fullName = nameMap.get(item.id) ?? null;
+                item.oauthProviders = providersMap.get(item.id) ?? [];
+            }
+        } catch {
+            // Ignore if DataSource repositories are mocked in unit tests
+        }
     }
 
     async unlock(id: string): Promise<void> {

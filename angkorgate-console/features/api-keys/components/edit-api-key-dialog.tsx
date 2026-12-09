@@ -22,6 +22,10 @@ import {
 } from "@remixicon/react"
 import { updateApiKeyAction } from "../server/api-keys-actions"
 import type { ApiKey, ResourceSchemaMeta } from "../types/api-keys.types"
+import {
+  buildApiKeyPermissions,
+  FALLBACK_RESOURCE_SCHEMAS,
+} from "../lib/api-key-policy"
 
 interface EditApiKeyDialogProps {
   apiKey: ApiKey | null
@@ -51,11 +55,29 @@ export function EditApiKeyDialog({
   const [fieldProjections, setFieldProjections] = useState<
     Record<string, string[]>
   >(apiKey.fieldProjections || {})
+  const effectiveResources =
+    schemaResources.length > 0 ? schemaResources : FALLBACK_RESOURCE_SCHEMAS
+  const resourceKeys = effectiveResources.map((r) => r.resource)
   const [activeTab, setActiveTab] = useState<string>(
-    allowedResources[0] || "employees"
+    allowedResources[0] || resourceKeys[0] || "employees"
   )
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const handleToggleResource = (res: string) => {
+    setAllowedResources((prev) => {
+      const next = prev.includes(res)
+        ? prev.filter((r) => r !== res)
+        : [...prev, res]
+      if (!prev.includes(res)) {
+        setAllowedMethods((m) => (m[res]?.length ? m : { ...m, [res]: ["GET"] }))
+        setActiveTab(res)
+      } else if (activeTab === res && next.length > 0) {
+        setActiveTab(next[0])
+      }
+      return next
+    })
+  }
 
   const handleToggleMethod = (res: string, method: string) => {
     setAllowedMethods((prev) => {
@@ -78,17 +100,15 @@ export function EditApiKeyDialog({
   }
 
   const handleSave = async () => {
+    if (allowedResources.length === 0) {
+      setError("Select at least one API resource.")
+      return
+    }
+
     setLoading(true)
     setError(null)
 
-    // Build permissions list
-    const permissions: string[] = []
-    if (allowedMethods.employees?.includes("GET")) permissions.push("employee:read")
-    if (
-      allowedMethods.employees?.some((m) => ["POST", "PATCH", "PUT", "DELETE"].includes(m))
-    ) {
-      permissions.push("employee:write")
-    }
+    const permissions = buildApiKeyPermissions(allowedResources, allowedMethods)
 
     const res = await updateApiKeyAction(apiKey.id, {
       name: name.trim(),
@@ -157,17 +177,26 @@ export function EditApiKeyDialog({
           </div>
 
           <div className="space-y-2 pt-2 border-t border-border/40">
-            <Label className="text-xs font-medium">Granular Method Access</Label>
-            {["employees"].map((res) => {
+            <Label className="text-xs font-medium">Allowed Resources & Methods</Label>
+            {resourceKeys.map((res) => {
+              const isResourceEnabled = allowedResources.includes(res)
               const methods = allowedMethods[res] || []
               return (
                 <div
                   key={res}
-                  className="p-3 rounded-lg border border-border/40 bg-muted/20 flex items-center justify-between"
+                  className={`p-3 rounded-lg border border-border/40 flex items-center justify-between ${
+                    isResourceEnabled ? "bg-muted/20" : "bg-muted/10 opacity-60"
+                  }`}
                 >
-                  <span className="font-mono text-xs font-semibold capitalize">
-                    {res} API
-                  </span>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <Checkbox
+                      checked={isResourceEnabled}
+                      onCheckedChange={() => handleToggleResource(res)}
+                    />
+                    <span className="font-mono text-xs font-semibold capitalize">
+                      {res} API
+                    </span>
+                  </label>
                   <div className="flex items-center gap-1.5">
                     {(["GET", "POST", "PATCH", "DELETE"] as const).map((m) => {
                       const isAllowed = methods.includes(m)
@@ -175,8 +204,9 @@ export function EditApiKeyDialog({
                         <button
                           key={m}
                           type="button"
+                          disabled={!isResourceEnabled}
                           onClick={() => handleToggleMethod(res, m)}
-                          className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-all cursor-pointer disabled:cursor-not-allowed ${
                             isAllowed
                               ? "bg-primary/20 text-primary border-primary/50 font-semibold"
                               : "bg-muted text-muted-foreground border-transparent"
@@ -196,7 +226,7 @@ export function EditApiKeyDialog({
             <div className="flex items-center justify-between">
               <Label className="text-xs font-medium">Field Projections</Label>
               <div className="flex gap-1.5">
-                {["employees"].map((r) => (
+                {resourceKeys.map((r) => (
                   <Button
                     key={r}
                     type="button"
@@ -212,7 +242,7 @@ export function EditApiKeyDialog({
             </div>
 
             <div className="border border-border/50 rounded-lg p-3 max-h-[160px] overflow-y-auto grid grid-cols-2 gap-2 bg-card">
-              {schemaResources
+              {effectiveResources
                 .find((r) => r.resource === activeTab)
                 ?.fields.map((f) => {
                   const isChecked = (fieldProjections[activeTab] || []).includes(

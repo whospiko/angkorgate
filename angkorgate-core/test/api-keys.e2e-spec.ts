@@ -164,4 +164,75 @@ describe('API Keys & Developer Portal (e2e)', () => {
         expect(createEmployeeRes.body.phone).toBe('+85599999999');
         expect(createEmployeeRes.body.dateOfBirth).toBe('1980-03-20');
     });
+
+    it('exposes /users Open API via x-api-key with method policies, permissions, and field projection', async () => {
+        const resourcesRes = await request(app.getHttpServer())
+            .get('/admin/api-keys/resources')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .expect(200);
+
+        const resourceNames = (resourcesRes.body || []).map((r: any) => r.resource);
+        expect(resourceNames).toContain('employees');
+        expect(resourceNames).toContain('users');
+
+        const keyRes = await request(app.getHttpServer())
+            .post('/admin/api-keys')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                name: 'User Directory Sync',
+                environment: 'live',
+                allowedResources: ['users'],
+                allowedMethods: {
+                    users: ['GET', 'POST', 'PATCH'],
+                },
+                permissions: ['user:read', 'user:write'],
+                fieldProjections: {
+                    users: ['id', 'email', 'roles', 'isActive'],
+                },
+            })
+            .expect(201);
+
+        const secretKey = keyRes.body.secretKey;
+
+        // 1. Create a user via x-api-key
+        const createdRes = await request(app.getHttpServer())
+            .post('/users')
+            .set('x-api-key', secretKey)
+            .send({
+                email: 'svc-user@example.com',
+                phone: '+85511223344',
+                password: 'StrongPassword123!',
+            })
+            .expect(201);
+
+        expect(createdRes.body.email).toBe('svc-user@example.com');
+        expect(createdRes.body.phone).toBeUndefined(); // stripped by field projection
+
+        const createdId = createdRes.body.id;
+
+        // 2. List users with sparse ?fields param intersected with API key policy
+        const listRes = await request(app.getHttpServer())
+            .get('/users?fields=id,email,phone')
+            .set('x-api-key', secretKey)
+            .expect(200);
+
+        expect(Array.isArray(listRes.body.data)).toBe(true);
+        const found = listRes.body.data.find((u: any) => u.id === createdId);
+        expect(found).toBeDefined();
+        expect(found.email).toBe('svc-user@example.com');
+        expect(found.phone).toBeUndefined(); // blocked even when requested in ?fields
+        expect(found.roles).toBeUndefined(); // excluded because ?fields=id,email,phone
+
+        // 3. Method not in allowedMethods (DELETE) is rejected with 403
+        await request(app.getHttpServer())
+            .delete(`/users/${createdId}`)
+            .set('x-api-key', secretKey)
+            .expect(403);
+
+        // 4. Cross-resource access to /employees is rejected with 403
+        await request(app.getHttpServer())
+            .get('/employees')
+            .set('x-api-key', secretKey)
+            .expect(403);
+    });
 });

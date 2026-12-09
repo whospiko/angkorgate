@@ -37,7 +37,7 @@ export default async function ApiKeysPage({
             </h1>
           </div>
           <p className="text-xs text-muted-foreground font-mono mt-1">
-            Developer portal and machine-to-machine handshake gateway for Employees & Organization APIs.
+            Developer portal and machine-to-machine handshake gateway for Employees & Users Open APIs.
           </p>
         </div>
 

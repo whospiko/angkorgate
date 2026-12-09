@@ -1,6 +1,11 @@
 import { describe, it } from "node:test"
 import assert from "node:assert"
 import type { CreateApiKeyInput, ApiKey } from "./api-keys.types"
+import {
+  buildApiKeyPermissions,
+  FALLBACK_RESOURCE_SCHEMAS,
+  getSnippetResourcePath,
+} from "../lib/api-key-policy"
 
 describe("features/api-keys: API Key Types & Logic", () => {
   it("formats key prefix and masked key correctly", () => {
@@ -57,5 +62,23 @@ describe("features/api-keys: API Key Types & Logic", () => {
     assert.strictEqual((projected as Record<string, any>).dateOfBirth, undefined)
     assert.strictEqual((projected as Record<string, any>).nationalId, undefined)
     assert.strictEqual((projected as Record<string, any>).phone, undefined)
+  })
+
+  it("derives permissions for both employees and users resources", () => {
+    const permissions = buildApiKeyPermissions(["employees", "users"], {
+      employees: ["GET"],
+      users: ["GET", "POST", "DELETE"],
+    })
+
+    assert.deepStrictEqual(permissions, [
+      "employee:read",
+      "user:read",
+      "user:write",
+      "user:delete",
+    ])
+    assert.strictEqual(
+      getSnippetResourcePath(["users"], FALLBACK_RESOURCE_SCHEMAS),
+      "/users"
+    )
   })
 })

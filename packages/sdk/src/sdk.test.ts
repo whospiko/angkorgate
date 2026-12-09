@@ -507,14 +507,14 @@ describe("@angkorgate/sdk", () => {
             headers: { "Content-Type": "application/json" },
           });
         }
-        if (key === "ag_test_cust_only") {
+        if (key === "ag_test_user_only") {
           return new Response("Forbidden", { status: 403 });
         }
         return new Response("Unauthorized", { status: 401 });
       }
-      if (url.includes("/customers?limit=1")) {
+      if (url.includes("/users?limit=1")) {
         const key = headers.get("x-api-key");
-        if (key === "ag_test_cust_only") {
+        if (key === "ag_test_user_only") {
           return new Response(JSON.stringify({ data: { data: [], total: 0 } }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
@@ -543,8 +543,8 @@ describe("@angkorgate/sdk", () => {
     assert.equal(empKeyUser?.id, "apikey:ag_live_vali");
     assert.deepEqual(empKeyUser?.roles, ["DEVELOPER", "API_KEY"]);
 
-    const custKeyUser = await client.verifyToken("ag_test_cust_only");
-    assert.equal(custKeyUser?.id, "apikey:ag_test_cust");
+    const userKeyUser = await client.verifyToken("ag_test_user_only");
+    assert.equal(userKeyUser?.id, "apikey:ag_test_user");
 
     assert.equal(await client.verifyToken("ag_live_invalid"), null);
     assert.ok(
@@ -742,6 +742,41 @@ describe("@angkorgate/sdk", () => {
         );
       }
 
+      if (url.includes("/users?")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              data: [
+                {
+                  id: "u1",
+                  email: "alice@clinic.local",
+                  fullName: "Alice",
+                  roles: ["EMPLOYEE"],
+                  isActive: true,
+                },
+              ],
+              total: 1,
+              page: 1,
+              limit: 10,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.includes("/users/u1")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "u1",
+              email: "alice@clinic.local",
+              isActive: true,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
       return new Response("Not Found", { status: 404 });
     };
 
@@ -767,6 +802,22 @@ describe("@angkorgate/sdk", () => {
     );
     assert.equal(avail.available, false);
     assert.equal(avail.reason, "Public Holiday");
+
+    const users = await client.listUsers("ag_test_123", {
+      fields: ["id", "email", "roles"],
+      limit: 10,
+    });
+    assert.equal(users.total, 1);
+    assert.equal(users.data[0].email, "alice@clinic.local");
+    assert.ok(
+      requestedUrls.some((u) => u.includes("/users?") && u.includes("fields=id%2Cemail%2Croles"))
+    );
+
+    const singleUser = await client.getUser("ag_test_123", "u1", ["id", "email"]);
+    assert.equal(singleUser.id, "u1");
+    assert.ok(
+      requestedUrls.some((u) => u.includes("/users/u1") && u.includes("fields=id%2Cemail"))
+    );
   });
 
   it("covers expanded Core namespaces: CRM, HR (leaves/holidays/documents/self-service), users, rbac, webhooks, audit, apiKeys, apps, scopes, system", async () => {
