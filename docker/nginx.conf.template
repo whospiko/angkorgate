@@ -194,9 +194,6 @@ http {
         location ^~ /audit-logs {
             proxy_pass http://core_backend;
         }
-        location ^~ /customers {
-            proxy_pass http://core_backend;
-        }
         location ^~ /attribute-schemas {
             proxy_pass http://core_backend;
         }
