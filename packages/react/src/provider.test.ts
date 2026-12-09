@@ -895,6 +895,10 @@ describe("@angkorgate/react Provider, Hooks & Components", () => {
 
     assert.equal(hookResult.isLoaded, true);
     assert.equal(hookResult.isSignedIn, false);
+    // useRequireAuth invokes async signIn() (WebCrypto PKCE S256) in a fire-and-forget effect.
+    for (let attempt = 0; attempt < 50 && env.replaceCalls.length === 0; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     assert.equal(env.replaceCalls.length, 1);
     const authUrl = new URL(env.replaceCalls[0]);
     assert.equal(authUrl.pathname, "/oidc/auth");
