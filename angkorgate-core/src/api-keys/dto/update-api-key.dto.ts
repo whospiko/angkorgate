@@ -22,7 +22,7 @@ export class UpdateApiKeyDto {
     @IsIn(['ACTIVE', 'REVOKED'])
     status?: 'ACTIVE' | 'REVOKED';
 
-    @ApiPropertyOptional({ description: 'Allowed resources', example: ['customers'] })
+    @ApiPropertyOptional({ description: 'Allowed resources', example: ['employees'] })
     @IsOptional()
     @IsArray()
     @IsString({ each: true })
@@ -30,7 +30,7 @@ export class UpdateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Allowed HTTP methods per resource',
-        example: { customers: ['GET', 'POST'] },
+        example: { employees: ['GET', 'POST'] },
     })
     @IsOptional()
     @IsObject()
@@ -38,7 +38,7 @@ export class UpdateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Permissions granted to this API Key',
-        example: ['customer:read', 'customer:write'],
+        example: ['employee:read', 'employee:write'],
     })
     @IsOptional()
     @IsArray()
@@ -47,7 +47,7 @@ export class UpdateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Field projections per resource',
-        example: { customers: ['id', 'fullName', 'gender'] },
+        example: { employees: ['id', 'fullName', 'gender'] },
     })
     @IsOptional()
     @IsObject()

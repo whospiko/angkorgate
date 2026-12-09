@@ -7,7 +7,6 @@ import {
     AttributeValueType,
 } from '../entities/attribute-schema.entity';
 import { UpsertAttributeSchemaDto } from '../dto/upsert-attribute-schema.dto';
-import { ATTRIBUTE_SCHEMAS } from '../seed/attribute-schemas';
 import { AuditService } from '../../audit/services/audit.service';
 
 const DEFAULT_POSITION_SCHEMAS: Record<string, Record<string, AttributeValueType>> = {
@@ -94,25 +93,6 @@ export class AttributeSchemasService {
 
     async seedDefaults(actorId?: string): Promise<{ created: number }> {
         let created = 0;
-
-        for (const [domain, fields] of Object.entries(ATTRIBUTE_SCHEMAS)) {
-            for (const [key, valueType] of Object.entries(fields)) {
-                const exists = await this.repo.findOne({
-                    where: { targetType: 'CUSTOMER', domain, key },
-                });
-                if (!exists) {
-                    await this.repo.save(
-                        this.repo.create({
-                            targetType: 'CUSTOMER',
-                            domain,
-                            key,
-                            valueType: valueType as AttributeValueType,
-                        }),
-                    );
-                    created++;
-                }
-            }
-        }
 
         for (const [domain, fields] of Object.entries(DEFAULT_POSITION_SCHEMAS)) {
             for (const [key, valueType] of Object.entries(fields)) {

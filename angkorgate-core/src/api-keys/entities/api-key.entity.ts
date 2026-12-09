@@ -56,7 +56,7 @@ export class ApiKey {
 
     /**
      * Map of resource to allowed HTTP methods, e.g.:
-     * { "customers": ["GET"], "employees": ["GET", "POST"] }
+     * { "employees": ["GET", "POST"] }
      */
     @Column(
         isSqlite()
@@ -64,7 +64,7 @@ export class ApiKey {
             : {
                   name: 'allowed_methods',
                   type: 'jsonb',
-                  default: () => '\'{"customers":["GET"],"employees":["GET"]}\'',
+                  default: () => '\'{"employees":["GET"]}\'',
               },
     )
     allowedMethods: Record<string, string[]>;
@@ -74,7 +74,7 @@ export class ApiKey {
 
     /**
      * Map of resource to allowed response fields, e.g.:
-     * { "customers": ["id", "customerCode", "fullName", "gender"] }
+     * { "employees": ["id", "employeeCode", "fullName"] }
      * Empty array or omitted means all fields allowed.
      */
     @Column(

@@ -15,7 +15,7 @@ import { UpdatePositionDto } from '../dto/update-position.dto';
 import { EmployeesService } from './employees.service';
 import { DepartmentsService } from './departments.service';
 import { AuditService } from '../../audit/services/audit.service';
-import { AttributeSchemasService } from '../../customers/services/attribute-schemas.service';
+import { AttributeSchemasService } from './attribute-schemas.service';
 
 @Injectable()
 export class PositionsService {

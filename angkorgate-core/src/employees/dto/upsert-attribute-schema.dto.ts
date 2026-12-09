@@ -2,16 +2,16 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class UpsertAttributeSchemaDto {
-    @ApiProperty({ enum: ['CUSTOMER', 'EMPLOYEE_POSITION'], example: 'CUSTOMER' })
-    @IsIn(['CUSTOMER', 'EMPLOYEE_POSITION'])
-    targetType: 'CUSTOMER' | 'EMPLOYEE_POSITION';
+    @ApiProperty({ enum: ['EMPLOYEE_POSITION'], example: 'EMPLOYEE_POSITION' })
+    @IsIn(['EMPLOYEE_POSITION'])
+    targetType: 'EMPLOYEE_POSITION';
 
-    @ApiProperty({ example: 'PATIENT', maxLength: 30 })
+    @ApiProperty({ example: 'CLINIC', maxLength: 30 })
     @IsString()
     @MaxLength(30)
     domain: string;
 
-    @ApiProperty({ example: 'blood_type', maxLength: 100 })
+    @ApiProperty({ example: 'license_number', maxLength: 100 })
     @IsString()
     @MaxLength(100)
     key: string;
@@ -25,7 +25,7 @@ export class UpsertAttributeSchemaDto {
     @IsBoolean()
     isRequired?: boolean;
 
-    @ApiPropertyOptional({ example: 'Patient ABO/Rh blood group' })
+    @ApiPropertyOptional({ example: 'Practitioner license identifier' })
     @IsOptional()
     @IsString()
     description?: string;

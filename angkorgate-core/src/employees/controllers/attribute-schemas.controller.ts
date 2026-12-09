@@ -20,7 +20,7 @@ import { AttributeSchemasService } from '../services/attribute-schemas.service';
 import { UpsertAttributeSchemaDto } from '../dto/upsert-attribute-schema.dto';
 import type { AttributeTargetType } from '../entities/attribute-schema.entity';
 
-@ApiTags('Customers')
+@ApiTags('Employees')
 @ApiBearerAuth('bearerAuth')
 @UseGuards(UnifiedAuthGuard, PermissionsGuard)
 @Controller('attribute-schemas')
@@ -28,9 +28,9 @@ export class AttributeSchemasController {
     constructor(private readonly schemas: AttributeSchemasService) { }
 
     @Get()
-    @Permissions('customer:read')
+    @Permissions('employee:read')
     @ApiOperation({ summary: 'List registered attribute schemas' })
-    @ApiQuery({ name: 'targetType', required: false, enum: ['CUSTOMER', 'EMPLOYEE_POSITION'] })
+    @ApiQuery({ name: 'targetType', required: false, enum: ['EMPLOYEE_POSITION'] })
     @ApiQuery({ name: 'domain', required: false })
     list(
         @Query('targetType') targetType?: AttributeTargetType,
@@ -40,7 +40,7 @@ export class AttributeSchemasController {
     }
 
     @Post()
-    @Permissions('customer:write')
+    @Permissions('employee:write')
     @ApiOperation({ summary: 'Create or update an attribute schema rule' })
     upsert(
         @Body() dto: UpsertAttributeSchemaDto,
@@ -50,15 +50,15 @@ export class AttributeSchemasController {
     }
 
     @Post('seed')
-    @Permissions('customer:write')
-    @ApiOperation({ summary: 'Seed default attribute schemas for CRM & HR domains' })
+    @Permissions('employee:write')
+    @ApiOperation({ summary: 'Seed default attribute schemas for HR position domains' })
     seed(@CurrentUser('id') actorId: string) {
         return this.schemas.seedDefaults(actorId);
     }
 
     @Delete(':id')
     @HttpCode(HttpStatus.NO_CONTENT)
-    @Permissions('customer:write')
+    @Permissions('employee:write')
     @ApiOperation({ summary: 'Delete an attribute schema rule' })
     remove(
         @Param('id', ParseUUIDPipe) id: string,

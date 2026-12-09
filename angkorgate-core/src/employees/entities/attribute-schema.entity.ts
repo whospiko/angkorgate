@@ -9,7 +9,7 @@ import {
     UpdateDateColumn,
 } from 'typeorm';
 
-export type AttributeTargetType = 'CUSTOMER' | 'EMPLOYEE_POSITION';
+export type AttributeTargetType = 'EMPLOYEE_POSITION';
 export type AttributeValueType = 'string' | 'number' | 'boolean' | 'array<string>' | 'object';
 
 @Entity('attribute_schemas')
@@ -23,7 +23,7 @@ export class AttributeSchema {
     targetType: AttributeTargetType;
 
     @Column({ type: 'varchar', length: 30 })
-    domain: string; // 'PATIENT' | 'GUEST' | 'CUSTOMER' | 'CLINIC' | 'HOTEL' | 'POS' | 'GENERAL'
+    domain: string; // 'CLINIC' | 'HOTEL' | 'POS' | 'GENERAL'
 
     @Column({ type: 'varchar', length: 100 })
     key: string;

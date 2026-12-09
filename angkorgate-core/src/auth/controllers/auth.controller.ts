@@ -89,8 +89,8 @@ export class AuthController {
     @Post('register')
     @Throttle({ default: { limit: 3, ttl: 60_000 } }) // 3 attempts / min / IP
     @HttpCode(HttpStatus.CREATED)
-    @ApiOperation({ summary: 'Register a new customer account' })
-    @ApiResponse({ status: 201, description: 'Customer registered successfully' })
+    @ApiOperation({ summary: 'Register a new user account' })
+    @ApiResponse({ status: 201, description: 'User registered successfully' })
     @ApiResponse({ status: 400, description: 'Validation error' })
     @ApiResponse({ status: 409, description: 'Email or phone already registered' })
     register(@Body() dto: RegisterCustomerDto, @Req() req: Request) {

@@ -111,16 +111,16 @@ async function runSmokeTest() {
         assert('Admin has ADMIN role', adminLogin.body?.data?.user?.roles?.includes('ADMIN'));
 
         // ══════════════════════════════════════════════════════════════════
-        logSection('3. Customer Registration & Email Verification');
+        logSection('3. Self-Service Registration & Email Verification');
         // ══════════════════════════════════════════════════════════════════
-        const custEmail = `smoke-cust-${Date.now()}@test.com`;
+        const custEmail = `smoke-user-${Date.now()}@test.com`;
         const custPass = 'CustPass123!';
 
         const regRes = await request(http)
             .post('/auth/register')
-            .send({ email: custEmail, password: custPass, fullName: 'Smoke Customer', dateOfBirth: '1995-01-01' });
+            .send({ email: custEmail, password: custPass, fullName: 'Smoke User', dateOfBirth: '1995-01-01' });
 
-        assert('Customer registration accepted', regRes.status === 201);
+        assert('Self-service registration accepted', regRes.status === 201);
 
         // Login should fail before verification
         const earlyLogin = await request(http)
@@ -134,84 +134,15 @@ async function runSmokeTest() {
         const custLogin = await request(http)
             .post('/auth/login')
             .send({ email: custEmail, password: custPass });
-        assert('Customer login successful after verification', custLogin.status === 200);
+        assert('User login successful after verification', custLogin.status === 200);
         let custToken = custLogin.body?.data?.accessToken;
-        assert('Customer has valid token', !!custToken);
+        assert('User has valid token', !!custToken);
 
-        // ══════════════════════════════════════════════════════════════════
-        logSection('4. Customers Module (PAT / GST / CUS)');
-        // ══════════════════════════════════════════════════════════════════
-        const patRes = await request(http)
-            .post('/customers')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ type: 'PATIENT', fullName: 'Smoke Patient', dateOfBirth: '1990-01-01' });
-        assert('Create Patient works', patRes.status === 201);
-        assert('Patient code uses PAT- prefix', patRes.body?.data?.customerCode?.startsWith('PAT-'));
-        const patientId = patRes.body?.data?.id;
-
-        const guestRes = await request(http)
-            .post('/customers')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ type: 'GUEST', fullName: 'Smoke Guest', dateOfBirth: '1980-01-01' });
-        assert('Create Guest works', guestRes.status === 201);
-        assert('Guest code uses GST- prefix', guestRes.body?.data?.customerCode?.startsWith('GST-'));
-
-        // Test JSONB Attributes
-        await request(http)
-            .put(`/customers/${patientId}/attributes/blood_type`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ value: 'O+' });
-        const attrs = await request(http)
-            .get(`/customers/${patientId}/attributes`)
+        // Verify /customers CRM endpoints are completely removed
+        const deadCustomersRes = await request(http)
+            .get('/customers')
             .set('Authorization', `Bearer ${adminToken}`);
-        assert('Customer attributes (JSONB) saved & retrieved', attrs.body?.data?.blood_type === 'O+');
-
-        // Test Contacts (Guardians)
-        const contactRes = await request(http)
-            .post(`/customers/${patientId}/contacts`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ fullName: 'Smoke Guardian', relationship: 'Mother', phone: '+123456789' });
-        assert('Customer guardian added', contactRes.status === 201);
-
-        // Test cross-DB customer search & status validation
-        const searchCustRes = await request(http)
-            .get('/customers?search=Smoke')
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert('Customer search works in SQLite', searchCustRes.status === 200 && (searchCustRes.body?.data?.data?.length ?? 0) >= 1);
-
-        const badCustStatusRes = await request(http)
-            .patch(`/customers/${patientId}/status/LEAD`)
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert('Invalid customer status rejected with 400', badCustStatusRes.status === 400);
-
-        const archiveCustRes = await request(http)
-            .patch(`/customers/${patientId}/status/ARCHIVED`)
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert('Valid customer status ARCHIVED accepted', archiveCustRes.status === 204);
-
-        const dupCustRes = await request(http)
-            .post('/customers')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({
-                type: 'PATIENT',
-                fullName: 'Duplicate Patient',
-                dateOfBirth: '1990-01-01',
-                phone: '+85599777666',
-            });
-        const dupCustId = dupCustRes.body?.data?.id || dupCustRes.body?.id;
-        await request(http)
-            .put(`/customers/${dupCustId}/attributes/insurance_code`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ value: 'INS-777' });
-        const mergeRes = await request(http)
-            .post('/customers/merge')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ primaryCustomerId: patientId, duplicateCustomerId: dupCustId });
-        const mergeBody = mergeRes.body?.data || mergeRes.body;
-        assert(
-            'Merge duplicate customer moves attributes and archives duplicate',
-            mergeRes.status === 201 && mergeBody?.movedAttributes === 1 && mergeBody?.archivedDuplicateId === dupCustId,
-        );
+        assert('Removed /customers endpoint returns 404', deadCustomersRes.status === 404);
 
         // ══════════════════════════════════════════════════════════════════
         logSection('5. Employees Module (Clinic / Hotel / POS)');
@@ -495,15 +426,14 @@ async function runSmokeTest() {
             .send({
                 name: 'Clinic HIS Outbox',
                 url: 'http://127.0.0.1:9/webhook-sink',
-                events: ['customer.created', 'employee.onboarded', 'leave.approved'],
+                events: ['employee.onboarded', 'leave.approved'],
             });
         const whId = whCreateRes.body?.data?.id || whCreateRes.body?.id;
         assert('POST /webhooks creates signed webhook endpoint', whCreateRes.status === 201 && Boolean(whId));
 
-        await request(http).post('/customers').set('Authorization', `Bearer ${adminToken}`).send({
-            type: 'PATIENT',
-            fullName: 'Webhook Patient',
-            dateOfBirth: '1993-03-03',
+        await request(http).post('/employees').set('Authorization', `Bearer ${adminToken}`).send({
+            fullName: 'Webhook Staff Member',
+            employmentType: 'FULL_TIME',
         });
         await new Promise((r) => setTimeout(r, 100));
         const whDeliveriesRes = await request(http)
@@ -511,8 +441,8 @@ async function runSmokeTest() {
             .set('Authorization', `Bearer ${adminToken}`);
         const whDeliveries = whDeliveriesRes.body?.data || whDeliveriesRes.body || [];
         assert(
-            'Webhook outbox records signed customer.created delivery',
-            whDeliveriesRes.status === 200 && whDeliveries.some((d: any) => d.event === 'customer.created' && String(d.signature).startsWith('sha256=')),
+            'Webhook outbox records signed employee.onboarded delivery',
+            whDeliveriesRes.status === 200 && whDeliveries.some((d: any) => d.event === 'employee.onboarded' && String(d.signature).startsWith('sha256=')),
         );
 
         // ══════════════════════════════════════════════════════════════════
@@ -985,17 +915,7 @@ async function runSmokeTest() {
         const actionsData = dataOf(actionsRes);
         assert('Audit /audit-logs/actions returns distinct action codes', actionsRes.status === 200 && Array.isArray(actionsData) && actionsData.length > 0);
 
-        // 12. Customers: /customers/:customerId/contacts/:contactId
-        const contactId = contactRes.body?.data?.id || contactRes.body?.id;
-        if (contactId && patientId) {
-            const getContactRes = await request(http)
-                .get(`/customers/${patientId}/contacts/${contactId}`)
-                .set('Authorization', `Bearer ${adminToken}`);
-            const contactData = dataOf(getContactRes);
-            assert('Customers GET /customers/:customerId/contacts/:contactId returns contact', getContactRes.status === 200 && contactData?.fullName === 'Smoke Guardian');
-        }
-
-        // 13. Employees: Departments CRUD
+        // 12. Employees: Departments CRUD
         const deptCode = `SMOKE_D_${Date.now().toString().slice(-6)}`;
         const createDept = await request(http)
             .post('/departments')

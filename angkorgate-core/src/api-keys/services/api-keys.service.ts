@@ -86,14 +86,13 @@ export class ApiKeysService {
 
         const allowedResources = dto.allowedResources && dto.allowedResources.length > 0
             ? dto.allowedResources
-            : ['customers', 'employees'];
+            : ['employees'];
 
         const allowedMethods = dto.allowedMethods || {
-            customers: ['GET'],
             employees: ['GET'],
         };
 
-        const permissions = dto.permissions || ['customer:read', 'employee:read'];
+        const permissions = dto.permissions || ['employee:read'];
 
         const apiKey = this.repo.create({
             name: dto.name,
@@ -208,8 +207,7 @@ export class ApiKeysService {
             const normalizedMethod = method.toUpperCase() as 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
             let matchedResource: string | null = null;
-            if (cleanPath.includes('/customers')) matchedResource = 'customers';
-            else if (cleanPath.includes('/employees')) matchedResource = 'employees';
+            if (cleanPath.includes('/employees')) matchedResource = 'employees';
 
             if (matchedResource) {
                 // Verify resource is allowed

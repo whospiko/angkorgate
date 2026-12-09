@@ -29,7 +29,7 @@ describe('WebhooksService', () => {
     });
 
     it('signs payloads with sha256 HMAC', () => {
-        const body = JSON.stringify({ event: 'customer.created' });
+        const body = JSON.stringify({ event: 'employee.onboarded' });
         const expected = `sha256=${createHmac('sha256', 'whsec_test').update(body).digest('hex')}`;
         expect(service.signPayload('whsec_test', body)).toBe(expected);
     });
@@ -40,7 +40,7 @@ describe('WebhooksService', () => {
                 id: 'ep1',
                 url: 'http://127.0.0.1:9/hook',
                 secret: 'sec1',
-                events: ['customer.created'],
+                events: ['employee.onboarded'],
                 isActive: true,
             },
             {
@@ -54,7 +54,7 @@ describe('WebhooksService', () => {
         deliveryRepo.create.mockImplementation((d) => d);
         deliveryRepo.save.mockImplementation(async (d) => ({ id: 'del1', ...d }));
 
-        const deliveries = await service.emitEvent('customer.created', { customerCode: 'PAT-0001' });
+        const deliveries = await service.emitEvent('employee.onboarded', { employeeCode: 'EMP-0001' });
         expect(deliveries).toHaveLength(1);
         expect(deliveries[0].endpointId).toBe('ep1');
         expect(deliveries[0].signature).toMatch(/^sha256=[0-9a-f]{64}$/);

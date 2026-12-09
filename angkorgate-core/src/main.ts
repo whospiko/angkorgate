@@ -50,8 +50,6 @@ async function bootstrap() {
     .addTag('RBAC - Permissions', 'Permission catalog and user permission overrides')
     .addTag('OAuth Providers - Admin', 'External OAuth/social provider management')
     .addTag('OAuth Providers - Auth', 'External OAuth/social login endpoints')
-    .addTag('Customers', 'Customer management')
-    .addTag('Customer Contacts', 'Customer contact management')
     .addTag('Employees', 'Employee, position, department, and schedule management')
     .addTag('Audit', 'Audit trail logs and query')
     .addTag('Cache', 'Distributed Redis & In-Memory Cache engine')

@@ -26,7 +26,6 @@ import { JwtPayload } from '../interfaces/jwt-payload.interface';
 import { EmailVerificationToken } from '../entities/email-verification-token.entity';
 import { PasswordResetToken } from '../entities/password-reset-token.entity';
 import { MailService } from '../../notifications/services/mail.service';
-import { CustomersService } from '../../customers/services/customers.service';
 import { EmployeesService } from '../../employees/services/employees.service';
 import { resetPasswordTemplate } from '../templates/reset-password.template';
 import { verifyEmailTemplate } from '../templates/verify-email.template';
@@ -82,7 +81,6 @@ export class AuthService {
         @InjectRepository(PasswordResetToken)
         private readonly prtRepo: Repository<PasswordResetToken>,
         private readonly mail: MailService,
-        private readonly customers: CustomersService,
         private readonly employees: EmployeesService,
         private readonly mfa: MfaService,
         @InjectRepository(UserPasskey)
@@ -288,21 +286,7 @@ export class AuthService {
             isPhoneVerified: false,
         });
 
-        // 2. Create linked customer record
-        await this.customers.create(
-            {
-                type: 'CUSTOMER',
-                userId: user.id,
-                fullName: dto.fullName,
-                dateOfBirth: dto.dateOfBirth,
-                gender: dto.gender as 'MALE' | 'FEMALE' | 'OTHER' | undefined,
-                phone: dto.phone,
-                email: dto.email,
-            },
-            user.id,
-        );
-
-        // 3. Assign default role (CUSTOMER — you should add this role to seed)
+        // 2. Assign default end-user role (CUSTOMER — self-service account portal only)
         await this.rbac.assignRoleToUser(user.id, 'CUSTOMER', user.id);
 
         // 4. Send verification email (if email registration)
@@ -1021,23 +1005,22 @@ export class AuthService {
     }
 
     /**
-     * Get rich self profile including linked customer/employee details,
+     * Get rich self profile including linked employee details,
      * permissions, MFA status, and registered passkeys count.
      */
     async getMeProfile(userId: string): Promise<UserProfileDto> {
         const user = await this.users.findByIdOrFail(userId);
 
-        const [roles, permissions, mfaEnabled, passkeysCount, customer, employee] =
+        const [roles, permissions, mfaEnabled, passkeysCount, employee] =
             await Promise.all([
                 this.rbac.getUserRoleCodes(userId),
                 this.rbac.getUserPermissions(userId),
                 this.mfa.isEnabled(userId),
                 this.passkeyRepo.count({ where: { userId } }),
-                this.customers.findByUserId(userId),
                 this.employees.findByUserId(userId),
             ]);
 
-        const fullName = employee?.fullName ?? customer?.fullName ?? null;
+        const fullName = employee?.fullName ?? null;
 
         return {
             id: user.id,
@@ -1051,14 +1034,6 @@ export class AuthService {
             mfaEnabled,
             passkeysCount,
             createdAt: user.createdAt,
-            customer: customer
-                ? {
-                      id: customer.id,
-                      customerCode: customer.customerCode,
-                      type: customer.type,
-                      status: customer.status,
-                  }
-                : null,
             employee: employee
                 ? {
                       id: employee.id,
@@ -1085,12 +1060,9 @@ export class AuthService {
             await this.users.update(userId, { phone: dto.phone });
         }
 
-        // 2. Update fullName on linked employee or customer
+        // 2. Update fullName on linked employee record
         if (dto.fullName !== undefined) {
-            const [customer, employee] = await Promise.all([
-                this.customers.findByUserId(userId),
-                this.employees.findByUserId(userId),
-            ]);
+            const employee = await this.employees.findByUserId(userId);
 
             if (employee) {
                 await this.employees.update(
@@ -1101,17 +1073,8 @@ export class AuthService {
                     },
                     userId,
                 );
-            } else if (customer) {
-                await this.customers.update(
-                    customer.id,
-                    {
-                        fullName: dto.fullName,
-                        phone: dto.phone !== undefined ? dto.phone : (customer.phone ?? undefined),
-                    },
-                    userId,
-                );
             } else {
-                // If neither exists, provision an employee record for user
+                // If no linked employee record exists yet, provision one for profile storage
                 const randomHex = Math.random().toString(36).substring(2, 6).toUpperCase();
                 const employeeCode = `EMP-${randomHex}`;
                 await this.employees.create(

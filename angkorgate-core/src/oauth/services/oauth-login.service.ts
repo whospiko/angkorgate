@@ -4,7 +4,6 @@ import { Repository } from 'typeorm';
 import { OauthAccount } from '../entities/oauth-account.entity';
 import { OauthProfile } from '../interfaces/oauth-profile.interface';
 import { UsersService } from '../../users/services/users.service';
-import { CustomersService } from '../../customers/services/customers.service';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { AuthService } from '../../auth/services/auth.service';
 import { AuditService } from '../../audit/services/audit.service';
@@ -24,7 +23,6 @@ export class OauthLoginService {
         @InjectRepository(OauthAccount)
         private readonly accountsRepo: Repository<OauthAccount>,
         private readonly users: UsersService,
-        private readonly customers: CustomersService,
         private readonly rbac: RbacService,
         private readonly audit: AuditService,
         private readonly auth: AuthService,
@@ -98,7 +96,7 @@ export class OauthLoginService {
             }
         }
 
-        // 3. Create user + customer + link
+        // 3. Create user + link
         const created = await this.createUserWithProfile(profile, ctx);
         return created;
     }
@@ -170,25 +168,6 @@ export class OauthLoginService {
             password: randomPasswordHash,
             isEmailVerified: profile.emailVerified,
         });
-
-        const fallbackName =
-            profile.fullName ??
-            (profile.username ? `@${profile.username}` : undefined) ??
-            profile.email?.split('@')[0] ??
-            `${profile.provider}_${profile.providerUserId}`;
-
-        // Create customer record
-        await this.customers.create(
-            {
-                type: 'CUSTOMER',
-                userId: user.id,
-                fullName: fallbackName,
-                dateOfBirth: '1970-01-01', // placeholder — customer can update later
-                email: profile.email ?? undefined,
-                avatarUrl: profile.avatarUrl,
-            },
-            user.id,
-        );
 
         await this.rbac.assignRoleToUser(user.id, 'CUSTOMER', user.id);
         await this.linkAccount(user.id, profile);

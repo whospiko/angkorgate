@@ -16,7 +16,6 @@ import { OauthAuthController } from './controllers/oauth-auth.controller';
 import { OauthAdminController } from './controllers/oauth-admin.controller';
 import { UsersModule } from '../users/users.module';
 import { RbacModule } from '../rbac/rbac.module';
-import { CustomersModule } from '../customers/customers.module';
 import { AuthModule } from '../auth/auth.module';
 import { OidcModule } from '../oidc/oidc.module';
 
@@ -25,7 +24,6 @@ import { OidcModule } from '../oidc/oidc.module';
         TypeOrmModule.forFeature([OauthProvider, OauthAccount, OauthTicket, User]),
         UsersModule,
         RbacModule,
-        CustomersModule,
         AuthModule, // for issueTokensForUser
         OidcModule,
     ],

@@ -31,7 +31,7 @@ describe('Auth (e2e)', () => {
     // ─────────────────────────────────────────────────────────────
 
     describe('POST /auth/register', () => {
-        it('creates a customer and requires email verification', async () => {
+        it('creates a user with default CUSTOMER role and requires email verification', async () => {
             const res = await request(app.getHttpServer())
                 .post('/auth/register')
                 .send({
@@ -61,13 +61,12 @@ describe('Auth (e2e)', () => {
             );
             expect(tokens.length).toBeGreaterThan(0);
 
-            // Customer record should exist
-            const customers = await dataSource.query(
-                `SELECT * FROM customers WHERE full_name = 'Jane'`,
+            // Default CUSTOMER role assignment should exist
+            const roleRows = await dataSource.query(
+                `SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1`,
+                [body.userId],
             );
-            expect(customers.length).toBe(1);
-            expect(customers[0].type).toBe('CUSTOMER');
-            expect(customers[0].customer_code).toMatch(/^CUS-/);
+            expect(roleRows.map((r: { code: string }) => r.code)).toContain('CUSTOMER');
         });
 
         it('rejects weak password', async () => {

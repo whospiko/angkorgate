@@ -11,7 +11,6 @@ import {
 } from 'class-validator';
 
 export const SUPPORTED_WEBHOOK_EVENTS = [
-    'customer.created',
     'employee.onboarded',
     'employee.updated',
     'employee.terminated',
@@ -36,7 +35,7 @@ export class CreateWebhookEndpointDto {
     @ApiProperty({
         enum: SUPPORTED_WEBHOOK_EVENTS,
         isArray: true,
-        example: ['customer.created', 'leave.approved'],
+        example: ['employee.onboarded', 'leave.approved'],
     })
     @IsArray()
     @ArrayNotEmpty()

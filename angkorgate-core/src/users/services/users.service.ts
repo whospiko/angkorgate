@@ -8,7 +8,6 @@ import { DataSource, IsNull, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User } from '../entities/user.entity';
 import { Employee } from '../../employees/entities/employee.entity';
-import { Customer } from '../../customers/entities/customer.entity';
 import { OauthAccount } from '../../oauth/entities/oauth-account.entity';
 import { RefreshToken } from '../../auth/entities/refresh-token.entity';
 import { CreateUserDto } from '../dto/create-user.dto';
@@ -105,13 +104,7 @@ export class UsersService {
         if (data.length > 0) {
             try {
                 const userIds = data.map((u) => u.id);
-                const [customers, employees, oauthAccounts] = await Promise.all([
-                    this.dataSource
-                        .getRepository(Customer)
-                        .createQueryBuilder('c')
-                        .select(['c.userId', 'c.fullName'])
-                        .where('c.userId IN (:...userIds)', { userIds })
-                        .getMany(),
+                const [employees, oauthAccounts] = await Promise.all([
                     this.dataSource
                         .getRepository(Employee)
                         .createQueryBuilder('e')
@@ -127,9 +120,6 @@ export class UsersService {
                 ]);
 
                 const nameMap = new Map<string, string>();
-                for (const c of customers) {
-                    if (c.userId && c.fullName) nameMap.set(c.userId, c.fullName);
-                }
                 for (const e of employees) {
                     if (e.userId && e.fullName) nameMap.set(e.userId, e.fullName);
                 }
@@ -244,9 +234,6 @@ export class UsersService {
         await this.dataSource.transaction(async (manager) => {
             // Unlink linked employee if present
             await manager.getRepository(Employee).update({ userId: id }, { userId: null });
-
-            // Unlink linked customer if present
-            await manager.getRepository(Customer).update({ userId: id }, { userId: null });
 
             // Invalidate refresh tokens for security
             await manager.getRepository(RefreshToken).update(

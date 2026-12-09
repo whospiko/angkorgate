@@ -29,34 +29,34 @@ describe('AttributeSchemasService', () => {
     it('validates matching schema types and rejects mismatches', async () => {
         repo.findOne.mockResolvedValue({
             id: 's1',
-            targetType: 'CUSTOMER',
-            domain: 'CUSTOMER',
-            key: 'loyalty_points',
+            targetType: 'EMPLOYEE_POSITION',
+            domain: 'CLINIC',
+            key: 'consultation_fee',
             valueType: 'number',
         } as never);
 
         await expect(
-            service.validateValue('CUSTOMER', 'CUSTOMER', 'loyalty_points', 250),
+            service.validateValue('EMPLOYEE_POSITION', 'CLINIC', 'consultation_fee', 250),
         ).resolves.toBeUndefined();
 
         await expect(
-            service.validateValue('CUSTOMER', 'CUSTOMER', 'loyalty_points', 'not-a-number'),
+            service.validateValue('EMPLOYEE_POSITION', 'CLINIC', 'consultation_fee', 'not-a-number'),
         ).rejects.toThrow(BadRequestException);
     });
 
     it('allows unregistered custom keys without blocking', async () => {
         repo.findOne.mockResolvedValue(null);
         await expect(
-            service.validateValue('CUSTOMER', 'PATIENT', 'custom_note', 'anything'),
+            service.validateValue('EMPLOYEE_POSITION', 'CLINIC', 'custom_note', 'anything'),
         ).resolves.toBeUndefined();
     });
 
-    it('seeds default customer and employee position schemas idempotently', async () => {
+    it('seeds default employee position schemas idempotently', async () => {
         repo.findOne.mockResolvedValue(null);
         repo.create.mockImplementation((d) => d);
         repo.save.mockImplementation(async (d) => d);
 
         const res = await service.seedDefaults('admin1');
-        expect(res.created).toBeGreaterThan(10);
+        expect(res.created).toBeGreaterThanOrEqual(6);
     });
 });

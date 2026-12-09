@@ -16,8 +16,7 @@ export class FieldProjectionInterceptor implements NestInterceptor {
         // Determine target resource from URL path
         const path = (req.path || '').toLowerCase();
         let resource: string | null = null;
-        if (path.includes('/customers')) resource = 'customers';
-        else if (path.includes('/employees')) resource = 'employees';
+        if (path.includes('/employees')) resource = 'employees';
 
         // Allowed fields from API key policy
         const keyProjections: string[] | undefined = resource && apiKey?.fieldProjections?.[resource];

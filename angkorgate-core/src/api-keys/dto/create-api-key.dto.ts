@@ -36,8 +36,8 @@ export class CreateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Allowed resources',
-        example: ['customers', 'employees'],
-        default: ['customers', 'employees'],
+        example: ['employees'],
+        default: ['employees'],
     })
     @IsOptional()
     @IsArray()
@@ -46,7 +46,7 @@ export class CreateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Allowed HTTP methods per resource',
-        example: { customers: ['GET'], employees: ['GET', 'POST'] },
+        example: { employees: ['GET', 'POST'] },
     })
     @IsOptional()
     @IsObject()
@@ -54,7 +54,7 @@ export class CreateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Permissions granted to this API Key',
-        example: ['customer:read', 'employee:read'],
+        example: ['employee:read'],
     })
     @IsOptional()
     @IsArray()
@@ -63,7 +63,7 @@ export class CreateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Field projection allowlist per resource (empty array = all fields)',
-        example: { customers: ['id', 'customerCode', 'fullName', 'gender'] },
+        example: { employees: ['id', 'employeeCode', 'fullName', 'gender'] },
     })
     @IsOptional()
     @IsObject()

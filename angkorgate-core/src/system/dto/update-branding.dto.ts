@@ -63,7 +63,7 @@ export class UpdateBrandingDto {
     @IsString({ each: true })
     allowedDashboardRoles?: string[];
 
-    @ApiPropertyOptional({ description: 'Enable ERP & HR modules (Directory, Customers CRM, Attendance, Leave Queue) in the console', default: true })
+    @ApiPropertyOptional({ description: 'Enable ERP & HR modules (Workforce Directory, Attendance, Leave Queue) in the console', default: true })
     @IsOptional()
     @IsBoolean()
     enableErpHrModules?: boolean;

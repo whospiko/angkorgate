@@ -15,7 +15,6 @@ import { MfaService } from './mfa.service';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { MailService } from '../../notifications/services/mail.service';
-import { CustomersService } from '../../customers/services/customers.service';
 import { EmployeesService } from '../../employees/services/employees.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { CacheService } from '../../cache/cache.service';
@@ -38,7 +37,6 @@ describe('AuthService', () => {
     let config: Record<string, jest.Mock>;
     let audit: { log: jest.Mock };
     let mfa: Record<string, jest.Mock>;
-    let customers: Record<string, jest.Mock>;
     let employees: Record<string, jest.Mock>;
     let cacheStore: Map<string, unknown>;
     let cache: { get: jest.Mock; set: jest.Mock; del: jest.Mock };
@@ -107,12 +105,6 @@ describe('AuthService', () => {
             verifyCodeOrBackup: jest.fn(),
         };
 
-        customers = {
-            create: jest.fn(),
-            findByUserId: jest.fn().mockResolvedValue(null),
-            update: jest.fn(),
-        };
-
         employees = {
             create: jest.fn(),
             findByUserId: jest.fn().mockResolvedValue(null),
@@ -145,7 +137,6 @@ describe('AuthService', () => {
                 { provide: JwtService, useValue: jwt },
                 { provide: ConfigService, useValue: config },
                 { provide: MailService, useValue: { send: jest.fn() } },
-                { provide: CustomersService, useValue: customers },
                 { provide: EmployeesService, useValue: employees },
                 { provide: AuditService, useValue: audit },
                 { provide: MfaService, useValue: mfa },
@@ -732,7 +723,7 @@ describe('AuthService', () => {
     // ─────────────────────────────────────────────────────────────
 
     describe('getMeProfile & updateMeProfile', () => {
-        it('returns rich profile with linked customer data and passkeys count', async () => {
+        it('returns rich profile with linked employee data and passkeys count', async () => {
             users.findByIdOrFail.mockResolvedValue({
                 id: 'u1',
                 email: 'dara@example.com',
@@ -745,12 +736,11 @@ describe('AuthService', () => {
             rbac.getUserPermissions.mockResolvedValue(['orders:read']);
             mfa.isEnabled.mockResolvedValue(false);
             passkeyRepo.count.mockResolvedValue(2);
-            customers.findByUserId.mockResolvedValue({
-                id: 'c1',
-                customerCode: 'CUS-0001',
+            employees.findByUserId.mockResolvedValue({
+                id: 'e1',
+                employeeCode: 'EMP-0001',
                 fullName: 'Dara Sok',
-                type: 'INDIVIDUAL',
-                status: 'ACTIVE',
+                employmentStatus: 'ACTIVE',
             });
 
             const profile = await service.getMeProfile('u1');
@@ -759,11 +749,10 @@ describe('AuthService', () => {
             expect(profile.email).toBe('dara@example.com');
             expect(profile.fullName).toBe('Dara Sok');
             expect(profile.passkeysCount).toBe(2);
-            expect(profile.customer?.customerCode).toBe('CUS-0001');
-            expect(profile.employee).toBeNull();
+            expect(profile.employee?.employeeCode).toBe('EMP-0001');
         });
 
-        it('updates profile full name and phone number on customer', async () => {
+        it('updates profile full name and phone number on linked employee', async () => {
             users.findByIdOrFail.mockResolvedValue({
                 id: 'u1',
                 email: 'dara@example.com',
@@ -773,13 +762,13 @@ describe('AuthService', () => {
                 createdAt: new Date('2026-01-01'),
             });
             users.update.mockResolvedValue({});
-            customers.findByUserId.mockResolvedValue({
-                id: 'c1',
-                customerCode: 'CUS-0001',
+            employees.findByUserId.mockResolvedValue({
+                id: 'e1',
+                employeeCode: 'EMP-0001',
                 fullName: 'Old Name',
                 phone: '+85512345678',
             });
-            customers.update.mockResolvedValue({});
+            employees.update.mockResolvedValue({});
 
             await service.updateMeProfile('u1', {
                 fullName: 'New Name',
@@ -787,7 +776,7 @@ describe('AuthService', () => {
             });
 
             expect(users.update).toHaveBeenCalledWith('u1', { phone: '+85598765432' });
-            expect(customers.update).toHaveBeenCalledWith('c1', {
+            expect(employees.update).toHaveBeenCalledWith('e1', {
                 fullName: 'New Name',
                 phone: '+85598765432',
             }, 'u1');

@@ -49,6 +49,14 @@ function createInMemoryRepo<T extends Record<string, any>>(
             }
             return saved;
         }),
+        delete: jest.fn(async (where: Partial<T>) => {
+            for (let i = rows.length - 1; i >= 0; i--) {
+                if (Object.entries(where).every(([k, v]) => rows[i][k] === v)) {
+                    rows.splice(i, 1);
+                }
+            }
+            return { affected: 1 };
+        }),
     };
 }
 
@@ -103,6 +111,8 @@ describe('DevBootstrapService', () => {
             service: new DevBootstrapService(dataSource, config),
             apps,
             users,
+            scopes,
+            permissions,
             systemConfigs,
         };
     }
@@ -112,11 +122,14 @@ describe('DevBootstrapService', () => {
         delete process.env.SEED_DEMO_APPS;
         process.env.CREATE_DEV_ADMIN = 'false';
 
-        const { service, apps, users } = buildService('sqlite');
+        const { service, apps, users, scopes, permissions } = buildService('sqlite');
         await service.bootstrap();
 
         const appCodes = apps._rows.map((a) => a.appCode);
         expect(appCodes).toEqual(['angkorgate-console']);
+        expect(scopes._rows.map((s) => s.name)).not.toContain('erp:customer');
+        expect(permissions._rows.map((p) => p.code)).not.toContain('customer:read');
+        expect(permissions._rows.map((p) => p.code)).not.toContain('customer:write');
         expect(apps._rows[0].validRedirectUris).not.toContain(
             'https://oidcdebugger.com/debug',
         );

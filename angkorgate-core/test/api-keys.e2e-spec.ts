@@ -34,34 +34,34 @@ describe('API Keys & Developer Portal (e2e)', () => {
             .post('/admin/api-keys')
             .set('Authorization', `Bearer ${adminToken}`)
             .send({
-                name: 'Front-Desk Portal Integration',
+                name: 'HR Directory Integration',
                 environment: 'live',
                 expirationDays: 30,
-                allowedResources: ['customers'],
+                allowedResources: ['employees'],
                 allowedMethods: {
-                    customers: ['GET'],
+                    employees: ['GET'],
                 },
-                permissions: ['customer:read'],
+                permissions: ['employee:read'],
                 fieldProjections: {
-                    customers: ['customerCode', 'fullName', 'gender', 'status'],
+                    employees: ['employeeCode', 'fullName', 'employmentStatus'],
                 },
             })
             .expect(201);
 
         const apiKeyData = createRes.body;
-        expect(apiKeyData.name).toBe('Front-Desk Portal Integration');
+        expect(apiKeyData.name).toBe('HR Directory Integration');
         expect(apiKeyData.keyPrefix).toMatch(/^ag_live_/);
         expect(apiKeyData.secretKey).toMatch(/^ag_live_[a-f0-9]{64}$/);
         expect(apiKeyData.status).toBe('ACTIVE');
 
         const secretKey = apiKeyData.secretKey;
 
-        // 2. Create a customer using Admin JWT
-        const customerRes = await request(app.getHttpServer())
-            .post('/customers')
+        // 2. Create an employee using Admin JWT
+        const employeeRes = await request(app.getHttpServer())
+            .post('/employees')
             .set('Authorization', `Bearer ${adminToken}`)
             .send({
-                type: 'PATIENT',
+                employeeCode: 'EMP-9001',
                 fullName: 'Alice Walker',
                 gender: 'FEMALE',
                 dateOfBirth: '1992-05-15',
@@ -70,11 +70,11 @@ describe('API Keys & Developer Portal (e2e)', () => {
             })
             .expect(201);
 
-        const customerId = customerRes.body.id;
+        const employeeId = employeeRes.body.id;
 
-        // 3. Handshake via x-api-key: GET /customers (allowed method & filtered fields)
+        // 3. Handshake via x-api-key: GET /employees (allowed method & filtered fields)
         const getRes = await request(app.getHttpServer())
-            .get('/customers')
+            .get('/employees')
             .set('x-api-key', secretKey)
             .expect(200);
 
@@ -83,8 +83,7 @@ describe('API Keys & Developer Portal (e2e)', () => {
 
         const item = getRes.body.data[0];
         expect(item.fullName).toBe('Alice Walker');
-        expect(item.gender).toBe('FEMALE');
-        expect(item.customerCode).toMatch(/^PAT-\d{4}$/);
+        expect(item.employeeCode).toBe('EMP-9001');
 
         // Verify dynamic field projection stripped sensitive PII
         expect(item.dateOfBirth).toBeUndefined();
@@ -93,7 +92,7 @@ describe('API Keys & Developer Portal (e2e)', () => {
 
         // 4. Handshake via Authorization: Bearer <secretKey>
         const bearerRes = await request(app.getHttpServer())
-            .get(`/customers/${customerId}`)
+            .get(`/employees/${employeeId}`)
             .set('Authorization', `Bearer ${secretKey}`)
             .expect(200);
 
@@ -101,14 +100,13 @@ describe('API Keys & Developer Portal (e2e)', () => {
         expect(bearerRes.body.nationalId).toBeUndefined();
         expect(bearerRes.body.dateOfBirth).toBeUndefined();
 
-        // 5. Verify Granular HTTP Method Restriction: POST /customers with GET-only key
+        // 5. Verify Granular HTTP Method Restriction: POST /employees with GET-only key
         const postRes = await request(app.getHttpServer())
-            .post('/customers')
+            .post('/employees')
             .set('x-api-key', secretKey)
             .send({
-                type: 'PATIENT',
+                employeeCode: 'EMP-9002',
                 fullName: 'Malicious Create Attempt',
-                dateOfBirth: '1995-01-01',
             })
             .expect(403);
 
@@ -122,14 +120,14 @@ describe('API Keys & Developer Portal (e2e)', () => {
 
         // 7. Verify Revoked Key fails handshake
         await request(app.getHttpServer())
-            .get('/customers')
+            .get('/employees')
             .set('x-api-key', secretKey)
             .expect(401);
     });
 
     it('rejects invalid or non-existent API keys', async () => {
         await request(app.getHttpServer())
-            .get('/customers')
+            .get('/employees')
             .set('x-api-key', 'ag_live_invalidkey1234567890abcdef1234567890abcdef')
             .expect(401);
     });
@@ -141,29 +139,29 @@ describe('API Keys & Developer Portal (e2e)', () => {
             .set('Authorization', `Bearer ${adminToken}`)
             .send({
                 name: 'Full Sync Service',
-                allowedResources: ['customers'],
-                allowedMethods: { customers: ['GET', 'POST'] },
-                permissions: ['customer:read', 'customer:write'],
+                allowedResources: ['employees'],
+                allowedMethods: { employees: ['GET', 'POST'] },
+                permissions: ['employee:read', 'employee:write'],
                 fieldProjections: {},
             })
             .expect(201);
 
         const secretKey = keyRes.body.secretKey;
 
-        // Create customer via API Key
-        const createCustomerRes = await request(app.getHttpServer())
-            .post('/customers')
+        // Create employee via API Key
+        const createEmployeeRes = await request(app.getHttpServer())
+            .post('/employees')
             .set('x-api-key', secretKey)
             .send({
-                type: 'GUEST',
+                employeeCode: 'EMP-9003',
                 fullName: 'Bob Dylan',
                 dateOfBirth: '1980-03-20',
                 phone: '+85599999999',
             })
             .expect(201);
 
-        expect(createCustomerRes.body.fullName).toBe('Bob Dylan');
-        expect(createCustomerRes.body.phone).toBe('+85599999999');
-        expect(createCustomerRes.body.dateOfBirth).toBe('1980-03-20');
+        expect(createEmployeeRes.body.fullName).toBe('Bob Dylan');
+        expect(createEmployeeRes.body.phone).toBe('+85599999999');
+        expect(createEmployeeRes.body.dateOfBirth).toBe('1980-03-20');
     });
 });

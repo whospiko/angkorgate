@@ -236,7 +236,7 @@ describe('Federated Google OAuth to Downstream OIDC (e2e)', () => {
         expect(userinfoRes.body.email).toBe('federated.user@gmail.com');
         expect(userinfoRes.body.email_verified).toBe(true);
 
-        // 10. Verify User and Customer record was auto-created in database
+        // 10. Verify User record was auto-created in database
         const userInDb = await dataSource.query(
             `SELECT * FROM users WHERE email = 'federated.user@gmail.com'`,
         );

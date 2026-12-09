@@ -13,11 +13,11 @@ import { PublicHoliday } from "./entities/public-holiday.entity";
 import { AttendanceLog } from "./entities/attendance-log.entity";
 import { AttendancePolicy } from "./entities/attendance-policy.entity";
 import { EmployeeDocument } from "./entities/employee-document.entity";
+import { AttributeSchema } from "./entities/attribute-schema.entity";
 import { User } from "../users/entities/user.entity";
 import { UsersModule } from "../users/users.module";
 import { RbacModule } from "../rbac/rbac.module";
 import { ApiKeysModule } from "../api-keys/api-keys.module";
-import { CustomersModule } from "../customers/customers.module";
 import { DepartmentsController } from "./controllers/departments.controller";
 import { JobTitlesController } from "./controllers/job-titles.controller";
 import { EmployeeSelfServiceController } from "./controllers/employee-self-service.controller";
@@ -29,6 +29,7 @@ import { SchedulesController } from "./controllers/schedules.controller";
 import { LeaveRequestsController } from "./controllers/leave-requests.controller";
 import { PublicHolidaysController } from "./controllers/public-holidays.controller";
 import { EmployeeDocumentsController } from "./controllers/employee-documents.controller";
+import { AttributeSchemasController } from "./controllers/attribute-schemas.controller";
 import { DepartmentsService } from "./services/departments.service";
 import { JobTitlesService } from "./services/job-titles.service";
 import { EmployeesService } from "./services/employees.service";
@@ -37,6 +38,7 @@ import { SchedulesService } from "./services/schedules.service";
 import { LeaveRequestsService } from "./services/leave-requests.service";
 import { PublicHolidaysService } from "./services/public-holidays.service";
 import { EmployeeDocumentsService } from "./services/employee-documents.service";
+import { AttributeSchemasService } from "./services/attribute-schemas.service";
 
 @Module({
     imports: [
@@ -54,12 +56,12 @@ import { EmployeeDocumentsService } from "./services/employee-documents.service"
             AttendanceLog,
             AttendancePolicy,
             EmployeeDocument,
+            AttributeSchema,
             User, // ← for FK on employee.userId
         ]),
         UsersModule, // ✅ for UsersService.exists() / getEmail() in employees.service
         RbacModule,  // ✅ for PermissionsGuard in controllers
         ApiKeysModule, // ✅ for UnifiedAuthGuard in controllers
-        CustomersModule, // for AttributeSchemasService validation on position attributes
     ],
     controllers: [
         DepartmentsController,
@@ -69,6 +71,7 @@ import { EmployeeDocumentsService } from "./services/employee-documents.service"
         AttendancePoliciesController,
         PublicHolidaysController,
         EmployeeDocumentsController,
+        AttributeSchemasController,
         EmployeesController,
         PositionsController,
         SchedulesController,
@@ -83,6 +86,7 @@ import { EmployeeDocumentsService } from "./services/employee-documents.service"
         LeaveRequestsService,
         PublicHolidaysService,
         EmployeeDocumentsService,
+        AttributeSchemasService,
     ],
     exports: [
         EmployeesService,
@@ -90,6 +94,7 @@ import { EmployeeDocumentsService } from "./services/employee-documents.service"
         LeaveRequestsService,
         PublicHolidaysService,
         EmployeeDocumentsService,
+        AttributeSchemasService,
         DepartmentsService,
         JobTitlesService,
     ],

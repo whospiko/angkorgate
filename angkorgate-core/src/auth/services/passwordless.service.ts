@@ -20,7 +20,6 @@ import {
 } from '../../common/utils/crypto.util';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
-import { CustomersService } from '../../customers/services/customers.service';
 import { MailService } from '../../notifications/services/mail.service';
 import { SmsService } from '../../notifications/services/sms.service';
 import { AuditService } from '../../audit/services/audit.service';
@@ -63,7 +62,6 @@ export class PasswordlessService {
         private readonly attemptRepo: Repository<LoginAttempt>,
         private readonly users: UsersService,
         private readonly rbac: RbacService,
-        private readonly customers: CustomersService,
         private readonly jwt: JwtService,
         private readonly config: ConfigService,
         private readonly mail: MailService,
@@ -504,22 +502,6 @@ export class PasswordlessService {
             isEmailVerified: false,
             isPhoneVerified: false,
         });
-
-        const displayName = contact.email
-            ? contact.email.split('@')[0]
-            : contact.phone ?? 'Customer';
-
-        await this.customers.create(
-            {
-                type: 'CUSTOMER',
-                userId: created.id,
-                fullName: displayName,
-                dateOfBirth: '1970-01-01',
-                email: contact.email,
-                phone: contact.phone,
-            },
-            created.id,
-        );
 
         await this.rbac.assignRoleToUser(created.id, 'CUSTOMER', created.id);
         return created;

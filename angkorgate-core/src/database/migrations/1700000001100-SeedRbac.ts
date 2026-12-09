@@ -61,8 +61,6 @@ export const SEED_PERMISSIONS: Array<{ code: string; resource: string; action: s
     { code: 'permission:write', resource: 'permission', action: 'write' },
     { code: 'employee:read', resource: 'employee', action: 'read' },
     { code: 'employee:write', resource: 'employee', action: 'write' },
-    { code: 'customer:read', resource: 'customer', action: 'read' },
-    { code: 'customer:write', resource: 'customer', action: 'write' },
     { code: 'audit:read', resource: 'audit', action: 'read' },
     { code: 'app:read', resource: 'app', action: 'read' },
     { code: 'app:write', resource: 'app', action: 'write' },
@@ -87,7 +85,6 @@ export const SEED_ROLE_PERMISSIONS: Record<string, string[]> = {
         'apikey:delete',
         'user:read',
         'employee:read',
-        'customer:read',
         'audit:read',
     ],
     MANAGER: [
@@ -96,8 +93,6 @@ export const SEED_ROLE_PERMISSIONS: Record<string, string[]> = {
         'permission:read',
         'employee:read',
         'employee:write',
-        'customer:read',
-        'customer:write',
         'audit:read',
     ],
     HR: [
@@ -105,16 +100,12 @@ export const SEED_ROLE_PERMISSIONS: Record<string, string[]> = {
         'user:write',
         'employee:read',
         'employee:write',
-        'customer:read',
     ],
     ACCOUNTING: [
-        'customer:read',
         'employee:read',
         'audit:read',
     ],
     RECEPTIONIST: [
-        'customer:read',
-        'customer:write',
         'employee:read',
     ],
     CUSTOMER: [], // self-service /account portal only

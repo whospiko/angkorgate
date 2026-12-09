@@ -12,7 +12,6 @@ import { PasswordlessService } from './passwordless.service';
 import { AuthService } from './auth.service';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
-import { CustomersService } from '../../customers/services/customers.service';
 import { MailService } from '../../notifications/services/mail.service';
 import { SmsService } from '../../notifications/services/sms.service';
 import { AuditService } from '../../audit/services/audit.service';
@@ -29,7 +28,6 @@ describe('PasswordlessService', () => {
     let attemptRepo: ReturnType<typeof createMockRepository>;
     let users: Record<string, jest.Mock>;
     let rbac: Record<string, jest.Mock>;
-    let customers: Record<string, jest.Mock>;
     let jwt: Record<string, jest.Mock>;
     let config: Record<string, jest.Mock>;
     let mail: { send: jest.Mock };
@@ -82,10 +80,6 @@ describe('PasswordlessService', () => {
             assignRoleToUser: jest.fn().mockResolvedValue(undefined),
         };
 
-        customers = {
-            create: jest.fn().mockResolvedValue({ id: 'cust-1' }),
-        };
-
         jwt = {
             signAsync: jest.fn().mockResolvedValue('signed.magic.jwt'),
             verifyAsync: jest.fn(),
@@ -120,7 +114,6 @@ describe('PasswordlessService', () => {
                 { provide: getRepositoryToken(LoginAttempt), useValue: attemptRepo },
                 { provide: UsersService, useValue: users },
                 { provide: RbacService, useValue: rbac },
-                { provide: CustomersService, useValue: customers },
                 { provide: JwtService, useValue: jwt },
                 { provide: ConfigService, useValue: config },
                 { provide: MailService, useValue: mail },
@@ -409,7 +402,6 @@ describe('PasswordlessService', () => {
                 attemptRepo as any,
                 users as any,
                 rbac as any,
-                customers as any,
                 jwt as any,
                 config as any,
                 mail as any,

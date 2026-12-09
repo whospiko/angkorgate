@@ -28,7 +28,6 @@ const DEFAULT_SCOPES = [
     { name: 'phone', displayName: 'Phone', description: 'User phone number and verification state', claims: ['phone', 'phone_verified'], isDefault: false },
     { name: 'roles', displayName: 'Roles', description: 'Assigned application and realm roles', claims: ['roles', 'https://angkorgate.com/roles'], isDefault: true },
     { name: 'permissions', displayName: 'Permissions', description: 'Granular RBAC permission codes', claims: ['permissions', 'https://angkorgate.com/permissions'], isDefault: false },
-    { name: 'erp:customer', displayName: 'Customer Profile', description: 'Linked CRM customer profile claims', claims: ['customer', 'https://angkorgate.com/customer'], isDefault: false },
     { name: 'hr:employee', displayName: 'Employee Profile', description: 'Linked HR employee profile and position claims', claims: ['employee', 'https://angkorgate.com/employee'], isDefault: false },
     { name: 'offline_access', displayName: 'Offline Access', description: 'Refresh token for offline/background access', claims: [], isDefault: true },
 ];
@@ -52,6 +51,7 @@ export class DevBootstrapService {
         // PostgreSQL uses TypeORM migrations for schema, and initial admin onboarding is handled via frontend /setup
         if (dbType === 'postgres') {
             await this.ensureConsoleClientAppSafely();
+            await this.cleanupRemovedCustomerMetadataSafely();
             this.logger.log('[DevBootstrap] PostgreSQL active: skipping dev bootstrap (schema managed by migrations, admin setup handled via frontend /setup).');
             return;
         }
@@ -80,12 +80,30 @@ export class DevBootstrapService {
             }
             this.printBanner(storage, shouldCreateAdmin);
         } else {
-            // Ensure first-party console client, system config, and dev users exist
+            // Ensure first-party console client, clean removed scopes/permissions, system config, and dev users
+            await this.cleanupRemovedCustomerMetadataSafely();
             await this.seedClientApps();
             await this.ensureSystemConfig(shouldCreateAdmin);
             if (shouldCreateAdmin) {
                 await this.seedDevUsers();
             }
+        }
+    }
+
+    private async cleanupRemovedCustomerMetadataSafely(): Promise<void> {
+        try {
+            const scopeRepo = this.dataSource.getRepository(Scope);
+            const permRepo = this.dataSource.getRepository(Permission);
+            if (typeof scopeRepo.delete === 'function') {
+                await scopeRepo.delete({ name: 'erp:customer' });
+            }
+            if (typeof permRepo.delete === 'function') {
+                await permRepo.delete({ resource: 'customer' });
+            }
+        } catch (err) {
+            this.logger.debug(
+                `[DevBootstrap] Skipping legacy customer metadata cleanup: ${(err as Error).message}`,
+            );
         }
     }
 
