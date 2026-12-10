@@ -1,0 +1,620 @@
+import {
+    BadRequestException,
+    ConflictException,
+    ForbiddenException,
+    Inject,
+    Injectable,
+    Logger,
+    Optional,
+} from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { ExpressAdapter } from '@nestjs/platform-express';
+import express from 'express';
+import type { RequestListener } from 'http';
+import * as fs from 'fs';
+import * as path from 'path';
+import Database from 'better-sqlite3';
+import Redis from 'ioredis';
+import { Client as PgClient } from 'pg';
+import { configureNestApp } from '../bootstrap/configure-app';
+import {
+    applySetupEnvToProcessEnv,
+    normalizeServerUrl,
+    resolveDataDir,
+    saveRuntimeConfigFile,
+    type SetupEnvInput,
+} from '../bootstrap/runtime-env';
+import type { InitialSetupDto } from '../system/dto/initial-setup.dto';
+import type { SetupStatusResponseDto } from '../system/dto/setup-status-response.dto';
+import type { BrandingResponseDto } from '../system/dto/branding-response.dto';
+import type {
+    SetupConnectionTestDto,
+    SetupConnectionTestResult,
+} from './dto/setup-connection-test.dto';
+
+export const SETUP_RUNTIME_BRIDGE = Symbol('SETUP_RUNTIME_BRIDGE');
+export const SETUP_DRIVERS = Symbol('SETUP_DRIVERS');
+
+const CONNECTION_TIMEOUT_MS = 5000;
+
+export interface SetupRuntimeBridge {
+    switchToLive: (liveHandler: RequestListener) => void;
+    closeSetupApp: () => Promise<void>;
+}
+
+export interface SetupExecutionContext {
+    ip?: string;
+    userAgent?: string;
+}
+
+export interface SetupPostgresConfig {
+    host: string;
+    port: number;
+    username: string;
+    password?: string;
+    name: string;
+    ssl: boolean;
+}
+
+export interface SetupDrivers {
+    testPostgres: (cfg: SetupPostgresConfig) => Promise<{ version?: string }>;
+    testSqlite: (sqlitePath: string) => Promise<{ version?: string; resolvedPath: string }>;
+    testRedis: (cfg: {
+        host: string;
+        port: number;
+        password?: string;
+        db: number;
+    }) => Promise<{ version?: string }>;
+    runPostgresMigrations: (cfg: SetupPostgresConfig) => Promise<void>;
+    bootLiveAndExecuteSetup: (
+        dto: InitialSetupDto,
+        ctx: SetupExecutionContext,
+    ) => Promise<{
+        liveHandler: RequestListener;
+        closeLiveApp: () => Promise<void>;
+        result: {
+            success: boolean;
+            message: string;
+            user: { id: string; email: string | null; roles: string[] };
+            tokens: unknown;
+            branding: BrandingResponseDto;
+        };
+    }>;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(timeoutMessage)), ms);
+        if (timer.unref) {
+            timer.unref();
+        }
+    });
+    return Promise.race([promise, timeoutPromise]).finally(() => {
+        if (timer) {
+            clearTimeout(timer);
+        }
+    });
+}
+
+function sanitizeConnectionError(err: unknown, secrets: Array<string | undefined>): string {
+    let msg = err instanceof Error ? err.message : String(err);
+    for (const secret of secrets) {
+        if (secret && secret.length > 0) {
+            msg = msg.split(secret).join('***');
+        }
+    }
+    return msg || 'Connection failed';
+}
+
+const DEFAULT_DRIVERS: SetupDrivers = {
+    async testPostgres(cfg) {
+        const client = new PgClient({
+            host: cfg.host,
+            port: cfg.port,
+            user: cfg.username,
+            password: cfg.password,
+            database: cfg.name,
+            ...(cfg.ssl
+                ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' } }
+                : {}),
+            connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+            query_timeout: CONNECTION_TIMEOUT_MS,
+            statement_timeout: CONNECTION_TIMEOUT_MS,
+        });
+        try {
+            await withTimeout(
+                client.connect(),
+                CONNECTION_TIMEOUT_MS,
+                `PostgreSQL connection timed out after ${CONNECTION_TIMEOUT_MS}ms`,
+            );
+            const res = await withTimeout(
+                client.query<{ version?: string }>('SELECT version() AS version'),
+                CONNECTION_TIMEOUT_MS,
+                `PostgreSQL query timed out after ${CONNECTION_TIMEOUT_MS}ms`,
+            );
+            const rawVersion = res.rows[0]?.version;
+            const version = typeof rawVersion === 'string' ? rawVersion.split(',')[0].trim() : undefined;
+            return { version };
+        } finally {
+            await client.end().catch(() => undefined);
+        }
+    },
+
+    async testSqlite(sqlitePath) {
+        const isMemory = sqlitePath === ':memory:';
+        const resolvedPath = isMemory ? ':memory:' : path.resolve(sqlitePath);
+        if (!isMemory) {
+            const parentDir = path.dirname(resolvedPath);
+            fs.mkdirSync(parentDir, { recursive: true });
+            fs.accessSync(parentDir, fs.constants.W_OK);
+            if (fs.existsSync(resolvedPath)) {
+                fs.accessSync(resolvedPath, fs.constants.W_OK);
+            }
+        }
+        const db = new Database(resolvedPath, { timeout: CONNECTION_TIMEOUT_MS });
+        try {
+            const row = db.prepare('SELECT sqlite_version() AS version').get() as
+                | { version?: string }
+                | undefined;
+            return {
+                version: row?.version ? `SQLite ${row.version}` : 'SQLite',
+                resolvedPath,
+            };
+        } finally {
+            db.close();
+        }
+    },
+
+    async testRedis(cfg) {
+        const client = new Redis({
+            host: cfg.host,
+            port: cfg.port,
+            password: cfg.password || undefined,
+            db: cfg.db,
+            lazyConnect: true,
+            connectTimeout: CONNECTION_TIMEOUT_MS,
+            maxRetriesPerRequest: 0,
+            retryStrategy: () => null,
+        });
+        client.on('error', () => {
+            // Prevent unhandled 'error' event crashes during probe
+        });
+        try {
+            await withTimeout(
+                (async () => {
+                    await client.connect();
+                    const pong = await client.ping();
+                    if (pong !== 'PONG') {
+                        throw new Error(`Unexpected Redis PING response: ${String(pong)}`);
+                    }
+                    const info = await client.info('server');
+                    const match = info.match(/redis_version:([^\r\n]+)/);
+                    return { version: match ? `Redis ${match[1].trim()}` : undefined };
+                })(),
+                CONNECTION_TIMEOUT_MS,
+                `Redis connection timed out after ${CONNECTION_TIMEOUT_MS}ms`,
+            );
+            const info = await client.info('server').catch(() => '');
+            const match = info.match(/redis_version:([^\r\n]+)/);
+            return { version: match ? `Redis ${match[1].trim()}` : undefined };
+        } finally {
+            client.disconnect();
+        }
+    },
+
+    async runPostgresMigrations(cfg) {
+        const { DataSource } = await import('typeorm');
+        const ds = new DataSource({
+            type: 'postgres',
+            host: cfg.host,
+            port: cfg.port,
+            username: cfg.username,
+            password: cfg.password,
+            database: cfg.name,
+            ...(cfg.ssl
+                ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' } }
+                : {}),
+            entities: [],
+            migrations: [path.join(__dirname, '..', 'database', 'migrations', '*{.ts,.js}')],
+        });
+        await ds.initialize();
+        try {
+            await ds.runMigrations();
+        } finally {
+            await ds.destroy().catch(() => undefined);
+        }
+    },
+
+    async bootLiveAndExecuteSetup(dto, ctx) {
+        const liveExpress = express();
+        // Lazy require ensures TypeORM entities / isSqlite() are only evaluated AFTER DB_TYPE is set
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { AppModule } = require('../app.module') as typeof import('../app.module');
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { SystemService } = require('../system/services/system.service') as typeof import('../system/services/system.service');
+
+        const liveApp = await NestFactory.create(AppModule, new ExpressAdapter(liveExpress));
+        configureNestApp(liveApp, { enableSwagger: true });
+        await liveApp.init();
+
+        try {
+            const result = await liveApp.get(SystemService).executeInitialSetup(dto, ctx);
+            return {
+                liveHandler: liveExpress,
+                closeLiveApp: () => liveApp.close(),
+                result,
+            };
+        } catch (err) {
+            await liveApp.close().catch(() => undefined);
+            throw err;
+        }
+    },
+};
+
+@Injectable()
+export class SetupModeService {
+    private readonly logger = new Logger(SetupModeService.name);
+    private setupInProgress = false;
+    private completed = false;
+    private readonly drivers: SetupDrivers;
+
+    constructor(
+        @Optional()
+        @Inject(SETUP_RUNTIME_BRIDGE)
+        private readonly bridge?: SetupRuntimeBridge,
+        @Optional()
+        @Inject(SETUP_DRIVERS)
+        driversOverride?: Partial<SetupDrivers>,
+    ) {
+        this.drivers = driversOverride ? { ...DEFAULT_DRIVERS, ...driversOverride } : DEFAULT_DRIVERS;
+    }
+
+    getSetupStatus(): SetupStatusResponseDto {
+        const dataDir = resolveDataDir();
+        const port = process.env.PORT ?? '8080';
+        const defaultServerUrl =
+            process.env.AG_PUBLIC_URL?.trim() ||
+            process.env.APP_WEB_URL?.trim() ||
+            process.env.CONSOLE_URL?.trim() ||
+            `http://localhost:${port}`;
+
+        return {
+            isInitialized: false,
+            requiresAdmin: true,
+            appName: 'AngkorGate',
+            logoUrl: null,
+            setupMode: true,
+            defaults: {
+                serverUrl: defaultServerUrl.replace(/\/+$/, ''),
+                dbType: process.env.DB_TYPE === 'sqlite' ? 'sqlite' : 'postgres',
+                sqlitePath:
+                    process.env.DB_SQLITE_DATABASE?.trim() ||
+                    path.join(dataDir, 'angkorgate.sqlite'),
+                cacheProvider: process.env.REDIS_ENABLED === 'true' ? 'redis' : 'memory',
+            },
+        };
+    }
+
+    getDefaultBranding(): BrandingResponseDto {
+        return {
+            appName: 'AngkorGate',
+            appDescription: 'Open-source Identity & Access Management (IAM)',
+            logoUrl: null,
+            faviconUrl: null,
+            organizationName: 'AngkorGate Team',
+            supportEmail: null,
+            footerText: '© 2026 AngkorGate Open Source',
+            allowedDashboardRoles: ['ADMIN'],
+            enableErpHrModules: true,
+            sidebarGroupRoles: {},
+        };
+    }
+
+    getPublicAuthMethods(): {
+        passkeyEnabled: boolean;
+        magicLinkEnabled: boolean;
+        emailOtpEnabled: boolean;
+        smsOtpEnabled: boolean;
+    } {
+        return {
+            passkeyEnabled: process.env.WEBAUTHN_ENABLED === 'true',
+            magicLinkEnabled: process.env.PASSWORDLESS_MAGIC_LINK_ENABLED === 'true',
+            emailOtpEnabled: process.env.PASSWORDLESS_EMAIL_OTP_ENABLED === 'true',
+            smsOtpEnabled: process.env.PASSWORDLESS_SMS_OTP_ENABLED === 'true',
+        };
+    }
+
+    async testConnection(dto: SetupConnectionTestDto): Promise<SetupConnectionTestResult> {
+        if (this.completed) {
+            throw new ForbiddenException(
+                'Connection testing is only available during initial setup mode.',
+            );
+        }
+
+        const startedAt = Date.now();
+
+        if (dto.target === 'database') {
+            const db = dto.database;
+            if (!db) {
+                throw new BadRequestException('Database configuration is required.');
+            }
+
+            if (db.type === 'sqlite') {
+                const sqlitePath =
+                    db.sqlitePath?.trim() || path.join(resolveDataDir(), 'angkorgate.sqlite');
+                try {
+                    const info = await this.drivers.testSqlite(sqlitePath);
+                    return {
+                        ok: true,
+                        target: 'database',
+                        message: `SQLite storage ready (${info.resolvedPath}).`,
+                        latencyMs: Date.now() - startedAt,
+                        version: info.version,
+                    };
+                } catch (err) {
+                    return {
+                        ok: false,
+                        target: 'database',
+                        message: sanitizeConnectionError(err, []),
+                        latencyMs: Date.now() - startedAt,
+                    };
+                }
+            }
+
+            const pgConfig = this.normalizePostgresConfig(db);
+            try {
+                const info = await this.drivers.testPostgres(pgConfig);
+                return {
+                    ok: true,
+                    target: 'database',
+                    message: `Connected to PostgreSQL at ${pgConfig.host}:${pgConfig.port}/${pgConfig.name}.`,
+                    latencyMs: Date.now() - startedAt,
+                    version: info.version,
+                };
+            } catch (err) {
+                return {
+                    ok: false,
+                    target: 'database',
+                    message: sanitizeConnectionError(err, [pgConfig.password]),
+                    latencyMs: Date.now() - startedAt,
+                };
+            }
+        }
+
+        const redis = dto.redis;
+        if (!redis || !redis.host?.trim()) {
+            throw new BadRequestException('Redis host is required.');
+        }
+
+        const redisCfg = {
+            host: redis.host.trim(),
+            port: redis.port ?? 6379,
+            password: redis.password,
+            db: redis.db ?? 0,
+        };
+
+        try {
+            const info = await this.drivers.testRedis(redisCfg);
+            return {
+                ok: true,
+                target: 'redis',
+                message: `Connected to Redis at ${redisCfg.host}:${redisCfg.port}/${redisCfg.db}.`,
+                latencyMs: Date.now() - startedAt,
+                version: info.version,
+            };
+        } catch (err) {
+            return {
+                ok: false,
+                target: 'redis',
+                message: sanitizeConnectionError(err, [redisCfg.password]),
+                latencyMs: Date.now() - startedAt,
+            };
+        }
+    }
+
+    async completeSetup(dto: InitialSetupDto, ctx: SetupExecutionContext = {}) {
+        if (this.completed) {
+            throw new ForbiddenException(
+                'System setup has already been completed. This endpoint is permanently locked.',
+            );
+        }
+        if (this.setupInProgress) {
+            throw new ConflictException('Initial setup is already in progress. Please wait.');
+        }
+
+        this.setupInProgress = true;
+        const envSnapshot = { ...process.env };
+
+        try {
+            const setupEnvInput = this.buildSetupEnvInput(dto);
+
+            // 1. Validate & test database connectivity
+            if (setupEnvInput.database.type === 'postgres') {
+                const pgConfig = this.normalizePostgresConfig(setupEnvInput.database);
+                try {
+                    await this.drivers.testPostgres(pgConfig);
+                } catch (err) {
+                    throw new BadRequestException(
+                        `PostgreSQL connection failed: ${sanitizeConnectionError(err, [pgConfig.password])}`,
+                    );
+                }
+
+                // 2. Run TypeORM migrations before booting AppModule
+                this.logger.log(
+                    `Running PostgreSQL migrations against ${pgConfig.host}:${pgConfig.port}/${pgConfig.name}...`,
+                );
+                await this.drivers.runPostgresMigrations(pgConfig);
+            } else {
+                const sqlitePath =
+                    setupEnvInput.database.sqlitePath ||
+                    path.join(resolveDataDir(), 'angkorgate.sqlite');
+                try {
+                    await this.drivers.testSqlite(sqlitePath);
+                } catch (err) {
+                    throw new BadRequestException(
+                        `SQLite storage check failed: ${sanitizeConnectionError(err, [])}`,
+                    );
+                }
+            }
+
+            // 3. Test Redis connectivity if Redis is selected
+            if (setupEnvInput.cache?.provider === 'redis') {
+                const redisCfg = {
+                    host: setupEnvInput.cache.host!,
+                    port: setupEnvInput.cache.port ?? 6379,
+                    password: setupEnvInput.cache.password,
+                    db: setupEnvInput.cache.db ?? 0,
+                };
+                try {
+                    await this.drivers.testRedis(redisCfg);
+                } catch (err) {
+                    throw new BadRequestException(
+                        `Redis connection failed: ${sanitizeConnectionError(err, [redisCfg.password])}`,
+                    );
+                }
+            }
+
+            // 4. Apply DB, Cache, and Server URL settings into process.env BEFORE importing AppModule
+            applySetupEnvToProcessEnv(setupEnvInput, { overwrite: true });
+            // Never seed dev users during Setup Mode; the real initial admin is created below.
+            process.env.CREATE_DEV_ADMIN = 'false';
+
+            // 5. Boot live Nest AppModule and execute SystemService.executeInitialSetup
+            const liveBoot = await this.drivers.bootLiveAndExecuteSetup(dto, ctx);
+
+            // 6. Atomically persist /data/config.json (0600, encrypted secrets)
+            try {
+                saveRuntimeConfigFile(setupEnvInput);
+            } catch (err) {
+                await liveBoot.closeLiveApp().catch(() => undefined);
+                throw err;
+            }
+
+            // 7. Mark completed, hot-swap HTTP handler, and close SetupAppModule asynchronously
+            this.completed = true;
+            this.bridge?.switchToLive(liveBoot.liveHandler);
+
+            if (this.bridge) {
+                setImmediate(() => {
+                    void this.bridge!.closeSetupApp().catch((err) => {
+                        this.logger.warn(
+                            `Failed to close SetupAppModule cleanly: ${(err as Error).message}`,
+                        );
+                    });
+                });
+            }
+
+            this.logger.log('Initial setup completed; Core transitioned to Live Mode.');
+            return liveBoot.result;
+        } catch (err) {
+            // Restore process.env on any failure before config.json is committed
+            if (!this.completed) {
+                this.restoreProcessEnv(envSnapshot);
+            }
+            throw err;
+        } finally {
+            this.setupInProgress = false;
+        }
+    }
+
+    private normalizePostgresConfig(db: {
+        host?: string;
+        port?: number;
+        username?: string;
+        password?: string;
+        name?: string;
+        ssl?: boolean;
+    }): SetupPostgresConfig {
+        const host = db.host?.trim();
+        const username = db.username?.trim();
+        const name = db.name?.trim();
+        if (!host || !username || !name) {
+            throw new BadRequestException(
+                'PostgreSQL host, username, and database name are required.',
+            );
+        }
+        return {
+            host,
+            port: db.port ?? 5432,
+            username,
+            password: db.password,
+            name,
+            ssl: Boolean(db.ssl),
+        };
+    }
+
+    private buildSetupEnvInput(dto: InitialSetupDto): SetupEnvInput {
+        let normalizedServerUrl: string | undefined;
+        if (dto.serverUrl?.trim()) {
+            try {
+                normalizedServerUrl = normalizeServerUrl(dto.serverUrl);
+            } catch (err) {
+                throw new BadRequestException((err as Error).message);
+            }
+        }
+
+        const database: SetupEnvInput['database'] = dto.database
+            ? {
+                  type: dto.database.type,
+                  host: dto.database.host?.trim(),
+                  port: dto.database.port ?? 5432,
+                  username: dto.database.username?.trim(),
+                  password: dto.database.password,
+                  name: dto.database.name?.trim(),
+                  ssl: Boolean(dto.database.ssl),
+                  sqlitePath:
+                      dto.database.type === 'sqlite'
+                          ? dto.database.sqlitePath?.trim() ||
+                            path.join(resolveDataDir(), 'angkorgate.sqlite')
+                          : undefined,
+              }
+            : {
+                  type: 'sqlite',
+                  sqlitePath:
+                      process.env.DB_SQLITE_DATABASE?.trim() ||
+                      path.join(resolveDataDir(), 'angkorgate.sqlite'),
+              };
+
+        let cache: SetupEnvInput['cache'];
+        if (dto.cache) {
+            if (dto.cache.provider === 'redis') {
+                const redisHost = dto.cache.host?.trim();
+                if (!redisHost) {
+                    throw new BadRequestException('Redis host is required when Redis cache is selected.');
+                }
+                cache = {
+                    provider: 'redis',
+                    host: redisHost,
+                    port: dto.cache.port ?? 6379,
+                    password: dto.cache.password,
+                    db: dto.cache.db ?? 0,
+                    keyPrefix: dto.cache.keyPrefix?.trim() || 'angkorgate:',
+                };
+            } else {
+                cache = { provider: 'memory' };
+            }
+        }
+
+        return {
+            serverUrl: normalizedServerUrl,
+            database,
+            cache,
+        };
+    }
+
+    private restoreProcessEnv(snapshot: NodeJS.ProcessEnv): void {
+        for (const key of Object.keys(process.env)) {
+            if (!(key in snapshot)) {
+                delete process.env[key];
+            }
+        }
+        for (const [key, value] of Object.entries(snapshot)) {
+            if (value === undefined) {
+                delete process.env[key];
+            } else {
+                process.env[key] = value;
+            }
+        }
+    }
+}

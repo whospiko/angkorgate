@@ -48,6 +48,7 @@ import { MaintenanceMiddleware } from './system/middleware/maintenance.middlewar
             logging: config.get<boolean>('database.logging') ?? false,
           };
         }
+        const sslEnabled = config.get<boolean>('database.ssl') ?? false;
         return {
           type: 'postgres',
           host: config.get('database.host'),
@@ -55,6 +56,9 @@ import { MaintenanceMiddleware } from './system/middleware/maintenance.middlewar
           username: config.get('database.username'),
           password: config.get('database.password'),
           database: config.get('database.name'),
+          ...(sslEnabled
+            ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' } }
+            : {}),
           autoLoadEntities: true,
           synchronize: false, // we use migrations for PostgreSQL
           logging: config.get<boolean>('database.logging') ?? false,

@@ -1,13 +1,116 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
+    IsBoolean,
     IsEmail,
+    IsIn,
+    IsInt,
     IsNotEmpty,
     IsOptional,
     IsString,
+    IsUrl,
+    Max,
     MaxLength,
+    Min,
     MinLength,
     ValidateIf,
+    ValidateNested,
 } from 'class-validator';
+
+export class SetupDatabaseConfigDto {
+    @ApiProperty({ description: 'Database engine type', enum: ['postgres', 'sqlite'] })
+    @IsIn(['postgres', 'sqlite'])
+    type: 'postgres' | 'sqlite';
+
+    @ApiPropertyOptional({ description: 'PostgreSQL host', example: 'angkorgate-db' })
+    @IsOptional()
+    @ValidateIf((o) => Boolean(o.host))
+    @IsString()
+    @MaxLength(255)
+    host?: string;
+
+    @ApiPropertyOptional({ description: 'PostgreSQL port', example: 5432 })
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    @Max(65535)
+    port?: number;
+
+    @ApiPropertyOptional({ description: 'PostgreSQL username', example: 'angkorgate' })
+    @IsOptional()
+    @ValidateIf((o) => Boolean(o.username))
+    @IsString()
+    @MaxLength(128)
+    username?: string;
+
+    @ApiPropertyOptional({ description: 'PostgreSQL password' })
+    @IsOptional()
+    @IsString()
+    @MaxLength(512)
+    password?: string;
+
+    @ApiPropertyOptional({ description: 'PostgreSQL database name', example: 'angkorgate' })
+    @IsOptional()
+    @ValidateIf((o) => Boolean(o.name))
+    @IsString()
+    @MaxLength(128)
+    name?: string;
+
+    @ApiPropertyOptional({ description: 'Enable PostgreSQL SSL/TLS', default: false })
+    @IsOptional()
+    @IsBoolean()
+    ssl?: boolean;
+
+    @ApiPropertyOptional({ description: 'SQLite file path', example: '/data/angkorgate.sqlite' })
+    @IsOptional()
+    @ValidateIf((o) => Boolean(o.sqlitePath))
+    @IsString()
+    @MaxLength(512)
+    sqlitePath?: string;
+}
+
+export class SetupCacheConfigDto {
+    @ApiProperty({ description: 'Cache provider', enum: ['memory', 'redis'] })
+    @IsIn(['memory', 'redis'])
+    provider: 'memory' | 'redis';
+
+    @ApiPropertyOptional({ description: 'Redis host', example: 'angkorgate-redis' })
+    @IsOptional()
+    @ValidateIf((o) => Boolean(o.host))
+    @IsString()
+    @MaxLength(255)
+    host?: string;
+
+    @ApiPropertyOptional({ description: 'Redis port', example: 6379 })
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    @Max(65535)
+    port?: number;
+
+    @ApiPropertyOptional({ description: 'Redis password' })
+    @IsOptional()
+    @IsString()
+    @MaxLength(512)
+    password?: string;
+
+    @ApiPropertyOptional({ description: 'Redis DB index (0-15)', example: 0 })
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt()
+    @Min(0)
+    @Max(15)
+    db?: number;
+
+    @ApiPropertyOptional({ description: 'Redis key prefix', example: 'angkorgate:' })
+    @IsOptional()
+    @ValidateIf((o) => Boolean(o.keyPrefix))
+    @IsString()
+    @MaxLength(64)
+    keyPrefix?: string;
+}
 
 export class InitialSetupDto {
     @ApiProperty({ description: 'Primary Super Administrator email address', example: 'admin@angkorgate.local' })
@@ -85,4 +188,26 @@ export class InitialSetupDto {
     @IsString()
     @MaxLength(255)
     footerText?: string;
+
+    @ApiPropertyOptional({ description: 'Public Server Base URL (e.g. https://auth.example.com)', example: 'https://auth.example.com' })
+    @IsOptional()
+    @ValidateIf((o) => Boolean(o.serverUrl))
+    @IsUrl(
+        { require_tld: false, protocols: ['http', 'https'], require_protocol: true },
+        { message: 'Server Base URL must be a valid http:// or https:// URL' },
+    )
+    @MaxLength(512)
+    serverUrl?: string;
+
+    @ApiPropertyOptional({ description: 'Database configuration (used in zero-env Setup Mode)', type: () => SetupDatabaseConfigDto })
+    @IsOptional()
+    @ValidateNested()
+    @Type(() => SetupDatabaseConfigDto)
+    database?: SetupDatabaseConfigDto;
+
+    @ApiPropertyOptional({ description: 'Cache configuration (used in zero-env Setup Mode)', type: () => SetupCacheConfigDto })
+    @IsOptional()
+    @ValidateNested()
+    @Type(() => SetupCacheConfigDto)
+    cache?: SetupCacheConfigDto;
 }

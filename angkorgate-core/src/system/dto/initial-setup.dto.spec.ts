@@ -41,4 +41,44 @@ describe('InitialSetupDto Validation', () => {
         const errors = await validate(dto);
         expect(errors.some((e) => e.property === 'adminPassword')).toBe(true);
     });
+
+    it('accepts optional serverUrl (including localhost), database, and cache fields', async () => {
+        const dto = plainToInstance(InitialSetupDto, {
+            adminEmail: 'piko@angkorgate.com',
+            adminPassword: 'SuperPassword123!',
+            appName: 'AngkorGate',
+            serverUrl: 'http://localhost:8080',
+            database: {
+                type: 'postgres',
+                host: 'angkorgate-db',
+                port: 5432,
+                username: 'angkorgate',
+                password: 'secret',
+                name: 'angkorgate',
+                ssl: false,
+            },
+            cache: {
+                provider: 'redis',
+                host: 'angkorgate-redis',
+                port: 6379,
+                db: 0,
+                keyPrefix: 'angkorgate:',
+            },
+        });
+
+        const errors = await validate(dto);
+        expect(errors.length).toBe(0);
+    });
+
+    it('rejects invalid serverUrl without http/https protocol', async () => {
+        const dto = plainToInstance(InitialSetupDto, {
+            adminEmail: 'piko@angkorgate.com',
+            adminPassword: 'SuperPassword123!',
+            appName: 'AngkorGate',
+            serverUrl: 'ftp://auth.example.com',
+        });
+
+        const errors = await validate(dto);
+        expect(errors.some((e) => e.property === 'serverUrl')).toBe(true);
+    });
 });

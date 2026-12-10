@@ -2,6 +2,7 @@ import {
     Body,
     Controller,
     Delete,
+    ForbiddenException,
     Get,
     HttpCode,
     HttpStatus,
@@ -83,6 +84,16 @@ export class SystemController {
         const userAgent = req.headers['user-agent'] as string | undefined;
 
         return this.systemService.executeInitialSetup(dto, { ip, userAgent });
+    }
+
+    @Post('setup/test-connection')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Test DB/Redis connection (disabled once running in live mode)' })
+    @ApiResponse({ status: 403, description: 'Connection testing is permanently disabled outside Setup Mode' })
+    async testSetupConnection(): Promise<never> {
+        throw new ForbiddenException(
+            'Connection testing is only available during initial setup mode.',
+        );
     }
 
     @Get('branding')

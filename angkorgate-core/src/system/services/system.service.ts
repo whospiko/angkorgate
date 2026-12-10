@@ -97,6 +97,7 @@ export class SystemService {
             requiresAdmin: adminCount === 0,
             appName: config.appName,
             logoUrl: config.logoUrl ?? null,
+            setupMode: false,
         };
     }
 
