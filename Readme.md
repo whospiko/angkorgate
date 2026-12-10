@@ -102,10 +102,25 @@ All endpoints are served cleanly from `http://127.0.0.1:8080`:
 - **OIDC Discovery:** `http://127.0.0.1:8080/.well-known/openid-configuration` (and `/oidc/.well-known/openid-configuration`)
 - **Swagger API:** `http://127.0.0.1:8080/api`
 
-For production mode with external PostgreSQL & Redis (`start`), pass your database/Redis connection, secrets, and `--hostname`:
+For production (`start`), you can now launch AngkorGate with **zero environment variables** and complete setup in the browser at `http://127.0.0.1:8080/setup` (Database: PostgreSQL or SQLite with connection testing, Cache: In-Memory or Redis, Server URL, and Admin account). Secrets and encrypted configuration are automatically persisted in `/data`:
 
 ```bash
 docker run -d --name angkorgate \
+  --network angkorgate-net \
+  --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -v angkorgate_data:/data \
+  ghcr.io/whospiko/angkorgate:latest start
+```
+
+> [!TIP]
+> You can also omit `-v angkorgate_data:/data` for quick ephemeral tests (`docker run -d --name angkorgate --network angkorgate-net --restart unless-stopped -p 127.0.0.1:8080:8080 ghcr.io/whospiko/angkorgate:latest start`), or mount `/data` in production so `.angkorgate-secrets.env`, `config.json`, OIDC keys, and SQLite databases survive container upgrades.
+
+Explicit environment-variable overrides (e.g. for pre-provisioned CI/CD or IaC deployments) and `start-dev` remain fully supported:
+
+```bash
+docker run -d --name angkorgate \
+  --network angkorgate-net \
   --restart unless-stopped \
   -p 127.0.0.1:8080:8080 \
   -v angkorgate_data:/data \

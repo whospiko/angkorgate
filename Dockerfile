@@ -85,9 +85,10 @@ EXPOSE 8080
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
-  CMD curl -fsS http://127.0.0.1:${PORT:-8080}/system/setup-status >/dev/null \
-   && curl -fsS http://127.0.0.1:${PORT:-8080}/oidc/.well-known/openid-configuration >/dev/null \
-   && curl -fsS -o /dev/null http://127.0.0.1:${PORT:-8080}/login
+  CMD status="$(curl -fsS "http://127.0.0.1:${PORT:-8080}/system/setup-status")" \
+   && curl -fsS -o /dev/null "http://127.0.0.1:${PORT:-8080}/login" \
+   && (printf '%s' "$status" | grep -Eq '"setupMode"[[:space:]]*:[[:space:]]*true' \
+       || curl -fsS "http://127.0.0.1:${PORT:-8080}/oidc/.well-known/openid-configuration" >/dev/null)
 
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/angkorgate-entrypoint.sh"]
 CMD ["start-dev"]

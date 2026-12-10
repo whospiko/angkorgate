@@ -12,8 +12,8 @@ Usage:
 Commands:
   start-dev   Start AngkorGate in zero-config local dev mode (SQLite, auto-generated
               secrets, seeded dev users/roles/Console OIDC client, Redis disabled by default).
-  start       Start AngkorGate in production mode (PostgreSQL by default, runs
-              TypeORM migrations on startup, requires explicit secrets & DB config).
+  start       Start AngkorGate in production mode (boots into web /setup wizard if
+              unconfigured, or starts from /data/config.json / explicit env vars).
 
 Options (Keycloak-style flags or environment variables):
   --hostname=<url>     Public base URL (e.g. https://auth.example.com or http://localhost:8080).
@@ -96,54 +96,74 @@ fi
 DEFAULT_PUBLIC_URL="http://localhost:${GATEWAY_PORT}"
 EFFECTIVE_PUBLIC_URL="${RAW_PUBLIC_URL:-$DEFAULT_PUBLIC_URL}"
 
-# Persist/load auto-generated secrets when running start-dev so container restarts with /data keep valid tokens
+# Persist/load auto-generated secrets so container restarts with /data keep valid tokens
 generate_hex_secret() {
   node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))"
 }
 
-mkdir -p /data /data/oidc-keys
+ensure_secrets() {
+  local secrets_file="$1"
+  local env_access="${JWT_ACCESS_SECRET:-}"
+  local env_refresh="${JWT_REFRESH_SECRET:-}"
+  local env_mfa="${MFA_ENCRYPTION_KEY:-}"
 
-# Symlink Core's oidc-keys directory into /data/oidc-keys for persistence when /data is mounted
-if [[ ! -L /app/angkorgate-core/oidc-keys ]]; then
-  rm -rf /app/angkorgate-core/oidc-keys
-  ln -s /data/oidc-keys /app/angkorgate-core/oidc-keys
-fi
-
-if [[ "$COMMAND" == "start-dev" ]]; then
-  SECRETS_FILE="/data/.angkorgate-dev-secrets.env"
-  if [[ -f "$SECRETS_FILE" ]]; then
+  if [[ -f "$secrets_file" ]]; then
     set -a
     # shellcheck disable=SC1090
-    source "$SECRETS_FILE"
+    source "$secrets_file"
     set +a
   fi
 
-  UPDATED_SECRETS=0
+  # Explicit environment variables always take precedence over persisted file values
+  [[ -n "$env_access" ]] && export JWT_ACCESS_SECRET="$env_access"
+  [[ -n "$env_refresh" ]] && export JWT_REFRESH_SECRET="$env_refresh"
+  [[ -n "$env_mfa" ]] && export MFA_ENCRYPTION_KEY="$env_mfa"
+
+  local updated=0
   if [[ -z "${JWT_ACCESS_SECRET:-}" ]]; then
     export JWT_ACCESS_SECRET="$(generate_hex_secret)"
-    UPDATED_SECRETS=1
+    updated=1
   fi
   if [[ -z "${JWT_REFRESH_SECRET:-}" ]]; then
     export JWT_REFRESH_SECRET="$(generate_hex_secret)"
-    UPDATED_SECRETS=1
+    updated=1
   fi
   if [[ -z "${MFA_ENCRYPTION_KEY:-}" ]]; then
     export MFA_ENCRYPTION_KEY="$(generate_hex_secret)"
-    UPDATED_SECRETS=1
+    updated=1
   fi
 
-  if [[ "$UPDATED_SECRETS" -eq 1 ]] && [[ -w /data ]]; then
-    umask 077
-    cat > "$SECRETS_FILE" <<EOF
+  if [[ "$updated" -eq 1 ]] && [[ -w "$(dirname "$secrets_file")" ]]; then
+    (
+      umask 077
+      cat > "${secrets_file}.tmp" <<EOF
 JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
 JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
 MFA_ENCRYPTION_KEY=${MFA_ENCRYPTION_KEY}
 EOF
+      mv "${secrets_file}.tmp" "$secrets_file"
+    )
   fi
+}
+
+export AG_DATA_DIR="${AG_DATA_DIR:-/data}"
+mkdir -p "$AG_DATA_DIR" "${AG_DATA_DIR}/oidc-keys"
+
+# Symlink Core's oidc-keys directory into ${AG_DATA_DIR}/oidc-keys for persistence when /data is mounted
+if [[ ! -L /app/angkorgate-core/oidc-keys ]]; then
+  rm -rf /app/angkorgate-core/oidc-keys
+  ln -s "${AG_DATA_DIR}/oidc-keys" /app/angkorgate-core/oidc-keys
+fi
+
+CONFIG_FILE="${AG_DATA_DIR}/config.json"
+CONFIG_DB_TYPE=""
+
+if [[ "$COMMAND" == "start-dev" ]]; then
+  ensure_secrets "${AG_DATA_DIR}/.angkorgate-dev-secrets.env"
 
   export CORE_NODE_ENV="${CORE_NODE_ENV:-development}"
   export DB_TYPE="${DB_TYPE:-sqlite}"
-  export DB_SQLITE_DATABASE="${DB_SQLITE_DATABASE:-/data/angkorgate.sqlite}"
+  export DB_SQLITE_DATABASE="${DB_SQLITE_DATABASE:-${AG_DATA_DIR}/angkorgate.sqlite}"
   export REDIS_ENABLED="${REDIS_ENABLED:-false}"
   export CREATE_DEV_ADMIN="${CREATE_DEV_ADMIN:-true}"
 
@@ -160,25 +180,33 @@ EOF
   fi
 else
   # Production mode (`start`)
+  ensure_secrets "${AG_DATA_DIR}/.angkorgate-secrets.env"
+
   export CORE_NODE_ENV="${CORE_NODE_ENV:-production}"
-  export DB_TYPE="${DB_TYPE:-postgres}"
   export CREATE_DEV_ADMIN="${CREATE_DEV_ADMIN:-false}"
-  export REDIS_ENABLED="${REDIS_ENABLED:-false}"
 
-  for required_var in JWT_ACCESS_SECRET JWT_REFRESH_SECRET MFA_ENCRYPTION_KEY; do
-    if [[ -z "${!required_var:-}" ]]; then
-      echo "[angkorgate] ERROR: ${required_var} is required in 'start' (production) mode." >&2
-      exit 1
+  if [[ -f "$CONFIG_FILE" ]]; then
+    CONFIG_DB_TYPE="$(node -e 'try{const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(c?.database?.type||"")}catch{}' "$CONFIG_FILE" 2>/dev/null || true)"
+  else
+    export REDIS_ENABLED="${REDIS_ENABLED:-false}"
+  fi
+
+  # Preserve existing -e DB_HOST=... deployments while allowing zero-env Setup Mode
+  if [[ -z "${DB_TYPE:-}" ]]; then
+    if [[ -n "${DB_HOST:-}" ]]; then
+      export DB_TYPE="postgres"
+    elif [[ -n "$CONFIG_DB_TYPE" ]]; then
+      export DB_TYPE="$CONFIG_DB_TYPE"
     fi
-  done
+  fi
 
-  if [[ "$DB_TYPE" == "postgres" || "$DB_TYPE" == "postgresql" ]]; then
-    for db_var in DB_HOST DB_USERNAME DB_PASSWORD DB_NAME; do
-      if [[ -z "${!db_var:-}" ]]; then
-        echo "[angkorgate] ERROR: ${db_var} is required when DB_TYPE=${DB_TYPE}." >&2
-        exit 1
-      fi
-    done
+  if [[ -z "${COOKIE_SECURE:-}" ]]; then
+    export AG_COOKIE_SECURE_AUTO="true"
+    if [[ "$EFFECTIVE_PUBLIC_URL" == https://* ]]; then
+      export COOKIE_SECURE="true"
+    else
+      export COOKIE_SECURE="false"
+    fi
   fi
 fi
 
@@ -217,8 +245,17 @@ sed \
 
 nginx -t -c /tmp/nginx-angkorgate.conf >/dev/null
 
-# Run PostgreSQL migrations in production mode if enabled
-if [[ "$COMMAND" == "start" ]] && [[ "${AG_SKIP_MIGRATIONS:-false}" != "true" ]] && [[ "$DB_TYPE" == "postgres" || "$DB_TYPE" == "postgresql" ]]; then
+# Run PostgreSQL migrations in production mode only when PostgreSQL is already configured
+SHOULD_RUN_PG_MIGRATIONS=0
+if [[ "$COMMAND" == "start" ]] && [[ "${AG_SKIP_MIGRATIONS:-false}" != "true" ]]; then
+  if [[ ( "${DB_TYPE:-}" == "postgres" || "${DB_TYPE:-}" == "postgresql" ) && -n "${DB_HOST:-}" ]]; then
+    SHOULD_RUN_PG_MIGRATIONS=1
+  elif [[ ( "$CONFIG_DB_TYPE" == "postgres" || "$CONFIG_DB_TYPE" == "postgresql" ) && ( -z "${DB_TYPE:-}" || "${DB_TYPE:-}" == "postgres" || "${DB_TYPE:-}" == "postgresql" ) ]]; then
+    SHOULD_RUN_PG_MIGRATIONS=1
+  fi
+fi
+
+if [[ "$SHOULD_RUN_PG_MIGRATIONS" -eq 1 ]]; then
   echo "[angkorgate] Running PostgreSQL migrations..."
   (
     cd /app/angkorgate-core
