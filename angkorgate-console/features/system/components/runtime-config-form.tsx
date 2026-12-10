@@ -1,30 +1,23 @@
 "use client"
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import * as React from "react"
+import { cn } from "cn"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   RiAlertLine,
   RiCheckDoubleLine,
+  RiCloseLine,
   RiFingerprintLine,
   RiKey2Line,
   RiLoader4Line,
   RiMagicLine,
   RiMailSendLine,
-  RiRestartLine,
   RiSaveLine,
-  RiSendPlaneLine,
+  RiSearchLine,
   RiServerLine,
   RiSmartphoneLine,
 } from "@remixicon/react"
@@ -33,69 +26,70 @@ import type {
   RuntimeSettingView,
 } from "../types/runtime-config.schemas"
 import {
-  revealRuntimeSecretAction,
   testMailConfigAction,
   testSmsConfigAction,
   updateRuntimeConfigAction,
 } from "../server/runtime-config-actions"
-import { SecretInputField } from "@/components/secret-field"
+import { AuthSettingsPanel } from "./runtime-config/auth-settings-panel"
+import { MailSettingsPanel } from "./runtime-config/mail-settings-panel"
+import { PasswordlessSettingsPanel } from "./runtime-config/passwordless-settings-panel"
+import {
+  buildSavePayload,
+  filterSettingsByQuery,
+  getCategorySummary,
+  getDirtyKeys,
+  getDirtyKeysByCategory,
+} from "./runtime-config/runtime-config.helpers"
+import { RuntimeField } from "./runtime-config/runtime-field"
+import { SmsSettingsPanel } from "./runtime-config/sms-settings-panel"
+import { SystemSettingsPanel } from "./runtime-config/system-settings-panel"
+import { WebauthnSettingsPanel } from "./runtime-config/webauthn-settings-panel"
 
 const CATEGORIES: {
   id: RuntimeSettingCategory
   label: string
-  description: string
 }[] = [
-  {
-    id: "mail",
-    label: "Email / SMTP",
-    description:
-      "Configure SMTP delivery for Magic Links, Email OTPs, and verification emails.",
-  },
-  {
-    id: "sms",
-    label: "SMS Gateway",
-    description:
-      "Configure Twilio or a custom HTTP webhook for 6-digit SMS OTP delivery.",
-  },
-  {
-    id: "passwordless",
-    label: "Passwordless",
-    description:
-      "Control Magic Link & OTP expiration, cooldowns, and auto-registration.",
-  },
-  {
-    id: "webauthn",
-    label: "Passkeys",
-    description:
-      "Configure WebAuthn Relying Party domain and allowed origins.",
-  },
-  {
-    id: "auth",
-    label: "Session & JWT",
-    description: "Adjust access and refresh token lifetimes.",
-  },
-  {
-    id: "system",
-    label: "System",
-    description: "Control global maintenance mode and operational safeguards.",
-  },
+  { id: "mail", label: "Email" },
+  { id: "sms", label: "SMS" },
+  { id: "passwordless", label: "Passwordless" },
+  { id: "webauthn", label: "Passkeys" },
+  { id: "auth", label: "Sessions" },
+  { id: "system", label: "System" },
 ]
 
-function CategoryIcon({ category }: { category: RuntimeSettingCategory }) {
+function CategoryIcon({
+  category,
+  active,
+}: {
+  category: RuntimeSettingCategory
+  active?: boolean
+}) {
+  const cls = cn(
+    "size-4 shrink-0",
+    active ? "text-primary" : "text-muted-foreground"
+  )
   switch (category) {
     case "mail":
-      return <RiMailSendLine className="size-4 text-primary" />
+      return <RiMailSendLine className={cls} />
     case "sms":
-      return <RiSmartphoneLine className="size-4 text-primary" />
+      return <RiSmartphoneLine className={cls} />
     case "passwordless":
-      return <RiMagicLine className="size-4 text-primary" />
+      return <RiMagicLine className={cls} />
     case "webauthn":
-      return <RiFingerprintLine className="size-4 text-primary" />
+      return <RiFingerprintLine className={cls} />
     case "auth":
-      return <RiKey2Line className="size-4 text-primary" />
+      return <RiKey2Line className={cls} />
     case "system":
-      return <RiServerLine className="size-4 text-primary" />
+      return <RiServerLine className={cls} />
   }
+}
+
+function buildDraftMap(items: RuntimeSettingView[]): Record<string, string> {
+  const map: Record<string, string> = {}
+  for (const item of items) {
+    map[item.key] = item.value
+  }
+  return map
 }
 
 export function RuntimeConfigForm({
@@ -103,47 +97,60 @@ export function RuntimeConfigForm({
 }: {
   initialSettings: RuntimeSettingView[]
 }) {
-  const [settings, setSettings] = useState<RuntimeSettingView[]>(initialSettings)
-  const [drafts, setDrafts] = useState<Record<string, string>>(() => {
-    const map: Record<string, string> = {}
-    for (const item of initialSettings) {
-      map[item.key] = item.value
-    }
-    return map
-  })
-  const [activeTab, setActiveTab] = useState<RuntimeSettingCategory>("mail")
-  const [saving, setSaving] = useState(false)
-  const [feedback, setFeedback] = useState<{
+  const [settings, setSettings] = React.useState<RuntimeSettingView[]>(
+    initialSettings
+  )
+  const [drafts, setDrafts] = React.useState<Record<string, string>>(() =>
+    buildDraftMap(initialSettings)
+  )
+  const [activeCategory, setActiveCategory] =
+    React.useState<RuntimeSettingCategory>("mail")
+  const [searchQuery, setSearchQuery] = React.useState("")
+  const [saving, setSaving] = React.useState(false)
+  const [feedback, setFeedback] = React.useState<{
     type: "success" | "error"
     message: string
   } | null>(null)
 
-  const [testEmail, setTestEmail] = useState("")
-  const [testingMail, setTestingMail] = useState(false)
-  const [testPhone, setTestPhone] = useState("")
-  const [testingSms, setTestingSms] = useState(false)
+  const [testEmail, setTestEmail] = React.useState("")
+  const [testingMail, setTestingMail] = React.useState(false)
+  const [testPhone, setTestPhone] = React.useState("")
+  const [testingSms, setTestingSms] = React.useState(false)
 
-  const handleSaveCategory = async (category: RuntimeSettingCategory) => {
-    setSaving(true)
+  const dirtyKeys = React.useMemo(
+    () => getDirtyKeys(settings, drafts),
+    [settings, drafts]
+  )
+  const dirtyCounts = React.useMemo(
+    () => getDirtyKeysByCategory(settings, drafts),
+    [settings, drafts]
+  )
+
+  const isSearching = searchQuery.trim().length > 0
+  const searchResults = React.useMemo(
+    () => filterSettingsByQuery(settings, searchQuery),
+    [settings, searchQuery]
+  )
+
+  const handleDraftChange = React.useCallback((key: string, value: string) => {
+    setDrafts((prev) => ({ ...prev, [key]: value }))
     setFeedback(null)
+  }, [])
 
-    const items = settings.filter((s) => s.category === category)
-    const payload: Record<string, string | number | boolean | null> = {}
+  const handleDiscard = () => {
+    setDrafts(buildDraftMap(settings))
+    setFeedback(null)
+  }
 
-    for (const item of items) {
-      const val = drafts[item.key] ?? ""
-      if (item.isSecret && (val === "" || val === "••••••••")) {
-        continue
-      }
-      payload[item.key] = val
-    }
-
+  const handleSaveChanges = async () => {
+    const payload = buildSavePayload(settings, drafts)
     if (Object.keys(payload).length === 0) {
-      setSaving(false)
       setFeedback({ type: "success", message: "No changes to save." })
       return
     }
 
+    setSaving(true)
+    setFeedback(null)
     const res = await updateRuntimeConfigAction(payload)
     setSaving(false)
 
@@ -156,11 +163,7 @@ export function RuntimeConfigForm({
     }
 
     setSettings(res.settings)
-    const nextDrafts: Record<string, string> = {}
-    for (const s of res.settings) {
-      nextDrafts[s.key] = s.value
-    }
-    setDrafts(nextDrafts)
+    setDrafts(buildDraftMap(res.settings))
     setFeedback({
       type: "success",
       message: res.message || "Settings applied live.",
@@ -172,6 +175,7 @@ export function RuntimeConfigForm({
     setFeedback(null)
     const res = await updateRuntimeConfigAction({ [key]: null })
     setSaving(false)
+
     if (!res.success || !res.settings) {
       setFeedback({
         type: "error",
@@ -179,15 +183,12 @@ export function RuntimeConfigForm({
       })
       return
     }
+
     setSettings(res.settings)
-    const nextDrafts: Record<string, string> = {}
-    for (const s of res.settings) {
-      nextDrafts[s.key] = s.value
-    }
-    setDrafts(nextDrafts)
+    setDrafts(buildDraftMap(res.settings))
     setFeedback({
       type: "success",
-      message: `${key} reverted to .env / default.`,
+      message: `${key} reverted to default.`,
     })
   }
 
@@ -215,297 +216,347 @@ export function RuntimeConfigForm({
     })
   }
 
+  const activeItems = React.useMemo(
+    () => settings.filter((s) => s.category === activeCategory),
+    [settings, activeCategory]
+  )
+
   return (
-    <div className="space-y-6">
-      {feedback && (
-        <div
-          className={
-            feedback.type === "success"
-              ? "flex items-start gap-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs font-mono text-emerald-700 dark:text-emerald-300"
-              : "flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs font-mono text-destructive"
-          }
-        >
-          {feedback.type === "success" ? (
-            <RiCheckDoubleLine className="mt-0.5 size-4 shrink-0" />
-          ) : (
-            <RiAlertLine className="mt-0.5 size-4 shrink-0" />
-          )}
-          <span>{feedback.message}</span>
-        </div>
-      )}
+    <TooltipProvider>
+      <div className="space-y-4 pb-16">
+        {/* Top Utility Bar: Search + Global Actions */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 sm:max-w-sm">
+            <RiSearchLine className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search settings..."
+              aria-label="Search settings"
+              className="h-9 pl-8 pr-8 font-mono text-xs bg-card"
+            />
+            {isSearching && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <RiCloseLine className="size-3.5" />
+              </button>
+            )}
+          </div>
 
-      <Tabs
-        value={activeTab}
-        onValueChange={(v) => setActiveTab(v as RuntimeSettingCategory)}
-      >
-        <TabsList className="flex flex-wrap h-auto gap-1">
-          {CATEGORIES.map((cat) => (
-            <TabsTrigger
-              key={cat.id}
-              value={cat.id}
-              className="gap-1.5 font-mono text-xs"
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            {dirtyKeys.length > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={saving}
+                onClick={handleDiscard}
+                className="h-9 font-mono text-xs text-muted-foreground"
+              >
+                Discard
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              disabled={saving || dirtyKeys.length === 0}
+              onClick={handleSaveChanges}
+              className="h-9 font-mono text-xs gap-1.5"
             >
-              <CategoryIcon category={cat.id} />
-              {cat.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+              {saving ? (
+                <RiLoader4Line className="size-3.5 animate-spin" />
+              ) : (
+                <RiSaveLine className="size-3.5" />
+              )}
+              <span>Save Changes</span>
+              {dirtyKeys.length > 0 && (
+                <Badge
+                  variant="secondary"
+                  className="ml-0.5 h-4 px-1.5 py-0 font-mono text-[10px]"
+                >
+                  {dirtyKeys.length}
+                </Badge>
+              )}
+            </Button>
+          </div>
+        </div>
 
-        {CATEGORIES.map((cat) => {
-          const items = settings.filter((s) => s.category === cat.id)
-          return (
-            <TabsContent key={cat.id} value={cat.id} className="space-y-4 mt-4">
-              <Card className="border border-border/50 bg-card">
-                <CardHeader className="flex flex-row items-start justify-between gap-4">
-                  <div>
-                    <CardTitle className="font-heading text-lg font-semibold flex items-center gap-2">
-                      <CategoryIcon category={cat.id} />
-                      {cat.label}
-                    </CardTitle>
-                    <CardDescription className="font-mono text-xs mt-1">
-                      {cat.description}
-                    </CardDescription>
-                  </div>
-                  <Button
+        {/* Feedback Banner */}
+        {feedback && (
+          <div
+            className={
+              feedback.type === "success"
+                ? "flex items-center gap-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-mono text-emerald-700 dark:text-emerald-300"
+                : "flex items-center gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-mono text-destructive"
+            }
+          >
+            {feedback.type === "success" ? (
+              <RiCheckDoubleLine className="size-4 shrink-0" />
+            ) : (
+              <RiAlertLine className="size-4 shrink-0" />
+            )}
+            <span>{feedback.message}</span>
+          </div>
+        )}
+
+        {/* Mobile / Tablet Horizontal Pill Tabs (<lg) */}
+        {!isSearching && (
+          <div
+            role="tablist"
+            aria-label="Environment categories"
+            className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden"
+          >
+            {CATEGORIES.map((cat) => {
+              const active = activeCategory === cat.id
+              const summary = getCategorySummary(cat.id, settings, drafts)
+              const hasDirty = dirtyCounts[cat.id] > 0
+
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveCategory(cat.id)}
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer",
+                    active
+                      ? "border-primary/50 bg-primary/10 text-foreground font-medium"
+                      : "border-border/60 bg-card text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <CategoryIcon category={cat.id} active={active} />
+                  <span>{cat.label}</span>
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    {summary}
+                  </span>
+                  {hasDirty && (
+                    <span
+                      title="Unsaved changes"
+                      className="size-1.5 rounded-full bg-amber-500"
+                    />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Main Split Layout: Desktop Category Rail + Active Panel */}
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          {/* Desktop Vertical Category Rail (lg+) */}
+          {!isSearching && (
+            <nav
+              aria-label="Environment categories"
+              className="hidden lg:flex w-56 xl:w-60 shrink-0 flex-col gap-1"
+            >
+              {CATEGORIES.map((cat) => {
+                const active = activeCategory === cat.id
+                const summary = getCategorySummary(cat.id, settings, drafts)
+                const hasDirty = dirtyCounts[cat.id] > 0
+
+                return (
+                  <button
+                    key={cat.id}
                     type="button"
-                    size="sm"
-                    disabled={saving}
-                    onClick={() => handleSaveCategory(cat.id)}
-                    className="font-mono text-xs gap-1.5 shrink-0"
-                  >
-                    {saving ? (
-                      <RiLoader4Line className="size-3.5 animate-spin" />
-                    ) : (
-                      <RiSaveLine className="size-3.5" />
+                    onClick={() => setActiveCategory(cat.id)}
+                    className={cn(
+                      "flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-all cursor-pointer",
+                      active
+                        ? "border-primary/40 bg-primary/8 text-foreground shadow-2xs"
+                        : "border-transparent bg-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground"
                     )}
-                    Save {cat.label}
-                  </Button>
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <CategoryIcon category={cat.id} active={active} />
+                      <span className="font-mono text-xs font-medium truncate">
+                        {cat.label}
+                      </span>
+                      {hasDirty && (
+                        <span
+                          title="Unsaved changes"
+                          className="size-1.5 shrink-0 rounded-full bg-amber-500"
+                        />
+                      )}
+                    </span>
+                    <Badge
+                      variant={active ? "outline" : "secondary"}
+                      className={cn(
+                        "font-mono text-[10px] px-1.5 py-0 h-4 shrink-0",
+                        cat.id === "system" &&
+                          summary === "Maint." &&
+                          "border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                      )}
+                    >
+                      {summary}
+                    </Badge>
+                  </button>
+                )
+              })}
+            </nav>
+          )}
+
+          {/* Active Category Panel or Cross-Category Search Results */}
+          <div className="flex-1 min-w-0">
+            {isSearching ? (
+              <Card className="border border-border/50 bg-card">
+                <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
+                  <CardTitle className="font-heading text-base font-semibold">
+                    Search Results
+                  </CardTitle>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {searchResults.length} match
+                    {searchResults.length === 1 ? "" : "es"}
+                  </Badge>
                 </CardHeader>
-
-                <CardContent className="space-y-5">
-                  {items.map((item) => {
-                    const currentVal = drafts[item.key] ?? ""
-                    return (
-                      <div
-                        key={item.key}
-                        className="flex flex-col gap-2 rounded-lg border border-border/40 bg-muted/20 p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <Label
-                              htmlFor={item.key}
-                              className="font-mono text-xs font-semibold text-foreground"
-                            >
-                              {item.label}
-                            </Label>
+                <CardContent>
+                  {searchResults.length === 0 ? (
+                    <p className="py-6 text-center font-mono text-xs text-muted-foreground">
+                      No settings match &ldquo;{searchQuery.trim()}&rdquo;.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      {searchResults.map((item) => (
+                        <div
+                          key={item.key}
+                          className="rounded-lg border border-border/50 bg-muted/15 p-3 space-y-2"
+                        >
+                          <div className="flex items-center justify-between">
                             <Badge
-                              variant="outline"
-                              className="font-mono text-[10px]"
+                              variant="secondary"
+                              className="font-mono text-[9px] uppercase"
                             >
-                              {item.key}
+                              {CATEGORIES.find((c) => c.id === item.category)
+                                ?.label ?? item.category}
                             </Badge>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <Badge
-                              variant={
-                                item.source === "database"
-                                  ? "default"
-                                  : "secondary"
-                              }
-                              className="font-mono text-[10px]"
-                            >
-                              {item.source === "database"
-                                ? "DB Override"
-                                : item.source === "env"
-                                  ? ".env"
-                                  : "Default"}
-                            </Badge>
-                            {item.source === "database" && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                disabled={saving}
-                                onClick={() => handleResetKey(item.key)}
-                                className="h-6 px-2 font-mono text-[10px] text-muted-foreground hover:text-foreground gap-1"
-                              >
-                                <RiRestartLine className="size-3" />
-                                Reset
-                              </Button>
-                            )}
-                          </div>
+                          <RuntimeField
+                            item={item}
+                            value={drafts[item.key] ?? ""}
+                            onChange={(v) => handleDraftChange(item.key, v)}
+                            onResetKey={handleResetKey}
+                            saving={saving}
+                            showDurationSuffix={item.category === "auth"}
+                          />
                         </div>
-
-                        <p className="font-mono text-[11px] text-muted-foreground">
-                          {item.description}
-                        </p>
-
-                        {item.inputType === "boolean" ? (
-                          <div className="flex items-center gap-2 pt-1">
-                            <Switch
-                              id={item.key}
-                              checked={currentVal === "true"}
-                              onCheckedChange={(checked) =>
-                                setDrafts((prev) => ({
-                                  ...prev,
-                                  [item.key]: checked ? "true" : "false",
-                                }))
-                              }
-                            />
-                            <span className="font-mono text-xs text-muted-foreground">
-                              {currentVal === "true" ? "Enabled" : "Disabled"}
-                            </span>
-                          </div>
-                        ) : item.inputType === "select" && item.options ? (
-                          <select
-                            id={item.key}
-                            value={currentVal}
-                            onChange={(e) =>
-                              setDrafts((prev) => ({
-                                ...prev,
-                                [item.key]: e.target.value,
-                              }))
-                            }
-                            className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 font-mono text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                          >
-                            {item.options.map((opt) => (
-                              <option key={opt} value={opt}>
-                                {opt}
-                              </option>
-                            ))}
-                          </select>
-                        ) : item.isSecret || item.inputType === "password" ? (
-                          <SecretInputField
-                            id={item.key}
-                            value={currentVal}
-                            onChange={(nextVal) =>
-                              setDrafts((prev) => ({
-                                ...prev,
-                                [item.key]: nextVal,
-                              }))
-                            }
-                            hasStoredSecret={item.hasSecret}
-                            onRevealStored={() =>
-                              revealRuntimeSecretAction(item.key)
-                            }
-                            placeholder={
-                              item.isSecret && item.hasSecret
-                                ? "•••••••• (leave unchanged to keep)"
-                                : item.placeholder || item.defaultValue
-                            }
-                          />
-                        ) : (
-                          <Input
-                            id={item.key}
-                            type={
-                              item.inputType === "number" ? "number" : "text"
-                            }
-                            value={currentVal}
-                            placeholder={
-                              item.placeholder || item.defaultValue
-                            }
-                            onChange={(e) =>
-                              setDrafts((prev) => ({
-                                ...prev,
-                                [item.key]: e.target.value,
-                              }))
-                            }
-                            className="font-mono text-sm"
-                          />
-                        )}
-                      </div>
-                    )
-                  })}
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
+            ) : (
+              <>
+                {activeCategory === "mail" && (
+                  <MailSettingsPanel
+                    items={activeItems}
+                    drafts={drafts}
+                    onDraftChange={handleDraftChange}
+                    onResetKey={handleResetKey}
+                    saving={saving}
+                    testEmail={testEmail}
+                    onTestEmailChange={setTestEmail}
+                    testingMail={testingMail}
+                    onTestMail={handleTestMail}
+                  />
+                )}
+                {activeCategory === "sms" && (
+                  <SmsSettingsPanel
+                    items={activeItems}
+                    drafts={drafts}
+                    onDraftChange={handleDraftChange}
+                    onResetKey={handleResetKey}
+                    saving={saving}
+                    testPhone={testPhone}
+                    onTestPhoneChange={setTestPhone}
+                    testingSms={testingSms}
+                    onTestSms={handleTestSms}
+                  />
+                )}
+                {activeCategory === "passwordless" && (
+                  <PasswordlessSettingsPanel
+                    items={activeItems}
+                    drafts={drafts}
+                    onDraftChange={handleDraftChange}
+                    onResetKey={handleResetKey}
+                    saving={saving}
+                  />
+                )}
+                {activeCategory === "webauthn" && (
+                  <WebauthnSettingsPanel
+                    items={activeItems}
+                    drafts={drafts}
+                    onDraftChange={handleDraftChange}
+                    onResetKey={handleResetKey}
+                    saving={saving}
+                  />
+                )}
+                {activeCategory === "auth" && (
+                  <AuthSettingsPanel
+                    items={activeItems}
+                    drafts={drafts}
+                    onDraftChange={handleDraftChange}
+                    onResetKey={handleResetKey}
+                    saving={saving}
+                  />
+                )}
+                {activeCategory === "system" && (
+                  <SystemSettingsPanel
+                    items={activeItems}
+                    drafts={drafts}
+                    onDraftChange={handleDraftChange}
+                    onResetKey={handleResetKey}
+                    saving={saving}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        </div>
 
-              {cat.id === "mail" && (
-                <Card className="border border-border/50 bg-card">
-                  <CardHeader>
-                    <CardTitle className="font-heading text-base font-semibold">
-                      Test Live Email Delivery
-                    </CardTitle>
-                    <CardDescription className="font-mono text-xs">
-                      Save your SMTP settings above, then send a test email to
-                      verify connectivity.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <form
-                      onSubmit={handleTestMail}
-                      className="flex flex-col sm:flex-row gap-2"
-                    >
-                      <Input
-                        type="email"
-                        required
-                        placeholder="you@yourdomain.com"
-                        value={testEmail}
-                        onChange={(e) => setTestEmail(e.target.value)}
-                        className="font-mono text-sm flex-1"
-                      />
-                      <Button
-                        type="submit"
-                        variant="outline"
-                        disabled={testingMail}
-                        className="font-mono text-xs gap-1.5"
-                      >
-                        {testingMail ? (
-                          <RiLoader4Line className="size-3.5 animate-spin" />
-                        ) : (
-                          <RiSendPlaneLine className="size-3.5" />
-                        )}
-                        Send Test Email
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
-              )}
-
-              {cat.id === "sms" && (
-                <Card className="border border-border/50 bg-card">
-                  <CardHeader>
-                    <CardTitle className="font-heading text-base font-semibold">
-                      Test Live SMS Delivery
-                    </CardTitle>
-                    <CardDescription className="font-mono text-xs">
-                      Save your SMS gateway settings above, then dispatch a test
-                      SMS.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <form
-                      onSubmit={handleTestSms}
-                      className="flex flex-col sm:flex-row gap-2"
-                    >
-                      <Input
-                        type="tel"
-                        required
-                        placeholder="+85512345678"
-                        value={testPhone}
-                        onChange={(e) => setTestPhone(e.target.value)}
-                        className="font-mono text-sm flex-1"
-                      />
-                      <Button
-                        type="submit"
-                        variant="outline"
-                        disabled={testingSms}
-                        className="font-mono text-xs gap-1.5"
-                      >
-                        {testingSms ? (
-                          <RiLoader4Line className="size-3.5 animate-spin" />
-                        ) : (
-                          <RiSendPlaneLine className="size-3.5" />
-                        )}
-                        Send Test SMS
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
-              )}
-            </TabsContent>
-          )
-        })}
-      </Tabs>
-    </div>
+        {/* Sticky Bottom Save Bar */}
+        {dirtyKeys.length > 0 && (
+          <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-xl border border-primary/40 bg-card/95 px-4 py-2.5 shadow-lg backdrop-blur-md">
+            <div className="flex items-center gap-2 font-mono text-xs">
+              <span className="size-2 rounded-full bg-amber-500" />
+              <span className="font-medium text-foreground">
+                {dirtyKeys.length} unsaved change
+                {dirtyKeys.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={saving}
+                onClick={handleDiscard}
+                className="h-8 font-mono text-xs"
+              >
+                Discard
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={saving}
+                onClick={handleSaveChanges}
+                className="h-8 font-mono text-xs gap-1.5"
+              >
+                {saving ? (
+                  <RiLoader4Line className="size-3.5 animate-spin" />
+                ) : (
+                  <RiSaveLine className="size-3.5" />
+                )}
+                <span>Save Changes</span>
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </TooltipProvider>
   )
 }

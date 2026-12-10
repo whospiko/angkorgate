@@ -15,10 +15,7 @@ export default async function EnvironmentSettingsPage() {
           Environment &amp; Providers
         </h1>
         <p className="mt-1 font-mono text-xs text-muted-foreground">
-          Manage SMTP, SMS gateway, Passwordless (Magic Link &amp; OTP),
-          WebAuthn, and JWT session settings live without editing{" "}
-          <code className="rounded bg-muted px-1 py-0.5">.env</code> or
-          restarting the server.
+          Live delivery, auth, and session configuration.
         </p>
       </div>
 
