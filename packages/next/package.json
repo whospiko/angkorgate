@@ -1,6 +1,6 @@
 {
   "name": "@angkorgate/nextjs",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Drop-in Next.js App Router SDK for AngkorGate OIDC/SSO, middleware route protection, and RBAC components.",
   "author": "Heng Kakada",
   "license": "MIT",
