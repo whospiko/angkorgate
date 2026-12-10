@@ -1,6 +1,6 @@
 {
   "name": "@angkorgate/sdk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Framework-agnostic TypeScript/JavaScript SDK for AngkorGate IAM (OIDC/SSO, PKCE, M2M Client Credentials, Token Verification, and RBAC).",
   "author": "Heng Kakada",
   "license": "MIT",
