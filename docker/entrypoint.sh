@@ -6,8 +6,8 @@ usage() {
 AngkorGate IAM Single-Container CLI
 
 Usage:
-  docker run -p 127.0.0.1:8080:8080 ghcr.io/whospiko/angkorgate:latest start-dev [options]
-  docker run -p 8080:8080 ghcr.io/whospiko/angkorgate:latest start [options]
+  docker run --pull always -p 127.0.0.1:8080:8080 ghcr.io/whospiko/angkorgate:latest start-dev [options]
+  docker run --pull always -p 8080:8080 ghcr.io/whospiko/angkorgate:latest start [options]
 
 Commands:
   start-dev   Start AngkorGate in zero-config local dev mode (SQLite, auto-generated

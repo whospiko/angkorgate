@@ -78,7 +78,7 @@ Run AngkorGate (Core API + Admin Console + SQLite + internal reverse proxy) in a
 
 ```bash
 # Pull & start in zero-config dev mode (auto-generates secrets, seeds SQLite & dev accounts)
-docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/whospiko/angkorgate:latest start-dev
+docker run --rm --pull always -p 127.0.0.1:8080:8080 ghcr.io/whospiko/angkorgate:latest start-dev
 
 # Optional: build from source instead of pulling GHCR
 # docker build -t angkorgate:latest .
@@ -88,6 +88,7 @@ Persist SQLite & OIDC signing keys across restarts, or customize the bootstrap a
 
 ```bash
 docker run -d --name angkorgate \
+  --pull always \
   -p 127.0.0.1:8080:8080 \
   -v angkorgate_data:/data \
   -e AG_BOOTSTRAP_ADMIN_EMAIL=admin@example.com \
@@ -106,6 +107,7 @@ For production (`start`), you can now launch AngkorGate with **zero environment 
 
 ```bash
 docker run -d --name angkorgate \
+  --pull always \
   --network angkorgate-net \
   --restart unless-stopped \
   -p 127.0.0.1:8080:8080 \
@@ -114,12 +116,13 @@ docker run -d --name angkorgate \
 ```
 
 > [!TIP]
-> You can also omit `-v angkorgate_data:/data` for quick ephemeral tests (`docker run -d --name angkorgate --network angkorgate-net --restart unless-stopped -p 127.0.0.1:8080:8080 ghcr.io/whospiko/angkorgate:latest start`), or mount `/data` in production so `.angkorgate-secrets.env`, `config.json`, OIDC keys, and SQLite databases survive container upgrades.
+> `--pull always` ensures Docker always checks GHCR for the newest `:latest` image instead of reusing a stale local cache (for pinned production deployments, use an explicit version tag like `ghcr.io/whospiko/angkorgate:0.2.1`, or `pull_policy: always` in Docker Compose). You can also omit `-v angkorgate_data:/data` for quick ephemeral tests (`docker run -d --name angkorgate --pull always --network angkorgate-net --restart unless-stopped -p 127.0.0.1:8080:8080 ghcr.io/whospiko/angkorgate:latest start`), or mount `/data` in production so `.angkorgate-secrets.env`, `config.json`, OIDC keys, and SQLite databases survive container upgrades.
 
 Explicit environment-variable overrides (e.g. for pre-provisioned CI/CD or IaC deployments) and `start-dev` remain fully supported:
 
 ```bash
 docker run -d --name angkorgate \
+  --pull always \
   --network angkorgate-net \
   --restart unless-stopped \
   -p 127.0.0.1:8080:8080 \
