@@ -7,7 +7,7 @@
   "homepage": "https://github.com/whospiko/angkorgate#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/whospiko/angkorgate.git",
+    "url": "git+https://github.com/whospiko/angkorgate.git",
     "directory": "packages/next"
   },
   "publishConfig": {
@@ -48,9 +48,9 @@
     "README.md"
   ],
   "scripts": {
-    "build": "rm -rf dist && ./node_modules/.bin/tsup",
-    "typecheck": "./node_modules/.bin/tsc --noEmit",
-    "test": "./node_modules/.bin/tsx --test \"src/**/*.test.ts\""
+    "build": "rm -rf dist && tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@angkorgate/react": "file:../react"

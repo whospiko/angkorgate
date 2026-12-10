@@ -5,7 +5,7 @@
  * and cleanly restoring original package.json files afterward.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -88,6 +88,81 @@ function resolveDistTag(version, explicitTag) {
   return version.includes("-") ? "next" : "latest";
 }
 
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function runNpmPublish(pkgDir, publishArgs) {
+  const result = spawnSync("npm", publishArgs, {
+    cwd: pkgDir,
+    encoding: "utf8",
+    env: process.env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+
+  return {
+    ok: result.status === 0,
+    status: result.status ?? 1,
+    output: `${result.stdout ?? ""}\n${result.stderr ?? ""}`,
+  };
+}
+
+function publishWithProvenanceRetry({ pkgName, pkgDir, targetVersion, distTag, useProvenance, dryRun }) {
+  const baseArgs = ["publish", "--access", "public", "--tag", distTag];
+  if (dryRun) baseArgs.push("--dry-run");
+
+  const attempts = useProvenance
+    ? [
+        { args: [...baseArgs, "--provenance"], label: "provenance" },
+        { args: [...baseArgs, "--provenance"], label: "provenance retry", delayMs: 3000 },
+        { args: [...baseArgs], label: "fallback without provenance", delayMs: 2000 },
+      ]
+    : [{ args: [...baseArgs], label: "standard" }];
+
+  for (let i = 0; i < attempts.length; i++) {
+    const attempt = attempts[i];
+    if (attempt.delayMs) {
+      sleepSync(attempt.delayMs);
+      if (!dryRun && isAlreadyPublished(pkgName, targetVersion)) {
+        console.log(`[ok] ${pkgName}@${targetVersion} is now visible on npm; skipping retry.`);
+        return;
+      }
+    }
+
+    console.log(
+      `[publish] ${pkgName}@${targetVersion} (tag=${distTag}${dryRun ? ", dry-run" : ""}${i > 0 ? `, ${attempt.label}` : ""})`
+    );
+    const res = runNpmPublish(pkgDir, attempt.args);
+    if (res.ok) return;
+
+    const isTlogConflict =
+      /TLOG_CREATE_ENTRY_ERROR|an equivalent entry already exists in the transparency log/i.test(res.output);
+    const isAlreadyExists =
+      /EPUBLISHCONFLICT|cannot publish over the previously published versions/i.test(res.output);
+
+    if (!dryRun && (isAlreadyExists || isTlogConflict)) {
+      sleepSync(2000);
+      if (isAlreadyPublished(pkgName, targetVersion)) {
+        console.log(`[ok] ${pkgName}@${targetVersion} was published on registry; continuing.`);
+        return;
+      }
+    }
+
+    const canRetry = i < attempts.length - 1 && isTlogConflict;
+    if (canRetry) {
+      console.warn(
+        `[warn] Sigstore transparency log conflict (409) for ${pkgName}@${targetVersion}; retrying (${attempts[i + 1].label})...`
+      );
+      continue;
+    }
+
+    throw new Error(`npm publish failed for ${pkgName}@${targetVersion} (exit ${res.status})`);
+  }
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.version && !SEMVER_RE.test(opts.version)) {
@@ -123,8 +198,9 @@ function main() {
     }
 
     const distTag = resolveDistTag(targetVersion, opts.tag);
+    const alreadyPublished = isAlreadyPublished(pkg.name, targetVersion);
 
-    if (!opts.dryRun && isAlreadyPublished(pkg.name, targetVersion)) {
+    if (!opts.dryRun && alreadyPublished) {
       console.log(`[skip] ${pkg.name}@${targetVersion} is already published on npm.`);
       continue;
     }
@@ -148,16 +224,23 @@ function main() {
 
       fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
 
-      const publishArgs = ["publish", "--access", "public", "--tag", distTag];
-      if (useProvenance) publishArgs.push("--provenance");
-      if (opts.dryRun) publishArgs.push("--dry-run");
-
-      console.log(`[publish] ${pkg.name}@${targetVersion} (tag=${distTag}${opts.dryRun ? ", dry-run" : ""})`);
-      execFileSync("npm", publishArgs, {
-        cwd: pkgDir,
-        stdio: "inherit",
-        env: process.env,
-      });
+      if (opts.dryRun && alreadyPublished) {
+        console.log(`[dry-run] ${pkg.name}@${targetVersion} already exists on npm; verifying tarball via npm pack --dry-run`);
+        execFileSync("npm", ["pack", "--dry-run"], {
+          cwd: pkgDir,
+          stdio: "inherit",
+          env: process.env,
+        });
+      } else {
+        publishWithProvenanceRetry({
+          pkgName: pkg.name,
+          pkgDir,
+          targetVersion,
+          distTag,
+          useProvenance,
+          dryRun: opts.dryRun,
+        });
+      }
     } finally {
       fs.writeFileSync(manifestPath, originalRaw, "utf8");
     }
