@@ -6,15 +6,17 @@ import { redirect } from "next/navigation"
 import { apiClient, ApiError } from "@/lib/api-client"
 import { shouldUseSecureCookies } from "@/lib/env"
 import type { SystemHealth, CacheStatus, OpenApiSpec } from "../types/system.types"
-import type {
-  SetupStatus,
-  BrandingConfig,
-  SetupActionResult,
-  BrandingActionResult,
-  SetupConnectionTestInput,
-  SetupConnectionTestResult,
-  SetupDatabaseConfig,
-  SetupCacheConfig,
+import {
+  type SetupStatus,
+  type BrandingConfig,
+  type SetupActionResult,
+  type BrandingActionResult,
+  type SetupConnectionTestInput,
+  type SetupConnectionTestResult,
+  type SetupDatabaseConfig,
+  type SetupCacheConfig,
+  type LoginTemplateId,
+  isLoginTemplateId,
 } from "../types/branding.types"
 import {
   InitialSetupSchema,
@@ -84,12 +86,25 @@ export async function getSetupStatus(): Promise<SetupStatus> {
   }
 }
 
+function getConfiguredDefaultLoginTemplate(): LoginTemplateId {
+  const candidate =
+    process.env.NEXT_PUBLIC_LOGIN_TEMPLATE?.trim() ||
+    process.env.LOGIN_TEMPLATE?.trim()
+  return isLoginTemplateId(candidate) ? candidate : "minimal"
+}
+
 /**
  * Retrieves public application branding and content settings.
  */
 export async function getBranding(): Promise<BrandingConfig> {
   try {
-    return await apiClient.get<BrandingConfig>("/system/branding")
+    const branding = await apiClient.get<BrandingConfig>("/system/branding")
+    return {
+      ...branding,
+      loginTemplate: isLoginTemplateId(branding.loginTemplate)
+        ? branding.loginTemplate
+        : getConfiguredDefaultLoginTemplate(),
+    }
   } catch (error) {
     if ((error as { digest?: string })?.digest === "DYNAMIC_SERVER_USAGE") {
       throw error
@@ -103,6 +118,7 @@ export async function getBranding(): Promise<BrandingConfig> {
       organizationName: "AngkorGate Team",
       supportEmail: null,
       footerText: "© 2026 AngkorGate Open Source",
+      loginTemplate: getConfiguredDefaultLoginTemplate(),
     }
   }
 }
@@ -410,6 +426,7 @@ export async function updateBrandingAction(
 
   const logoUrlRaw = formData.get("logoUrl")
   const faviconUrlRaw = formData.get("faviconUrl")
+  const loginTemplateRaw = getOptionalFormString(formData, "loginTemplate")
 
   const rawData = {
     appName: formData.get("appName"),
@@ -419,6 +436,7 @@ export async function updateBrandingAction(
     organizationName: formData.get("organizationName") || undefined,
     supportEmail: formData.get("supportEmail") || undefined,
     footerText: formData.get("footerText") || undefined,
+    loginTemplate: loginTemplateRaw,
     allowedDashboardRoles: allowedRolesRaw.length > 0 ? allowedRolesRaw : undefined,
     enableErpHrModules: enableErpHrRaw !== null ? String(enableErpHrRaw) === "true" : undefined,
     sidebarGroupRoles: parsedSidebarGroupRoles,

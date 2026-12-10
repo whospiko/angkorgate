@@ -53,25 +53,21 @@ export default async function LoginPage({
   }
 
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <Suspense
-          fallback={
-            <div className="text-center font-mono text-xs text-muted-foreground">
-              Loading authentication...
-            </div>
-          }
-        >
-          <LoginForm
-            branding={branding}
-            oauthProviders={oauthConfig.providers}
-            oauthBaseUrl={oauthConfig.callbackBaseUrl}
-            oauthWebUrl={oauthConfig.webUrl}
-            authMethods={authMethods}
-            existingOidcSession={existingOidcSession}
-          />
-        </Suspense>
-      </div>
-    </div>
+    <Suspense
+      fallback={
+        <div className="flex min-h-svh items-center justify-center bg-background font-mono text-xs text-muted-foreground">
+          Loading authentication...
+        </div>
+      }
+    >
+      <LoginForm
+        branding={branding}
+        oauthProviders={oauthConfig.providers}
+        oauthBaseUrl={oauthConfig.callbackBaseUrl}
+        oauthWebUrl={oauthConfig.webUrl}
+        authMethods={authMethods}
+        existingOidcSession={existingOidcSession}
+      />
+    </Suspense>
   )
 }

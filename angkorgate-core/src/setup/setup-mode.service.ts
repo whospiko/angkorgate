@@ -27,6 +27,7 @@ import {
 import type { InitialSetupDto } from '../system/dto/initial-setup.dto';
 import type { SetupStatusResponseDto } from '../system/dto/setup-status-response.dto';
 import type { BrandingResponseDto } from '../system/dto/branding-response.dto';
+import { DEFAULT_LOGIN_TEMPLATE } from '../system/branding.constants';
 import type {
     SetupConnectionTestDto,
     SetupConnectionTestResult,
@@ -308,6 +309,7 @@ export class SetupModeService {
             allowedDashboardRoles: ['ADMIN'],
             enableErpHrModules: true,
             sidebarGroupRoles: {},
+            loginTemplate: DEFAULT_LOGIN_TEMPLATE,
         };
     }
 

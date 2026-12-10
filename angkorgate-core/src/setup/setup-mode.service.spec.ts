@@ -214,6 +214,13 @@ describe('runtime-env and SetupModeService', () => {
             expect(status.defaults?.sqlitePath).toBe(path.join(tempDir, 'angkorgate.sqlite'));
         });
 
+        it('returns minimal as default loginTemplate in getDefaultBranding', () => {
+            const service = new SetupModeService();
+            const branding = service.getDefaultBranding();
+            expect(branding.appName).toBe('AngkorGate');
+            expect(branding.loginTemplate).toBe('minimal');
+        });
+
         it('tests a real SQLite path and creates parent directories', async () => {
             const service = new SetupModeService();
             const sqliteFile = path.join(tempDir, 'nested', 'db.sqlite');
@@ -294,6 +301,7 @@ describe('runtime-env and SetupModeService', () => {
                     allowedDashboardRoles: ['ADMIN'],
                     enableErpHrModules: true,
                     sidebarGroupRoles: {},
+                    loginTemplate: 'minimal',
                 },
             };
 

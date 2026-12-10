@@ -1,4 +1,7 @@
 import { z } from "zod"
+import { LOGIN_TEMPLATE_IDS } from "./branding.types"
+
+export const LoginTemplateSchema = z.enum(LOGIN_TEMPLATE_IDS)
 
 const optionalInt = (min: number, max: number) =>
   z.preprocess(
@@ -161,6 +164,30 @@ export const InitialSetupSchema = z
     path: ["confirmPassword"],
   })
 
+export const BrandingSchema = z.object({
+  appName: z
+    .string()
+    .trim()
+    .min(2, "Application name must be at least 2 characters")
+    .max(100, "Application name must not exceed 100 characters"),
+  appDescription: z.string().trim().max(255).nullable().optional(),
+  logoUrl: z.string().trim().nullable().optional(),
+  faviconUrl: z.string().trim().nullable().optional(),
+  organizationName: z.string().trim().max(150).nullable().optional(),
+  supportEmail: z
+    .string()
+    .trim()
+    .email("Please provide a valid support email")
+    .nullable()
+    .optional()
+    .or(z.literal("")),
+  footerText: z.string().trim().max(255).nullable().optional(),
+  loginTemplate: LoginTemplateSchema.nullable().optional().default("minimal"),
+  allowedDashboardRoles: z.array(z.string()).optional(),
+  enableErpHrModules: z.boolean().optional(),
+  sidebarGroupRoles: z.record(z.string(), z.array(z.string())).optional(),
+})
+
 export const UpdateBrandingSchema = z.object({
   appName: z
     .string()
@@ -178,10 +205,12 @@ export const UpdateBrandingSchema = z.object({
     .optional()
     .or(z.literal("")),
   footerText: z.string().trim().max(255).optional(),
+  loginTemplate: LoginTemplateSchema.nullable().optional(),
   allowedDashboardRoles: z.array(z.string()).optional(),
   enableErpHrModules: z.boolean().optional(),
   sidebarGroupRoles: z.record(z.string(), z.array(z.string())).optional(),
 })
 
 export type InitialSetupFormData = z.infer<typeof InitialSetupSchema>
+export type BrandingSchemaData = z.infer<typeof BrandingSchema>
 export type UpdateBrandingFormData = z.infer<typeof UpdateBrandingSchema>

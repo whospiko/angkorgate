@@ -33,6 +33,7 @@ describe('SystemService', () => {
         allowedDashboardRoles: ['ADMIN'],
         enableErpHrModules: true,
         sidebarGroupRoles: {},
+        loginTemplate: 'minimal',
         createdAt: new Date(),
         updatedAt: new Date(),
     };
@@ -179,6 +180,16 @@ describe('SystemService', () => {
             const branding = await service.getBranding();
             expect(branding.appName).toBe('AngkorGate');
             expect(branding.appDescription).toBe('Identity & Access Management');
+            expect(branding.loginTemplate).toBe('minimal');
+        });
+
+        it('falls back to minimal when stored loginTemplate is null or unrecognized', async () => {
+            configRepo.findOne = jest.fn().mockResolvedValue({
+                ...mockConfig,
+                loginTemplate: 'legacy-unknown' as any,
+            });
+            const branding = await service.getBranding();
+            expect(branding.loginTemplate).toBe('minimal');
         });
 
         it('updates branding successfully', async () => {
@@ -233,6 +244,21 @@ describe('SystemService', () => {
                 hr: ['HR', 'MANAGER'],
                 operations: ['ADMIN'],
             });
+        });
+
+        it('updates loginTemplate to any supported template', async () => {
+            const updated = await service.updateBranding(
+                { loginTemplate: 'terminal-cyber' },
+                'admin-1',
+            );
+
+            expect(updated.loginTemplate).toBe('terminal-cyber');
+            expect(auditService.log).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    action: 'system.branding.updated',
+                    newValue: expect.objectContaining({ loginTemplate: 'terminal-cyber' }),
+                }),
+            );
         });
     });
 });

@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
     IsBoolean,
     IsEmail,
+    IsIn,
     IsObject,
     IsOptional,
     IsString,
@@ -9,6 +10,11 @@ import {
     MinLength,
     ValidateIf,
 } from 'class-validator';
+import {
+    DEFAULT_LOGIN_TEMPLATE,
+    LOGIN_TEMPLATE_IDS,
+    type LoginTemplateId,
+} from '../branding.constants';
 
 export class UpdateBrandingDto {
     @ApiPropertyOptional({ description: 'Application display name', example: 'AngkorGate' })
@@ -75,4 +81,16 @@ export class UpdateBrandingDto {
     @IsOptional()
     @IsObject()
     sidebarGroupRoles?: Record<string, string[]>;
+
+    @ApiPropertyOptional({
+        description: 'Active login page template identifier',
+        enum: LOGIN_TEMPLATE_IDS,
+        default: DEFAULT_LOGIN_TEMPLATE,
+        example: DEFAULT_LOGIN_TEMPLATE,
+    })
+    @IsOptional()
+    @IsIn(LOGIN_TEMPLATE_IDS, {
+        message: `loginTemplate must be one of: ${LOGIN_TEMPLATE_IDS.join(', ')}`,
+    })
+    loginTemplate?: LoginTemplateId;
 }

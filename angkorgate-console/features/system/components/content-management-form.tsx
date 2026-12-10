@@ -17,12 +17,20 @@ import {
   RiLayoutLine,
   RiSparklingLine,
   RiShieldUserLine,
+  RiExternalLinkLine,
 } from "@remixicon/react"
 import { updateBrandingAction } from "../server/system-actions"
-import type { BrandingConfig, BrandingActionResult } from "../types/branding.types"
+import {
+  LOGIN_TEMPLATE_OPTIONS,
+  resolveLoginTemplateId,
+  type BrandingConfig,
+  type BrandingActionResult,
+  type LoginTemplateId,
+} from "../types/branding.types"
 import type { Role } from "@/features/rbac/types/rbac.types"
 import { useBranding } from "./branding-provider"
 import { BrandLogo } from "./brand-logo"
+import { LoginTemplatePicker, LoginTemplateWireframe } from "./login-template-picker"
 import {
   DEFAULT_ALLOWED_DASHBOARD_ROLES,
   DEFAULT_SIDEBAR_GROUP_ROLES,
@@ -44,6 +52,13 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
   const [organizationName, setOrganizationName] = React.useState(branding.organizationName || initialBranding.organizationName || "")
   const [supportEmail, setSupportEmail] = React.useState(branding.supportEmail || initialBranding.supportEmail || "")
   const [footerText, setFooterText] = React.useState(branding.footerText || initialBranding.footerText || "")
+  const [loginTemplate, setLoginTemplate] = React.useState<LoginTemplateId>(
+    resolveLoginTemplateId(
+      branding.loginTemplate ??
+        initialBranding.loginTemplate ??
+        process.env.NEXT_PUBLIC_LOGIN_TEMPLATE
+    )
+  )
 
   const [selectedDashboardRoles, setSelectedDashboardRoles] = React.useState<string[]>(
     branding.allowedDashboardRoles && branding.allowedDashboardRoles.length > 0
@@ -126,6 +141,9 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
       const res = await updateBrandingAction(prev, formData)
       if (res.success && res.data) {
         updateBranding(res.data)
+        if (res.data.loginTemplate) {
+          setLoginTemplate(resolveLoginTemplateId(res.data.loginTemplate))
+        }
       }
       return res
     },
@@ -187,6 +205,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
               <form action={formAction} className="space-y-4">
                 <input type="hidden" name="logoUrl" value={logoUrl} />
                 <input type="hidden" name="faviconUrl" value={faviconUrl} />
+                <input type="hidden" name="loginTemplate" value={loginTemplate} />
 
                 {state && (
                   <div
@@ -319,6 +338,13 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                     onChange={(e) => setFooterText(e.target.value)}
                   />
                 </div>
+
+                {/* Login Page Template Picker */}
+                <LoginTemplatePicker
+                  value={loginTemplate}
+                  onChange={setLoginTemplate}
+                  error={state?.errors?.loginTemplate?.[0]}
+                />
 
                 {/* Dashboard Role Authorization (Multi-role support) */}
                 <div className="pt-4 border-t border-border/50 space-y-3">
@@ -596,11 +622,17 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
               </div>
 
               {/* Login Card Preview */}
-              <div className="rounded-md border border-border/60 bg-muted/20 p-4 text-center space-y-2">
-                <span className="font-mono text-[10px] text-muted-foreground uppercase tracking-wider block">
-                  Login Screen Preview
-                </span>
-                <div className="flex flex-col items-center gap-2">
+              <div className="rounded-md border border-border/60 bg-muted/20 p-4 text-center space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] text-muted-foreground uppercase tracking-wider">
+                    Login Screen Preview
+                  </span>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {LOGIN_TEMPLATE_OPTIONS.find((t) => t.id === loginTemplate)?.name ?? "Minimal Centered"}
+                  </Badge>
+                </div>
+                <LoginTemplateWireframe templateId={loginTemplate} active />
+                <div className="flex flex-col items-center gap-2 pt-1">
                   <div className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm overflow-hidden">
                     <BrandLogo
                       logoUrl={logoUrl}
@@ -614,6 +646,15 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                   <p className="font-mono text-xs text-muted-foreground">
                     {appDescription || "Enter your credentials to access the console"}
                   </p>
+                  <a
+                    href={`/login?template=${loginTemplate}&preview=1`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-2.5 py-1 font-mono text-[11px] text-primary hover:bg-muted/50 transition-colors"
+                  >
+                    <span>Open Live Preview</span>
+                    <RiExternalLinkLine className="size-3" />
+                  </a>
                 </div>
               </div>
 

@@ -6,6 +6,7 @@ import {
     PrimaryColumn,
     UpdateDateColumn,
 } from 'typeorm';
+import { DEFAULT_LOGIN_TEMPLATE, type LoginTemplateId } from '../branding.constants';
 
 @Entity('system_configs')
 export class SystemConfig {
@@ -44,6 +45,9 @@ export class SystemConfig {
 
     @Column({ name: 'sidebar_group_roles', type: 'simple-json', nullable: true })
     sidebarGroupRoles?: Record<string, string[]> | null;
+
+    @Column({ name: 'login_template', type: 'varchar', length: 64, default: DEFAULT_LOGIN_TEMPLATE })
+    loginTemplate: LoginTemplateId;
 
     @CreateDateColumn({ name: 'created_at', type: colTimestamptz() })
     createdAt: Date;

@@ -1,12 +1,19 @@
 import { describe, it } from "node:test"
 import assert from "node:assert/strict"
 import {
+  BrandingSchema,
   InitialSetupSchema,
+  LoginTemplateSchema,
   SetupCacheSchema,
   SetupConnectionTestSchema,
   SetupDatabaseSchema,
   UpdateBrandingSchema,
 } from "./branding.schemas"
+import {
+  LOGIN_TEMPLATE_IDS,
+  isLoginTemplateId,
+  resolveLoginTemplateId,
+} from "./branding.types"
 
 describe("InitialSetupSchema validation", () => {
   it("validates valid initial setup data", () => {
@@ -294,5 +301,76 @@ describe("UpdateBrandingSchema validation", () => {
     if (enabled.success) {
       assert.equal(enabled.data.enableErpHrModules, true)
     }
+  })
+
+  it("validates all supported loginTemplate values", () => {
+    for (const template of LOGIN_TEMPLATE_IDS) {
+      const schemaResult = LoginTemplateSchema.safeParse(template)
+      assert.equal(schemaResult.success, true, `Expected ${template} to pass LoginTemplateSchema`)
+
+      const updateResult = UpdateBrandingSchema.safeParse({
+        appName: "Acme Identity",
+        loginTemplate: template,
+      })
+      assert.equal(updateResult.success, true, `Expected ${template} to pass UpdateBrandingSchema`)
+      if (updateResult.success) {
+        assert.equal(updateResult.data.loginTemplate, template)
+      }
+
+      const brandingResult = BrandingSchema.safeParse({
+        appName: "Acme Identity",
+        loginTemplate: template,
+      })
+      assert.equal(brandingResult.success, true, `Expected ${template} to pass BrandingSchema`)
+      if (brandingResult.success) {
+        assert.equal(brandingResult.data.loginTemplate, template)
+      }
+    }
+  })
+
+  it("defaults BrandingSchema.loginTemplate to minimal and accepts null/omitted", () => {
+    const omitted = BrandingSchema.safeParse({
+      appName: "Acme Identity",
+    })
+    assert.equal(omitted.success, true)
+    if (omitted.success) {
+      assert.equal(omitted.data.loginTemplate, "minimal")
+    }
+
+    const nullableUpdate = UpdateBrandingSchema.safeParse({
+      appName: "Acme Identity",
+      loginTemplate: null,
+    })
+    assert.equal(nullableUpdate.success, true)
+    if (nullableUpdate.success) {
+      assert.equal(nullableUpdate.data.loginTemplate, null)
+    }
+  })
+
+  it("rejects invalid loginTemplate values", () => {
+    const invalidValues = ["classic", "cyberpunk", "", "minimal ", 123]
+
+    for (const invalid of invalidValues) {
+      const updateResult = UpdateBrandingSchema.safeParse({
+        appName: "Acme Identity",
+        loginTemplate: invalid,
+      })
+      assert.equal(updateResult.success, false, `Expected ${String(invalid)} to fail UpdateBrandingSchema`)
+
+      const brandingResult = BrandingSchema.safeParse({
+        appName: "Acme Identity",
+        loginTemplate: invalid,
+      })
+      assert.equal(brandingResult.success, false, `Expected ${String(invalid)} to fail BrandingSchema`)
+    }
+  })
+
+  it("provides safe type guard and fallback resolution for loginTemplate", () => {
+    assert.equal(isLoginTemplateId("terminal-cyber"), true)
+    assert.equal(isLoginTemplateId("unknown-template"), false)
+    assert.equal(isLoginTemplateId(null), false)
+    assert.equal(resolveLoginTemplateId("glass-aurora"), "glass-aurora")
+    assert.equal(resolveLoginTemplateId("invalid"), "minimal")
+    assert.equal(resolveLoginTemplateId(undefined, "split-editorial"), "split-editorial")
   })
 })

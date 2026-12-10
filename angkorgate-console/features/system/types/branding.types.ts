@@ -77,6 +77,75 @@ export interface SetupConnectionTestResult {
   version?: string
 }
 
+export const LOGIN_TEMPLATE_IDS = [
+  "minimal",
+  "split-editorial",
+  "glass-aurora",
+  "enterprise-bento",
+  "terminal-cyber",
+] as const
+
+export type LoginTemplateId = (typeof LOGIN_TEMPLATE_IDS)[number]
+
+export interface LoginTemplateOption {
+  id: LoginTemplateId
+  name: string
+  description: string
+  badge: string
+}
+
+export const LOGIN_TEMPLATE_OPTIONS: readonly LoginTemplateOption[] = [
+  {
+    id: "minimal",
+    name: "Minimal Centered",
+    description:
+      "Clean centered card with subtle ambient glow, crisp border framing, and focused auth form.",
+    badge: "Default",
+  },
+  {
+    id: "split-editorial",
+    name: "Split Showcase",
+    description:
+      "50/50 asymmetric split pairing an identity showcase panel with a focused sign-in form.",
+    badge: "Editorial",
+  },
+  {
+    id: "glass-aurora",
+    name: "Aurora Glass",
+    description:
+      "Full-bleed atmospheric mesh aurora backdrop with a frosted glass floating card.",
+    badge: "Glass",
+  },
+  {
+    id: "enterprise-bento",
+    name: "Enterprise Bento",
+    description:
+      "Structured bento grid combining sign-in with identity security tiles and org status.",
+    badge: "Bento",
+  },
+  {
+    id: "terminal-cyber",
+    name: "Command Dev Gate",
+    description:
+      "High-contrast developer gateway with 1px architectural grid and monospace telemetry.",
+    badge: "Dev",
+  },
+] as const
+
+export function isLoginTemplateId(value: unknown): value is LoginTemplateId {
+  return (
+    typeof value === "string" &&
+    (LOGIN_TEMPLATE_IDS as readonly string[]).includes(value)
+  )
+}
+
+export function resolveLoginTemplateId(
+  value?: unknown,
+  fallback: LoginTemplateId = "minimal"
+): LoginTemplateId {
+  return isLoginTemplateId(value) ? value : fallback
+}
+
 export interface BrandingConfig {
   appName: string
   appDescription?: string | null
@@ -85,6 +154,7 @@ export interface BrandingConfig {
   organizationName?: string | null
   supportEmail?: string | null
   footerText?: string | null
+  loginTemplate?: LoginTemplateId | null
   allowedDashboardRoles?: string[]
   enableErpHrModules?: boolean
   sidebarGroupRoles?: Record<string, string[]>

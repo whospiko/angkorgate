@@ -12,6 +12,7 @@ import { SetupStatusResponseDto } from '../dto/setup-status-response.dto';
 import { InitialSetupDto } from '../dto/initial-setup.dto';
 import { UpdateBrandingDto } from '../dto/update-branding.dto';
 import { BrandingResponseDto } from '../dto/branding-response.dto';
+import { DEFAULT_LOGIN_TEMPLATE } from '../branding.constants';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { AuthService, LoginContext } from '../../auth/services/auth.service';
@@ -67,6 +68,7 @@ export class SystemService {
                 allowedDashboardRoles: DEFAULT_ALLOWED_DASHBOARD_ROLES,
                 enableErpHrModules: true,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
+                loginTemplate: DEFAULT_LOGIN_TEMPLATE,
             });
             await this.configRepo.save(config);
         } else if (!config.allowedDashboardRoles || config.allowedDashboardRoles.length === 0) {
@@ -272,6 +274,9 @@ export class SystemService {
                 }
             }
             config.sidebarGroupRoles = sanitizedMap;
+        }
+        if (dto.loginTemplate !== undefined) {
+            config.loginTemplate = dto.loginTemplate;
         }
 
         const saved = await this.configRepo.save(config);

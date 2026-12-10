@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SystemConfig } from '../entities/system-config.entity';
+import {
+    DEFAULT_LOGIN_TEMPLATE,
+    isValidLoginTemplate,
+    LOGIN_TEMPLATE_IDS,
+    type LoginTemplateId,
+} from '../branding.constants';
 
 export class BrandingResponseDto {
     @ApiProperty({ description: 'Application display name', example: 'AngkorGate' })
@@ -32,6 +38,14 @@ export class BrandingResponseDto {
     @ApiProperty({ description: 'Per-section role allowlist for console sidebar visibility', example: {} })
     sidebarGroupRoles: Record<string, string[]>;
 
+    @ApiProperty({
+        description: 'Active login page template identifier',
+        enum: LOGIN_TEMPLATE_IDS,
+        default: DEFAULT_LOGIN_TEMPLATE,
+        example: DEFAULT_LOGIN_TEMPLATE,
+    })
+    loginTemplate: LoginTemplateId;
+
     static fromEntity(config: SystemConfig): BrandingResponseDto {
         return {
             appName: config.appName,
@@ -46,6 +60,9 @@ export class BrandingResponseDto {
                 : ['ADMIN'],
             enableErpHrModules: config.enableErpHrModules ?? true,
             sidebarGroupRoles: config.sidebarGroupRoles ?? {},
+            loginTemplate: isValidLoginTemplate(config.loginTemplate)
+                ? config.loginTemplate
+                : DEFAULT_LOGIN_TEMPLATE,
         };
     }
 }
