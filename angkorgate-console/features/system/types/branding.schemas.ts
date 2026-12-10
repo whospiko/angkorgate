@@ -1,7 +1,56 @@
 import { z } from "zod"
-import { LOGIN_TEMPLATE_IDS } from "./branding.types"
+import {
+  LOGIN_CUSTOMIZATION_BLOCK_IDS,
+  LOGIN_SHOWCASE_BLOCK_IDS,
+  LOGIN_TEMPLATE_IDS,
+} from "./branding.types"
 
 export const LoginTemplateSchema = z.enum(LOGIN_TEMPLATE_IDS)
+
+const HexColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Color must be a valid #RRGGBB hex value")
+  .nullable()
+  .optional()
+
+export const LoginTemplateStyleSchema = z.object({
+  accentColor: HexColorSchema,
+  backgroundMode: z
+    .enum(["default", "aurora", "grid", "dots", "gradient", "solid"])
+    .optional(),
+  backgroundColor: HexColorSchema,
+  cardRadius: z.enum(["sharp", "rounded", "pill"]).optional(),
+  cardShadow: z.enum(["flat", "soft", "elevated", "glow"]).optional(),
+  cardWidth: z.enum(["compact", "default", "wide"]).optional(),
+  cardBlur: z.enum(["none", "subtle", "frosted"]).optional(),
+  buttonStyle: z.enum(["solid", "gradient", "outline"]).optional(),
+})
+
+export const LoginTemplateCopySchema = z.object({
+  customHeading: z.string().trim().max(120).nullable().optional(),
+  customSubheading: z.string().trim().max(240).nullable().optional(),
+  submitLabel: z.string().trim().max(60).nullable().optional(),
+  announcementText: z.string().trim().max(280).nullable().optional(),
+  announcementTone: z.enum(["info", "warning", "success"]).optional(),
+  customFooterText: z.string().trim().max(240).nullable().optional(),
+  showForgotPassword: z.boolean().optional(),
+})
+
+export const LoginTemplateCustomizationSchema = z.object({
+  blockOrder: z.array(z.enum(LOGIN_CUSTOMIZATION_BLOCK_IDS)).optional(),
+  hiddenBlocks: z.array(z.enum(LOGIN_CUSTOMIZATION_BLOCK_IDS)).optional(),
+  showcaseOrder: z.array(z.enum(LOGIN_SHOWCASE_BLOCK_IDS)).optional(),
+  hiddenShowcaseBlocks: z.array(z.enum(LOGIN_SHOWCASE_BLOCK_IDS)).optional(),
+  splitDirection: z.enum(["showcase-left", "showcase-right"]).optional(),
+  style: LoginTemplateStyleSchema.optional(),
+  copy: LoginTemplateCopySchema.optional(),
+})
+
+export const LoginCustomizationMapSchema = z.partialRecord(
+  LoginTemplateSchema,
+  LoginTemplateCustomizationSchema
+)
 
 const optionalInt = (min: number, max: number) =>
   z.preprocess(
@@ -183,6 +232,7 @@ export const BrandingSchema = z.object({
     .or(z.literal("")),
   footerText: z.string().trim().max(255).nullable().optional(),
   loginTemplate: LoginTemplateSchema.nullable().optional().default("minimal"),
+  loginCustomization: LoginCustomizationMapSchema.nullable().optional().default(null),
   allowedDashboardRoles: z.array(z.string()).optional(),
   enableErpHrModules: z.boolean().optional(),
   sidebarGroupRoles: z.record(z.string(), z.array(z.string())).optional(),
@@ -206,11 +256,20 @@ export const UpdateBrandingSchema = z.object({
     .or(z.literal("")),
   footerText: z.string().trim().max(255).optional(),
   loginTemplate: LoginTemplateSchema.nullable().optional(),
+  loginCustomization: LoginCustomizationMapSchema.nullable().optional(),
   allowedDashboardRoles: z.array(z.string()).optional(),
   enableErpHrModules: z.boolean().optional(),
   sidebarGroupRoles: z.record(z.string(), z.array(z.string())).optional(),
 })
 
+export const UpdateLoginCustomizationSchema = z.object({
+  loginTemplate: LoginTemplateSchema.nullable().optional(),
+  loginCustomization: LoginCustomizationMapSchema.nullable(),
+})
+
 export type InitialSetupFormData = z.infer<typeof InitialSetupSchema>
 export type BrandingSchemaData = z.infer<typeof BrandingSchema>
 export type UpdateBrandingFormData = z.infer<typeof UpdateBrandingSchema>
+export type UpdateLoginCustomizationFormData = z.infer<
+  typeof UpdateLoginCustomizationSchema
+>

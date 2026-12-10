@@ -15,20 +15,38 @@ import { BrandLogo, type PublicAuthMethods } from "@/features/system"
 import type { PublicOAuthProvider } from "@/features/oauth-providers"
 import {
   RiAlertLine,
+  RiCheckDoubleLine,
   RiEyeLine,
   RiEyeOffLine,
   RiFingerprintLine,
+  RiGlobalLine,
+  RiInformationLine,
   RiLoader4Line,
+  RiLock2Line,
   RiMagicLine,
+  RiMegaphoneLine,
+  RiShieldCheckLine,
   RiShieldKeyholeLine,
   RiTimerLine,
+  RiVerifiedBadgeLine,
 } from "@remixicon/react"
 import type {
   ExistingOidcSession,
   LoginController,
 } from "../hooks/use-login-controller"
+import {
+  LOGIN_BLOCK_CATALOG,
+  type LoginBlockId,
+  type LoginCustomizationMap,
+  type ResolvedLoginTemplateCustomization,
+} from "../types/login-customization"
 import { OAuthProviders } from "./oauth-providers"
 import { PasswordlessLogin } from "./passwordless-login"
+import {
+  DraggableLoginBlock,
+  type LoginEditorModeProps,
+} from "./login-templates/editor-block-wrapper"
+import { getButtonStyleClass } from "./login-templates/style-utils"
 
 export interface LoginBrandingData {
   appName: string
@@ -39,10 +57,13 @@ export interface LoginBrandingData {
   supportEmail?: string | null
   footerText?: string | null
   loginTemplate?: string | null
+  loginCustomization?: LoginCustomizationMap | null
 }
 
 export interface LoginAuthSurfaceProps {
   controller: LoginController
+  customization: ResolvedLoginTemplateCustomization
+  editorMode?: LoginEditorModeProps
   branding?: LoginBrandingData
   oauthProviders?: PublicOAuthProvider[]
   oauthBaseUrl?: string | null
@@ -51,12 +72,15 @@ export interface LoginAuthSurfaceProps {
   existingOidcSession?: ExistingOidcSession | null
   headerAlign?: "center" | "left"
   hideLogo?: boolean
-  hideHeader?: boolean
   hideFooter?: boolean
   surfaceTone?: "default" | "glass" | "terminal"
   headingTitle?: string
   headingDescription?: string
 }
+
+const BLOCK_LABEL_MAP: Record<LoginBlockId, string> = Object.fromEntries(
+  LOGIN_BLOCK_CATALOG.map((item) => [item.id, item.label])
+) as Record<LoginBlockId, string>
 
 export function resolveLoginCopy(branding?: LoginBrandingData) {
   return {
@@ -96,10 +120,13 @@ export function LoginBrandMark({
         : "size-6 object-contain"
 
   return (
-    <Link href="/" className={cn("inline-flex items-center gap-2 font-medium", className)}>
+    <Link
+      href="/"
+      className={cn("inline-flex items-center gap-2 font-medium", className)}
+    >
       <div
         className={cn(
-          "flex items-center justify-center bg-primary text-primary-foreground shadow-sm overflow-hidden shrink-0",
+          "flex shrink-0 items-center justify-center overflow-hidden bg-primary text-primary-foreground shadow-sm",
           boxSize
         )}
       >
@@ -179,6 +206,8 @@ export function LoginLegalFooter({
 
 export function LoginAuthSurface({
   controller,
+  customization,
+  editorMode,
   branding,
   oauthProviders = [],
   oauthBaseUrl,
@@ -187,14 +216,29 @@ export function LoginAuthSurface({
   existingOidcSession = null,
   headerAlign = "center",
   hideLogo = false,
-  hideHeader = false,
   hideFooter = false,
   surfaceTone = "default",
   headingTitle,
   headingDescription,
 }: LoginAuthSurfaceProps) {
-  const { appName, logoUrl, appDescription, footerText, supportEmail } =
-    resolveLoginCopy(branding)
+  const {
+    appName,
+    logoUrl,
+    appDescription,
+    organizationName,
+    footerText,
+    supportEmail,
+  } = resolveLoginCopy(branding)
+
+  const isEditor = Boolean(editorMode?.enabled)
+  const { style, copy } = customization
+  const hiddenSet = new Set(customization.hiddenBlocks)
+
+  const visibleBlocks = customization.blockOrder.filter((blockId) => {
+    if (hiddenSet.has(blockId)) return false
+    if (blockId === "legal-footer" && hideFooter) return false
+    return true
+  })
 
   const inputSurfaceClass =
     surfaceTone === "glass"
@@ -208,7 +252,9 @@ export function LoginAuthSurface({
       ? "bg-background/60 hover:bg-background/85 backdrop-blur-sm"
       : ""
 
-  if (controller.isResumingSsoView && existingOidcSession) {
+  const submitButtonStyleClass = getButtonStyleClass(style.buttonStyle)
+
+  if (!isEditor && controller.isResumingSsoView && existingOidcSession) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-border/80 bg-muted/20 p-6 text-center">
         <LoginBrandMark logoUrl={logoUrl} appName={appName} />
@@ -241,7 +287,11 @@ export function LoginAuthSurface({
     )
   }
 
-  if (controller.passwordlessMode && controller.anyPasswordlessEnabled) {
+  if (
+    !isEditor &&
+    controller.passwordlessMode &&
+    controller.anyPasswordlessEnabled
+  ) {
     return (
       <div className="flex flex-col gap-6">
         <div
@@ -252,7 +302,7 @@ export function LoginAuthSurface({
               : "items-start text-left"
           )}
         >
-          {!hideHeader && !hideLogo && <LoginBrandMark logoUrl={logoUrl} appName={appName} />}
+          {!hideLogo && <LoginBrandMark logoUrl={logoUrl} appName={appName} />}
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
             Passwordless Sign In
           </h1>
@@ -271,272 +321,489 @@ export function LoginAuthSurface({
     )
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      <form
-        action={controller.interactionParam ? undefined : controller.formAction}
-        onSubmit={
-          controller.interactionParam
-            ? controller.handleInteractionSubmit
-            : undefined
-        }
-      >
-        <input type="hidden" name="redirect" value={controller.redirectParam} />
-        <FieldGroup>
-          {!hideHeader && (
-            <div
-              className={cn(
-                "flex flex-col gap-2",
-                headerAlign === "center"
-                  ? "items-center text-center"
-                  : "items-start text-left"
-              )}
-            >
-              {!hideLogo && <LoginBrandMark logoUrl={logoUrl} appName={appName} />}
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-                {headingTitle || `Welcome to ${appName}`}
-              </h1>
-              <FieldDescription className="font-mono text-xs leading-relaxed">
-                {headingDescription || appDescription}
-              </FieldDescription>
-            </div>
-          )}
+  const credentialsIndex = visibleBlocks.indexOf("credentials-form")
+  const hasCredentialsBlock = credentialsIndex >= 0
+  const hasPasskeyOrPasswordless =
+    authMethods.passkeyEnabled || controller.anyPasswordlessEnabled
+  const hasOAuth = oauthProviders.length > 0
 
-          {/* OIDC Interactive Sign-in Notice Banner */}
-          {controller.interactionParam && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-primary/40 bg-primary/10 p-3 font-mono text-xs text-primary shadow-xs">
-              <RiShieldKeyholeLine className="mt-0.5 size-4 shrink-0" />
-              <div className="flex-1 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider">
-                  <span className="inline-block size-1.5 animate-pulse rounded-full bg-primary" />
-                  OpenID Connect Authorization
-                </div>
-                <div className="text-xs leading-relaxed text-foreground/90">
-                  An external application is requesting authorization. Sign in to
-                  grant access.
-                </div>
-              </div>
-            </div>
-          )}
+  const firstAltBlockId: LoginBlockId | null = (() => {
+    for (const id of visibleBlocks) {
+      if (id === "alternative-auth" && (hasPasskeyOrPasswordless || isEditor)) {
+        return id
+      }
+      if (id === "oauth-providers" && (hasOAuth || isEditor)) {
+        return id
+      }
+    }
+    return null
+  })()
 
-          {/* 401 Unauthorized Notice Banner */}
-          {controller.isUnauthorized && !controller.state?.message && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-900 shadow-xs dark:text-amber-300">
-              <RiShieldKeyholeLine className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <div className="flex-1 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                  <span className="inline-block size-1.5 animate-pulse rounded-full bg-amber-500" />
-                  401 Unauthorized
-                </div>
-                <div className="text-xs leading-relaxed text-foreground/90">
-                  You are unauthorized to access{" "}
-                  <span className="font-semibold underline decoration-amber-500/50">
-                    {controller.redirectParam}
-                  </span>
-                  . Please sign in with an authorized account to continue.
-                </div>
-              </div>
+  const statusBanners = (
+    <div className="space-y-3">
+      {controller.interactionParam && (
+        <div className="flex items-start gap-2.5 rounded-lg border border-primary/40 bg-primary/10 p-3 font-mono text-xs text-primary shadow-xs">
+          <RiShieldKeyholeLine className="mt-0.5 size-4 shrink-0" />
+          <div className="flex-1 space-y-1">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider">
+              <span className="inline-block size-1.5 animate-pulse rounded-full bg-primary" />
+              OpenID Connect Authorization
             </div>
-          )}
-
-          {/* Session Expired Notice Banner */}
-          {controller.isExpired && !controller.state?.message && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-900 shadow-xs dark:text-amber-300">
-              <RiTimerLine className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <div className="flex-1 space-y-1">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                  Session Expired
-                </div>
-                <div className="text-xs leading-relaxed text-foreground/90">
-                  Your session has expired. Please sign in again to restore
-                  access.
-                </div>
-              </div>
+            <div className="text-xs leading-relaxed text-foreground/90">
+              An external application is requesting authorization. Sign in to
+              grant access.
             </div>
-          )}
+          </div>
+        </div>
+      )}
 
-          {/* Authentication Failed / Invalid Credentials Error Banner */}
-          {controller.activeErrorMessage && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 font-mono text-xs text-destructive shadow-xs">
-              <RiAlertLine className="mt-0.5 size-4 shrink-0" />
-              <div className="flex-1 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider">
-                  <span className="inline-block size-1.5 rounded-full bg-destructive" />
-                  Authentication Failed
-                </div>
-                <div className="text-xs leading-relaxed">
-                  {controller.activeErrorMessage}
-                </div>
-              </div>
+      {controller.isUnauthorized && !controller.state?.message && (
+        <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-900 shadow-xs dark:text-amber-300">
+          <RiShieldKeyholeLine className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="flex-1 space-y-1">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+              <span className="inline-block size-1.5 animate-pulse rounded-full bg-amber-500" />
+              401 Unauthorized
             </div>
-          )}
+            <div className="text-xs leading-relaxed text-foreground/90">
+              You are unauthorized to access{" "}
+              <span className="font-semibold underline decoration-amber-500/50">
+                {controller.redirectParam}
+              </span>
+              . Please sign in with an authorized account to continue.
+            </div>
+          </div>
+        </div>
+      )}
 
-          <Field>
-            <FieldLabel
-              htmlFor="email"
-              className="font-mono text-xs uppercase tracking-wide text-foreground/90"
-            >
-              {surfaceTone === "terminal" ? "Email // Identifier" : "Email address"}
-            </FieldLabel>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              placeholder="admin@angkorgate.local"
-              autoComplete="email"
-              required
-              disabled={controller.activeLoading}
-              className={cn(
-                "font-mono text-sm",
-                inputSurfaceClass,
-                controller.state?.errors?.email &&
-                  "border-destructive focus-visible:ring-destructive"
-              )}
-            />
-            {controller.state?.errors?.email && (
-              <p className="mt-1 font-mono text-xs text-destructive">
-                {controller.state.errors.email[0]}
-              </p>
+      {controller.isExpired && !controller.state?.message && (
+        <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-900 shadow-xs dark:text-amber-300">
+          <RiTimerLine className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="flex-1 space-y-1">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+              Session Expired
+            </div>
+            <div className="text-xs leading-relaxed text-foreground/90">
+              Your session has expired. Please sign in again to restore access.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {controller.activeErrorMessage && (
+        <div className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 font-mono text-xs text-destructive shadow-xs">
+          <RiAlertLine className="mt-0.5 size-4 shrink-0" />
+          <div className="flex-1 space-y-1">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider">
+              <span className="inline-block size-1.5 rounded-full bg-destructive" />
+              Authentication Failed
+            </div>
+            <div className="text-xs leading-relaxed">
+              {controller.activeErrorMessage}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+
+  const hasAnyBanner = Boolean(
+    controller.interactionParam ||
+      (controller.isUnauthorized && !controller.state?.message) ||
+      (controller.isExpired && !controller.state?.message) ||
+      controller.activeErrorMessage
+  )
+
+  const renderBlockContent = (blockId: LoginBlockId): React.ReactNode => {
+    switch (blockId) {
+      case "org-badge":
+        return (
+          <div
+            className={cn(
+              "flex",
+              headerAlign === "center" ? "justify-center" : "justify-start"
             )}
-          </Field>
-
-          <Field>
-            <div className="flex items-center justify-between">
-              <FieldLabel
-                htmlFor="password"
-                className="font-mono text-xs uppercase tracking-wide text-foreground/90"
-              >
-                {surfaceTone === "terminal" ? "Password // Secret" : "Password"}
-              </FieldLabel>
-              <a
-                href="#"
-                className="font-mono text-xs text-muted-foreground underline underline-offset-4 hover:text-primary"
-              >
-                Forgot password?
-              </a>
+          >
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-muted/45 px-3 py-1 font-mono text-[11px] text-muted-foreground">
+              <RiShieldCheckLine className="size-3.5 text-primary" />
+              <span className="font-medium text-foreground">
+                {organizationName || appName}
+              </span>
+              <span className="text-border">•</span>
+              <span>
+                {controller.interactionParam
+                  ? "OIDC Consent"
+                  : "Identity Gateway"}
+              </span>
             </div>
-            <div className="relative">
-              <Input
-                id="password"
-                name="password"
-                type={controller.showPassword ? "text" : "password"}
-                placeholder="••••••••••••"
-                autoComplete="current-password"
-                required
+          </div>
+        )
+
+      case "brand-header":
+        return (
+          <div
+            className={cn(
+              "flex flex-col gap-2",
+              headerAlign === "center"
+                ? "items-center text-center"
+                : "items-start text-left"
+            )}
+          >
+            {!hideLogo && <LoginBrandMark logoUrl={logoUrl} appName={appName} />}
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+              {copy.customHeading || headingTitle || `Welcome to ${appName}`}
+            </h1>
+            <FieldDescription className="font-mono text-xs leading-relaxed">
+              {copy.customSubheading || headingDescription || appDescription}
+            </FieldDescription>
+          </div>
+        )
+
+      case "announcement": {
+        const text =
+          copy.announcementText ||
+          (isEditor
+            ? "Announcement banner preview — configure message in Text & Copy."
+            : null)
+        if (!text) return null
+
+        const tone = copy.announcementTone
+        const toneClasses =
+          tone === "warning"
+            ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+            : tone === "success"
+              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+              : "border-primary/35 bg-primary/10 text-primary"
+
+        return (
+          <div
+            className={cn(
+              "flex items-start gap-2.5 rounded-lg border p-3 font-mono text-xs shadow-2xs",
+              toneClasses
+            )}
+          >
+            {tone === "warning" ? (
+              <RiAlertLine className="mt-0.5 size-4 shrink-0" />
+            ) : tone === "success" ? (
+              <RiCheckDoubleLine className="mt-0.5 size-4 shrink-0" />
+            ) : isEditor && !copy.announcementText ? (
+              <RiMegaphoneLine className="mt-0.5 size-4 shrink-0" />
+            ) : (
+              <RiInformationLine className="mt-0.5 size-4 shrink-0" />
+            )}
+            <div className="flex-1 leading-relaxed text-foreground/90">
+              {text}
+            </div>
+          </div>
+        )
+      }
+
+      case "credentials-form":
+        return (
+          <form
+            action={
+              isEditor || controller.interactionParam
+                ? undefined
+                : controller.formAction
+            }
+            onSubmit={
+              isEditor
+                ? (e) => e.preventDefault()
+                : controller.interactionParam
+                  ? controller.handleInteractionSubmit
+                  : undefined
+            }
+          >
+            <input
+              type="hidden"
+              name="redirect"
+              value={controller.redirectParam}
+            />
+            <FieldGroup>
+              <Field>
+                <FieldLabel
+                  htmlFor="email"
+                  className="font-mono text-xs uppercase tracking-wide text-foreground/90"
+                >
+                  {surfaceTone === "terminal"
+                    ? "Email // Identifier"
+                    : "Email address"}
+                </FieldLabel>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="admin@angkorgate.local"
+                  autoComplete="email"
+                  required
+                  readOnly={isEditor}
+                  tabIndex={isEditor ? -1 : undefined}
+                  disabled={controller.activeLoading}
+                  className={cn(
+                    "font-mono text-sm",
+                    inputSurfaceClass,
+                    controller.state?.errors?.email &&
+                      "border-destructive focus-visible:ring-destructive"
+                  )}
+                />
+                {controller.state?.errors?.email && (
+                  <p className="mt-1 font-mono text-xs text-destructive">
+                    {controller.state.errors.email[0]}
+                  </p>
+                )}
+              </Field>
+
+              <Field>
+                <div className="flex items-center justify-between">
+                  <FieldLabel
+                    htmlFor="password"
+                    className="font-mono text-xs uppercase tracking-wide text-foreground/90"
+                  >
+                    {surfaceTone === "terminal"
+                      ? "Password // Secret"
+                      : "Password"}
+                  </FieldLabel>
+                  {copy.showForgotPassword && (
+                    <a
+                      href="#"
+                      onClick={isEditor ? (e) => e.preventDefault() : undefined}
+                      className="font-mono text-xs text-muted-foreground underline underline-offset-4 hover:text-primary"
+                    >
+                      Forgot password?
+                    </a>
+                  )}
+                </div>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    name="password"
+                    type={controller.showPassword ? "text" : "password"}
+                    placeholder="••••••••••••"
+                    autoComplete="current-password"
+                    required
+                    readOnly={isEditor}
+                    tabIndex={isEditor ? -1 : undefined}
+                    disabled={controller.activeLoading}
+                    className={cn(
+                      "pr-9 font-mono text-sm",
+                      inputSurfaceClass,
+                      controller.state?.errors?.password &&
+                        "border-destructive focus-visible:ring-destructive"
+                    )}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      !isEditor &&
+                      controller.setShowPassword((prev) => !prev)
+                    }
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus:outline-hidden"
+                    aria-label={
+                      controller.showPassword
+                        ? "Hide password"
+                        : "Show password"
+                    }
+                    tabIndex={-1}
+                  >
+                    {controller.showPassword ? (
+                      <RiEyeOffLine className="size-4" />
+                    ) : (
+                      <RiEyeLine className="size-4" />
+                    )}
+                  </button>
+                </div>
+                {controller.state?.errors?.password && (
+                  <p className="mt-1 font-mono text-xs text-destructive">
+                    {controller.state.errors.password[0]}
+                  </p>
+                )}
+              </Field>
+
+              <Field>
+                <Button
+                  type={isEditor ? "button" : "submit"}
+                  disabled={controller.activeLoading}
+                  variant={
+                    style.buttonStyle === "outline" ? "outline" : "default"
+                  }
+                  className={cn("w-full font-mono", submitButtonStyleClass)}
+                >
+                  {controller.activeLoading ? (
+                    <>
+                      <RiLoader4Line className="mr-2 size-4 animate-spin" />
+                      Authenticating...
+                    </>
+                  ) : (
+                    copy.submitLabel ||
+                    (surfaceTone === "terminal"
+                      ? "Authenticate Session"
+                      : "Sign In")
+                  )}
+                </Button>
+              </Field>
+            </FieldGroup>
+          </form>
+        )
+
+      case "alternative-auth": {
+        if (!hasPasskeyOrPasswordless) {
+          if (!isEditor) return null
+          return (
+            <div className="rounded-lg border border-dashed border-border/80 bg-muted/30 p-3 text-center font-mono text-[11px] text-muted-foreground">
+              <RiFingerprintLine className="mx-auto mb-1 size-4 text-primary/70" />
+              Passkeys &amp; Magic Link (enable Simulate Auth Methods to preview)
+            </div>
+          )
+        }
+
+        const showSeparator =
+          hasCredentialsBlock && firstAltBlockId === "alternative-auth"
+
+        return (
+          <div className="flex flex-col gap-3">
+            {showSeparator && (
+              <FieldSeparator className="font-mono text-xs">
+                Or continue with
+              </FieldSeparator>
+            )}
+
+            {authMethods.passkeyEnabled && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => !isEditor && controller.handlePasskeySignIn()}
                 disabled={controller.activeLoading}
                 className={cn(
-                  "pr-9 font-mono text-sm",
-                  inputSurfaceClass,
-                  controller.state?.errors?.password &&
-                    "border-destructive focus-visible:ring-destructive"
+                  "w-full gap-2 border-primary/30 bg-primary/5 font-mono text-foreground hover:bg-primary/10",
+                  surfaceTone === "glass" && "backdrop-blur-sm"
                 )}
-              />
-              <button
-                type="button"
-                onClick={() => controller.setShowPassword((prev) => !prev)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus:outline-hidden"
-                aria-label={
-                  controller.showPassword ? "Hide password" : "Show password"
-                }
-                tabIndex={-1}
               >
-                {controller.showPassword ? (
-                  <RiEyeOffLine className="size-4" />
+                {controller.passkeyLoading ? (
+                  <>
+                    <RiLoader4Line className="size-4 animate-spin text-primary" />
+                    <span>Waiting for Touch ID / Face ID...</span>
+                  </>
                 ) : (
-                  <RiEyeLine className="size-4" />
+                  <>
+                    <RiFingerprintLine className="size-4 text-primary" />
+                    <span>Sign In with Passkey / Biometrics</span>
+                  </>
                 )}
-              </button>
-            </div>
-            {controller.state?.errors?.password && (
-              <p className="mt-1 font-mono text-xs text-destructive">
-                {controller.state.errors.password[0]}
-              </p>
+              </Button>
             )}
-          </Field>
 
-          <Field>
-            <Button
-              type="submit"
-              disabled={controller.activeLoading}
-              className="w-full font-mono"
-            >
-              {controller.activeLoading ? (
-                <>
-                  <RiLoader4Line className="mr-2 size-4 animate-spin" />
-                  Authenticating...
-                </>
-              ) : surfaceTone === "terminal" ? (
-                "Authenticate Session"
-              ) : (
-                "Sign In"
-              )}
-            </Button>
-          </Field>
+            {controller.anyPasswordlessEnabled && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  !isEditor && controller.setPasswordlessMode(true)
+                }
+                disabled={controller.activeLoading}
+                className={cn(
+                  "w-full gap-2 border-border/70 font-mono text-foreground hover:bg-muted/60",
+                  secondaryBtnSurfaceClass
+                )}
+              >
+                <RiMagicLine className="size-4 text-primary" />
+                <span>Sign In with Magic Link / OTP</span>
+              </Button>
+            )}
+          </div>
+        )
+      }
 
-          {controller.anyAltAuthEnabled && (
-            <FieldSeparator className="font-mono text-xs">
-              Or continue with
-            </FieldSeparator>
-          )}
+      case "oauth-providers": {
+        if (!hasOAuth) {
+          if (!isEditor) return null
+          return (
+            <div className="rounded-lg border border-dashed border-border/80 bg-muted/30 p-3 text-center font-mono text-[11px] text-muted-foreground">
+              <RiGlobalLine className="mx-auto mb-1 size-4 text-primary/70" />
+              Federated OAuth Providers (enable Simulate Auth Methods to preview)
+            </div>
+          )
+        }
 
-          {authMethods.passkeyEnabled && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={controller.handlePasskeySignIn}
-              disabled={controller.activeLoading}
-              className={cn(
-                "w-full gap-2 border-primary/30 bg-primary/5 font-mono text-foreground hover:bg-primary/10",
-                surfaceTone === "glass" && "backdrop-blur-sm"
-              )}
-            >
-              {controller.passkeyLoading ? (
-                <>
-                  <RiLoader4Line className="size-4 animate-spin text-primary" />
-                  <span>Waiting for Touch ID / Face ID...</span>
-                </>
-              ) : (
-                <>
-                  <RiFingerprintLine className="size-4 text-primary" />
-                  <span>Sign In with Passkey / Biometrics</span>
-                </>
-              )}
-            </Button>
-          )}
+        const showSeparator =
+          hasCredentialsBlock && firstAltBlockId === "oauth-providers"
 
-          {controller.anyPasswordlessEnabled && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => controller.setPasswordlessMode(true)}
-              disabled={controller.activeLoading}
-              className={cn(
-                "w-full gap-2 border-border/70 font-mono text-foreground hover:bg-muted/60",
-                secondaryBtnSurfaceClass
-              )}
-            >
-              <RiMagicLine className="size-4 text-primary" />
-              <span>Sign In with Magic Link / OTP</span>
-            </Button>
-          )}
+        return (
+          <div className="flex flex-col gap-3">
+            {showSeparator && (
+              <FieldSeparator className="font-mono text-xs">
+                Or continue with
+              </FieldSeparator>
+            )}
+            <OAuthProviders
+              providers={oauthProviders}
+              coreBaseUrl={oauthBaseUrl}
+              defaultWebUrl={oauthWebUrl}
+              interaction={controller.interactionParam}
+              redirect={controller.redirectParam}
+            />
+          </div>
+        )
+      }
 
-          <OAuthProviders
-            providers={oauthProviders}
-            coreBaseUrl={oauthBaseUrl}
-            defaultWebUrl={oauthWebUrl}
-            interaction={controller.interactionParam}
-            redirect={controller.redirectParam}
+      case "security-badges":
+        return (
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-2 font-mono text-[10px] text-muted-foreground",
+              headerAlign === "center" ? "justify-center" : "justify-start"
+            )}
+          >
+            <span className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-muted/40 px-2 py-1">
+              <RiLock2Line className="size-3 text-primary" />
+              TLS 1.3 Encrypted
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-muted/40 px-2 py-1">
+              <RiVerifiedBadgeLine className="size-3 text-primary" />
+              OIDC PKCE S256
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-muted/40 px-2 py-1">
+              <RiShieldCheckLine className="size-3 text-primary" />
+              FIDO2 Ready
+            </span>
+          </div>
+        )
+
+      case "legal-footer":
+        return (
+          <LoginLegalFooter
+            footerText={copy.customFooterText || footerText}
+            supportEmail={supportEmail}
+            align={headerAlign}
           />
-        </FieldGroup>
-      </form>
+        )
 
-      {!hideFooter && (
-        <LoginLegalFooter
-          footerText={footerText}
-          supportEmail={supportEmail}
-          align={headerAlign}
-        />
-      )}
+      default:
+        return null
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {hasAnyBanner && !hasCredentialsBlock && statusBanners}
+
+      {visibleBlocks.map((blockId) => {
+        const content = renderBlockContent(blockId)
+        if (!content) return null
+
+        return (
+          <div key={blockId} className="space-y-3">
+            {hasAnyBanner && blockId === "credentials-form" && statusBanners}
+            <DraggableLoginBlock
+              id={blockId}
+              label={BLOCK_LABEL_MAP[blockId]}
+              order={visibleBlocks}
+              editorMode={editorMode}
+            >
+              {content}
+            </DraggableLoginBlock>
+          </div>
+        )
+      })}
     </div>
   )
 }

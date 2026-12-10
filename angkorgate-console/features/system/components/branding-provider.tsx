@@ -17,6 +17,7 @@ const defaultBranding: BrandingConfig = {
   supportEmail: null,
   footerText: "© 2026 AngkorGate Open Source",
   loginTemplate: "minimal",
+  loginCustomization: null,
 }
 
 const BrandingContext = React.createContext<BrandingContextValue>({

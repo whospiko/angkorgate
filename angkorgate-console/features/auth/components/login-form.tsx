@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import type { PublicAuthMethods } from "@/features/system"
 import type { PublicOAuthProvider } from "@/features/oauth-providers"
@@ -10,10 +10,16 @@ import {
   type ExistingOidcSession,
 } from "../hooks/use-login-controller"
 import {
+  resolveEffectiveCustomization,
+  type LoginCustomizationMap,
+  type LoginTemplateCustomization,
+} from "../types/login-customization"
+import {
   resolveLoginTemplate,
   type LoginTemplateId,
 } from "../types/login-templates"
 import type { LoginBrandingData } from "./login-auth-surface"
+import type { LoginEditorModeProps } from "./login-templates/editor-block-wrapper"
 import { EnterpriseBentoTemplate } from "./login-templates/enterprise-bento-template"
 import { GlassAuroraTemplate } from "./login-templates/glass-aurora-template"
 import { LoginTemplatePreviewPill } from "./login-templates/login-template-preview-pill"
@@ -27,6 +33,8 @@ export type LoginBrandingProps = LoginBrandingData
 
 export interface LoginFormProps extends React.ComponentProps<"div"> {
   template?: LoginTemplateId | string | null
+  customizationOverride?: LoginTemplateCustomization | null
+  editorMode?: LoginEditorModeProps
   oauthProviders?: PublicOAuthProvider[]
   oauthBaseUrl?: string | null
   oauthWebUrl?: string | null
@@ -46,9 +54,25 @@ const TEMPLATE_COMPONENTS: Record<
   "terminal-cyber": TerminalCyberTemplate,
 }
 
+function parseSearchParamCustomization(
+  rawConfig: string | null
+): LoginCustomizationMap | LoginTemplateCustomization | null {
+  if (!rawConfig) return null
+  try {
+    const parsed: unknown = JSON.parse(rawConfig)
+    return parsed && typeof parsed === "object"
+      ? (parsed as LoginCustomizationMap | LoginTemplateCustomization)
+      : null
+  } catch {
+    return null
+  }
+}
+
 export function LoginForm({
   className,
   template,
+  customizationOverride,
+  editorMode,
   branding,
   oauthProviders = [],
   oauthBaseUrl,
@@ -61,8 +85,10 @@ export function LoginForm({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const searchParamTemplate = searchParams.get("template")
+  const rawConfigParam = searchParams.get("config")
   const hasPreviewMode =
-    searchParams.get("preview") === "1" || searchParams.has("template")
+    !editorMode?.enabled &&
+    (searchParams.get("preview") === "1" || searchParams.has("template"))
 
   const [optimisticSelection, setOptimisticSelection] = useState<{
     template: LoginTemplateId
@@ -81,6 +107,25 @@ export function LoginForm({
     optimisticSelection && optimisticSelection.forParam === searchParamTemplate
       ? optimisticSelection.template
       : resolvedTemplate
+
+  const configFromUrl = useMemo(
+    () => parseSearchParamCustomization(rawConfigParam),
+    [rawConfigParam]
+  )
+
+  const customization = useMemo(
+    () =>
+      resolveEffectiveCustomization(
+        activeTemplate,
+        customizationOverride ?? configFromUrl ?? branding?.loginCustomization
+      ),
+    [
+      activeTemplate,
+      customizationOverride,
+      configFromUrl,
+      branding?.loginCustomization,
+    ]
+  )
 
   const controller = useLoginController({
     oauthProviders,
@@ -107,6 +152,8 @@ export function LoginForm({
     <div className={className} {...props}>
       <TemplateComponent
         controller={controller}
+        customization={customization}
+        editorMode={editorMode}
         branding={branding}
         oauthProviders={oauthProviders}
         oauthBaseUrl={oauthBaseUrl}

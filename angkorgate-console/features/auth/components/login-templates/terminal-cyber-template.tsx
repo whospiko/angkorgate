@@ -8,10 +8,20 @@ import {
   LoginBrandMark,
   resolveLoginCopy,
 } from "../login-auth-surface"
+import {
+  LoginBackgroundBackdrop,
+  buildLoginThemeStyle,
+  getCardBlurClass,
+  getCardRadiusClass,
+  getCardShadowClass,
+  getCardWidthClass,
+} from "./style-utils"
 import type { LoginTemplateComponentProps } from "./types"
 
 export function TerminalCyberTemplate({
   controller,
+  customization,
+  editorMode,
   branding,
   oauthProviders,
   oauthBaseUrl,
@@ -22,24 +32,40 @@ export function TerminalCyberTemplate({
 }: LoginTemplateComponentProps) {
   const { appName, logoUrl, organizationName, supportEmail, footerText } =
     resolveLoginCopy(branding)
+  const { style, copy } = customization
+  const themeStyle = buildLoginThemeStyle(style)
+  const hasCustomBgColor = Boolean(style.backgroundColor)
+  const useNativeGrid =
+    style.backgroundMode === "default" || style.backgroundMode === "grid"
+  const isEditor = Boolean(editorMode?.enabled)
+  const footerHidden = customization.hiddenBlocks.includes("legal-footer")
 
   return (
     <div
       data-login-template="terminal-cyber"
+      style={themeStyle}
       className={cn(
         "relative flex min-h-svh w-full flex-col justify-between overflow-hidden bg-background text-foreground",
         className
       )}
     >
-      {/* 1px Architectural Engineering Grid */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklch,var(--border)_55%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklch,var(--border)_55%,transparent)_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_at_center,black_55%,transparent_100%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,color-mix(in_oklch,var(--primary)_10%,transparent),transparent_60%)]"
-      />
+      {useNativeGrid ? (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklch,var(--border)_55%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklch,var(--border)_55%,transparent)_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_at_center,black_55%,transparent_100%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,color-mix(in_oklch,var(--primary)_10%,transparent),transparent_60%)]"
+          />
+        </>
+      ) : (
+        <LoginBackgroundBackdrop
+          mode={style.backgroundMode}
+          hasCustomBgColor={hasCustomBgColor}
+        />
+      )}
 
       {/* Top Monospace Telemetry Bar */}
       <header className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-background/85 px-4 py-3 font-mono text-[11px] backdrop-blur-xs sm:px-8">
@@ -70,7 +96,12 @@ export function TerminalCyberTemplate({
 
       {/* Centered Precision Console Frame */}
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
-        <div className="relative w-full max-w-[448px]">
+        <div
+          className={cn(
+            "relative w-full",
+            getCardWidthClass(style.cardWidth)
+          )}
+        >
           {/* Precision Corner Crosshairs */}
           <span
             aria-hidden="true"
@@ -89,7 +120,14 @@ export function TerminalCyberTemplate({
             className="pointer-events-none absolute -bottom-1.5 -right-1.5 size-3 border-b-2 border-r-2 border-primary"
           />
 
-          <div className="border border-border bg-card/95 shadow-sm backdrop-blur-xs">
+          <div
+            className={cn(
+              "overflow-hidden border border-border bg-card/95",
+              getCardRadiusClass(style.cardRadius),
+              getCardShadowClass(style.cardShadow),
+              getCardBlurClass(style.cardBlur)
+            )}
+          >
             {/* Console Title Strip */}
             <div className="flex items-center justify-between border-b border-border/80 bg-muted/40 px-5 py-3 font-mono text-[11px]">
               <div className="flex items-center gap-2">
@@ -107,6 +145,8 @@ export function TerminalCyberTemplate({
             <div className="p-6 sm:p-7">
               <LoginAuthSurface
                 controller={controller}
+                customization={customization}
+                editorMode={editorMode}
                 branding={branding}
                 oauthProviders={oauthProviders}
                 oauthBaseUrl={oauthBaseUrl}
@@ -125,31 +165,44 @@ export function TerminalCyberTemplate({
       </main>
 
       {/* Bottom Telemetry Status Bar */}
-      <footer className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border/80 bg-background/85 px-4 py-3 font-mono text-[11px] text-muted-foreground backdrop-blur-xs sm:px-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <span>
-            ORG // {(organizationName || appName).toUpperCase()}
-          </span>
-          {footerText && <span className="hidden sm:inline">• {footerText}</span>}
-          {supportEmail && (
-            <a
-              href={`mailto:${supportEmail}`}
-              className="underline underline-offset-4 hover:text-primary"
-            >
-              {supportEmail}
-            </a>
-          )}
-        </div>
+      {!footerHidden && (
+        <footer className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border/80 bg-background/85 px-4 py-3 font-mono text-[11px] text-muted-foreground backdrop-blur-xs sm:px-8">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>ORG // {(organizationName || appName).toUpperCase()}</span>
+            {(copy.customFooterText || footerText) && (
+              <span className="hidden sm:inline">
+                • {copy.customFooterText || footerText}
+              </span>
+            )}
+            {supportEmail && (
+              <a
+                href={`mailto:${supportEmail}`}
+                onClick={isEditor ? (e) => e.preventDefault() : undefined}
+                className="underline underline-offset-4 hover:text-primary"
+              >
+                {supportEmail}
+              </a>
+            )}
+          </div>
 
-        <div className="flex items-center gap-4">
-          <Link href="/terms" className="hover:text-primary">
-            TERMS
-          </Link>
-          <Link href="/privacy" className="hover:text-primary">
-            PRIVACY
-          </Link>
-        </div>
-      </footer>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/terms"
+              onClick={isEditor ? (e) => e.preventDefault() : undefined}
+              className="hover:text-primary"
+            >
+              TERMS
+            </Link>
+            <Link
+              href="/privacy"
+              onClick={isEditor ? (e) => e.preventDefault() : undefined}
+              className="hover:text-primary"
+            >
+              PRIVACY
+            </Link>
+          </div>
+        </footer>
+      )}
     </div>
   )
 }

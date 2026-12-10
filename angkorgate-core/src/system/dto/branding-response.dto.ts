@@ -6,6 +6,7 @@ import {
     LOGIN_TEMPLATE_IDS,
     type LoginTemplateId,
 } from '../branding.constants';
+import type { LoginCustomizationMap } from '../login-customization';
 
 export class BrandingResponseDto {
     @ApiProperty({ description: 'Application display name', example: 'AngkorGate' })
@@ -46,6 +47,13 @@ export class BrandingResponseDto {
     })
     loginTemplate: LoginTemplateId;
 
+    @ApiPropertyOptional({
+        description: 'Per-template Drag-and-Drop page customization map keyed by LoginTemplateId',
+        nullable: true,
+        example: null,
+    })
+    loginCustomization?: LoginCustomizationMap | null;
+
     static fromEntity(config: SystemConfig): BrandingResponseDto {
         return {
             appName: config.appName,
@@ -63,6 +71,7 @@ export class BrandingResponseDto {
             loginTemplate: isValidLoginTemplate(config.loginTemplate)
                 ? config.loginTemplate
                 : DEFAULT_LOGIN_TEMPLATE,
+            loginCustomization: config.loginCustomization ?? null,
         };
     }
 }

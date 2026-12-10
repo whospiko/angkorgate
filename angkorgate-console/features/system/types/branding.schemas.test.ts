@@ -3,11 +3,13 @@ import assert from "node:assert/strict"
 import {
   BrandingSchema,
   InitialSetupSchema,
+  LoginCustomizationMapSchema,
   LoginTemplateSchema,
   SetupCacheSchema,
   SetupConnectionTestSchema,
   SetupDatabaseSchema,
   UpdateBrandingSchema,
+  UpdateLoginCustomizationSchema,
 } from "./branding.schemas"
 import {
   LOGIN_TEMPLATE_IDS,
@@ -372,5 +374,104 @@ describe("UpdateBrandingSchema validation", () => {
     assert.equal(resolveLoginTemplateId("glass-aurora"), "glass-aurora")
     assert.equal(resolveLoginTemplateId("invalid"), "minimal")
     assert.equal(resolveLoginTemplateId(undefined, "split-editorial"), "split-editorial")
+  })
+
+  it("validates valid per-template loginCustomization payloads", () => {
+    const validCustomization = {
+      minimal: {
+        blockOrder: [
+          "announcement",
+          "org-badge",
+          "brand-header",
+          "credentials-form",
+          "alternative-auth",
+          "oauth-providers",
+          "security-badges",
+          "legal-footer",
+        ],
+        hiddenBlocks: ["org-badge"],
+        style: {
+          accentColor: "#5865F2",
+          backgroundMode: "aurora",
+          backgroundColor: "#0F172A",
+          cardRadius: "rounded",
+          cardShadow: "glow",
+          cardWidth: "default",
+          cardBlur: "frosted",
+          buttonStyle: "gradient",
+        },
+        copy: {
+          customHeading: "Sign in to Acme SSO",
+          customSubheading: "Enterprise Identity Gateway",
+          submitLabel: "Authenticate",
+          announcementText: "Scheduled maintenance Sunday 02:00 UTC",
+          announcementTone: "warning",
+          customFooterText: "Acme Corp Security",
+          showForgotPassword: false,
+        },
+      },
+      "split-editorial": {
+        splitDirection: "showcase-right",
+        showcaseOrder: ["hero-headline", "trust-posture", "pipeline-card"],
+        hiddenShowcaseBlocks: ["custom-feature"],
+      },
+    }
+
+    const mapResult = LoginCustomizationMapSchema.safeParse(validCustomization)
+    assert.equal(mapResult.success, true)
+
+    const updateResult = UpdateLoginCustomizationSchema.safeParse({
+      loginTemplate: "minimal",
+      loginCustomization: validCustomization,
+    })
+    assert.equal(updateResult.success, true)
+
+    const brandingResult = BrandingSchema.safeParse({
+      appName: "Acme Identity",
+      loginTemplate: "split-editorial",
+      loginCustomization: validCustomization,
+    })
+    assert.equal(brandingResult.success, true)
+  })
+
+  it("accepts null loginCustomization for resetting overrides", () => {
+    const resetResult = UpdateLoginCustomizationSchema.safeParse({
+      loginTemplate: "glass-aurora",
+      loginCustomization: null,
+    })
+    assert.equal(resetResult.success, true)
+    if (resetResult.success) {
+      assert.equal(resetResult.data.loginCustomization, null)
+    }
+
+    const defaultBranding = BrandingSchema.safeParse({
+      appName: "Acme Identity",
+    })
+    assert.equal(defaultBranding.success, true)
+    if (defaultBranding.success) {
+      assert.equal(defaultBranding.data.loginCustomization, null)
+    }
+  })
+
+  it("rejects invalid template keys, block IDs, and malformed hex colors in loginCustomization", () => {
+    const invalidTemplateKey = LoginCustomizationMapSchema.safeParse({
+      unknown: { splitDirection: "showcase-left" },
+    })
+    assert.equal(invalidTemplateKey.success, false)
+
+    const invalidBlockId = LoginCustomizationMapSchema.safeParse({
+      minimal: { blockOrder: ["not-a-block"] },
+    })
+    assert.equal(invalidBlockId.success, false)
+
+    const invalidAccent = LoginCustomizationMapSchema.safeParse({
+      minimal: { style: { accentColor: "blurple" } },
+    })
+    assert.equal(invalidAccent.success, false)
+
+    const shortHex = LoginCustomizationMapSchema.safeParse({
+      minimal: { style: { backgroundColor: "#123" } },
+    })
+    assert.equal(shortHex.success, false)
   })
 })

@@ -16,12 +16,14 @@ import {
   type SetupDatabaseConfig,
   type SetupCacheConfig,
   type LoginTemplateId,
+  type LoginCustomizationMap,
   isLoginTemplateId,
 } from "../types/branding.types"
 import {
   InitialSetupSchema,
   SetupConnectionTestSchema,
   UpdateBrandingSchema,
+  UpdateLoginCustomizationSchema,
 } from "../types/branding.schemas"
 
 export async function getSystemHealth(): Promise<SystemHealth> {
@@ -104,6 +106,7 @@ export async function getBranding(): Promise<BrandingConfig> {
       loginTemplate: isLoginTemplateId(branding.loginTemplate)
         ? branding.loginTemplate
         : getConfiguredDefaultLoginTemplate(),
+      loginCustomization: branding.loginCustomization ?? null,
     }
   } catch (error) {
     if ((error as { digest?: string })?.digest === "DYNAMIC_SERVER_USAGE") {
@@ -119,6 +122,7 @@ export async function getBranding(): Promise<BrandingConfig> {
       supportEmail: null,
       footerText: "© 2026 AngkorGate Open Source",
       loginTemplate: getConfiguredDefaultLoginTemplate(),
+      loginCustomization: null,
     }
   }
 }
@@ -427,6 +431,25 @@ export async function updateBrandingAction(
   const logoUrlRaw = formData.get("logoUrl")
   const faviconUrlRaw = formData.get("faviconUrl")
   const loginTemplateRaw = getOptionalFormString(formData, "loginTemplate")
+  const loginCustomizationRaw = formData.get("loginCustomization")
+
+  let parsedLoginCustomization: LoginCustomizationMap | null | undefined
+  if (typeof loginCustomizationRaw === "string" && loginCustomizationRaw.trim()) {
+    try {
+      const parsed = JSON.parse(loginCustomizationRaw)
+      if (parsed === null) {
+        parsedLoginCustomization = null
+      } else if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        parsedLoginCustomization = parsed as LoginCustomizationMap
+      }
+    } catch {
+      return {
+        success: false,
+        message: "Invalid login customization JSON payload.",
+        errors: { loginCustomization: ["Invalid JSON payload"] },
+      }
+    }
+  }
 
   const rawData = {
     appName: formData.get("appName"),
@@ -437,6 +460,7 @@ export async function updateBrandingAction(
     supportEmail: formData.get("supportEmail") || undefined,
     footerText: formData.get("footerText") || undefined,
     loginTemplate: loginTemplateRaw,
+    loginCustomization: parsedLoginCustomization,
     allowedDashboardRoles: allowedRolesRaw.length > 0 ? allowedRolesRaw : undefined,
     enableErpHrModules: enableErpHrRaw !== null ? String(enableErpHrRaw) === "true" : undefined,
     sidebarGroupRoles: parsedSidebarGroupRoles,
@@ -474,6 +498,59 @@ export async function updateBrandingAction(
   } catch (error) {
     const message =
       error instanceof ApiError ? error.message : "Failed to update branding settings."
+    return {
+      success: false,
+      message,
+    }
+  }
+}
+
+/**
+ * Persists per-template login customization (and active template) while preserving existing branding fields.
+ */
+export async function updateLoginCustomizationAction(input: {
+  loginTemplate?: LoginTemplateId | null
+  loginCustomization: LoginCustomizationMap | null
+}): Promise<BrandingActionResult> {
+  const parsed = UpdateLoginCustomizationSchema.safeParse(input)
+  if (!parsed.success) {
+    const flattened = parsed.error.flatten()
+    return {
+      success: false,
+      message: "Please correct the invalid login customization settings.",
+      errors: flattened.fieldErrors,
+    }
+  }
+
+  try {
+    const payload: Record<string, unknown> = {
+      loginCustomization: parsed.data.loginCustomization,
+    }
+    if (parsed.data.loginTemplate !== undefined && parsed.data.loginTemplate !== null) {
+      payload.loginTemplate = parsed.data.loginTemplate
+    }
+
+    const updated = await apiClient.patch<BrandingConfig>(
+      "/system/branding",
+      payload
+    )
+
+    return {
+      success: true,
+      message: "Login customization published successfully.",
+      data: {
+        ...updated,
+        loginTemplate: isLoginTemplateId(updated.loginTemplate)
+          ? updated.loginTemplate
+          : getConfiguredDefaultLoginTemplate(),
+        loginCustomization: updated.loginCustomization ?? parsed.data.loginCustomization,
+      },
+    }
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.message
+        : "Failed to save login customization."
     return {
       success: false,
       message,

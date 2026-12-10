@@ -1,15 +1,18 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { cn } from "cn"
 import { Badge } from "@/components/ui/badge"
 import {
   RiCheckLine,
+  RiDragMove2Line,
   RiExternalLinkLine,
   RiLayoutMasonryLine,
 } from "@remixicon/react"
 import {
   LOGIN_TEMPLATE_OPTIONS,
+  type LoginCustomizationMap,
   type LoginTemplateId,
 } from "../types/branding.types"
 
@@ -161,12 +164,31 @@ export function LoginTemplateWireframe({
 export interface LoginTemplatePickerProps {
   value: LoginTemplateId
   onChange: (templateId: LoginTemplateId) => void
+  loginCustomization?: LoginCustomizationMap | null
   error?: string
+}
+
+function hasTemplateCustomization(
+  map: LoginCustomizationMap | null | undefined,
+  templateId: LoginTemplateId
+): boolean {
+  const entry = map?.[templateId]
+  if (!entry) return false
+  return Boolean(
+    (entry.blockOrder && entry.blockOrder.length > 0) ||
+      (entry.hiddenBlocks && entry.hiddenBlocks.length > 0) ||
+      (entry.showcaseOrder && entry.showcaseOrder.length > 0) ||
+      (entry.hiddenShowcaseBlocks && entry.hiddenShowcaseBlocks.length > 0) ||
+      entry.splitDirection ||
+      (entry.style && Object.keys(entry.style).length > 0) ||
+      (entry.copy && Object.keys(entry.copy).length > 0)
+  )
 }
 
 export function LoginTemplatePicker({
   value,
   onChange,
+  loginCustomization,
   error,
 }: LoginTemplatePickerProps) {
   const selectedOption =
@@ -182,12 +204,21 @@ export function LoginTemplatePicker({
             <span>Login Page Template</span>
           </div>
           <p className="font-mono text-xs text-muted-foreground">
-            Select the visual experience rendered on <code className="text-foreground">/login</code>. Preview any layout live before saving.
+            Select the visual experience rendered on <code className="text-foreground">/login</code> or open the Drag &amp; Drop studio to customize blocks, styles, and copy.
           </p>
         </div>
-        <Badge variant="outline" className="font-mono text-xs self-start sm:self-auto shrink-0">
-          Active: {selectedOption.name}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          <Badge variant="outline" className="font-mono text-xs">
+            Active: {selectedOption.name}
+          </Badge>
+          <Link
+            href={`/settings/content/customizer?template=${value}`}
+            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 font-mono text-xs font-medium text-primary-foreground shadow-xs hover:bg-primary/90 transition-colors"
+          >
+            <RiDragMove2Line className="size-3.5" />
+            <span>Customize Active Template</span>
+          </Link>
+        </div>
       </div>
 
       <div
@@ -197,6 +228,7 @@ export function LoginTemplatePicker({
       >
         {LOGIN_TEMPLATE_OPTIONS.map((option) => {
           const isSelected = option.id === value
+          const isCustomized = hasTemplateCustomization(loginCustomization, option.id)
           return (
             <div
               key={option.id}
@@ -221,7 +253,7 @@ export function LoginTemplatePicker({
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                       <span className="font-heading text-xs font-semibold text-foreground truncate">
                         {option.name}
                       </span>
@@ -231,6 +263,14 @@ export function LoginTemplatePicker({
                       >
                         {option.badge}
                       </Badge>
+                      {isCustomized && (
+                        <Badge
+                          variant="outline"
+                          className="font-mono text-[9px] px-1.5 py-0 h-4 shrink-0 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                        >
+                          Customized
+                        </Badge>
+                      )}
                     </div>
                     {isSelected && (
                       <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -246,15 +286,19 @@ export function LoginTemplatePicker({
 
               <div
                 className={cn(
-                  "flex items-center justify-between border-t px-3 py-1.5 font-mono text-[11px]",
+                  "flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 font-mono text-[11px]",
                   isSelected
                     ? "border-primary/20 bg-primary/5"
                     : "border-border/40 bg-muted/20"
                 )}
               >
-                <span className="text-[10px] text-muted-foreground">
-                  {option.id}
-                </span>
+                <Link
+                  href={`/settings/content/customizer?template=${option.id}`}
+                  className="inline-flex items-center gap-1 rounded border border-border/70 bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                >
+                  <RiDragMove2Line className="size-3 text-primary" />
+                  <span>Customize (Drag &amp; Drop)</span>
+                </Link>
                 <a
                   href={`/login?template=${option.id}&preview=1`}
                   target="_blank"

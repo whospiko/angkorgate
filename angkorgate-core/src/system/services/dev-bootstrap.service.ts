@@ -308,6 +308,7 @@ export class DevBootstrapService {
                 enableErpHrModules: true,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
                 loginTemplate: DEFAULT_LOGIN_TEMPLATE,
+                loginCustomization: null,
                 isInitialized,
             });
             await configRepo.save(config);

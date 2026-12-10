@@ -34,6 +34,7 @@ describe('SystemService', () => {
         enableErpHrModules: true,
         sidebarGroupRoles: {},
         loginTemplate: 'minimal',
+        loginCustomization: null,
         createdAt: new Date(),
         updatedAt: new Date(),
     };
@@ -181,6 +182,7 @@ describe('SystemService', () => {
             expect(branding.appName).toBe('AngkorGate');
             expect(branding.appDescription).toBe('Identity & Access Management');
             expect(branding.loginTemplate).toBe('minimal');
+            expect(branding.loginCustomization).toBeNull();
         });
 
         it('falls back to minimal when stored loginTemplate is null or unrecognized', async () => {
@@ -259,6 +261,60 @@ describe('SystemService', () => {
                     newValue: expect.objectContaining({ loginTemplate: 'terminal-cyber' }),
                 }),
             );
+        });
+
+        it('updates and clears loginCustomization per-template map', async () => {
+            const updated = await service.updateBranding(
+                {
+                    loginCustomization: {
+                        'split-editorial': {
+                            blockOrder: [
+                                'brand-header',
+                                'credentials-form',
+                                'credentials-form',
+                                'legal-footer',
+                            ],
+                            hiddenBlocks: ['announcement'],
+                            splitDirection: 'showcase-right',
+                            style: {
+                                accentColor: '#5865F2',
+                                backgroundMode: 'grid',
+                                cardRadius: 'rounded',
+                            },
+                            copy: {
+                                customHeading: '  Welcome to Acme  ',
+                                announcementTone: 'info',
+                                showForgotPassword: false,
+                            },
+                        },
+                    },
+                },
+                'admin-1',
+            );
+
+            expect(updated.loginCustomization).toEqual({
+                'split-editorial': {
+                    blockOrder: ['brand-header', 'credentials-form', 'legal-footer'],
+                    hiddenBlocks: ['announcement'],
+                    splitDirection: 'showcase-right',
+                    style: {
+                        accentColor: '#5865F2',
+                        backgroundMode: 'grid',
+                        cardRadius: 'rounded',
+                    },
+                    copy: {
+                        customHeading: 'Welcome to Acme',
+                        announcementTone: 'info',
+                        showForgotPassword: false,
+                    },
+                },
+            });
+
+            const cleared = await service.updateBranding(
+                { loginCustomization: null },
+                'admin-1',
+            );
+            expect(cleared.loginCustomization).toBeNull();
         });
     });
 });

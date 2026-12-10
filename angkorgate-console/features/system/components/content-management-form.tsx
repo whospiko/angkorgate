@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { useActionState } from "react"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
@@ -18,6 +19,7 @@ import {
   RiSparklingLine,
   RiShieldUserLine,
   RiExternalLinkLine,
+  RiDragMove2Line,
 } from "@remixicon/react"
 import { updateBrandingAction } from "../server/system-actions"
 import {
@@ -343,6 +345,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                 <LoginTemplatePicker
                   value={loginTemplate}
                   onChange={setLoginTemplate}
+                  loginCustomization={branding.loginCustomization ?? initialBranding.loginCustomization}
                   error={state?.errors?.loginTemplate?.[0]}
                 />
 
@@ -646,15 +649,24 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                   <p className="font-mono text-xs text-muted-foreground">
                     {appDescription || "Enter your credentials to access the console"}
                   </p>
-                  <a
-                    href={`/login?template=${loginTemplate}&preview=1`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-2.5 py-1 font-mono text-[11px] text-primary hover:bg-muted/50 transition-colors"
-                  >
-                    <span>Open Live Preview</span>
-                    <RiExternalLinkLine className="size-3" />
-                  </a>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Link
+                      href={`/settings/content/customizer?template=${loginTemplate}`}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 font-mono text-[11px] font-medium text-primary hover:bg-primary/15 transition-colors"
+                    >
+                      <RiDragMove2Line className="size-3" />
+                      <span>Customize Layout</span>
+                    </Link>
+                    <a
+                      href={`/login?template=${loginTemplate}&preview=1`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-2.5 py-1 font-mono text-[11px] text-primary hover:bg-muted/50 transition-colors"
+                    >
+                      <span>Open Live Preview</span>
+                      <RiExternalLinkLine className="size-3" />
+                    </a>
+                  </div>
                 </div>
               </div>
 

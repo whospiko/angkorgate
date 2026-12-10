@@ -8,13 +8,37 @@ import {
     IsString,
     MaxLength,
     MinLength,
+    Validate,
     ValidateIf,
+    type ValidationArguments,
+    ValidatorConstraint,
+    type ValidatorConstraintInterface,
 } from 'class-validator';
 import {
     DEFAULT_LOGIN_TEMPLATE,
     LOGIN_TEMPLATE_IDS,
     type LoginTemplateId,
 } from '../branding.constants';
+import {
+    type LoginCustomizationMap,
+    validateLoginCustomizationMap,
+} from '../login-customization';
+
+@ValidatorConstraint({ name: 'isLoginCustomizationMap', async: false })
+export class IsLoginCustomizationMapConstraint
+    implements ValidatorConstraintInterface
+{
+    validate(value: unknown): boolean {
+        return validateLoginCustomizationMap(value) === null;
+    }
+
+    defaultMessage(args: ValidationArguments): string {
+        return (
+            validateLoginCustomizationMap(args.value) ??
+            'loginCustomization must be a valid template customization map'
+        );
+    }
+}
 
 export class UpdateBrandingDto {
     @ApiPropertyOptional({ description: 'Application display name', example: 'AngkorGate' })
@@ -93,4 +117,13 @@ export class UpdateBrandingDto {
         message: `loginTemplate must be one of: ${LOGIN_TEMPLATE_IDS.join(', ')}`,
     })
     loginTemplate?: LoginTemplateId;
+
+    @ApiPropertyOptional({
+        description: 'Per-template Drag-and-Drop page customization map keyed by LoginTemplateId',
+        nullable: true,
+        example: null,
+    })
+    @IsOptional()
+    @Validate(IsLoginCustomizationMapConstraint)
+    loginCustomization?: LoginCustomizationMap | null;
 }

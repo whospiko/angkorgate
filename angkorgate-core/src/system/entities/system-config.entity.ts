@@ -7,6 +7,7 @@ import {
     UpdateDateColumn,
 } from 'typeorm';
 import { DEFAULT_LOGIN_TEMPLATE, type LoginTemplateId } from '../branding.constants';
+import type { LoginCustomizationMap } from '../login-customization';
 
 @Entity('system_configs')
 export class SystemConfig {
@@ -48,6 +49,9 @@ export class SystemConfig {
 
     @Column({ name: 'login_template', type: 'varchar', length: 64, default: DEFAULT_LOGIN_TEMPLATE })
     loginTemplate: LoginTemplateId;
+
+    @Column({ name: 'login_customization', type: 'simple-json', nullable: true })
+    loginCustomization?: LoginCustomizationMap | null;
 
     @CreateDateColumn({ name: 'created_at', type: colTimestamptz() })
     createdAt: Date;

@@ -13,6 +13,7 @@ import { InitialSetupDto } from '../dto/initial-setup.dto';
 import { UpdateBrandingDto } from '../dto/update-branding.dto';
 import { BrandingResponseDto } from '../dto/branding-response.dto';
 import { DEFAULT_LOGIN_TEMPLATE } from '../branding.constants';
+import { sanitizeLoginCustomizationMap } from '../login-customization';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { AuthService, LoginContext } from '../../auth/services/auth.service';
@@ -69,6 +70,7 @@ export class SystemService {
                 enableErpHrModules: true,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
                 loginTemplate: DEFAULT_LOGIN_TEMPLATE,
+                loginCustomization: null,
             });
             await this.configRepo.save(config);
         } else if (!config.allowedDashboardRoles || config.allowedDashboardRoles.length === 0) {
@@ -277,6 +279,11 @@ export class SystemService {
         }
         if (dto.loginTemplate !== undefined) {
             config.loginTemplate = dto.loginTemplate;
+        }
+        if (dto.loginCustomization !== undefined) {
+            config.loginCustomization = sanitizeLoginCustomizationMap(
+                dto.loginCustomization,
+            );
         }
 
         const saved = await this.configRepo.save(config);

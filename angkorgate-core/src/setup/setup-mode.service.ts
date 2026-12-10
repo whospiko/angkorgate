@@ -310,6 +310,7 @@ export class SetupModeService {
             enableErpHrModules: true,
             sidebarGroupRoles: {},
             loginTemplate: DEFAULT_LOGIN_TEMPLATE,
+            loginCustomization: null,
         };
     }
 

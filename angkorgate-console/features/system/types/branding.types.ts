@@ -146,6 +146,82 @@ export function resolveLoginTemplateId(
   return isLoginTemplateId(value) ? value : fallback
 }
 
+export const LOGIN_CUSTOMIZATION_BLOCK_IDS = [
+  "org-badge",
+  "brand-header",
+  "announcement",
+  "credentials-form",
+  "alternative-auth",
+  "oauth-providers",
+  "security-badges",
+  "legal-footer",
+] as const
+
+export type LoginCustomizationBlockId =
+  (typeof LOGIN_CUSTOMIZATION_BLOCK_IDS)[number]
+
+export const LOGIN_SHOWCASE_BLOCK_IDS = [
+  "hero-headline",
+  "pipeline-card",
+  "auth-factors",
+  "trust-posture",
+  "custom-feature",
+] as const
+
+export type LoginShowcaseBlockId = (typeof LOGIN_SHOWCASE_BLOCK_IDS)[number]
+
+export type LoginSplitDirection = "showcase-left" | "showcase-right"
+
+export type LoginBackgroundMode =
+  | "default"
+  | "aurora"
+  | "grid"
+  | "dots"
+  | "gradient"
+  | "solid"
+
+export type LoginCardRadius = "sharp" | "rounded" | "pill"
+export type LoginCardShadow = "flat" | "soft" | "elevated" | "glow"
+export type LoginCardWidth = "compact" | "default" | "wide"
+export type LoginCardBlur = "none" | "subtle" | "frosted"
+export type LoginButtonStyle = "solid" | "gradient" | "outline"
+export type LoginAnnouncementTone = "info" | "warning" | "success"
+
+export interface LoginTemplateStyleConfig {
+  accentColor?: string | null
+  backgroundMode?: LoginBackgroundMode
+  backgroundColor?: string | null
+  cardRadius?: LoginCardRadius
+  cardShadow?: LoginCardShadow
+  cardWidth?: LoginCardWidth
+  cardBlur?: LoginCardBlur
+  buttonStyle?: LoginButtonStyle
+}
+
+export interface LoginTemplateCopyConfig {
+  customHeading?: string | null
+  customSubheading?: string | null
+  submitLabel?: string | null
+  announcementText?: string | null
+  announcementTone?: LoginAnnouncementTone
+  customFooterText?: string | null
+  showForgotPassword?: boolean
+}
+
+export interface LoginTemplateCustomization {
+  blockOrder?: LoginCustomizationBlockId[]
+  hiddenBlocks?: LoginCustomizationBlockId[]
+  showcaseOrder?: LoginShowcaseBlockId[]
+  hiddenShowcaseBlocks?: LoginShowcaseBlockId[]
+  splitDirection?: LoginSplitDirection
+  style?: LoginTemplateStyleConfig
+  copy?: LoginTemplateCopyConfig
+}
+
+export type LoginCustomizationMap = Partial<
+  Record<LoginTemplateId, LoginTemplateCustomization>
+>
+
 export interface BrandingConfig {
   appName: string
   appDescription?: string | null
@@ -155,6 +231,7 @@ export interface BrandingConfig {
   supportEmail?: string | null
   footerText?: string | null
   loginTemplate?: LoginTemplateId | null
+  loginCustomization?: LoginCustomizationMap | null
   allowedDashboardRoles?: string[]
   enableErpHrModules?: boolean
   sidebarGroupRoles?: Record<string, string[]>
