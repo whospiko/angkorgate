@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { type Request } from 'express';
 import { PasskeyService } from '../services/passkey.service';
+import { extractClientContext } from '../utils/client-context.util';
 import {
     PasskeyAuthOptionsDto,
     PasskeyRegisterOptionsDto,
@@ -77,8 +78,6 @@ export class PasskeyController {
         const effectiveUserId = dto.targetUserId || userId;
         const origin = (req.headers.origin as string) || (req.headers.referer as string);
         const host = req.headers.host;
-        const ip = (req.headers['x-forwarded-for'] as string) || req.socket?.remoteAddress;
-        const userAgent = req.headers['user-agent'] as string | undefined;
 
         return this.passkeyService.verifyRegistration(
             effectiveUserId,
@@ -86,7 +85,7 @@ export class PasskeyController {
             dto.friendlyName,
             origin,
             host,
-            { ip, userAgent },
+            extractClientContext(req),
         );
     }
 
@@ -167,15 +166,13 @@ export class PasskeyController {
     ) {
         const origin = (req.headers.origin as string) || (req.headers.referer as string);
         const host = req.headers.host;
-        const ip = (req.headers['x-forwarded-for'] as string) || req.socket?.remoteAddress;
-        const userAgent = req.headers['user-agent'] as string | undefined;
 
         return this.passkeyService.verifyAuthentication(
             dto.challengeId,
             dto.response,
             origin,
             host,
-            { ip, userAgent },
+            extractClientContext(req),
         );
     }
 

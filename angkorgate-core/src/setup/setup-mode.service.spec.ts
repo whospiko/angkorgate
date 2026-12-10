@@ -17,6 +17,7 @@ import {
     saveRuntimeConfigFile,
 } from '../bootstrap/runtime-env';
 import { SetupAppModule } from './setup-app.module';
+import { SetupController } from './setup.controller';
 import { SetupModeService, type SetupDrivers, type SetupRuntimeBridge } from './setup-mode.service';
 import { SystemController } from '../system/controllers/system.controller';
 
@@ -418,6 +419,40 @@ describe('runtime-env and SetupModeService', () => {
                 {} as never,
             );
             await expect(controller.testSetupConnection()).rejects.toThrow(ForbiddenException);
+        });
+
+        it('normalizes multi-hop x-forwarded-for IPs in SetupController and SystemController for Postgres INET columns', async () => {
+            const completeSetup = jest.fn().mockResolvedValue({ success: true });
+            const setupController = new SetupController({ completeSetup } as never);
+            const executeInitialSetup = jest.fn().mockResolvedValue({ success: true });
+            const systemController = new SystemController(
+                { executeInitialSetup } as never,
+                {} as never,
+                {} as never,
+                {} as never,
+                {} as never,
+                {} as never,
+            );
+
+            const req = {
+                headers: {
+                    'x-forwarded-for': '203.0.113.50, 172.18.0.1',
+                    'user-agent': 'jest-proxy-test',
+                },
+                socket: { remoteAddress: '::ffff:127.0.0.1' },
+            } as never;
+
+            await setupController.executeSetup({} as never, req);
+            expect(completeSetup).toHaveBeenCalledWith(
+                {},
+                { ip: '203.0.113.50', userAgent: 'jest-proxy-test' },
+            );
+
+            await systemController.executeSetup({} as never, req);
+            expect(executeInitialSetup).toHaveBeenCalledWith(
+                {},
+                { ip: '203.0.113.50', userAgent: 'jest-proxy-test' },
+            );
         });
     });
 });

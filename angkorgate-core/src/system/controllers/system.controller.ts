@@ -46,6 +46,7 @@ import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { type AuthenticatedUser, type JwtPayload } from '../../auth/interfaces/jwt-payload.interface';
+import { extractClientContext } from '../../auth/utils/client-context.util';
 import { StepUpService } from '../../auth/services/step-up.service';
 
 @ApiTags('System Setup & Content Management')
@@ -80,10 +81,7 @@ export class SystemController {
         @Body() dto: InitialSetupDto,
         @Req() req: Request,
     ) {
-        const ip = (req.headers['x-forwarded-for'] as string) || req.socket?.remoteAddress;
-        const userAgent = req.headers['user-agent'] as string | undefined;
-
-        return this.systemService.executeInitialSetup(dto, { ip, userAgent });
+        return this.systemService.executeInitialSetup(dto, extractClientContext(req));
     }
 
     @Post('setup/test-connection')
@@ -157,7 +155,7 @@ export class SystemController {
         const actorId = (user as AuthenticatedUser).id ?? (user as JwtPayload).sub;
         await this.stepUp?.assertVerified(actorId);
         const result = await this.runtimeConfig.revealSecret(key);
-        const ip = (req.headers['x-forwarded-for'] as string) || req.socket?.remoteAddress;
+        const { ip } = extractClientContext(req);
         void this.auditService.log({
             actorId,
             action: 'system.runtime_config.secret_revealed',
@@ -180,7 +178,7 @@ export class SystemController {
         @Req() req: Request,
     ): Promise<RuntimeSettingView[]> {
         const updated = await this.runtimeConfig.updateSettings(dto.settings, user.sub);
-        const ip = (req.headers['x-forwarded-for'] as string) || req.socket?.remoteAddress;
+        const { ip } = extractClientContext(req);
         void this.auditService.log({
             actorId: user.sub,
             action: 'system.runtime_config.updated',
@@ -267,7 +265,7 @@ export class SystemController {
     ): Promise<{ purged: true; provider: string }> {
         await this.cacheService?.reset();
         const status = this.cacheService?.getStatus();
-        const ip = (req.headers['x-forwarded-for'] as string) || req.socket?.remoteAddress;
+        const { ip } = extractClientContext(req);
         void this.auditService.log({
             actorId: user.sub,
             action: 'system.cache.purged',

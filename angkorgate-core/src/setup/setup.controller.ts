@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req } from '@nestjs/
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { SkipTransform } from '../common/decorators/skip-transform.decorator';
+import { extractClientContext } from '../auth/utils/client-context.util';
 import { InitialSetupDto } from '../system/dto/initial-setup.dto';
 import { SetupStatusResponseDto } from '../system/dto/setup-status-response.dto';
 import { BrandingResponseDto } from '../system/dto/branding-response.dto';
@@ -69,8 +70,6 @@ export class SetupController {
     @ApiOperation({ summary: 'Complete initial setup, persist config, and switch to Live Mode' })
     @ApiResponse({ status: 200, description: 'Setup completed and Core switched to Live Mode' })
     async executeSetup(@Body() dto: InitialSetupDto, @Req() req: Request) {
-        const ip = (req.headers['x-forwarded-for'] as string) || req.socket?.remoteAddress;
-        const userAgent = req.headers['user-agent'];
-        return this.setupModeService.completeSetup(dto, { ip, userAgent });
+        return this.setupModeService.completeSetup(dto, extractClientContext(req));
     }
 }
