@@ -29,7 +29,7 @@ export class PasswordlessToken {
     @Column({ type: 'varchar', length: 32 })
     channel: PasswordlessChannel;
 
-    @Column({ type: colCitext(), length: 255 })
+    @Column({ type: colCitext() })
     identifier: string;
 
     @Column({ name: 'token_hash', type: 'text' })
