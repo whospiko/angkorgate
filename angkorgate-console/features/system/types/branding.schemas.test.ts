@@ -1,6 +1,12 @@
 import { describe, it } from "node:test"
 import assert from "node:assert/strict"
-import { InitialSetupSchema, UpdateBrandingSchema } from "./branding.schemas"
+import {
+  InitialSetupSchema,
+  SetupCacheSchema,
+  SetupConnectionTestSchema,
+  SetupDatabaseSchema,
+  UpdateBrandingSchema,
+} from "./branding.schemas"
 
 describe("InitialSetupSchema validation", () => {
   it("validates valid initial setup data", () => {
@@ -69,6 +75,139 @@ describe("InitialSetupSchema validation", () => {
       const fieldErrors = result.error.flatten().fieldErrors
       assert.ok(fieldErrors.appName)
     }
+  })
+
+  it("validates InitialSetupSchema with PostgreSQL, Redis, and serverUrl", () => {
+    const result = InitialSetupSchema.safeParse({
+      adminEmail: "admin@angkorgate.local",
+      adminPassword: "Password123!",
+      confirmPassword: "Password123!",
+      appName: "AngkorGate",
+      serverUrl: "https://auth.example.com",
+      database: {
+        type: "postgres",
+        host: "angkorgate-db",
+        port: "5432",
+        username: "angkorgate",
+        password: "secret",
+        name: "angkorgate",
+        ssl: true,
+      },
+      cache: {
+        provider: "redis",
+        host: "angkorgate-redis",
+        port: "6379",
+        db: "0",
+        keyPrefix: "angkorgate:",
+      },
+    })
+
+    assert.equal(result.success, true)
+    if (result.success) {
+      assert.equal(result.data.serverUrl, "https://auth.example.com")
+      assert.equal(result.data.database?.port, 5432)
+      assert.equal(result.data.database?.ssl, true)
+      assert.equal(result.data.cache?.port, 6379)
+      assert.equal(result.data.cache?.db, 0)
+    }
+  })
+
+  it("validates InitialSetupSchema with SQLite and in-memory cache", () => {
+    const result = InitialSetupSchema.safeParse({
+      adminEmail: "admin@angkorgate.local",
+      adminPassword: "Password123!",
+      confirmPassword: "Password123!",
+      appName: "AngkorGate",
+      serverUrl: "http://localhost:8080",
+      database: {
+        type: "sqlite",
+        sqlitePath: "/data/angkorgate.sqlite",
+      },
+      cache: {
+        provider: "memory",
+      },
+    })
+
+    assert.equal(result.success, true)
+  })
+
+  it("rejects non-http(s) serverUrl", () => {
+    const result = InitialSetupSchema.safeParse({
+      adminEmail: "admin@angkorgate.local",
+      adminPassword: "Password123!",
+      confirmPassword: "Password123!",
+      appName: "AngkorGate",
+      serverUrl: "ftp://auth.example.com",
+    })
+
+    assert.equal(result.success, false)
+  })
+})
+
+describe("Setup infrastructure schemas", () => {
+  it("requires host, username, and name for PostgreSQL", () => {
+    const result = SetupDatabaseSchema.safeParse({
+      type: "postgres",
+      host: "",
+      username: "",
+      name: "",
+    })
+
+    assert.equal(result.success, false)
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join("."))
+      assert.ok(paths.includes("host"))
+      assert.ok(paths.includes("username"))
+      assert.ok(paths.includes("name"))
+    }
+  })
+
+  it("requires sqlitePath for SQLite", () => {
+    const result = SetupDatabaseSchema.safeParse({
+      type: "sqlite",
+      sqlitePath: "",
+    })
+
+    assert.equal(result.success, false)
+  })
+
+  it("requires host when Redis cache provider is selected", () => {
+    const result = SetupCacheSchema.safeParse({
+      provider: "redis",
+      host: "",
+      port: 6379,
+    })
+
+    assert.equal(result.success, false)
+  })
+
+  it("validates SetupConnectionTestSchema for database and redis targets", () => {
+    const dbTest = SetupConnectionTestSchema.safeParse({
+      target: "database",
+      database: {
+        type: "postgres",
+        host: "127.0.0.1",
+        port: 5432,
+        username: "angkorgate",
+        name: "angkorgate",
+      },
+    })
+    assert.equal(dbTest.success, true)
+
+    const redisTest = SetupConnectionTestSchema.safeParse({
+      target: "redis",
+      redis: {
+        host: "127.0.0.1",
+        port: 6379,
+        db: 0,
+      },
+    })
+    assert.equal(redisTest.success, true)
+
+    const missingTargetPayload = SetupConnectionTestSchema.safeParse({
+      target: "redis",
+    })
+    assert.equal(missingTargetPayload.success, false)
   })
 })
 

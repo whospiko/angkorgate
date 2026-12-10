@@ -16,5 +16,5 @@ export default async function SetupPage() {
     redirect("/login")
   }
 
-  return <SetupWizard />
+  return <SetupWizard setupStatus={status} />
 }

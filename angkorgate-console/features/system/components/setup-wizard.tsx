@@ -8,65 +8,206 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
+import { Switch } from "@/components/ui/switch"
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
+import {
+  RiDatabase2Line,
+  RiServerLine,
+  RiGlobalLine,
   RiShieldUserLine,
-  RiPaletteLine,
   RiCheckDoubleLine,
-  RiArrowRightLine,
-  RiArrowLeftLine,
+  RiCheckboxCircleLine,
+  RiCloseCircleLine,
   RiUpload2Line,
-  RiLinkM,
   RiEyeLine,
   RiEyeOffLine,
   RiLoader4Line,
   RiAlertLine,
   RiSparklingLine,
+  RiLockLine,
+  RiPaletteLine,
+  RiArrowDownSLine,
+  RiArrowUpSLine,
+  RiPlugLine,
 } from "@remixicon/react"
-import { executeSetupAction } from "../server/system-actions"
-import type { SetupActionResult } from "../types/branding.types"
+import {
+  executeSetupAction,
+  testSetupConnectionAction,
+} from "../server/system-actions"
+import type {
+  SetupActionResult,
+  SetupCacheProvider,
+  SetupConnectionTestResult,
+  SetupDatabaseType,
+  SetupStatus,
+} from "../types/branding.types"
 import { BrandLogo } from "./brand-logo"
 
-export function SetupWizard() {
-  const [step, setStep] = React.useState<1 | 2 | 3>(1)
+export interface SetupWizardProps {
+  setupStatus?: SetupStatus
+}
+
+function ConnectionTestFeedback({
+  result,
+}: {
+  result: SetupConnectionTestResult | null
+}) {
+  if (!result) return null
+
+  return (
+    <div
+      role="status"
+      className={cn(
+        "flex items-start gap-2.5 rounded-md border px-3 py-2 font-mono text-xs",
+        result.ok
+          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          : "border-destructive/30 bg-destructive/10 text-destructive"
+      )}
+    >
+      {result.ok ? (
+        <RiCheckboxCircleLine className="mt-0.5 size-4 shrink-0" />
+      ) : (
+        <RiCloseCircleLine className="mt-0.5 size-4 shrink-0" />
+      )}
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold">
+            {result.ok ? "Connection verified" : "Connection failed"}
+          </span>
+          {result.latencyMs > 0 && (
+            <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+              {result.latencyMs} ms
+            </Badge>
+          )}
+          {result.version && (
+            <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+              {result.version}
+            </Badge>
+          )}
+        </div>
+        <p className="break-words text-[11px] opacity-90">{result.message}</p>
+      </div>
+    </div>
+  )
+}
+
+export function SetupWizard({ setupStatus }: SetupWizardProps) {
+  const isSetupMode = Boolean(setupStatus?.setupMode)
+
+  // Password visibility toggles
+  const [showDbPassword, setShowDbPassword] = React.useState(false)
+  const [showRedisPassword, setShowRedisPassword] = React.useState(false)
   const [showPassword, setShowPassword] = React.useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false)
+  const [brandingOpen, setBrandingOpen] = React.useState(false)
 
-  // Form State
+  // Section 1: Database Settings (Setup Mode)
+  const [dbType, setDbType] = React.useState<SetupDatabaseType>(
+    setupStatus?.defaults?.dbType ?? "postgres"
+  )
+  const [dbHost, setDbHost] = React.useState("127.0.0.1")
+  const [dbPort, setDbPort] = React.useState("5432")
+  const [dbUsername, setDbUsername] = React.useState("angkorgate")
+  const [dbPassword, setDbPassword] = React.useState("")
+  const [dbName, setDbName] = React.useState("angkorgate")
+  const [dbSsl, setDbSsl] = React.useState(false)
+  const [sqlitePath, setSqlitePath] = React.useState(
+    setupStatus?.defaults?.sqlitePath ?? "/data/angkorgate.sqlite"
+  )
+
+  // Section 2: Cache Settings (Setup Mode)
+  const [cacheProvider, setCacheProvider] = React.useState<SetupCacheProvider>(
+    setupStatus?.defaults?.cacheProvider ?? "memory"
+  )
+  const [redisHost, setRedisHost] = React.useState("angkorgate-redis")
+  const [redisPort, setRedisPort] = React.useState("6379")
+  const [redisPassword, setRedisPassword] = React.useState("")
+  const [redisDb, setRedisDb] = React.useState("0")
+  const [redisKeyPrefix, setRedisKeyPrefix] = React.useState("angkorgate:")
+
+  // Section 3: General & Application Settings
+  const [appName, setAppName] = React.useState(
+    setupStatus?.appName || "AngkorGate"
+  )
+  const [serverUrl, setServerUrl] = React.useState(
+    setupStatus?.defaults?.serverUrl || ""
+  )
+  const [organizationName, setOrganizationName] = React.useState(
+    "AngkorGate Community"
+  )
+  const [supportEmail, setSupportEmail] = React.useState("")
+  const [appDescription, setAppDescription] = React.useState(
+    "Enterprise Open-Source Identity & Access Management"
+  )
+  const [logoUrl, setLogoUrl] = React.useState("")
+  const [faviconUrl] = React.useState("")
+  const [footerText, setFooterText] = React.useState(
+    "© 2026 AngkorGate Open Source"
+  )
+
+  // Section 4: Administrator Account
   const [adminEmail, setAdminEmail] = React.useState("")
-  const [adminPassword, setAdminPassword] = React.useState("")
-  const [confirmPassword, setConfirmPassword] = React.useState("")
   const [adminName, setAdminName] = React.useState("")
   const [adminPhone, setAdminPhone] = React.useState("")
+  const [adminPassword, setAdminPassword] = React.useState("")
+  const [confirmPassword, setConfirmPassword] = React.useState("")
 
-  // Content Management / Branding State
-  const [appName, setAppName] = React.useState("AngkorGate")
-  const [appDescription, setAppDescription] = React.useState("Enterprise Open-Source Identity & Access Management")
-  const [logoUrl, setLogoUrl] = React.useState("")
-  const [faviconUrl, setFaviconUrl] = React.useState("")
-  const [organizationName, setOrganizationName] = React.useState("AngkorGate Community")
-  const [supportEmail, setSupportEmail] = React.useState("")
-  const [footerText, setFooterText] = React.useState("© 2026 AngkorGate Open Source")
+  // Connection test states
+  const [isTestingDb, setIsTestingDb] = React.useState(false)
+  const [dbTestResult, setDbTestResult] =
+    React.useState<SetupConnectionTestResult | null>(null)
+  const [isTestingRedis, setIsTestingRedis] = React.useState(false)
+  const [redisTestResult, setRedisTestResult] =
+    React.useState<SetupConnectionTestResult | null>(null)
 
-  // Client validation errors for step 1 & 2
-  const [clientErrors, setClientErrors] = React.useState<Record<string, string>>({})
+  // Validation and submission state
+  const [clientErrors, setClientErrors] = React.useState<
+    Record<string, string>
+  >({})
+  const errorBannerRef = React.useRef<HTMLDivElement | null>(null)
 
   const [state, formAction, isPending] = useActionState(
     executeSetupAction,
     null as SetupActionResult | null
   )
 
+  // Auto-prefill Server Base URL from browser origin when not provided by Core defaults
+  React.useEffect(() => {
+    if (!serverUrl && typeof window !== "undefined") {
+      setServerUrl(window.location.origin)
+    }
+  }, [serverUrl])
+
+  const clearFieldError = (key: string) => {
+    setClientErrors((prev) => {
+      if (!prev[key]) return prev
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }
+
   const handleLogoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
 
     if (!file.type.startsWith("image/")) {
-      setClientErrors((prev) => ({ ...prev, logo: "Please select an image file (PNG, SVG, JPG, WebP)." }))
+      setClientErrors((prev) => ({
+        ...prev,
+        logo: "Please select an image file (PNG, SVG, JPG, WebP).",
+      }))
       return
     }
 
     if (file.size > 2 * 1024 * 1024) {
-      setClientErrors((prev) => ({ ...prev, logo: "Logo file size must be less than 2MB." }))
+      setClientErrors((prev) => ({
+        ...prev,
+        logo: "Logo file size must be less than 2MB.",
+      }))
       return
     }
 
@@ -74,18 +215,131 @@ export function SetupWizard() {
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setLogoUrl(reader.result)
-        setClientErrors((prev) => {
-          const updated = { ...prev }
-          delete updated.logo
-          return updated
-        })
+        clearFieldError("logo")
       }
     }
     reader.readAsDataURL(file)
   }
 
-  const validateStep1 = (): boolean => {
+  const handleTestDatabase = async () => {
+    setIsTestingDb(true)
+    setDbTestResult(null)
+    try {
+      const parsedPort = Number(dbPort)
+      const res = await testSetupConnectionAction({
+        target: "database",
+        database:
+          dbType === "postgres"
+            ? {
+                type: "postgres",
+                host: dbHost.trim(),
+                port:
+                  Number.isInteger(parsedPort) && parsedPort > 0
+                    ? parsedPort
+                    : 5432,
+                username: dbUsername.trim(),
+                password: dbPassword || undefined,
+                name: dbName.trim(),
+                ssl: dbSsl,
+              }
+            : {
+                type: "sqlite",
+                sqlitePath: sqlitePath.trim(),
+              },
+      })
+      setDbTestResult(res)
+    } catch {
+      setDbTestResult({
+        ok: false,
+        target: "database",
+        message: "Failed to run database connection check.",
+        latencyMs: 0,
+      })
+    } finally {
+      setIsTestingDb(false)
+    }
+  }
+
+  const handleTestRedis = async () => {
+    setIsTestingRedis(true)
+    setRedisTestResult(null)
+    try {
+      const parsedPort = Number(redisPort)
+      const parsedDb = Number(redisDb)
+      const res = await testSetupConnectionAction({
+        target: "redis",
+        redis: {
+          host: redisHost.trim(),
+          port:
+            Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : 6379,
+          password: redisPassword || undefined,
+          db: Number.isInteger(parsedDb) && parsedDb >= 0 ? parsedDb : 0,
+        },
+      })
+      setRedisTestResult(res)
+    } catch {
+      setRedisTestResult({
+        ok: false,
+        target: "redis",
+        message: "Failed to run Redis connection check.",
+        latencyMs: 0,
+      })
+    } finally {
+      setIsTestingRedis(false)
+    }
+  }
+
+  const validateForm = (): boolean => {
     const errors: Record<string, string> = {}
+
+    if (isSetupMode) {
+      if (dbType === "postgres") {
+        if (!dbHost.trim()) errors["database.host"] = "Database host is required"
+        const portNum = Number(dbPort)
+        if (!dbPort.trim() || !Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+          errors["database.port"] = "Port must be between 1 and 65535"
+        }
+        if (!dbUsername.trim()) errors["database.username"] = "Database username is required"
+        if (!dbName.trim()) errors["database.name"] = "Database name is required"
+      } else if (!sqlitePath.trim()) {
+        errors["database.sqlitePath"] = "SQLite database path is required"
+      }
+
+      if (cacheProvider === "redis") {
+        if (!redisHost.trim()) errors["cache.host"] = "Redis host is required"
+        const rPort = Number(redisPort)
+        if (!redisPort.trim() || !Number.isInteger(rPort) || rPort < 1 || rPort > 65535) {
+          errors["cache.port"] = "Redis port must be between 1 and 65535"
+        }
+        const rDb = Number(redisDb)
+        if (redisDb.trim() !== "" && (!Number.isInteger(rDb) || rDb < 0 || rDb > 15)) {
+          errors["cache.db"] = "Redis DB index must be between 0 and 15"
+        }
+      }
+    }
+
+    if (!appName.trim() || appName.trim().length < 2) {
+      errors.appName = "Application name must be at least 2 characters long"
+    }
+
+    if (serverUrl.trim()) {
+      try {
+        const parsed = new URL(serverUrl.trim())
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          errors.serverUrl = "Server Base URL must start with http:// or https://"
+        }
+      } catch {
+        errors.serverUrl = "Please enter a valid http:// or https:// URL"
+      }
+    }
+
+    if (
+      supportEmail.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail.trim())
+    ) {
+      errors.supportEmail = "Please enter a valid support email address"
+    }
+
     if (!adminEmail.trim()) {
       errors.adminEmail = "Administrator email is required"
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim())) {
@@ -108,323 +362,863 @@ export function SetupWizard() {
     return Object.keys(errors).length === 0
   }
 
-  const validateStep2 = (): boolean => {
-    const errors: Record<string, string> = {}
-    if (!appName.trim() || appName.trim().length < 2) {
-      errors.appName = "Application name must be at least 2 characters long"
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (!validateForm()) {
+      e.preventDefault()
+      errorBannerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
     }
-    if (supportEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail.trim())) {
-      errors.supportEmail = "Please enter a valid support email address"
-    }
-    setClientErrors(errors)
-    return Object.keys(errors).length === 0
   }
 
-  const handleNext = () => {
-    if (step === 1) {
-      if (validateStep1()) setStep(2)
-    } else if (step === 2) {
-      if (validateStep2()) setStep(3)
-    }
-  }
+  const getFieldError = (key: string): string | undefined =>
+    clientErrors[key] || state?.errors?.[key]?.[0]
+
+  const hasClientErrorSummary = Object.keys(clientErrors).length > 0
 
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center bg-background p-4 sm:p-8">
-      <div className="w-full max-w-2xl space-y-6">
+    <div className="min-h-svh bg-background px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mx-auto w-full max-w-3xl space-y-6">
         {/* Top Header */}
-        <div className="text-center space-y-2">
+        <header className="space-y-3 text-center">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 shadow-xs">
+            <BrandLogo
+              logoUrl={logoUrl || setupStatus?.logoUrl}
+              alt={appName || "AngkorGate"}
+              customClassName="size-8 object-contain"
+            />
+          </div>
           <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 font-mono text-xs text-primary">
-            <RiSparklingLine className="size-3.5" /> First-Time Installation Wizard
+            <RiSparklingLine className="size-3.5" />
+            {isSetupMode ? "Initial Configuration" : "First-Time Onboarding"}
           </div>
           <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">
-            Welcome to {appName || "AngkorGate"}
+            {appName || "AngkorGate"} Initial Configuration
           </h1>
-          <p className="font-mono text-xs text-muted-foreground">
-            Complete the initial onboarding to create the root administrator and configure branding.
+          <p className="mx-auto max-w-xl font-mono text-xs text-muted-foreground">
+            {isSetupMode
+              ? "Configure your database, cache, application URL, and root administrator account to initialize this instance."
+              : "Review your application details and create the root administrator account to finish onboarding."}
           </p>
+        </header>
+
+        {/* Error Banners */}
+        <div ref={errorBannerRef}>
+          {state && !state.success && (
+            <div className="mb-4 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 font-mono text-xs text-destructive">
+              <RiAlertLine className="mt-0.5 size-4 shrink-0" />
+              <div className="space-y-1">
+                <p className="font-semibold">{state.message}</p>
+                {state.errors && (
+                  <ul className="list-inside list-disc space-y-0.5 text-muted-foreground">
+                    {Object.entries(state.errors).map(([key, msgs]) =>
+                      msgs?.map((msg, i) => (
+                        <li key={`${key}-${i}`}>
+                          <span className="font-semibold text-destructive">
+                            {key}:
+                          </span>{" "}
+                          {msg}
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+
+          {hasClientErrorSummary && (
+            <div className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 font-mono text-xs text-destructive">
+              <RiAlertLine className="mt-0.5 size-4 shrink-0" />
+              <div>
+                <p className="font-semibold">
+                  Please fix the highlighted fields below before installing.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Stepper Tabs */}
-        <div className="grid grid-cols-3 gap-2 font-mono text-xs">
-          <div
-            className={cn(
-              "flex items-center gap-2 rounded-md border p-3 transition-colors",
-              step === 1
-                ? "border-primary bg-primary/10 text-primary font-semibold"
-                : step > 1
-                ? "border-border/60 bg-muted/30 text-muted-foreground"
-                : "border-border/40 text-muted-foreground/60"
-            )}
-          >
-            <RiShieldUserLine className="size-4 shrink-0" />
-            <span className="truncate">1. Admin Account</span>
-          </div>
+        <form action={formAction} onSubmit={handleSubmit} className="space-y-6">
+          {/* Hidden fields submitted via FormData */}
+          <input type="hidden" name="setupMode" value={isSetupMode ? "true" : "false"} />
+          {isSetupMode && (
+            <>
+              <input type="hidden" name="databaseType" value={dbType} />
+              <input type="hidden" name="databaseHost" value={dbHost} />
+              <input type="hidden" name="databasePort" value={dbPort} />
+              <input type="hidden" name="databaseUsername" value={dbUsername} />
+              <input type="hidden" name="databasePassword" value={dbPassword} />
+              <input type="hidden" name="databaseName" value={dbName} />
+              <input type="hidden" name="databaseSsl" value={dbSsl ? "true" : "false"} />
+              <input type="hidden" name="sqlitePath" value={sqlitePath} />
+              <input type="hidden" name="cacheProvider" value={cacheProvider} />
+              <input type="hidden" name="redisHost" value={redisHost} />
+              <input type="hidden" name="redisPort" value={redisPort} />
+              <input type="hidden" name="redisPassword" value={redisPassword} />
+              <input type="hidden" name="redisDb" value={redisDb} />
+              <input type="hidden" name="redisKeyPrefix" value={redisKeyPrefix} />
+            </>
+          )}
+          <input type="hidden" name="appName" value={appName} />
+          <input type="hidden" name="serverUrl" value={serverUrl} />
+          <input type="hidden" name="organizationName" value={organizationName} />
+          <input type="hidden" name="supportEmail" value={supportEmail} />
+          <input type="hidden" name="appDescription" value={appDescription} />
+          <input type="hidden" name="logoUrl" value={logoUrl} />
+          <input type="hidden" name="faviconUrl" value={faviconUrl} />
+          <input type="hidden" name="footerText" value={footerText} />
+          <input type="hidden" name="adminEmail" value={adminEmail} />
+          <input type="hidden" name="adminName" value={adminName} />
+          <input type="hidden" name="adminPhone" value={adminPhone} />
+          <input type="hidden" name="adminPassword" value={adminPassword} />
+          <input type="hidden" name="confirmPassword" value={confirmPassword} />
 
-          <div
-            className={cn(
-              "flex items-center gap-2 rounded-md border p-3 transition-colors",
-              step === 2
-                ? "border-primary bg-primary/10 text-primary font-semibold"
-                : step > 2
-                ? "border-border/60 bg-muted/30 text-muted-foreground"
-                : "border-border/40 text-muted-foreground/60"
-            )}
-          >
-            <RiPaletteLine className="size-4 shrink-0" />
-            <span className="truncate">2. Content & Brand</span>
-          </div>
+          {/* SECTION 1: Database Settings */}
+          {isSetupMode ? (
+            <Card className="border border-border/60 bg-card shadow-xs">
+              <CardHeader className="border-b border-border/50 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex size-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                      <RiDatabase2Line className="size-4" />
+                    </div>
+                    <div>
+                      <CardTitle className="font-heading text-base">
+                        1. Database Settings
+                      </CardTitle>
+                      <CardDescription className="font-mono text-xs">
+                        Select your primary database engine and verify connectivity.
+                      </CardDescription>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="font-mono text-xs">
+                    {dbType === "postgres" ? "PostgreSQL" : "SQLite"}
+                  </Badge>
+                </div>
+              </CardHeader>
 
-          <div
-            className={cn(
-              "flex items-center gap-2 rounded-md border p-3 transition-colors",
-              step === 3
-                ? "border-primary bg-primary/10 text-primary font-semibold"
-                : "border-border/40 text-muted-foreground/60"
-            )}
-          >
-            <RiCheckDoubleLine className="size-4 shrink-0" />
-            <span className="truncate">3. Launch</span>
-          </div>
-        </div>
-
-        {/* Form Container */}
-        <Card className="border border-border/50 bg-card shadow-sm">
-          <form action={formAction}>
-            {/* Hidden fields passed on submission */}
-            <input type="hidden" name="adminEmail" value={adminEmail} />
-            <input type="hidden" name="adminPassword" value={adminPassword} />
-            <input type="hidden" name="confirmPassword" value={confirmPassword} />
-            <input type="hidden" name="adminName" value={adminName} />
-            <input type="hidden" name="adminPhone" value={adminPhone} />
-            <input type="hidden" name="appName" value={appName} />
-            <input type="hidden" name="appDescription" value={appDescription} />
-            <input type="hidden" name="logoUrl" value={logoUrl} />
-            <input type="hidden" name="faviconUrl" value={faviconUrl} />
-            <input type="hidden" name="organizationName" value={organizationName} />
-            <input type="hidden" name="supportEmail" value={supportEmail} />
-            <input type="hidden" name="footerText" value={footerText} />
-
-            {/* Server Error Alert */}
-            {state && !state.success && (
-              <div className="m-6 mb-0 rounded-md border border-destructive/30 bg-destructive/10 p-4 font-mono text-xs text-destructive flex items-start gap-3">
-                <RiAlertLine className="size-4 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold">{state.message}</p>
-                  {state.errors && (
-                    <ul className="mt-1 list-disc list-inside space-y-0.5 text-muted-foreground">
-                      {Object.entries(state.errors).map(([key, msgs]) =>
-                        msgs?.map((msg, i) => (
-                          <li key={`${key}-${i}`}>
-                            <span className="font-semibold text-destructive">{key}:</span> {msg}
-                          </li>
-                        ))
+              <CardContent className="space-y-5 pt-5">
+                {/* Database Type Selector */}
+                <div className="space-y-2">
+                  <Label className="font-mono text-xs">Database Type</Label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDbType("postgres")
+                        setDbTestResult(null)
+                      }}
+                      className={cn(
+                        "flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors",
+                        dbType === "postgres"
+                          ? "border-primary bg-primary/10 text-foreground"
+                          : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted/40"
                       )}
-                    </ul>
+                    >
+                      <span className="font-heading text-sm font-semibold">
+                        PostgreSQL
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        Recommended for production & multi-node clusters
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDbType("sqlite")
+                        setDbTestResult(null)
+                      }}
+                      className={cn(
+                        "flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors",
+                        dbType === "sqlite"
+                          ? "border-primary bg-primary/10 text-foreground"
+                          : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted/40"
+                      )}
+                    >
+                      <span className="font-heading text-sm font-semibold">
+                        SQLite
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        Embedded zero-dependency database file on /data
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {dbType === "postgres" ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor="databaseHost" className="font-mono text-xs">
+                          Host <span className="text-destructive">*</span>
+                        </Label>
+                        <Input
+                          id="databaseHost"
+                          type="text"
+                          placeholder="angkorgate-db or 127.0.0.1"
+                          value={dbHost}
+                          onChange={(e) => {
+                            setDbHost(e.target.value)
+                            setDbTestResult(null)
+                            clearFieldError("database.host")
+                          }}
+                          className={cn(
+                            "font-mono text-xs",
+                            getFieldError("database.host") && "border-destructive"
+                          )}
+                        />
+                        {getFieldError("database.host") ? (
+                          <p className="font-mono text-xs text-destructive">
+                            {getFieldError("database.host")}
+                          </p>
+                        ) : (
+                          <p className="font-mono text-[11px] text-muted-foreground">
+                            Use <span className="text-foreground">angkorgate-db</span> for Docker Compose or{" "}
+                            <span className="text-foreground">127.0.0.1</span> for local/host DB.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="databasePort" className="font-mono text-xs">
+                          Port <span className="text-destructive">*</span>
+                        </Label>
+                        <Input
+                          id="databasePort"
+                          type="number"
+                          min={1}
+                          max={65535}
+                          placeholder="5432"
+                          value={dbPort}
+                          onChange={(e) => {
+                            setDbPort(e.target.value)
+                            setDbTestResult(null)
+                            clearFieldError("database.port")
+                          }}
+                          className={cn(
+                            "font-mono text-xs",
+                            getFieldError("database.port") && "border-destructive"
+                          )}
+                        />
+                        {getFieldError("database.port") && (
+                          <p className="font-mono text-xs text-destructive">
+                            {getFieldError("database.port")}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="databaseUsername" className="font-mono text-xs">
+                          Username <span className="text-destructive">*</span>
+                        </Label>
+                        <Input
+                          id="databaseUsername"
+                          type="text"
+                          placeholder="angkorgate"
+                          value={dbUsername}
+                          onChange={(e) => {
+                            setDbUsername(e.target.value)
+                            setDbTestResult(null)
+                            clearFieldError("database.username")
+                          }}
+                          className={cn(
+                            "font-mono text-xs",
+                            getFieldError("database.username") && "border-destructive"
+                          )}
+                        />
+                        {getFieldError("database.username") && (
+                          <p className="font-mono text-xs text-destructive">
+                            {getFieldError("database.username")}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="databasePassword" className="font-mono text-xs">
+                          Password
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="databasePassword"
+                            type={showDbPassword ? "text" : "password"}
+                            placeholder="••••••••••••"
+                            value={dbPassword}
+                            onChange={(e) => {
+                              setDbPassword(e.target.value)
+                              setDbTestResult(null)
+                            }}
+                            className="pr-9 font-mono text-xs"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Toggle database password visibility"
+                            className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                            onClick={() => setShowDbPassword((v) => !v)}
+                          >
+                            {showDbPassword ? (
+                              <RiEyeOffLine className="size-4" />
+                            ) : (
+                              <RiEyeLine className="size-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="databaseName" className="font-mono text-xs">
+                          Database Name <span className="text-destructive">*</span>
+                        </Label>
+                        <Input
+                          id="databaseName"
+                          type="text"
+                          placeholder="angkorgate"
+                          value={dbName}
+                          onChange={(e) => {
+                            setDbName(e.target.value)
+                            setDbTestResult(null)
+                            clearFieldError("database.name")
+                          }}
+                          className={cn(
+                            "font-mono text-xs",
+                            getFieldError("database.name") && "border-destructive"
+                          )}
+                        />
+                        {getFieldError("database.name") && (
+                          <p className="font-mono text-xs text-destructive">
+                            {getFieldError("database.name")}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex h-9 items-center justify-between rounded-md border border-border/60 bg-muted/20 px-3">
+                        <Label
+                          htmlFor="databaseSslSwitch"
+                          className="cursor-pointer font-mono text-xs"
+                        >
+                          Require SSL / TLS
+                        </Label>
+                        <Switch
+                          id="databaseSslSwitch"
+                          checked={dbSsl}
+                          onCheckedChange={(checked) => {
+                            setDbSsl(Boolean(checked))
+                            setDbTestResult(null)
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sqlitePath" className="font-mono text-xs">
+                      Database Path <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="sqlitePath"
+                      type="text"
+                      placeholder="/data/angkorgate.sqlite"
+                      value={sqlitePath}
+                      onChange={(e) => {
+                        setSqlitePath(e.target.value)
+                        setDbTestResult(null)
+                        clearFieldError("database.sqlitePath")
+                      }}
+                      className={cn(
+                        "font-mono text-xs",
+                        getFieldError("database.sqlitePath") && "border-destructive"
+                      )}
+                    />
+                    {getFieldError("database.sqlitePath") ? (
+                      <p className="font-mono text-xs text-destructive">
+                        {getFieldError("database.sqlitePath")}
+                      </p>
+                    ) : (
+                      <p className="font-mono text-[11px] text-muted-foreground">
+                        Ensure the parent directory is mounted to persistent storage (e.g.{" "}
+                        <span className="text-foreground">/data</span>).
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-3 border-t border-border/40 pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      Test connectivity before installing to catch credential or network errors early.
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isTestingDb}
+                      onClick={handleTestDatabase}
+                      className="gap-2"
+                    >
+                      {isTestingDb ? (
+                        <>
+                          <RiLoader4Line className="size-3.5 animate-spin" />
+                          Testing Database...
+                        </>
+                      ) : (
+                        <>
+                          <RiPlugLine className="size-3.5" />
+                          Test Database Connection
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <ConnectionTestFeedback result={dbTestResult} />
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="border border-border/50 bg-muted/20 shadow-none">
+              <CardHeader className="py-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex size-8 items-center justify-center rounded-md border border-border/60 bg-background text-muted-foreground">
+                      <RiLockLine className="size-4" />
+                    </div>
+                    <div>
+                      <CardTitle className="font-heading text-sm">
+                        Database &amp; Cache Pre-configured
+                      </CardTitle>
+                      <CardDescription className="font-mono text-xs">
+                        Persistence ({setupStatus?.defaults?.dbType?.toUpperCase() || "Env-managed"}) and cache backends are already configured via environment variables.
+                      </CardDescription>
+                    </div>
+                  </div>
+                  <Badge variant="secondary" className="font-mono text-[11px]">
+                    Environment Managed
+                  </Badge>
+                </div>
+              </CardHeader>
+            </Card>
+          )}
+
+          {/* SECTION 2: Cache Settings (Setup Mode) */}
+          {isSetupMode && (
+            <Card className="border border-border/60 bg-card shadow-xs">
+              <CardHeader className="border-b border-border/50 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex size-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                      <RiServerLine className="size-4" />
+                    </div>
+                    <div>
+                      <CardTitle className="font-heading text-base">
+                        2. Cache Settings
+                      </CardTitle>
+                      <CardDescription className="font-mono text-xs">
+                        Choose in-memory caching or external Redis for distributed deployments.
+                      </CardDescription>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="font-mono text-xs">
+                    {cacheProvider === "redis" ? "Redis" : "In-Memory"}
+                  </Badge>
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-5 pt-5">
+                <div className="space-y-2">
+                  <Label className="font-mono text-xs">Cache Provider</Label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCacheProvider("memory")
+                        setRedisTestResult(null)
+                      }}
+                      className={cn(
+                        "flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors",
+                        cacheProvider === "memory"
+                          ? "border-primary bg-primary/10 text-foreground"
+                          : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted/40"
+                      )}
+                    >
+                      <span className="font-heading text-sm font-semibold">
+                        In-Memory
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        Built-in fast cache for single-instance setups
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCacheProvider("redis")
+                        setRedisTestResult(null)
+                      }}
+                      className={cn(
+                        "flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors",
+                        cacheProvider === "redis"
+                          ? "border-primary bg-primary/10 text-foreground"
+                          : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted/40"
+                      )}
+                    >
+                      <span className="font-heading text-sm font-semibold">
+                        Redis
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        Shared sessions, tokens, and rate-limit state
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {cacheProvider === "redis" ? (
+                  <>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor="redisHost" className="font-mono text-xs">
+                          Redis Host <span className="text-destructive">*</span>
+                        </Label>
+                        <Input
+                          id="redisHost"
+                          type="text"
+                          placeholder="angkorgate-redis"
+                          value={redisHost}
+                          onChange={(e) => {
+                            setRedisHost(e.target.value)
+                            setRedisTestResult(null)
+                            clearFieldError("cache.host")
+                          }}
+                          className={cn(
+                            "font-mono text-xs",
+                            getFieldError("cache.host") && "border-destructive"
+                          )}
+                        />
+                        {getFieldError("cache.host") && (
+                          <p className="font-mono text-xs text-destructive">
+                            {getFieldError("cache.host")}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="redisPort" className="font-mono text-xs">
+                          Port
+                        </Label>
+                        <Input
+                          id="redisPort"
+                          type="number"
+                          min={1}
+                          max={65535}
+                          placeholder="6379"
+                          value={redisPort}
+                          onChange={(e) => {
+                            setRedisPort(e.target.value)
+                            setRedisTestResult(null)
+                            clearFieldError("cache.port")
+                          }}
+                          className={cn(
+                            "font-mono text-xs",
+                            getFieldError("cache.port") && "border-destructive"
+                          )}
+                        />
+                        {getFieldError("cache.port") && (
+                          <p className="font-mono text-xs text-destructive">
+                            {getFieldError("cache.port")}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="redisPassword" className="font-mono text-xs">
+                          Password (Optional)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="redisPassword"
+                            type={showRedisPassword ? "text" : "password"}
+                            placeholder="••••••••"
+                            value={redisPassword}
+                            onChange={(e) => {
+                              setRedisPassword(e.target.value)
+                              setRedisTestResult(null)
+                            }}
+                            className="pr-9 font-mono text-xs"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Toggle Redis password visibility"
+                            className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                            onClick={() => setShowRedisPassword((v) => !v)}
+                          >
+                            {showRedisPassword ? (
+                              <RiEyeOffLine className="size-4" />
+                            ) : (
+                              <RiEyeLine className="size-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="redisDb" className="font-mono text-xs">
+                          DB Index (0–15)
+                        </Label>
+                        <Input
+                          id="redisDb"
+                          type="number"
+                          min={0}
+                          max={15}
+                          placeholder="0"
+                          value={redisDb}
+                          onChange={(e) => {
+                            setRedisDb(e.target.value)
+                            setRedisTestResult(null)
+                            clearFieldError("cache.db")
+                          }}
+                          className={cn(
+                            "font-mono text-xs",
+                            getFieldError("cache.db") && "border-destructive"
+                          )}
+                        />
+                        {getFieldError("cache.db") && (
+                          <p className="font-mono text-xs text-destructive">
+                            {getFieldError("cache.db")}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="redisKeyPrefix" className="font-mono text-xs">
+                          Key Prefix
+                        </Label>
+                        <Input
+                          id="redisKeyPrefix"
+                          type="text"
+                          placeholder="angkorgate:"
+                          value={redisKeyPrefix}
+                          onChange={(e) => {
+                            setRedisKeyPrefix(e.target.value)
+                            setRedisTestResult(null)
+                          }}
+                          className="font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-3 border-t border-border/40 pt-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          Verify Redis reachability and authentication.
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isTestingRedis}
+                          onClick={handleTestRedis}
+                          className="gap-2"
+                        >
+                          {isTestingRedis ? (
+                            <>
+                              <RiLoader4Line className="size-3.5 animate-spin" />
+                              Testing Redis...
+                            </>
+                          ) : (
+                            <>
+                              <RiPlugLine className="size-3.5" />
+                              Test Redis Connection
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                      <ConnectionTestFeedback result={redisTestResult} />
+                    </div>
+                  </>
+                ) : (
+                  <p className="rounded-md border border-border/50 bg-muted/20 px-3 py-2.5 font-mono text-xs text-muted-foreground">
+                    Using built-in in-memory cache. No external Redis server is required.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* SECTION 3: General & Application Settings */}
+          <Card className="border border-border/60 bg-card shadow-xs">
+            <CardHeader className="border-b border-border/50 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex size-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                  <RiGlobalLine className="size-4" />
+                </div>
+                <div>
+                  <CardTitle className="font-heading text-base">
+                    {isSetupMode
+                      ? "3. General & Application Settings"
+                      : "1. General & Application Settings"}
+                  </CardTitle>
+                  <CardDescription className="font-mono text-xs">
+                    Configure application identity, public base URL, and support contact.
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className="space-y-4 pt-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="appName" className="font-mono text-xs">
+                    Application Name <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="appName"
+                    type="text"
+                    placeholder="AngkorGate"
+                    value={appName}
+                    onChange={(e) => {
+                      setAppName(e.target.value)
+                      clearFieldError("appName")
+                    }}
+                    className={cn(getFieldError("appName") && "border-destructive")}
+                  />
+                  {getFieldError("appName") && (
+                    <p className="font-mono text-xs text-destructive">
+                      {getFieldError("appName")}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="serverUrl" className="font-mono text-xs">
+                    Server Base URL
+                  </Label>
+                  <Input
+                    id="serverUrl"
+                    type="url"
+                    placeholder="https://auth.yourdomain.com"
+                    value={serverUrl}
+                    onChange={(e) => {
+                      setServerUrl(e.target.value)
+                      clearFieldError("serverUrl")
+                    }}
+                    className={cn(
+                      "font-mono text-xs",
+                      getFieldError("serverUrl") && "border-destructive"
+                    )}
+                  />
+                  {getFieldError("serverUrl") ? (
+                    <p className="font-mono text-xs text-destructive">
+                      {getFieldError("serverUrl")}
+                    </p>
+                  ) : (
+                    <p className="font-mono text-[11px] text-muted-foreground">
+                      Used for OIDC issuer, OAuth callbacks, and WebAuthn origins.
+                    </p>
                   )}
                 </div>
               </div>
-            )}
 
-            {/* STEP 1: Admin Credentials */}
-            {step === 1 && (
-              <div className="p-6 space-y-4">
-                <CardHeader className="p-0 pb-4">
-                  <CardTitle className="font-heading text-lg">Super Administrator Account</CardTitle>
-                  <CardDescription className="font-mono text-xs">
-                    This account will have permanent root permissions (ADMIN role) over the entire platform.
-                  </CardDescription>
-                </CardHeader>
-
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="adminEmail" className="font-mono text-xs">
-                      Administrator Email <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      id="adminEmail"
-                      type="email"
-                      placeholder="admin@yourdomain.com"
-                      value={adminEmail}
-                      onChange={(e) => setAdminEmail(e.target.value)}
-                      className={cn(clientErrors.adminEmail && "border-destructive")}
-                    />
-                    {clientErrors.adminEmail && (
-                      <p className="font-mono text-xs text-destructive">{clientErrors.adminEmail}</p>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="adminName" className="font-mono text-xs">
-                        Full Display Name
-                      </Label>
-                      <Input
-                        id="adminName"
-                        type="text"
-                        placeholder="e.g. System Administrator"
-                        value={adminName}
-                        onChange={(e) => setAdminName(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="adminPhone" className="font-mono text-xs">
-                        Phone Number (Optional)
-                      </Label>
-                      <Input
-                        id="adminPhone"
-                        type="tel"
-                        placeholder="+855 12 345 678"
-                        value={adminPhone}
-                        onChange={(e) => setAdminPhone(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="adminPassword" className="font-mono text-xs">
-                        Master Password <span className="text-destructive">*</span>
-                      </Label>
-                      <div className="relative">
-                        <Input
-                          id="adminPassword"
-                          type={showPassword ? "text" : "password"}
-                          placeholder="••••••••••••"
-                          value={adminPassword}
-                          onChange={(e) => setAdminPassword(e.target.value)}
-                          className={cn("pr-9", clientErrors.adminPassword && "border-destructive")}
-                        />
-                        <button
-                          type="button"
-                          className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-                          onClick={() => setShowPassword(!showPassword)}
-                        >
-                          {showPassword ? <RiEyeOffLine className="size-4" /> : <RiEyeLine className="size-4" />}
-                        </button>
-                      </div>
-                      {clientErrors.adminPassword && (
-                        <p className="font-mono text-xs text-destructive">{clientErrors.adminPassword}</p>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="confirmPassword" className="font-mono text-xs">
-                        Confirm Password <span className="text-destructive">*</span>
-                      </Label>
-                      <div className="relative">
-                        <Input
-                          id="confirmPassword"
-                          type={showConfirmPassword ? "text" : "password"}
-                          placeholder="••••••••••••"
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          className={cn("pr-9", clientErrors.confirmPassword && "border-destructive")}
-                        />
-                        <button
-                          type="button"
-                          className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        >
-                          {showConfirmPassword ? <RiEyeOffLine className="size-4" /> : <RiEyeLine className="size-4" />}
-                        </button>
-                      </div>
-                      {clientErrors.confirmPassword && (
-                        <p className="font-mono text-xs text-destructive">{clientErrors.confirmPassword}</p>
-                      )}
-                    </div>
-                  </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="organizationName" className="font-mono text-xs">
+                    Organization Name
+                  </Label>
+                  <Input
+                    id="organizationName"
+                    type="text"
+                    placeholder="AngkorGate Community"
+                    value={organizationName}
+                    onChange={(e) => setOrganizationName(e.target.value)}
+                  />
                 </div>
 
-                <div className="flex justify-end pt-4">
-                  <Button type="button" onClick={handleNext} className="gap-2">
-                    Next: Content & Branding <RiArrowRightLine className="size-4" />
-                  </Button>
+                <div className="space-y-1.5">
+                  <Label htmlFor="supportEmail" className="font-mono text-xs">
+                    Support Email
+                  </Label>
+                  <Input
+                    id="supportEmail"
+                    type="email"
+                    placeholder="support@yourdomain.com"
+                    value={supportEmail}
+                    onChange={(e) => {
+                      setSupportEmail(e.target.value)
+                      clearFieldError("supportEmail")
+                    }}
+                    className={cn(
+                      getFieldError("supportEmail") && "border-destructive"
+                    )}
+                  />
+                  {getFieldError("supportEmail") && (
+                    <p className="font-mono text-xs text-destructive">
+                      {getFieldError("supportEmail")}
+                    </p>
+                  )}
                 </div>
               </div>
-            )}
 
-            {/* STEP 2: Content Management & Branding */}
-            {step === 2 && (
-              <div className="p-6 space-y-4">
-                <CardHeader className="p-0 pb-4">
-                  <CardTitle className="font-heading text-lg">Content Management & Branding</CardTitle>
-                  <CardDescription className="font-mono text-xs">
-                    Customize your application name, branding logos, and organization appearance.
-                  </CardDescription>
-                </CardHeader>
+              {/* Optional Branding Sub-section */}
+              <Collapsible open={brandingOpen} onOpenChange={setBrandingOpen}>
+                <CollapsibleTrigger
+                  render={
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-left font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                    />
+                  }
+                >
+                  <span className="flex items-center gap-2">
+                    <RiPaletteLine className="size-3.5 text-primary" />
+                    Branding &amp; Appearance (Optional)
+                  </span>
+                  {brandingOpen ? (
+                    <RiArrowUpSLine className="size-4" />
+                  ) : (
+                    <RiArrowDownSLine className="size-4" />
+                  )}
+                </CollapsibleTrigger>
 
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="appName" className="font-mono text-xs">
-                        Application Name <span className="text-destructive">*</span>
-                      </Label>
-                      <Input
-                        id="appName"
-                        type="text"
-                        placeholder="e.g. AngkorGate"
-                        value={appName}
-                        onChange={(e) => setAppName(e.target.value)}
-                        className={cn(clientErrors.appName && "border-destructive")}
-                      />
-                      {clientErrors.appName && (
-                        <p className="font-mono text-xs text-destructive">{clientErrors.appName}</p>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="orgName" className="font-mono text-xs">
-                        Organization / Company
-                      </Label>
-                      <Input
-                        id="orgName"
-                        type="text"
-                        placeholder="e.g. Acme Corporation"
-                        value={organizationName}
-                        onChange={(e) => setOrganizationName(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
+                <CollapsibleContent className="mt-3 space-y-4 rounded-lg border border-border/50 bg-muted/10 p-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="appDesc" className="font-mono text-xs">
+                    <Label htmlFor="appDescription" className="font-mono text-xs">
                       Application Tagline / Subtitle
                     </Label>
                     <Input
-                      id="appDesc"
+                      id="appDescription"
                       type="text"
-                      placeholder="e.g. Unified Identity & Access Gateway"
+                      placeholder="Unified Identity & Access Gateway"
                       value={appDescription}
                       onChange={(e) => setAppDescription(e.target.value)}
                     />
                   </div>
 
-                  {/* Logo Configuration with Live Preview */}
-                  <div className="rounded-lg border border-border/50 bg-muted/20 p-4 space-y-3">
+                  <div className="rounded-lg border border-border/50 bg-card/60 p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <Label className="font-mono text-xs font-semibold">Application Logo</Label>
+                      <Label className="font-mono text-xs font-semibold">
+                        Application Logo
+                      </Label>
                       <Badge variant="outline" className="font-mono text-xs">
                         SVG, PNG, WebP
                       </Badge>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-                      <div className="sm:col-span-2 space-y-2">
-                        <div className="flex gap-2">
-                          <Input
-                            type="text"
-                            placeholder="Paste image URL (https://...)"
-                            value={logoUrl}
-                            onChange={(e) => setLogoUrl(e.target.value)}
-                            className="font-mono text-xs"
-                          />
-                        </div>
+                    <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-3">
+                      <div className="space-y-2 sm:col-span-2">
+                        <Input
+                          type="text"
+                          placeholder="Paste image URL (https://...)"
+                          value={logoUrl}
+                          onChange={(e) => setLogoUrl(e.target.value)}
+                          className="font-mono text-xs"
+                        />
                         <div className="flex items-center gap-2">
                           <label
                             htmlFor="logo-file-upload"
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border/60 bg-background px-3 py-1.5 font-mono text-xs hover:bg-muted/50 transition-colors"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border/60 bg-background px-3 py-1.5 font-mono text-xs transition-colors hover:bg-muted/50"
                           >
-                            <RiUpload2Line className="size-3.5" /> Upload Image File
+                            <RiUpload2Line className="size-3.5" /> Upload Image
                           </label>
                           <input
                             id="logo-file-upload"
@@ -437,169 +1231,240 @@ export function SetupWizard() {
                             <button
                               type="button"
                               onClick={() => setLogoUrl("")}
-                              className="font-mono text-xs text-muted-foreground hover:text-destructive underline"
+                              className="font-mono text-xs text-muted-foreground underline hover:text-destructive"
                             >
                               Reset
                             </button>
                           )}
                         </div>
                         {clientErrors.logo && (
-                          <p className="font-mono text-xs text-destructive">{clientErrors.logo}</p>
+                          <p className="font-mono text-xs text-destructive">
+                            {clientErrors.logo}
+                          </p>
                         )}
                       </div>
 
-                      {/* Brand Logo Live Preview */}
-                      <div className="flex flex-col items-center justify-center p-3 rounded-md border border-border/40 bg-card">
-                        <span className="font-mono text-[10px] text-muted-foreground mb-1">Live Preview</span>
-                        <div className="flex aspect-square size-12 items-center justify-center rounded-lg bg-primary/10 border border-primary/20 overflow-hidden">
+                      <div className="flex flex-col items-center justify-center rounded-md border border-border/40 bg-card p-3">
+                        <span className="mb-1 font-mono text-[10px] text-muted-foreground">
+                          Live Preview
+                        </span>
+                        <div className="flex size-12 items-center justify-center overflow-hidden rounded-lg border border-primary/20 bg-primary/10">
                           <BrandLogo
                             logoUrl={logoUrl}
                             alt="Logo Preview"
                             customClassName="size-8 object-contain"
-                            onError={() => setClientErrors((p) => ({ ...p, logo: "Invalid image URL" }))}
+                            onError={() =>
+                              setClientErrors((p) => ({
+                                ...p,
+                                logo: "Invalid image URL",
+                              }))
+                            }
                           />
                         </div>
-                        <span className="font-heading text-xs font-semibold mt-1 truncate max-w-[120px]">
-                          {appName || "AngkorGate"}
-                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="supportEmail" className="font-mono text-xs">
-                        Support Contact Email
-                      </Label>
-                      <Input
-                        id="supportEmail"
-                        type="email"
-                        placeholder="support@yourdomain.com"
-                        value={supportEmail}
-                        onChange={(e) => setSupportEmail(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="footerText" className="font-mono text-xs">
-                        Footer Copyright
-                      </Label>
-                      <Input
-                        id="footerText"
-                        type="text"
-                        placeholder="© 2026 AngkorGate Open Source"
-                        value={footerText}
-                        onChange={(e) => setFooterText(e.target.value)}
-                      />
-                    </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="footerText" className="font-mono text-xs">
+                      Footer Copyright
+                    </Label>
+                    <Input
+                      id="footerText"
+                      type="text"
+                      placeholder="© 2026 AngkorGate Open Source"
+                      value={footerText}
+                      onChange={(e) => setFooterText(e.target.value)}
+                    />
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
+            </CardContent>
+          </Card>
+
+          {/* SECTION 4: Administrator Account */}
+          <Card className="border border-border/60 bg-card shadow-xs">
+            <CardHeader className="border-b border-border/50 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex size-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                    <RiShieldUserLine className="size-4" />
+                  </div>
+                  <div>
+                    <CardTitle className="font-heading text-base">
+                      {isSetupMode
+                        ? "4. Administrator Account"
+                        : "2. Administrator Account"}
+                    </CardTitle>
+                    <CardDescription className="font-mono text-xs">
+                      Create the permanent root administrator (ADMIN role). Setup locks automatically afterward.
+                    </CardDescription>
                   </div>
                 </div>
+                <Badge variant="outline" className="font-mono text-xs">
+                  ADMIN
+                </Badge>
+              </div>
+            </CardHeader>
 
-                <div className="flex justify-between pt-4">
-                  <Button type="button" variant="outline" onClick={() => setStep(1)} className="gap-2">
-                    <RiArrowLeftLine className="size-4" /> Back
-                  </Button>
-                  <Button type="button" onClick={handleNext} className="gap-2">
-                    Next: Review & Launch <RiArrowRightLine className="size-4" />
-                  </Button>
+            <CardContent className="space-y-4 pt-5">
+              <div className="space-y-1.5">
+                <Label htmlFor="adminEmail" className="font-mono text-xs">
+                  Administrator Email <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="adminEmail"
+                  type="email"
+                  placeholder="admin@yourdomain.com"
+                  value={adminEmail}
+                  onChange={(e) => {
+                    setAdminEmail(e.target.value)
+                    clearFieldError("adminEmail")
+                  }}
+                  className={cn(getFieldError("adminEmail") && "border-destructive")}
+                />
+                {getFieldError("adminEmail") && (
+                  <p className="font-mono text-xs text-destructive">
+                    {getFieldError("adminEmail")}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="adminName" className="font-mono text-xs">
+                    Full Display Name
+                  </Label>
+                  <Input
+                    id="adminName"
+                    type="text"
+                    placeholder="System Administrator"
+                    value={adminName}
+                    onChange={(e) => setAdminName(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="adminPhone" className="font-mono text-xs">
+                    Phone Number (Optional)
+                  </Label>
+                  <Input
+                    id="adminPhone"
+                    type="tel"
+                    placeholder="+855 12 345 678"
+                    value={adminPhone}
+                    onChange={(e) => setAdminPhone(e.target.value)}
+                  />
                 </div>
               </div>
-            )}
 
-            {/* STEP 3: Review & Launch */}
-            {step === 3 && (
-              <div className="p-6 space-y-4">
-                <CardHeader className="p-0 pb-4">
-                  <CardTitle className="font-heading text-lg">Review & Initialize AngkorGate</CardTitle>
-                  <CardDescription className="font-mono text-xs">
-                    Please review your settings. Once initialized, the setup endpoint will be permanently locked.
-                  </CardDescription>
-                </CardHeader>
-
-                <div className="space-y-4 font-mono text-xs">
-                  <div className="rounded-md border border-border/50 divide-y divide-border/40">
-                    <div className="p-3 bg-muted/20 font-semibold text-foreground flex items-center justify-between">
-                      <span>Administrator Summary</span>
-                      <button
-                        type="button"
-                        onClick={() => setStep(1)}
-                        className="text-primary hover:underline text-[11px]"
-                      >
-                        Edit
-                      </button>
-                    </div>
-                    <div className="p-3 grid grid-cols-3 gap-2">
-                      <span className="text-muted-foreground">Admin Email:</span>
-                      <span className="col-span-2 font-semibold text-foreground">{adminEmail}</span>
-                    </div>
-                    <div className="p-3 grid grid-cols-3 gap-2">
-                      <span className="text-muted-foreground">Display Name:</span>
-                      <span className="col-span-2 text-foreground">{adminName || "(Default)"}</span>
-                    </div>
-                    <div className="p-3 grid grid-cols-3 gap-2">
-                      <span className="text-muted-foreground">Role:</span>
-                      <span className="col-span-2">
-                        <Badge variant="outline" className="font-mono text-xs">ADMIN (Super Administrator)</Badge>
-                      </span>
-                    </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="adminPassword" className="font-mono text-xs">
+                    Password <span className="text-destructive">*</span>
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="adminPassword"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Minimum 8 characters"
+                      value={adminPassword}
+                      onChange={(e) => {
+                        setAdminPassword(e.target.value)
+                        clearFieldError("adminPassword")
+                      }}
+                      className={cn(
+                        "pr-9",
+                        getFieldError("adminPassword") && "border-destructive"
+                      )}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Toggle administrator password visibility"
+                      className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                      onClick={() => setShowPassword((v) => !v)}
+                    >
+                      {showPassword ? (
+                        <RiEyeOffLine className="size-4" />
+                      ) : (
+                        <RiEyeLine className="size-4" />
+                      )}
+                    </button>
                   </div>
-
-                  <div className="rounded-md border border-border/50 divide-y divide-border/40">
-                    <div className="p-3 bg-muted/20 font-semibold text-foreground flex items-center justify-between">
-                      <span>Content Management & Branding</span>
-                      <button
-                        type="button"
-                        onClick={() => setStep(2)}
-                        className="text-primary hover:underline text-[11px]"
-                      >
-                        Edit
-                      </button>
-                    </div>
-                    <div className="p-3 grid grid-cols-3 gap-2">
-                      <span className="text-muted-foreground">App Name:</span>
-                      <span className="col-span-2 font-semibold text-foreground">{appName}</span>
-                    </div>
-                    <div className="p-3 grid grid-cols-3 gap-2">
-                      <span className="text-muted-foreground">Logo Asset:</span>
-                      <span className="col-span-2 text-foreground">
-                        {logoUrl ? "Custom Logo Attached" : "Default AngkorGate Logo"}
-                      </span>
-                    </div>
-                    <div className="p-3 grid grid-cols-3 gap-2">
-                      <span className="text-muted-foreground">Organization:</span>
-                      <span className="col-span-2 text-foreground">{organizationName || "None"}</span>
-                    </div>
-                  </div>
+                  {getFieldError("adminPassword") && (
+                    <p className="font-mono text-xs text-destructive">
+                      {getFieldError("adminPassword")}
+                    </p>
+                  )}
                 </div>
 
-                <div className="flex justify-between pt-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStep(2)}
-                    disabled={isPending}
-                    className="gap-2"
-                  >
-                    <RiArrowLeftLine className="size-4" /> Back
-                  </Button>
-
-                  <Button type="submit" disabled={isPending} className="gap-2">
-                    {isPending ? (
-                      <>
-                        <RiLoader4Line className="size-4 animate-spin" />
-                        Initializing Platform...
-                      </>
-                    ) : (
-                      <>
-                        <RiCheckDoubleLine className="size-4" />
-                        Complete Setup & Launch
-                      </>
-                    )}
-                  </Button>
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirmPassword" className="font-mono text-xs">
+                    Confirm Password <span className="text-destructive">*</span>
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      placeholder="Re-enter password"
+                      value={confirmPassword}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value)
+                        clearFieldError("confirmPassword")
+                      }}
+                      className={cn(
+                        "pr-9",
+                        getFieldError("confirmPassword") && "border-destructive"
+                      )}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Toggle confirm password visibility"
+                      className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                      onClick={() => setShowConfirmPassword((v) => !v)}
+                    >
+                      {showConfirmPassword ? (
+                        <RiEyeOffLine className="size-4" />
+                      ) : (
+                        <RiEyeLine className="size-4" />
+                      )}
+                    </button>
+                  </div>
+                  {getFieldError("confirmPassword") && (
+                    <p className="font-mono text-xs text-destructive">
+                      {getFieldError("confirmPassword")}
+                    </p>
+                  )}
                 </div>
               </div>
-            )}
-          </form>
-        </Card>
+            </CardContent>
+          </Card>
+
+          {/* Submit Footer */}
+          <div className="flex flex-col items-center justify-between gap-4 rounded-lg border border-border/60 bg-card p-5 sm:flex-row">
+            <p className="font-mono text-xs text-muted-foreground">
+              Once installed, <span className="text-foreground">/setup</span> is permanently locked and you will be signed in to the dashboard.
+            </p>
+            <Button
+              type="submit"
+              size="lg"
+              disabled={isPending}
+              className="w-full shrink-0 gap-2 sm:w-auto"
+            >
+              {isPending ? (
+                <>
+                  <RiLoader4Line className="size-4 animate-spin" />
+                  Initializing AngkorGate...
+                </>
+              ) : (
+                <>
+                  <RiCheckDoubleLine className="size-4" />
+                  Install AngkorGate
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
       </div>
     </div>
   )

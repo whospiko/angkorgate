@@ -11,9 +11,14 @@ import type {
   BrandingConfig,
   SetupActionResult,
   BrandingActionResult,
+  SetupConnectionTestInput,
+  SetupConnectionTestResult,
+  SetupDatabaseConfig,
+  SetupCacheConfig,
 } from "../types/branding.types"
 import {
   InitialSetupSchema,
+  SetupConnectionTestSchema,
   UpdateBrandingSchema,
 } from "../types/branding.schemas"
 
@@ -102,35 +107,170 @@ export async function getBranding(): Promise<BrandingConfig> {
   }
 }
 
+function compactRecord<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const result: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(obj)) {
+    if (value === undefined || value === null) continue
+    if (typeof value === "string" && value.trim() === "") continue
+    result[key] =
+      typeof value === "string" && key !== "password" ? value.trim() : value
+  }
+  return result as Partial<T>
+}
+
+function getOptionalFormString(formData: FormData, key: string): string | undefined {
+  const value = formData.get(key)
+  if (typeof value !== "string") return undefined
+  const trimmed = value.trim()
+  return trimmed === "" ? undefined : trimmed
+}
+
 /**
- * Executes first-time setup: creates super-admin, saves branding, and creates user session.
+ * Tests PostgreSQL, SQLite, or Redis connectivity during Setup Mode.
+ */
+export async function testSetupConnectionAction(
+  input: SetupConnectionTestInput
+): Promise<SetupConnectionTestResult> {
+  const parsed = SetupConnectionTestSchema.safeParse(input)
+  if (!parsed.success) {
+    const firstError =
+      parsed.error.issues[0]?.message || "Invalid connection settings."
+    return {
+      ok: false,
+      target: input.target,
+      message: firstError,
+      latencyMs: 0,
+    }
+  }
+
+  const payload: Record<string, unknown> = {
+    target: parsed.data.target,
+  }
+
+  if (parsed.data.target === "database" && parsed.data.database) {
+    payload.database = compactRecord(parsed.data.database)
+  }
+  if (parsed.data.target === "redis" && parsed.data.redis) {
+    payload.redis = compactRecord(parsed.data.redis)
+  }
+
+  try {
+    return await apiClient.post<SetupConnectionTestResult>(
+      "/system/setup/test-connection",
+      payload
+    )
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.statusCode === 403
+          ? "System is already initialized. Connection testing is locked."
+          : error.message
+        : "Failed to reach AngkorGate Core to test connection."
+
+    return {
+      ok: false,
+      target: parsed.data.target,
+      message,
+      latencyMs: 0,
+    }
+  }
+}
+
+/**
+ * Executes first-time setup: configures DB/cache (in setupMode), creates super-admin,
+ * saves branding, and creates user session.
  */
 export async function executeSetupAction(
   _prevState: SetupActionResult | null,
   formData: FormData
 ): Promise<SetupActionResult> {
+  const isSetupMode = formData.get("setupMode") === "true"
+  const rawServerUrl = getOptionalFormString(formData, "serverUrl")?.replace(/\/+$/, "")
+
+  const databaseType = getOptionalFormString(formData, "databaseType") as
+    | "postgres"
+    | "sqlite"
+    | undefined
+  let database: SetupDatabaseConfig | undefined
+  if (isSetupMode || databaseType) {
+    if (databaseType === "sqlite") {
+      database = {
+        type: "sqlite",
+        sqlitePath: getOptionalFormString(formData, "sqlitePath"),
+      }
+    } else if (databaseType === "postgres") {
+      const portRaw = getOptionalFormString(formData, "databasePort")
+      const rawDbPassword = formData.get("databasePassword")
+      database = {
+        type: "postgres",
+        host: getOptionalFormString(formData, "databaseHost"),
+        port: portRaw ? Number(portRaw) : undefined,
+        username: getOptionalFormString(formData, "databaseUsername"),
+        password:
+          typeof rawDbPassword === "string" && rawDbPassword.length > 0
+            ? rawDbPassword
+            : undefined,
+        name: getOptionalFormString(formData, "databaseName"),
+        ssl: formData.get("databaseSsl") === "true",
+      }
+    }
+  }
+
+  const cacheProvider = getOptionalFormString(formData, "cacheProvider") as
+    | "memory"
+    | "redis"
+    | undefined
+  let cache: SetupCacheConfig | undefined
+  if (isSetupMode || cacheProvider) {
+    if (cacheProvider === "memory") {
+      cache = { provider: "memory" }
+    } else if (cacheProvider === "redis") {
+      const portRaw = getOptionalFormString(formData, "redisPort")
+      const dbRaw = getOptionalFormString(formData, "redisDb")
+      const rawRedisPassword = formData.get("redisPassword")
+      cache = {
+        provider: "redis",
+        host: getOptionalFormString(formData, "redisHost"),
+        port: portRaw ? Number(portRaw) : undefined,
+        password:
+          typeof rawRedisPassword === "string" && rawRedisPassword.length > 0
+            ? rawRedisPassword
+            : undefined,
+        db: dbRaw !== undefined ? Number(dbRaw) : undefined,
+        keyPrefix: getOptionalFormString(formData, "redisKeyPrefix"),
+      }
+    }
+  }
+
   const rawData = {
     adminEmail: formData.get("adminEmail"),
     adminPassword: formData.get("adminPassword"),
     confirmPassword: formData.get("confirmPassword"),
-    adminName: formData.get("adminName") || undefined,
-    adminPhone: formData.get("adminPhone") || undefined,
+    adminName: getOptionalFormString(formData, "adminName"),
+    adminPhone: getOptionalFormString(formData, "adminPhone"),
+    serverUrl: rawServerUrl,
     appName: formData.get("appName"),
-    appDescription: formData.get("appDescription") || undefined,
-    logoUrl: formData.get("logoUrl") || undefined,
-    faviconUrl: formData.get("faviconUrl") || undefined,
-    organizationName: formData.get("organizationName") || undefined,
-    supportEmail: formData.get("supportEmail") || undefined,
-    footerText: formData.get("footerText") || undefined,
+    appDescription: getOptionalFormString(formData, "appDescription"),
+    logoUrl: getOptionalFormString(formData, "logoUrl"),
+    faviconUrl: getOptionalFormString(formData, "faviconUrl"),
+    organizationName: getOptionalFormString(formData, "organizationName"),
+    supportEmail: getOptionalFormString(formData, "supportEmail"),
+    footerText: getOptionalFormString(formData, "footerText"),
+    database,
+    cache,
   }
 
   const result = InitialSetupSchema.safeParse(rawData)
   if (!result.success) {
-    const flattened = result.error.flatten()
+    const errors: Record<string, string[] | undefined> = {}
+    for (const issue of result.error.issues) {
+      const pathKey = issue.path.length > 0 ? issue.path.join(".") : "_form"
+      errors[pathKey] = [...(errors[pathKey] ?? []), issue.message]
+    }
     return {
       success: false,
       message: "Please correct the errors in the setup form.",
-      errors: flattened.fieldErrors,
+      errors,
     }
   }
 
@@ -153,13 +293,26 @@ export async function executeSetupAction(
 
   let setupData: SetupBackendResponse
   try {
-    const { confirmPassword: _, ...payload } = result.data
-    const cleanPayload = Object.fromEntries(
-      Object.entries(payload).map(([k, v]) => [
+    const {
+      confirmPassword: _,
+      database: validDb,
+      cache: validCache,
+      ...rest
+    } = result.data
+
+    const cleanPayload: Record<string, unknown> = Object.fromEntries(
+      Object.entries(rest).map(([k, v]) => [
         k,
         typeof v === "string" && v.trim() === "" ? undefined : v,
       ])
     )
+
+    if (validDb) {
+      cleanPayload.database = compactRecord(validDb)
+    }
+    if (validCache) {
+      cleanPayload.cache = compactRecord(validCache)
+    }
 
     setupData = await apiClient.post<SetupBackendResponse>(
       "/system/setup",
@@ -188,7 +341,12 @@ export async function executeSetupAction(
 
   // Set auth cookies for the new Super Admin
   const cookieStore = await cookies()
-  const isProd = shouldUseSecureCookies()
+  const isProd =
+    process.env.COOKIE_SECURE !== undefined
+      ? shouldUseSecureCookies()
+      : rawServerUrl?.startsWith("http://")
+        ? false
+        : shouldUseSecureCookies()
 
   cookieStore.set("angkorgate_token", setupData.tokens.accessToken, {
     httpOnly: true,
