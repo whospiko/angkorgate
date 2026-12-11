@@ -87,14 +87,14 @@ export const PORTALS: PortalDefinition[] = [
     id: "developer",
     name: "Developer & API Portal",
     shortName: "Developer Portal",
-    description: "API keys, HMAC webhooks, interactive Swagger explorer, and documentation.",
+    description: "API keys, HMAC webhooks, Swagger explorer, and OIDC discovery.",
     homeHref: "/api-keys",
     groupKeys: ["api"],
     requiredPermissions: ["apikey:read", "app:read", "oauth:read"],
     includeSecondaryHealth: false,
     accentClass: "text-violet-600 bg-violet-500/10 border-violet-500/20",
     badgeClass: "bg-violet-500/10 text-violet-600 border-violet-500/20",
-    routePrefixes: ["/api-keys", "/webhooks", "/docs", "/api-explorer"],
+    routePrefixes: ["/api-keys", "/webhooks", "/api-explorer"],
   },
 ]
 

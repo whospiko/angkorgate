@@ -61,12 +61,12 @@ const SAMPLE_GROUPS: NavGroupConfig<string>[] = [
   },
   {
     key: "api",
-    title: "API & Docs",
-    url: "/docs",
+    title: "Developer & API",
+    url: "/api-keys",
     icon: "api",
     items: [
       { title: "API Keys & Integrations", url: "/api-keys", requiredPermissions: ["apikey:read"] },
-      { title: "Documentation", url: "/docs" },
+      { title: "Swagger API Explorer", url: "/api-explorer", requiredPermissions: ["app:read", "apikey:read"] },
     ],
   },
 ]
@@ -86,18 +86,14 @@ describe("sidebar-visibility", () => {
 
     assert.deepEqual(
       visible.map((g) => g.key),
-      ["overview", "identity", "directory", "hr", "api"]
+      ["overview", "identity", "directory", "hr"]
     )
     const identity = visible.find((g) => g.key === "identity")
     assert.deepEqual(
       identity?.items.map((i) => i.title),
       ["User Accounts"]
     )
-    const api = visible.find((g) => g.key === "api")
-    assert.deepEqual(
-      api?.items.map((i) => i.title),
-      ["Documentation"]
-    )
+    assert.equal(visible.some((g) => g.key === "api"), false)
   })
 
   it("enforces admin-configured sidebarGroupRoles on top of permissions", () => {
@@ -114,7 +110,7 @@ describe("sidebar-visibility", () => {
 
     assert.deepEqual(
       visible.map((g) => g.key),
-      ["overview", "directory", "hr", "api"]
+      ["overview", "directory", "hr"]
     )
   })
 

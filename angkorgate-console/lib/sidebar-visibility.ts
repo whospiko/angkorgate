@@ -64,8 +64,8 @@ export const SIDEBAR_SECTIONS: SidebarSectionMeta[] = [
   },
   {
     key: "api",
-    title: "API & Docs",
-    description: "API Keys, Webhooks, Documentation, Swagger & OIDC Discovery",
+    title: "Developer & API",
+    description: "API Keys, Webhooks, Swagger & OIDC Discovery",
   },
 ]
 

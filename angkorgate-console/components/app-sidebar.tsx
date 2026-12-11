@@ -20,7 +20,7 @@ import {
   RiDashboardLine,
   RiShieldKeyholeLine,
   RiFileList3Line,
-  RiBookOpenLine,
+  RiCodeSSlashLine,
   RiServerLine,
   RiRadarLine,
   RiBriefcase4Line,
@@ -161,9 +161,9 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
   },
   {
     key: "api",
-    title: "API & Docs",
-    url: "/docs",
-    icon: <RiBookOpenLine className="size-4" />,
+    title: "Developer & API",
+    url: "/api-keys",
+    icon: <RiCodeSSlashLine className="size-4" />,
     isActive: false,
     items: [
       {
@@ -175,10 +175,6 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
         title: "HR & ERP Webhooks",
         url: "/webhooks",
         requiredPermissions: ["app:read"],
-      },
-      {
-        title: "Documentation",
-        url: "/docs",
       },
       {
         title: "Swagger API Explorer",

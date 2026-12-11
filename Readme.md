@@ -179,7 +179,8 @@ The Console runs on `http://localhost:4000`:
 - **Login:** `http://localhost:4000/login`
 - **Admin Dashboard:** `http://localhost:4000/dashboard`
 - **User Self-Service Portal:** `http://localhost:4000/account`
-- **Interactive Docs:** `http://localhost:4000/docs`
+- **Swagger API Explorer:** `http://localhost:4000/api-explorer`
+- **Documentation:** `https://angkorgate-site-doc.vercel.app`
 
 ---
 
