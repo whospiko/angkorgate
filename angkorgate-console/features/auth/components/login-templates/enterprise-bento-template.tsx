@@ -6,6 +6,7 @@ import {
   LoginBrandMark,
   resolveLoginCopy,
 } from "../login-auth-surface"
+import { DraggableCardFrame } from "./draggable-card-frame"
 import { ShowcaseBlockList } from "./showcase-blocks"
 import {
   LoginBackgroundBackdrop,
@@ -13,6 +14,7 @@ import {
   getCardBlurClass,
   getCardRadiusClass,
   getCardShadowClass,
+  getCardWidthClass,
 } from "./style-utils"
 import type { LoginTemplateComponentProps } from "./types"
 
@@ -98,34 +100,47 @@ export function EnterpriseBentoTemplate({
         </header>
 
         {/* Bento Grid */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <main className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* Primary Sign-In Bento Tile (First on Mobile) */}
-          <section
+          <div
             className={cn(
-              "order-1 border border-border/85 bg-card p-6 sm:p-7 lg:col-span-5",
-              isShowcaseLeft ? "lg:order-2" : "lg:order-1",
-              cardRadius,
-              cardShadow,
-              cardBlur
+              "order-1 flex flex-col lg:col-span-5",
+              isShowcaseLeft ? "lg:order-2" : "lg:order-1"
             )}
           >
-            <LoginAuthSurface
-              controller={controller}
-              customization={customization}
+            <DraggableCardFrame
+              cardX={style.cardX}
+              cardY={style.cardY}
               editorMode={editorMode}
-              branding={branding}
-              oauthProviders={oauthProviders}
-              oauthBaseUrl={oauthBaseUrl}
-              oauthWebUrl={oauthWebUrl}
-              authMethods={authMethods}
-              existingOidcSession={existingOidcSession}
-              headerAlign="left"
-              hideLogo
-              headingTitle="Sign In"
-              headingDescription="Authenticate with your account credentials or an enabled factor."
-              surfaceTone="default"
-            />
-          </section>
+              cardClassName={getCardWidthClass(style.cardWidth)}
+            >
+              <section
+                className={cn(
+                  "w-full border border-border/85 bg-card p-6 sm:p-7",
+                  cardRadius,
+                  cardShadow,
+                  cardBlur
+                )}
+              >
+                <LoginAuthSurface
+                  controller={controller}
+                  customization={customization}
+                  editorMode={editorMode}
+                  branding={branding}
+                  oauthProviders={oauthProviders}
+                  oauthBaseUrl={oauthBaseUrl}
+                  oauthWebUrl={oauthWebUrl}
+                  authMethods={authMethods}
+                  existingOidcSession={existingOidcSession}
+                  headerAlign="left"
+                  hideLogo
+                  headingTitle="Sign In"
+                  headingDescription="Authenticate with your account credentials or an enabled factor."
+                  surfaceTone="default"
+                />
+              </section>
+            </DraggableCardFrame>
+          </div>
 
           {/* Identity & Security Capability Bento Matrix */}
           <aside
@@ -145,7 +160,7 @@ export function EnterpriseBentoTemplate({
               layout="bento-grid"
             />
           </aside>
-        </div>
+        </main>
       </div>
     </div>
   )

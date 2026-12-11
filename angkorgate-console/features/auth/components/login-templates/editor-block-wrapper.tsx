@@ -20,6 +20,7 @@ export interface LoginEditorModeProps {
   onReorderBlocks?: (nextOrder: LoginBlockId[]) => void
   onToggleBlock?: (id: LoginBlockId) => void
   onReorderShowcase?: (nextOrder: ShowcaseBlockId[]) => void
+  onMoveCard?: (cardX: number, cardY: number) => void
 }
 
 function reorderList<T extends string>(

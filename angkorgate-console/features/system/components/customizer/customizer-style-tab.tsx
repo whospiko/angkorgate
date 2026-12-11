@@ -65,6 +65,18 @@ const BUTTON_STYLES: Array<{ value: LoginButtonStyle; label: string }> = [
   { value: "outline", label: "Outline" },
 ]
 
+const POSITION_SNAP_POINTS = [
+  { label: "Top-Left", x: 0, y: 0 },
+  { label: "Top", x: 50, y: 0 },
+  { label: "Top-Right", x: 100, y: 0 },
+  { label: "Left", x: 0, y: 50 },
+  { label: "Center", x: 50, y: 50 },
+  { label: "Right", x: 100, y: 50 },
+  { label: "Bottom-Left", x: 0, y: 100 },
+  { label: "Bottom", x: 50, y: 100 },
+  { label: "Bottom-Right", x: 100, y: 100 },
+] as const
+
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
 
 function OptionSegmentedGroup<T extends string>({
@@ -130,6 +142,15 @@ export function CustomizerStyleTab({
 
   const displayedAccent = accentDraft ?? style.accentColor ?? ""
   const displayedBg = bgDraft ?? style.backgroundColor ?? ""
+  const cardX =
+    typeof style.cardX === "number" && Number.isFinite(style.cardX)
+      ? Math.min(100, Math.max(0, Math.round(style.cardX)))
+      : 50
+  const cardY =
+    typeof style.cardY === "number" && Number.isFinite(style.cardY)
+      ? Math.min(100, Math.max(0, Math.round(style.cardY)))
+      : 50
+  const isCentered = cardX === 50 && cardY === 50
 
   const handleAccentInput = (raw: string) => {
     const trimmed = raw.trim()
@@ -336,6 +357,118 @@ export function CustomizerStyleTab({
           onChange={(buttonStyle) => onChange({ buttonStyle })}
           columns={3}
         />
+      </div>
+
+      {/* Card Position */}
+      <div className="space-y-3 border-t border-border/50 pt-4">
+        <div className="flex items-center justify-between">
+          <Label className="font-mono text-xs font-semibold text-foreground">
+            Card Position
+          </Label>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={isCentered}
+            className="h-6 px-2 font-mono text-[10px] text-muted-foreground"
+            onClick={() => onChange({ cardX: 50, cardY: 50 })}
+          >
+            Center
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {/* 3x3 Visual Position Snap Grid */}
+          <div
+            role="group"
+            aria-label="Card position snap presets"
+            className="grid shrink-0 grid-cols-3 gap-1 rounded-lg border border-border/60 bg-background/60 p-1.5"
+          >
+            {POSITION_SNAP_POINTS.map((point) => {
+              const active = cardX === point.x && cardY === point.y
+              return (
+                <button
+                  key={point.label}
+                  type="button"
+                  title={`${point.label} (${point.x}%, ${point.y}%)`}
+                  aria-label={`Snap card to ${point.label}`}
+                  aria-pressed={active}
+                  onClick={() => onChange({ cardX: point.x, cardY: point.y })}
+                  className={cn(
+                    "group flex size-6 items-center justify-center rounded border transition-colors cursor-pointer",
+                    active
+                      ? "border-primary bg-primary/15"
+                      : "border-border/50 bg-card hover:border-border"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-2 rounded-full transition-transform",
+                      active
+                        ? "bg-primary scale-110 ring-2 ring-primary/30"
+                        : "bg-muted-foreground/40 group-hover:bg-foreground/70"
+                    )}
+                  />
+                </button>
+              )
+            })}
+          </div>
+
+          {/* X / Y Range Sliders */}
+          <div className="flex-1 space-y-2.5 min-w-0">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between font-mono text-[11px]">
+                <label
+                  htmlFor="customizer-card-x"
+                  className="text-muted-foreground"
+                >
+                  Horizontal X
+                </label>
+                <span className="tabular-nums text-foreground font-medium">
+                  {cardX}%
+                </span>
+              </div>
+              <input
+                id="customizer-card-x"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={cardX}
+                onChange={(e) => onChange({ cardX: Number(e.target.value) })}
+                className="h-1.5 w-full cursor-pointer accent-primary"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between font-mono text-[11px]">
+                <label
+                  htmlFor="customizer-card-y"
+                  className="text-muted-foreground"
+                >
+                  Vertical Y
+                </label>
+                <span className="tabular-nums text-foreground font-medium">
+                  {cardY}%
+                </span>
+              </div>
+              <input
+                id="customizer-card-y"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={cardY}
+                onChange={(e) => onChange({ cardY: Number(e.target.value) })}
+                className="h-1.5 w-full cursor-pointer accent-primary"
+              />
+            </div>
+          </div>
+        </div>
+
+        <p className="font-mono text-[10px] text-muted-foreground">
+          Drag the card handle on canvas or pick a position.
+        </p>
       </div>
     </div>
   )

@@ -170,6 +170,24 @@ function sanitizeCustomizationMapForSave(
       ) {
         styleDiff.buttonStyle = entry.style.buttonStyle
       }
+      if (
+        typeof entry.style.cardX === "number" &&
+        Number.isFinite(entry.style.cardX)
+      ) {
+        const clampedX = Math.min(100, Math.max(0, Math.round(entry.style.cardX)))
+        if (clampedX !== 50) {
+          styleDiff.cardX = clampedX
+        }
+      }
+      if (
+        typeof entry.style.cardY === "number" &&
+        Number.isFinite(entry.style.cardY)
+      ) {
+        const clampedY = Math.min(100, Math.max(0, Math.round(entry.style.cardY)))
+        if (clampedY !== 50) {
+          styleDiff.cardY = clampedY
+        }
+      }
       if (Object.keys(styleDiff).length > 0) {
         cleanEntry.style = styleDiff
       }
@@ -378,6 +396,19 @@ export function LoginCustomizerStudio({
     [updateCurrentTemplate]
   )
 
+  const updateActiveStyle = React.useCallback(
+    (patch: Partial<LoginTemplateStyleConfig>) => {
+      updateCurrentTemplate((current) => ({
+        ...current,
+        style: {
+          ...current.style,
+          ...patch,
+        },
+      }))
+    },
+    [updateCurrentTemplate]
+  )
+
   const handleResetTemplate = () => {
     setCustomizationMap((prev) => {
       const next = { ...prev }
@@ -450,6 +481,7 @@ export function LoginCustomizerStudio({
       onReorderBlocks: handleReorderBlocks,
       onToggleBlock: handleToggleBlockVisibility,
       onReorderShowcase: handleReorderShowcase,
+      onMoveCard: (cardX, cardY) => updateActiveStyle({ cardX, cardY }),
     }),
     [
       selectedBlockId,
@@ -457,6 +489,7 @@ export function LoginCustomizerStudio({
       handleReorderBlocks,
       handleToggleBlockVisibility,
       handleReorderShowcase,
+      updateActiveStyle,
     ]
   )
 
@@ -815,15 +848,7 @@ export function LoginCustomizerStudio({
               <TabsContent value="style" className="mt-0">
                 <CustomizerStyleTab
                   style={resolvedCurrent.style}
-                  onChange={(patch) =>
-                    updateCurrentTemplate((current) => ({
-                      ...current,
-                      style: {
-                        ...current.style,
-                        ...patch,
-                      },
-                    }))
-                  }
+                  onChange={updateActiveStyle}
                 />
               </TabsContent>
 

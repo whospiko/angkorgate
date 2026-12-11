@@ -399,6 +399,8 @@ describe("UpdateBrandingSchema validation", () => {
           cardWidth: "default",
           cardBlur: "frosted",
           buttonStyle: "gradient",
+          cardX: 85,
+          cardY: 20,
         },
         copy: {
           customHeading: "Sign in to Acme SSO",
@@ -473,5 +475,45 @@ describe("UpdateBrandingSchema validation", () => {
       minimal: { style: { backgroundColor: "#123" } },
     })
     assert.equal(shortHex.success, false)
+  })
+
+  it("validates cardX and cardY bounds and nullability in LoginTemplateStyleSchema", () => {
+    for (const [x, y] of [
+      [0, 0],
+      [50, 50],
+      [100, 100],
+      [null, null],
+      [undefined, undefined],
+    ] as const) {
+      const result = LoginCustomizationMapSchema.safeParse({
+        minimal: { style: { cardX: x, cardY: y } },
+      })
+      assert.equal(
+        result.success,
+        true,
+        `Expected cardX=${String(x)}, cardY=${String(y)} to pass`
+      )
+    }
+
+    const invalidCases: Array<{ cardX?: unknown; cardY?: unknown }> = [
+      { cardX: -1, cardY: 50 },
+      { cardX: 50, cardY: -0.1 },
+      { cardX: 101, cardY: 50 },
+      { cardX: 50, cardY: 100.5 },
+      { cardX: Number.NaN, cardY: 50 },
+      { cardX: 50, cardY: Number.POSITIVE_INFINITY },
+      { cardX: "50", cardY: 50 },
+    ]
+
+    for (const invalidStyle of invalidCases) {
+      const result = LoginCustomizationMapSchema.safeParse({
+        minimal: { style: invalidStyle },
+      })
+      assert.equal(
+        result.success,
+        false,
+        `Expected ${JSON.stringify(invalidStyle)} to fail`
+      )
+    }
   })
 })

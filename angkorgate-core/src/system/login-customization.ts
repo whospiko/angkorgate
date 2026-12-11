@@ -66,6 +66,8 @@ export interface LoginTemplateStyle {
     cardWidth?: LoginCardWidth;
     cardBlur?: LoginCardBlur;
     buttonStyle?: LoginButtonStyle;
+    cardX?: number | null;
+    cardY?: number | null;
 }
 
 export interface LoginTemplateCopy {
@@ -113,6 +115,8 @@ const ALLOWED_STYLE_KEYS = new Set([
     'cardWidth',
     'cardBlur',
     'buttonStyle',
+    'cardX',
+    'cardY',
 ]);
 
 const ALLOWED_COPY_KEYS = new Set([
@@ -168,6 +172,14 @@ function validateOptionalHexColor(value: unknown, path: string): string | null {
     if (value === undefined || value === null) return null;
     if (typeof value !== 'string' || !HEX_COLOR_RE.test(value)) {
         return `${path} must be a valid #RRGGBB hex color`;
+    }
+    return null;
+}
+
+function validateOptionalPercentage(value: unknown, path: string): string | null {
+    if (value === undefined || value === null) return null;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
+        return `${path} must be a finite number between 0 and 100, or null`;
     }
     return null;
 }
@@ -276,6 +288,16 @@ export function validateLoginCustomizationMap(value: unknown): string | null {
             if (s.buttonStyle !== undefined && !isOneOf(s.buttonStyle, LOGIN_BUTTON_STYLES)) {
                 return `loginCustomization.${templateKey}.style.buttonStyle is invalid`;
             }
+            const cardXErr = validateOptionalPercentage(
+                s.cardX,
+                `loginCustomization.${templateKey}.style.cardX`,
+            );
+            if (cardXErr) return cardXErr;
+            const cardYErr = validateOptionalPercentage(
+                s.cardY,
+                `loginCustomization.${templateKey}.style.cardY`,
+            );
+            if (cardYErr) return cardYErr;
         }
 
         if (rawEntry.copy !== undefined) {
@@ -331,6 +353,13 @@ function dedupeValidIds<T extends string>(
     return Array.from(seen);
 }
 
+function sanitizePercentage(value: unknown): number | null | undefined {
+    if (value === null) return null;
+    if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+    const clamped = Math.min(100, Math.max(0, Math.round(value)));
+    return clamped === 0 ? 0 : clamped;
+}
+
 /**
  * Sanitizes and normalizes a validated loginCustomization map for persistence.
  */
@@ -383,6 +412,10 @@ export function sanitizeLoginCustomizationMap(
             if (isOneOf(s.cardWidth, LOGIN_CARD_WIDTHS)) style.cardWidth = s.cardWidth;
             if (isOneOf(s.cardBlur, LOGIN_CARD_BLURS)) style.cardBlur = s.cardBlur;
             if (isOneOf(s.buttonStyle, LOGIN_BUTTON_STYLES)) style.buttonStyle = s.buttonStyle;
+            const cardX = sanitizePercentage(s.cardX);
+            if (cardX !== undefined) style.cardX = cardX;
+            const cardY = sanitizePercentage(s.cardY);
+            if (cardY !== undefined) style.cardY = cardY;
             if (Object.keys(style).length > 0) {
                 entry.style = style;
             }

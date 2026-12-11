@@ -1,9 +1,8 @@
 "use client"
 
 import { cn } from "cn"
-import {
-  LoginAuthSurface,
-} from "../login-auth-surface"
+import { LoginAuthSurface } from "../login-auth-surface"
+import { DraggableCardFrame } from "./draggable-card-frame"
 import {
   LoginBackgroundBackdrop,
   buildLoginThemeStyle,
@@ -37,7 +36,7 @@ export function GlassAuroraTemplate({
       data-login-template="glass-aurora"
       style={themeStyle}
       className={cn(
-        "relative flex min-h-svh w-full flex-col items-center justify-center overflow-hidden bg-[#eef0fb] px-4 py-10 sm:px-6 dark:bg-[#191b24]",
+        "relative flex min-h-svh w-full flex-col overflow-hidden bg-[#eef0fb] dark:bg-[#191b24]",
         className
       )}
     >
@@ -58,41 +57,43 @@ export function GlassAuroraTemplate({
         />
       )}
 
-      <div
-        className={cn(
-          "relative z-10 w-full",
-          getCardWidthClass(style.cardWidth)
-        )}
-      >
-        <div
-          className={cn(
-            "relative w-full overflow-hidden border border-white/65 bg-white/75 p-6 sm:p-8 dark:border-white/15 dark:bg-card/65",
-            getCardRadiusClass(style.cardRadius),
-            getCardShadowClass(style.cardShadow),
-            getCardBlurClass(style.cardBlur)
-          )}
+      <main className="relative z-10 flex w-full flex-1 flex-col px-4 py-10 sm:px-6">
+        <DraggableCardFrame
+          cardX={style.cardX}
+          cardY={style.cardY}
+          editorMode={editorMode}
+          cardClassName={getCardWidthClass(style.cardWidth)}
         >
-          {/* Luminous top rim highlight */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/80 to-transparent"
-          />
+            className={cn(
+              "relative w-full overflow-hidden border border-white/65 bg-white/75 p-6 sm:p-8 dark:border-white/15 dark:bg-card/65",
+              getCardRadiusClass(style.cardRadius),
+              getCardShadowClass(style.cardShadow),
+              getCardBlurClass(style.cardBlur)
+            )}
+          >
+            {/* Luminous top rim highlight */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/80 to-transparent"
+            />
 
-          <LoginAuthSurface
-            controller={controller}
-            customization={customization}
-            editorMode={editorMode}
-            branding={branding}
-            oauthProviders={oauthProviders}
-            oauthBaseUrl={oauthBaseUrl}
-            oauthWebUrl={oauthWebUrl}
-            authMethods={authMethods}
-            existingOidcSession={existingOidcSession}
-            headerAlign="center"
-            surfaceTone="glass"
-          />
-        </div>
-      </div>
+            <LoginAuthSurface
+              controller={controller}
+              customization={customization}
+              editorMode={editorMode}
+              branding={branding}
+              oauthProviders={oauthProviders}
+              oauthBaseUrl={oauthBaseUrl}
+              oauthWebUrl={oauthWebUrl}
+              authMethods={authMethods}
+              existingOidcSession={existingOidcSession}
+              headerAlign="center"
+              surfaceTone="glass"
+            />
+          </div>
+        </DraggableCardFrame>
+      </main>
     </div>
   )
 }

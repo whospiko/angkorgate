@@ -13,6 +13,7 @@ import {
   resolveEffectiveCustomization,
   sanitizeHexColor,
 } from "./login-customization"
+import { LOGIN_TEMPLATE_IDS } from "./login-templates"
 
 describe("features/auth: login-customization catalog & resolution", () => {
   test("exports complete block and showcase catalogs matching IDs", () => {
@@ -41,7 +42,15 @@ describe("features/auth: login-customization catalog & resolution", () => {
       "security-badges",
     ])
     assert.strictEqual(minimal.style.cardRadius, "rounded")
+    assert.strictEqual(minimal.style.cardX, 50)
+    assert.strictEqual(minimal.style.cardY, 50)
     assert.strictEqual(minimal.copy.showForgotPassword, true)
+
+    for (const templateId of LOGIN_TEMPLATE_IDS) {
+      const resolved = getDefaultTemplateCustomization(templateId)
+      assert.strictEqual(resolved.style.cardX, 50)
+      assert.strictEqual(resolved.style.cardY, 50)
+    }
 
     const glass = getDefaultTemplateCustomization("glass-aurora")
     assert.strictEqual(glass.style.backgroundMode, "aurora")
@@ -136,5 +145,58 @@ describe("features/auth: login-customization catalog & resolution", () => {
       hasCustomTemplateOverrides("glass-aurora", { minimal: { style: { cardWidth: "wide" } } }),
       false
     )
+    assert.strictEqual(
+      hasCustomTemplateOverrides("minimal", { minimal: { style: { cardX: 50, cardY: 50 } } }),
+      false
+    )
+    assert.strictEqual(
+      hasCustomTemplateOverrides("minimal", { minimal: { style: { cardX: null, cardY: null } } }),
+      false
+    )
+    assert.strictEqual(
+      hasCustomTemplateOverrides("minimal", { minimal: { style: { cardX: 85 } } }),
+      true
+    )
+    assert.strictEqual(
+      hasCustomTemplateOverrides("minimal", { minimal: { style: { cardY: 0 } } }),
+      true
+    )
+  })
+
+  test("resolves and clamps cardX and cardY coordinates safely", () => {
+    const exact = resolveEffectiveCustomization("minimal", {
+      minimal: { style: { cardX: 0, cardY: 100 } },
+    })
+    assert.strictEqual(exact.style.cardX, 0)
+    assert.strictEqual(exact.style.cardY, 100)
+
+    const clamped = resolveEffectiveCustomization("terminal-cyber", {
+      "terminal-cyber": { style: { cardX: -25, cardY: 180 } },
+    })
+    assert.strictEqual(clamped.style.cardX, 0)
+    assert.strictEqual(clamped.style.cardY, 100)
+
+    const fallbacks = resolveEffectiveCustomization("glass-aurora", {
+      "glass-aurora": {
+        style: {
+          cardX: null,
+          cardY: Number.NaN,
+        },
+      },
+    })
+    assert.strictEqual(fallbacks.style.cardX, 50)
+    assert.strictEqual(fallbacks.style.cardY, 50)
+
+    const nonFinite = resolveEffectiveCustomization("split-editorial", {
+      "split-editorial": {
+        style: {
+          cardX: Number.POSITIVE_INFINITY,
+          // @ts-expect-error testing runtime fallback for non-numeric cardY
+          cardY: "75",
+        },
+      },
+    })
+    assert.strictEqual(nonFinite.style.cardX, 50)
+    assert.strictEqual(nonFinite.style.cardY, 50)
   })
 })

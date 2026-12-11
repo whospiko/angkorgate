@@ -196,6 +196,8 @@ export interface LoginTemplateStyleConfig {
   cardWidth?: LoginCardWidth
   cardBlur?: LoginCardBlur
   buttonStyle?: LoginButtonStyle
+  cardX?: number | null
+  cardY?: number | null
 }
 
 export interface LoginTemplateCopyConfig {

@@ -25,6 +25,8 @@ export const LoginTemplateStyleSchema = z.object({
   cardWidth: z.enum(["compact", "default", "wide"]).optional(),
   cardBlur: z.enum(["none", "subtle", "frosted"]).optional(),
   buttonStyle: z.enum(["solid", "gradient", "outline"]).optional(),
+  cardX: z.number().min(0).max(100).nullable().optional(),
+  cardY: z.number().min(0).max(100).nullable().optional(),
 })
 
 export const LoginTemplateCopySchema = z.object({

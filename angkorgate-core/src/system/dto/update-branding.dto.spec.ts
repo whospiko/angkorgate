@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { LOGIN_TEMPLATE_IDS } from '../branding.constants';
+import { sanitizeLoginCustomizationMap } from '../login-customization';
 import { UpdateBrandingDto } from './update-branding.dto';
 
 describe('UpdateBrandingDto Validation', () => {
@@ -57,6 +58,8 @@ describe('UpdateBrandingDto Validation', () => {
                         cardWidth: 'default',
                         cardBlur: 'frosted',
                         buttonStyle: 'gradient',
+                        cardX: 50,
+                        cardY: 25,
                     },
                     copy: {
                         customHeading: 'Sign in to Acme',
@@ -111,5 +114,83 @@ describe('UpdateBrandingDto Validation', () => {
         expect(
             (await validate(badBlockDto)).some((e) => e.property === 'loginCustomization'),
         ).toBe(true);
+    });
+
+    it('accepts valid cardX and cardY percentages (0..100 and null)', async () => {
+        for (const [cardX, cardY] of [
+            [0, 0],
+            [50, 50],
+            [100, 100],
+            [12.5, 87.4],
+            [null, null],
+        ] as const) {
+            const dto = plainToInstance(UpdateBrandingDto, {
+                loginCustomization: {
+                    minimal: {
+                        style: { cardX, cardY },
+                    },
+                },
+            });
+            expect(await validate(dto)).toHaveLength(0);
+        }
+    });
+
+    it.each([-1, -0.1, 100.1, 150, Number.NaN, Number.POSITIVE_INFINITY, '50', true])(
+        'rejects invalid cardX or cardY value (%p)',
+        async (badCoord) => {
+            const dtoX = plainToInstance(UpdateBrandingDto, {
+                loginCustomization: {
+                    minimal: {
+                        style: { cardX: badCoord },
+                    },
+                },
+            });
+            expect(
+                (await validate(dtoX)).some((e) => e.property === 'loginCustomization'),
+            ).toBe(true);
+
+            const dtoY = plainToInstance(UpdateBrandingDto, {
+                loginCustomization: {
+                    minimal: {
+                        style: { cardY: badCoord },
+                    },
+                },
+            });
+            expect(
+                (await validate(dtoY)).some((e) => e.property === 'loginCustomization'),
+            ).toBe(true);
+        },
+    );
+
+    it('sanitizes cardX and cardY by rounding to integers clamped 0..100 while preserving null', () => {
+        const sanitized = sanitizeLoginCustomizationMap({
+            minimal: {
+                style: {
+                    cardX: 42.6,
+                    cardY: -10,
+                },
+            },
+            'terminal-cyber': {
+                style: {
+                    cardX: 120,
+                    cardY: null,
+                },
+            },
+        });
+
+        expect(sanitized).toEqual({
+            minimal: {
+                style: {
+                    cardX: 43,
+                    cardY: 0,
+                },
+            },
+            'terminal-cyber': {
+                style: {
+                    cardX: 100,
+                    cardY: null,
+                },
+            },
+        });
     });
 });

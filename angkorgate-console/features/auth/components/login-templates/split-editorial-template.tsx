@@ -7,6 +7,7 @@ import {
   LoginLegalFooter,
   resolveLoginCopy,
 } from "../login-auth-surface"
+import { DraggableCardFrame } from "./draggable-card-frame"
 import { ShowcaseBlockList } from "./showcase-blocks"
 import {
   LoginBackgroundBackdrop,
@@ -152,36 +153,43 @@ export function SplitEditorialTemplate({
           )}
         </div>
 
-        {/* Centered Form Container */}
-        <div
-          className={cn(
-            "mx-auto my-auto w-full py-8 lg:py-0",
-            getCardWidthClass(style.cardWidth),
-            style.cardShadow !== "flat" &&
-              cn(
-                "border border-border/75 bg-card/90 p-6 sm:p-7",
-                getCardRadiusClass(style.cardRadius),
-                getCardShadowClass(style.cardShadow),
-                getCardBlurClass(style.cardBlur)
-              )
-          )}
+        {/* Positioned Form Container */}
+        <DraggableCardFrame
+          cardX={style.cardX}
+          cardY={style.cardY}
+          editorMode={editorMode}
+          cardClassName={getCardWidthClass(style.cardWidth)}
+          className="py-8 lg:py-0"
         >
-          <LoginAuthSurface
-            controller={controller}
-            customization={customization}
-            editorMode={editorMode}
-            branding={branding}
-            oauthProviders={oauthProviders}
-            oauthBaseUrl={oauthBaseUrl}
-            oauthWebUrl={oauthWebUrl}
-            authMethods={authMethods}
-            existingOidcSession={existingOidcSession}
-            headerAlign="left"
-            hideLogo
-            hideFooter
-            headingTitle={`Sign in to ${appName}`}
-          />
-        </div>
+          <div
+            className={cn(
+              "w-full",
+              style.cardShadow !== "flat" &&
+                cn(
+                  "border border-border/75 bg-card/90 p-6 sm:p-7",
+                  getCardRadiusClass(style.cardRadius),
+                  getCardShadowClass(style.cardShadow),
+                  getCardBlurClass(style.cardBlur)
+                )
+            )}
+          >
+            <LoginAuthSurface
+              controller={controller}
+              customization={customization}
+              editorMode={editorMode}
+              branding={branding}
+              oauthProviders={oauthProviders}
+              oauthBaseUrl={oauthBaseUrl}
+              oauthWebUrl={oauthWebUrl}
+              authMethods={authMethods}
+              existingOidcSession={existingOidcSession}
+              headerAlign="left"
+              hideLogo
+              hideFooter
+              headingTitle={`Sign in to ${appName}`}
+            />
+          </div>
+        </DraggableCardFrame>
 
         {/* Clean Right Footer */}
         {!footerHidden && (

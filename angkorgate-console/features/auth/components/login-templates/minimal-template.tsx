@@ -1,9 +1,8 @@
 "use client"
 
 import { cn } from "cn"
-import {
-  LoginAuthSurface,
-} from "../login-auth-surface"
+import { LoginAuthSurface } from "../login-auth-surface"
+import { DraggableCardFrame } from "./draggable-card-frame"
 import {
   LoginBackgroundBackdrop,
   buildLoginThemeStyle,
@@ -35,7 +34,7 @@ export function MinimalTemplate({
       data-login-template="minimal"
       style={themeStyle}
       className={cn(
-        "relative flex min-h-svh w-full flex-col items-center justify-center overflow-hidden bg-background px-4 py-10 sm:px-6",
+        "relative flex min-h-svh w-full flex-col overflow-hidden bg-background",
         className
       )}
     >
@@ -53,36 +52,38 @@ export function MinimalTemplate({
         />
       )}
 
-      <div
-        className={cn(
-          "relative z-10 w-full",
-          getCardWidthClass(style.cardWidth)
-        )}
-      >
-        <div
-          className={cn(
-            "w-full border border-border/85 bg-card p-6 sm:p-8",
-            style.cardBlur !== "none" && "bg-card/85",
-            getCardRadiusClass(style.cardRadius),
-            getCardShadowClass(style.cardShadow),
-            getCardBlurClass(style.cardBlur)
-          )}
+      <main className="relative z-10 flex w-full flex-1 flex-col px-4 py-10 sm:px-6">
+        <DraggableCardFrame
+          cardX={style.cardX}
+          cardY={style.cardY}
+          editorMode={editorMode}
+          cardClassName={getCardWidthClass(style.cardWidth)}
         >
-          <LoginAuthSurface
-            controller={controller}
-            customization={customization}
-            editorMode={editorMode}
-            branding={branding}
-            oauthProviders={oauthProviders}
-            oauthBaseUrl={oauthBaseUrl}
-            oauthWebUrl={oauthWebUrl}
-            authMethods={authMethods}
-            existingOidcSession={existingOidcSession}
-            headerAlign="center"
-            surfaceTone="default"
-          />
-        </div>
-      </div>
+          <div
+            className={cn(
+              "w-full border border-border/85 bg-card p-6 sm:p-8",
+              style.cardBlur !== "none" && "bg-card/85",
+              getCardRadiusClass(style.cardRadius),
+              getCardShadowClass(style.cardShadow),
+              getCardBlurClass(style.cardBlur)
+            )}
+          >
+            <LoginAuthSurface
+              controller={controller}
+              customization={customization}
+              editorMode={editorMode}
+              branding={branding}
+              oauthProviders={oauthProviders}
+              oauthBaseUrl={oauthBaseUrl}
+              oauthWebUrl={oauthWebUrl}
+              authMethods={authMethods}
+              existingOidcSession={existingOidcSession}
+              headerAlign="center"
+              surfaceTone="default"
+            />
+          </div>
+        </DraggableCardFrame>
+      </main>
     </div>
   )
 }

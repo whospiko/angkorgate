@@ -8,6 +8,7 @@ import {
   LoginBrandMark,
   resolveLoginCopy,
 } from "../login-auth-surface"
+import { DraggableCardFrame } from "./draggable-card-frame"
 import {
   LoginBackgroundBackdrop,
   buildLoginThemeStyle,
@@ -94,74 +95,76 @@ export function TerminalCyberTemplate({
         </div>
       </header>
 
-      {/* Centered Precision Console Frame */}
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
-        <div
-          className={cn(
-            "relative w-full",
-            getCardWidthClass(style.cardWidth)
-          )}
+      {/* Precision Console Frame */}
+      <main className="relative z-10 flex flex-1 flex-col px-4 py-10 sm:px-6">
+        <DraggableCardFrame
+          cardX={style.cardX}
+          cardY={style.cardY}
+          editorMode={editorMode}
+          cardClassName={getCardWidthClass(style.cardWidth)}
         >
-          {/* Precision Corner Crosshairs */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-1.5 -top-1.5 size-3 border-l-2 border-t-2 border-primary"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-1.5 -top-1.5 size-3 border-r-2 border-t-2 border-primary"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-1.5 -left-1.5 size-3 border-b-2 border-l-2 border-primary"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-1.5 -right-1.5 size-3 border-b-2 border-r-2 border-primary"
-          />
+          <div className="relative w-full">
+            {/* Precision Corner Crosshairs */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-1.5 -top-1.5 size-3 border-l-2 border-t-2 border-primary"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-1.5 -top-1.5 size-3 border-r-2 border-t-2 border-primary"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-1.5 -left-1.5 size-3 border-b-2 border-l-2 border-primary"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-1.5 -right-1.5 size-3 border-b-2 border-r-2 border-primary"
+            />
 
-          <div
-            className={cn(
-              "overflow-hidden border border-border bg-card/95",
-              getCardRadiusClass(style.cardRadius),
-              getCardShadowClass(style.cardShadow),
-              getCardBlurClass(style.cardBlur)
-            )}
-          >
-            {/* Console Title Strip */}
-            <div className="flex items-center justify-between border-b border-border/80 bg-muted/40 px-5 py-3 font-mono text-[11px]">
-              <div className="flex items-center gap-2">
-                <LoginBrandMark logoUrl={logoUrl} appName={appName} size="sm" />
-                <span className="font-medium text-foreground">
-                  auth.session.init
+            <div
+              className={cn(
+                "overflow-hidden border border-border bg-card/95",
+                getCardRadiusClass(style.cardRadius),
+                getCardShadowClass(style.cardShadow),
+                getCardBlurClass(style.cardBlur)
+              )}
+            >
+              {/* Console Title Strip */}
+              <div className="flex items-center justify-between border-b border-border/80 bg-muted/40 px-5 py-3 font-mono text-[11px]">
+                <div className="flex items-center gap-2">
+                  <LoginBrandMark logoUrl={logoUrl} appName={appName} size="sm" />
+                  <span className="font-medium text-foreground">
+                    auth.session.init
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-primary">
+                  <RiCommandLine className="size-3.5" />
+                  {controller.interactionParam ? "INTERACTION" : "DIRECT"}
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1 text-primary">
-                <RiCommandLine className="size-3.5" />
-                {controller.interactionParam ? "INTERACTION" : "DIRECT"}
-              </span>
-            </div>
 
-            <div className="p-6 sm:p-7">
-              <LoginAuthSurface
-                controller={controller}
-                customization={customization}
-                editorMode={editorMode}
-                branding={branding}
-                oauthProviders={oauthProviders}
-                oauthBaseUrl={oauthBaseUrl}
-                oauthWebUrl={oauthWebUrl}
-                authMethods={authMethods}
-                existingOidcSession={existingOidcSession}
-                headerAlign="left"
-                hideLogo
-                hideFooter
-                surfaceTone="terminal"
-                headingTitle={`${appName} Gate`}
-              />
+              <div className="p-6 sm:p-7">
+                <LoginAuthSurface
+                  controller={controller}
+                  customization={customization}
+                  editorMode={editorMode}
+                  branding={branding}
+                  oauthProviders={oauthProviders}
+                  oauthBaseUrl={oauthBaseUrl}
+                  oauthWebUrl={oauthWebUrl}
+                  authMethods={authMethods}
+                  existingOidcSession={existingOidcSession}
+                  headerAlign="left"
+                  hideLogo
+                  hideFooter
+                  surfaceTone="terminal"
+                  headingTitle={`${appName} Gate`}
+                />
+              </div>
             </div>
           </div>
-        </div>
+        </DraggableCardFrame>
       </main>
 
       {/* Bottom Telemetry Status Bar */}

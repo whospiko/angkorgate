@@ -198,7 +198,11 @@ export interface LoginTemplateStyleConfig {
   cardWidth?: LoginCardWidth
   cardBlur?: LoginCardBlur
   buttonStyle?: LoginButtonStyle
+  cardX?: number | null
+  cardY?: number | null
 }
+
+export type LoginTemplateStyle = LoginTemplateStyleConfig
 
 export interface LoginTemplateCopyConfig {
   customHeading?: string | null
@@ -233,6 +237,21 @@ export interface ResolvedLoginTemplateStyle {
   cardWidth: LoginCardWidth
   cardBlur: LoginCardBlur
   buttonStyle: LoginButtonStyle
+  cardX: number
+  cardY: number
+}
+
+export const DEFAULT_STYLE: ResolvedLoginTemplateStyle = {
+  accentColor: null,
+  backgroundMode: "default",
+  backgroundColor: null,
+  cardRadius: "rounded",
+  cardShadow: "soft",
+  cardWidth: "default",
+  cardBlur: "none",
+  buttonStyle: "solid",
+  cardX: 50,
+  cardY: 50,
 }
 
 export interface ResolvedLoginTemplateCopy {
@@ -324,16 +343,7 @@ export function getDefaultTemplateCustomization(
     showcaseOrder: ["hero-headline", "pipeline-card"],
     hiddenShowcaseBlocks: ["auth-factors", "trust-posture", "custom-feature"],
     splitDirection: "showcase-left",
-    style: {
-      accentColor: null,
-      backgroundMode: "default",
-      backgroundColor: null,
-      cardRadius: "rounded",
-      cardShadow: "soft",
-      cardWidth: "default",
-      cardBlur: "none",
-      buttonStyle: "solid",
-    },
+    style: { ...DEFAULT_STYLE },
     copy: {
       customHeading: null,
       customSubheading: null,
@@ -427,6 +437,13 @@ function dedupeValidIds<T extends string>(
     }
   }
   return out
+}
+
+function clampCardCoordinate(value: unknown, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return fallback
+  }
+  return Math.min(100, Math.max(0, value))
 }
 
 function sanitizeOptionalText(value: unknown): string | null {
@@ -566,6 +583,8 @@ export function resolveEffectiveCustomization(
       buttonStyle: isOneOf(styleInput.buttonStyle, LOGIN_BUTTON_STYLES)
         ? styleInput.buttonStyle
         : defaults.style.buttonStyle,
+      cardX: clampCardCoordinate(styleInput.cardX, defaults.style.cardX),
+      cardY: clampCardCoordinate(styleInput.cardY, defaults.style.cardY),
     },
     copy: {
       customHeading:
@@ -613,5 +632,8 @@ export function hasCustomTemplateOverrides(
 ): boolean {
   const entry = map?.[templateId]
   if (!entry || typeof entry !== "object") return false
-  return Object.keys(entry).length > 0
+  if (Object.keys(entry).length === 0) return false
+  const defaults = getDefaultTemplateCustomization(templateId)
+  const resolved = resolveEffectiveCustomization(templateId, entry)
+  return JSON.stringify(resolved) !== JSON.stringify(defaults)
 }
