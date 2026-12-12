@@ -1,6 +1,6 @@
 {
   "name": "angkorgate",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "AngkorGate IAM — Root workspace orchestrator for Core, Console, and SDK packages.",
   "private": true,
   "scripts": {
