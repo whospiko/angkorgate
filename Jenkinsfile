@@ -157,6 +157,13 @@ pipeline {
                     echo "Commit: ${fullSha} (${env.GIT_REF_CLEAN})"
                     echo "Package Version: ${pkgVersion} | Release Tag: ${env.IS_RELEASE_TAG} (${env.RELEASE_TYPE})"
                     echo "Computed Docker tags: ${env.IMAGE_TAGS}"
+
+                    sh '''
+                        set +e
+                        docker container prune -f >/dev/null 2>&1 || true
+                        docker image prune -f >/dev/null 2>&1 || true
+                        docker builder prune -f --keep-storage=2GB >/dev/null 2>&1 || true
+                    '''
                 }
             }
         }
@@ -192,6 +199,7 @@ APP_WEB_URL=http://localhost:4000 \
 CONSOLE_URL=http://localhost:4000 \
 npm run smoke:sqlite
 CORE_EOF
+                            docker rmi -f "$CI_CORE_TEST" >/dev/null 2>&1 || true
                         '''
                     }
                 }
@@ -239,6 +247,9 @@ EOF
                             docker build -t "$CI_SDK_TEST" "$SDK_CTX"
                             rm -rf "$SDK_CTX"
                             docker run --rm "$CI_SDK_TEST" node scripts/publish-packages.mjs --dry-run
+                            if [ "${PUBLISH_TO_NPM:-false}" != "true" ] && [ "${IS_RELEASE_TAG:-false}" != "true" ]; then
+                                docker rmi -f "$CI_SDK_TEST" >/dev/null 2>&1 || true
+                            fi
                         '''
                     }
                 }
@@ -252,6 +263,9 @@ EOF
             steps {
                 sh '''
                     set -eu
+                    docker rmi -f "$CI_CORE_TEST" "$CI_CONSOLE_BUILDER" >/dev/null 2>&1 || true
+                    docker image prune -f >/dev/null 2>&1 || true
+                    docker builder prune -f --keep-storage=2GB >/dev/null 2>&1 || true
                     docker build \
                       --label "org.opencontainers.image.revision=${GIT_FULL_SHA}" \
                       --label "org.opencontainers.image.source=https://github.com/whospiko/angkorgate" \
@@ -440,6 +454,8 @@ NPM_EOF
                 for tag in ${IMAGE_TAGS:-}; do
                     docker rmi "${APP_IMAGE}:${tag}" >/dev/null 2>&1 || true
                 done
+                docker image prune -f >/dev/null 2>&1 || true
+                docker builder prune -f --keep-storage=3GB >/dev/null 2>&1 || true
             '''
         }
     }
