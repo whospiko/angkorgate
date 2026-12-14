@@ -169,24 +169,24 @@ pipeline {
             }
         }
 
-        stage('Test & Build (Docker)') {
-            parallel {
-                stage('Core (Lint, Jest, Build, SQLite Smoke)') {
-                    steps {
-                        sh '''
-                            set -eu
-                            docker build -t "$CI_CORE_TEST" -f - ./angkorgate-core <<'EOF'
+        stage('Core (Lint, Jest, Build, SQLite Smoke)') {
+            steps {
+                sh '''
+                    set -eu
+                    docker build -t "$CI_CORE_TEST" -f - ./angkorgate-core <<'EOF'
 FROM node:24-trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund
 COPY . .
 EOF
-                            docker run --rm -i "$CI_CORE_TEST" sh <<'CORE_EOF'
+                    docker run --rm -i \
+                      -e NODE_OPTIONS="--max-old-space-size=2048" \
+                      "$CI_CORE_TEST" sh <<'CORE_EOF'
 set -eu
 npm run lint
-npm test
+npm test -- --maxWorkers=2
 npm run build
 NODE_ENV=development \
 DB_TYPE=sqlite \
@@ -200,39 +200,41 @@ APP_WEB_URL=http://localhost:4000 \
 CONSOLE_URL=http://localhost:4000 \
 npm run smoke:sqlite
 CORE_EOF
-                            docker rmi -f "$CI_CORE_TEST" >/dev/null 2>&1 || true
-                        '''
-                    }
-                }
+                    docker rmi -f "$CI_CORE_TEST" >/dev/null 2>&1 || true
+                '''
+            }
+        }
 
-                stage('Console (Build, Typecheck, Tests)') {
-                    steps {
-                        sh '''
-                            set -eu
-                            docker build --target console-builder -t "$CI_CONSOLE_BUILDER" .
-                            docker run --rm "$CI_CONSOLE_BUILDER" sh -c "npm run typecheck && npm test"
-                        '''
-                    }
-                }
+        stage('Console (Build, Typecheck, Tests)') {
+            steps {
+                sh '''
+                    set -eu
+                    docker build --target console-builder -t "$CI_CONSOLE_BUILDER" .
+                    docker run --rm \
+                      -e NODE_OPTIONS="--max-old-space-size=2048" \
+                      "$CI_CONSOLE_BUILDER" sh -c "npm run typecheck && npm test"
+                '''
+            }
+        }
 
-                stage('SDK Packages (Typecheck, Test, Build)') {
-                    when {
-                        expression { return params.RUN_SDK_TESTS || params.PUBLISH_TO_NPM || env.IS_RELEASE_TAG == 'true' }
-                    }
-                    steps {
-                        sh '''
-                            set -eu
-                            SDK_CTX="/tmp/angkorgate-sdk-ctx-${BUILD_NUMBER}"
-                            rm -rf "$SDK_CTX"
-                            mkdir -p "$SDK_CTX/scripts"
-                            cp -R ./packages "$SDK_CTX/packages"
-                            cp ./scripts/publish-packages.mjs "$SDK_CTX/scripts/publish-packages.mjs"
-                            cat <<'IGNORE' > "$SDK_CTX/.dockerignore"
+        stage('SDK Packages (Typecheck, Test, Build)') {
+            when {
+                expression { return params.RUN_SDK_TESTS || params.PUBLISH_TO_NPM || env.IS_RELEASE_TAG == 'true' }
+            }
+            steps {
+                sh '''
+                    set -eu
+                    SDK_CTX="/tmp/angkorgate-sdk-ctx-${BUILD_NUMBER}"
+                    rm -rf "$SDK_CTX"
+                    mkdir -p "$SDK_CTX/scripts"
+                    cp -R ./packages "$SDK_CTX/packages"
+                    cp ./scripts/publish-packages.mjs "$SDK_CTX/scripts/publish-packages.mjs"
+                    cat <<'IGNORE' > "$SDK_CTX/.dockerignore"
 **/node_modules
 **/dist
 **/.DS_Store
 IGNORE
-                            cat <<'EOF' > "$SDK_CTX/Dockerfile"
+                    cat <<'EOF' > "$SDK_CTX/Dockerfile"
 FROM node:24-trixie-slim
 WORKDIR /repo
 COPY packages ./packages
@@ -245,15 +247,13 @@ RUN set -eu; \
         npm --prefix "$dir" run build; \
     done
 EOF
-                            docker build -t "$CI_SDK_TEST" "$SDK_CTX"
-                            rm -rf "$SDK_CTX"
-                            docker run --rm "$CI_SDK_TEST" node scripts/publish-packages.mjs --dry-run
-                            if [ "${PUBLISH_TO_NPM:-false}" != "true" ] && [ "${IS_RELEASE_TAG:-false}" != "true" ]; then
-                                docker rmi -f "$CI_SDK_TEST" >/dev/null 2>&1 || true
-                            fi
-                        '''
-                    }
-                }
+                    docker build -t "$CI_SDK_TEST" "$SDK_CTX"
+                    rm -rf "$SDK_CTX"
+                    docker run --rm "$CI_SDK_TEST" node scripts/publish-packages.mjs --dry-run
+                    if [ "${PUBLISH_TO_NPM:-false}" != "true" ] && [ "${IS_RELEASE_TAG:-false}" != "true" ]; then
+                        docker rmi -f "$CI_SDK_TEST" >/dev/null 2>&1 || true
+                    fi
+                '''
             }
         }
 
