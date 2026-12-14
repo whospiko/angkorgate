@@ -304,13 +304,13 @@ EOF
                         exit 1
                     fi
 
-                    if ! docker exec "$CI_CONTAINER" sh -c '
-                        set -eu
-                        curl -fsS http://127.0.0.1:8080/oidc/.well-known/openid-configuration | grep -q "\"jwks_uri\""
-                        curl -fsS http://127.0.0.1:8080/oidc/jwks | grep -q "\"RS256\""
-                        curl -fsS http://127.0.0.1:8080/api-json | grep -q "\"AngkorGate IAM API\""
-                        curl -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/login | grep -q "^200$"
-                    '; then
+                    if ! docker exec -i "$CI_CONTAINER" sh <<'SMOKE_EOF'; then
+set -eu
+curl -fsS http://127.0.0.1:8080/oidc/.well-known/openid-configuration | grep -Fq '"jwks_uri"'
+curl -fsS http://127.0.0.1:8080/oidc/jwks | grep -Fq '"RS256"'
+curl -fsS http://127.0.0.1:8080/api-json | grep -Fq '"AngkorGate IAM API"'
+curl -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/login | grep -Eq '^200$'
+SMOKE_EOF
                         docker logs "$CI_CONTAINER" || true
                         exit 1
                     fi
