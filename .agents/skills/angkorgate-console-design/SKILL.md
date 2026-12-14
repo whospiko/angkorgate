@@ -2,41 +2,40 @@
 name: angkorgate-console-design
 description: >-
   Use this skill when developing, designing, styling, or adding new UI components and pages in angkorgate-console.
-  Enforces consistency with the Discord theme (https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m), base-luma style,
-  Discord Blurple primary accents, dark slate surfaces, angular sharp 0px corners (rounded-none), strict flat elevation (shadow-none)
-  with crisp 1px border-border hairlines, Remixicon icons, Google Sans & JetBrains Mono typography, sidebar-16 dashboard layout,
-  and the Feature-Driven Modular Architecture.
+  Enforces consistency with the Microsoft Entra Admin Center (Fluent 2 Neutral Slate + Entra Blue) design system,
+  base-luma primitives, Entra Blue primary accents (#0F6CBD light / #4F9DFD dark), neutral slate surfaces,
+  angular sharp 0px corners (rounded-none), strict flat elevation (shadow-none) with crisp 1px border-border hairlines,
+  Remixicon icons, Google Sans & JetBrains Mono typography, 48px Entra top shell + breadcrumb bar + sidebar with 2px left active accent,
+  EntraPageHeader blade headers, and the Feature-Driven Modular Architecture.
 ---
 
 # AngkorGate Console Design System & Architecture Guide
 
 This skill governs the visual design, component architecture, styling rules, and code organization for `angkorgate-console`.
-All UI and feature development in `angkorgate-console` must follow these conventions to maintain brand consistency, architectural clarity, and maintainable code.
+All UI and feature development in `angkorgate-console` must follow these conventions to maintain **Microsoft Entra Admin Center (Fluent 2 Sharp & Flat)** consistency, architectural clarity, and maintainable code.
 
 ---
 
 ## 1. Theme Specifications & Design Tokens
 
-The console is configured with the **Discord Slate Palette** (`https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m`) adapted into an **Angular Sharp + Pure Flat** design system:
+The console is configured with the **Microsoft Entra Admin Center (Fluent 2 Neutral Slate + Entra Blue)** palette adapted into an **Angular Sharp + Pure Flat** design system:
 
 | Property | Value | Notes |
 | :--- | :--- | :--- |
-| **Theme / Accent** | `discord` (Blurple) | `oklch(0.5774 0.2091 273.8504)` signature Discord Blurple accent |
-| **Surfaces** | Light Mode / Discord Slate Dark | Light: `oklch(0.9881 0 0)` · Dark: `oklch(0.3225 0.0107 278.2517)` |
+| **Theme / Accent** | `Entra Blue` (Fluent 2) | Light: `#0F6CBD` (`--primary`) · Dark: `#4F9DFD` (`--primary`) |
+| **Surfaces** | Fluent 2 Neutral Slate | Light: `#FAF9F8` bg / `#FFFFFF` card / `#F3F2F1` sidebar · Dark: `#141414` bg / `#1F1F1F` card / `#1B1A19` sidebar |
 | **Style Foundation** | `base-luma` (`components.json`) | Base UI primitives adapted to sharp `0px` boxy geometry & flat frames |
 | **Border Radius** | `0px` (`--radius: 0px`, `rounded-none`) | Angular sharp corners across all cards, buttons, inputs, dialogs, badges, tabs, avatars, and sidebar controls |
 | **Elevation / Shadows** | `none` (`--shadow-*: none`, `shadow-none`) | Strict flat elevation; zero drop shadows or ambient blur blobs |
-| **Surface Separation** | `1px solid` (`border-border`) | Crisp 1px architectural hairlines + tonal surface contrast (`bg-background` vs `bg-card` vs `bg-muted/40`) |
-| **Chart Palette** | Discord Violet & Multi-spectrum | Chart 1-5 definitions in `app/globals.css` |
+| **Surface Separation** | `1px solid` (`border-border`) | Crisp 1px architectural hairlines (`#E1DFDD` light / `#323130` dark) + tonal surface contrast (`bg-background` vs `bg-card` vs `bg-muted/40`) |
+| **Chart Palette** | Fluent 2 Data Viz | Chart 1-5 definitions in `app/globals.css` |
 | **Icon Library** | `@remixicon/react` | Standardized on Remixicon (`Ri...Line`) |
 | **Body & UI Font** | `Google Sans` (`--font-sans`) | Loaded in `app/layout.tsx` and applied globally on `html` / `body` |
 | **Heading Font** | `Google Sans` (`--font-heading`) | Mapped to `var(--font-sans)` in `app/globals.css` via `font-heading` |
 | **Code & Data Font** | `JetBrains Mono` (`--font-mono`) | Applied selectively on code, tokens, IDs, badges, timestamps, and terminal logs |
-| **Menu Accent** | `subtle` | Subtle background shifts on hover |
-| **Menu Color** | `inverted` | Inverted popover / menu backgrounds |
-| **Shell Layout** | `sidebar-16` | Sticky header, inset collapsible sidebar |
+| **Shell Layout** | Entra Global Shell | `48px` (`h-12`) sticky top shell + collapsible left sidebar with `2px` left active accent + `SiteBreadcrumbBar` + `EntraPageHeader` blade pattern |
 
-For exact OKLCH values and CSS variable definitions, see [tokens.md](./references/tokens.md).
+For exact hex tokens and CSS variable definitions, see [tokens.md](./references/tokens.md).
 
 ---
 
@@ -47,16 +46,14 @@ For exact OKLCH values and CSS variable definitions, see [tokens.md](./reference
    - Use **JetBrains Mono** (`font-mono` / `var(--font-mono)`) selectively for technical tokens, client IDs, secret previews, timestamps, badges, and terminal logs.
    - Use standard Tailwind text utilities: `text-xs`, `text-sm`, `text-base`.
    - Prefer `text-sm` for standard data tables, lists, and forms.
-   - Use `text-xs text-muted-foreground font-mono` for metadata, timestamps, and metric subtitles.
+   - Use `text-xs text-muted-foreground` for subtitles and `font-mono` for technical metadata values.
 
-2. **Headings**:
-   - Always apply `font-heading` to page titles and card titles:
-     ```tsx
-     <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-       Route Management
-     </h1>
-     ```
-   - Section headers: `font-heading text-lg font-semibold`.
+2. **Headings & Blade Headers**:
+   - Standard dashboard pages use `<EntraPageHeader>` (`components/entra-page-header.tsx`), which renders:
+     - `36px` sharp icon container (`bg-primary/10 border border-primary/25 text-primary`)
+     - `<h1 className="font-heading text-xl font-semibold tracking-tight text-foreground">`
+     - Optional `badge`, `subtitle`, right-aligned `actions`, inline `meta` key-value strip, and horizontal `commandBar` toolbar strip.
+   - Section headers inside blades: `font-heading text-sm font-semibold` or `text-base font-semibold`.
 
 ---
 
@@ -96,10 +93,10 @@ For exact OKLCH values and CSS variable definitions, see [tokens.md](./reference
 - Common mappings:
   - Terminal / Gateways: `RiTerminalBoxLine`
   - Auth / Keys / PKCE: `RiKey2Line`, `RiShieldCheckLine`
-  - Servers / Upstreams: `RiServerLine`
+  - Servers / Health: `RiServerLine`, `RiHeartPulseLine`
   - Actions / Lightning: `RiFlashlightLine`
   - Trends: `RiArrowUpLine`, `RiArrowDownLine`
-  - Settings: `RiSettingsLine`
+  - Settings: `RiSettings3Line`
   - Search: `RiSearchLine`
 
 ---
@@ -127,12 +124,18 @@ For a full list of existing components, see [components.md](./references/compone
 
 ---
 
-## 6. Layout & Shell Rules
+## 6. Microsoft Entra Layout & Shell Rules
 
-1. All dashboard subpages should live under `app/(dashboard)/...` or use `SidebarProvider` + `AppSidebar` + `SiteHeader` + `SidebarInset`.
-2. Header height variable is `--header-height:calc(var(--spacing)*14)`.
-3. Keep the sticky header pinned at `top-0 z-50` with `border-b bg-background` (flat, no drop shadow).
-4. Wrap layout trees in `<TooltipProvider>` inside `<ThemeProvider>` in `app/layout.tsx`.
+1. All dashboard subpages live under `app/(dashboard)/...` inside `SidebarProvider` + `SiteHeader` + `AppSidebar` + `SidebarInset`.
+2. Header height is `48px` (`h-12`, `--header-height: calc(--spacing(12))`).
+3. `SiteHeader` (`components/site-header.tsx`) is sticky at `top-0 z-50` with `h-12 border-b border-border bg-card shadow-none`, containing:
+   - Left: `AppLauncherMenu` (waffle launcher), sidebar toggle, `AngkorGate` wordmark, vertical divider.
+   - Center: wide `max-w-md` global search trigger (`SearchForm`, `⌘K`).
+   - Right: Light/Dark theme toggle (`RiSunLine` / `RiMoonLine`), Core API Health shortcut (`/system/health`), and `CommandPaletteHelpButton`.
+4. `SidebarInset` renders `<SiteBreadcrumbBar />` (`bg-card/50 border-b border-border px-6 py-2`, `Home > <Portal> > <Current Page>`) flush at the top, followed by the `p-6` main content container.
+5. `AppSidebar`, `NavMain`, and `NavSecondary` highlight active routes with a crisp `2px` left Entra Blue accent: `border-l-2 border-primary bg-primary/10 font-semibold text-foreground`.
+6. Every dashboard page blade header uses `<EntraPageHeader>` (`components/entra-page-header.tsx`) rather than ad-hoc headings.
+7. Wrap layout trees in `<TooltipProvider>` inside `<ThemeProvider>` in `app/layout.tsx`.
 
 ---
 
@@ -141,8 +144,8 @@ For a full list of existing components, see [components.md](./references/compone
 For complete architectural rules and examples, see [architecture.md](./references/architecture.md).
 
 ### Golden Architectural Principles
-1. **Domain-First Organization**: Place domain logic inside `features/<feature-name>/` (`auth`, `gateways`, `identity`, `telemetry`), NOT inside generic root folders.
-2. **Thin Route Layer**: Route files inside `app/**/page.tsx` must remain thin orchestrators (handling params, loading boundaries, and mounting feature components). Never place heavy JSX or business logic in route files.
+1. **Domain-first**: Place domain logic inside `features/<feature-name>/` (`auth`, `apps`, `users`, `rbac`, `oauth-providers`, `oidc`, `audit`, `employees`, `api-keys`, `webhooks`, `system`, `command-palette`), NOT inside generic root folders.
+2. **Thin Route Layer**: Route files inside `app/**/page.tsx` must remain thin orchestrators (handling params, loading boundaries, `<EntraPageHeader>`, and mounting feature components). Never place heavy business logic in route files.
 3. **Strict Public API (Barrel Boundaries)**: Always import feature components via `features/<name>/index.ts` (e.g. `import { LoginForm } from "@/features/auth"`). Never deep-import into internal subfolders.
 4. **Server vs. Client Isolation**:
    - Server-only modules MUST start with `import "server-only"`.

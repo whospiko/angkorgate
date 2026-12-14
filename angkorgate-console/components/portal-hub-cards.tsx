@@ -25,25 +25,25 @@ export function PortalHubCards() {
           <p className="text-xs text-muted-foreground">
             Choose a focused portal, or launch any connected application configured in{" "}
             <Link href="/apps" className="text-primary hover:underline">
-              Client Applications
+              App registrations
             </Link>
             .
           </p>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {portals.map((portal) => (
           <Card
             key={portal.id}
             onClick={() => switchPortal(portal.id, true)}
-            className="group cursor-pointer border border-border/60 shadow-none transition-colors hover:border-primary/60"
+            className="group cursor-pointer rounded-none border border-border bg-card shadow-none transition-colors hover:border-primary/60"
           >
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div
                   className={cn(
-                    "flex size-9 items-center justify-center rounded-none border",
+                    "flex size-9 items-center justify-center rounded-none border shadow-none",
                     portal.accentClass
                   )}
                 >
@@ -65,17 +65,17 @@ export function PortalHubCards() {
         ))}
       </div>
 
-      {/* Dynamic Connected Applications from Client Applications (/apps) */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Dynamic Connected Applications from App registrations (/apps) */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {connectedApps.map((app) => (
           <Card
             key={app.id}
             onClick={() => window.open(app.launchUrl, "_blank", "noopener,noreferrer")}
-            className="group cursor-pointer border border-border/60 shadow-none transition-colors hover:border-teal-500/60"
+            className="group cursor-pointer rounded-none border border-border bg-card shadow-none transition-colors hover:border-primary/60"
           >
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <div className="flex size-9 items-center justify-center rounded-none border border-teal-500/20 bg-teal-500/10 text-teal-600">
+                <div className="flex size-9 items-center justify-center rounded-none border border-teal-500/25 bg-teal-500/10 text-teal-600 shadow-none">
                   <RiExternalLinkLine className="size-4" />
                 </div>
                 <RiArrowRightUpLine className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-teal-600" />
@@ -85,7 +85,7 @@ export function PortalHubCards() {
                 {app.description || app.launchUrl}
               </CardDescription>
             </CardHeader>
-            <CardContent className="pt-0 flex items-center justify-between">
+            <CardContent className="flex items-center justify-between pt-0">
               <span className="text-[11px] font-medium text-teal-600">
                 Launch App ↗
               </span>
@@ -96,8 +96,8 @@ export function PortalHubCards() {
 
         {canManageApps && (
           <Link href="/apps" className="block">
-            <Card className="group flex h-full min-h-[132px] cursor-pointer flex-col items-center justify-center border border-dashed border-border/80 bg-muted/20 p-4 text-center transition-colors hover:border-primary/50 hover:bg-muted/40">
-              <div className="flex size-8 items-center justify-center rounded-none border bg-background text-muted-foreground group-hover:text-primary">
+            <Card className="group flex h-full min-h-[132px] cursor-pointer flex-col items-center justify-center rounded-none border border-dashed border-border bg-muted/20 p-4 text-center shadow-none transition-colors hover:border-primary/60 hover:bg-muted/40">
+              <div className="flex size-8 items-center justify-center rounded-none border border-border bg-background text-muted-foreground shadow-none group-hover:text-primary">
                 <RiAddLine className="size-4" />
               </div>
               <div className="mt-2 text-xs font-semibold text-foreground">

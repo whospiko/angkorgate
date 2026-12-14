@@ -1,3 +1,11 @@
+import Link from "next/link"
+import { EntraPageHeader } from "@/components/entra-page-header"
+import { Button } from "@/components/ui/button"
+import {
+  RiGlobalLine,
+  RiGroupLine,
+  RiShieldUserLine,
+} from "@remixicon/react"
 import {
   getUsers,
   UsersTable,
@@ -6,28 +14,60 @@ import {
 } from "@/features/users"
 
 export const metadata = {
-  title: "Users | AngkorGate",
+  title: "All Users | AngkorGate",
 }
 
 export default async function UsersPage() {
   const usersData = await getUsers()
+  const activeCount = usersData.items.filter((u) => u.isActive).length
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-            User Accounts
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Manage user identity, account activation, credentials, and role assignments.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <InviteUserDialog />
-          <CreateUserDialog />
-        </div>
-      </div>
+      <EntraPageHeader
+        title="All users"
+        subtitle="Manage directory identities, account activation, credentials, and role assignments."
+        icon={<RiGroupLine />}
+        meta={[
+          {
+            label: "Total Users",
+            value: String(usersData.total ?? usersData.items.length),
+            mono: true,
+          },
+          {
+            label: "Active (loaded)",
+            value: String(activeCount),
+            mono: true,
+          },
+        ]}
+        actions={
+          <>
+            <InviteUserDialog />
+            <CreateUserDialog />
+          </>
+        }
+        commandBar={
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 rounded-none text-xs"
+              render={<Link href="/rbac" />}
+            >
+              <RiShieldUserLine className="mr-1.5 size-3.5" />
+              Roles &amp; admins
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 rounded-none text-xs"
+              render={<Link href="/oauth-providers" />}
+            >
+              <RiGlobalLine className="mr-1.5 size-3.5" />
+              OAuth providers
+            </Button>
+          </>
+        }
+      />
 
       <UsersTable users={usersData.items} />
     </div>

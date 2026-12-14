@@ -6,9 +6,10 @@ All UI primitives in `components/ui/` enforce **angular sharp geometry (`rounded
 
 | Component | Path | Geometry & Elevation Notes |
 | :--- | :--- | :--- |
-| **Sidebar (sidebar-16)** | `components/ui/sidebar.tsx`, `components/app-sidebar.tsx` | `rounded-none` nav items, `shadow-none`, `border-sidebar-border` / `border-border` |
-| **SiteHeader** | `components/site-header.tsx` | Sticky top app bar (`border-b bg-background`), breadcrumbs, search trigger |
-| **Breadcrumb** | `components/ui/breadcrumb.tsx` | Hierarchical navigation paths |
+| **Sidebar** | `components/ui/sidebar.tsx`, `components/app-sidebar.tsx` | `rounded-none` nav items, `shadow-none`, `border-sidebar-border` / `border-border`, `2px` left active accent (`border-l-2 border-primary bg-primary/10`) |
+| **SiteHeader & SiteBreadcrumbBar** | `components/site-header.tsx` | `48px` (`h-12`) sticky Entra top shell (`border-b border-border bg-card`), waffle launcher, wordmark, centered `max-w-md` search bar, theme toggle, health shortcut, and `SiteBreadcrumbBar` (`bg-card/50 border-b border-border px-6 py-2`) |
+| **EntraPageHeader** | `components/entra-page-header.tsx` | Classic Microsoft Entra blade header: `border-b border-border pb-4`, 36px sharp `bg-primary/10 border-primary/25 text-primary` icon box, `text-xl font-semibold tracking-tight` H1, `badge`, `subtitle`, `actions`, inline `meta` strip, and `commandBar` toolbar |
+| **Breadcrumb** | `components/ui/breadcrumb.tsx` | Hierarchical navigation paths (`Home > <Portal> > <Page>`) |
 | **Button** | `components/ui/button.tsx` | `rounded-none` across all variants (`default`, `outline`, `secondary`, `ghost`, `destructive`, `link`) |
 | **Badge** | `components/ui/badge.tsx` | `rounded-none` crisp rectangular status and category tags |
 | **Card** | `components/ui/card.tsx` | `rounded-none border border-border bg-card shadow-none` |
@@ -34,12 +35,13 @@ All UI primitives in `components/ui/` enforce **angular sharp geometry (`rounded
 
 | Component | Path | Purpose |
 | :--- | :--- | :--- |
-| **PortalContext & AppLauncherMenu** | `components/portal-context.tsx` | Portal switcher & flat `rounded-none` app launcher menu |
-| **PortalHubCards** | `components/portal-hub-cards.tsx` | Flat `rounded-none shadow-none` portal and connected-app cards |
+| **EntraPageHeader** | `components/entra-page-header.tsx` | Standard Entra blade header with `icon`, `title`, `subtitle`, `badge`, `actions`, `meta`, and `commandBar` |
+| **PortalContext & AppLauncherMenu** | `components/portal-context.tsx` | Portal switcher & flat `rounded-none shadow-none` waffle app launcher menu |
+| **PortalHubCards** | `components/portal-hub-cards.tsx` | Flat `rounded-none shadow-none border-border` Entra blade tiles for portals and connected apps |
 | **LegalDocumentLayout** | `components/legal-document-layout.tsx` | Terms & Privacy page shell (`rounded-none`, `shadow-none`, `border-border/60`) |
 | **SecretDisplayField / SecretInputField** | `components/secret-field.tsx` | `rounded-none` masked secret viewer and step-up reveal controls |
-| **SearchForm** | `components/search-form.tsx` | `rounded-none shadow-none` command palette trigger with `⌘K` badge |
-| **NavMain / NavSecondary / NavUser** | `components/nav-*.tsx` | Sidebar navigation groups and `rounded-none` user menu |
+| **SearchForm** | `components/search-form.tsx` | Centered `max-w-md` `rounded-none shadow-none` command palette trigger with `⌘K` badge |
+| **NavMain / NavSecondary / NavUser** | `components/nav-*.tsx` | Sidebar navigation groups with `border-l-2 border-primary bg-primary/10` active indicator and `rounded-none` user menu |
 
 ## Integrated Feature Modules (`features/`)
 
@@ -52,9 +54,10 @@ All UI primitives in `components/ui/` enforce **angular sharp geometry (`rounded
 | **RBAC** | `features/rbac` | `GET /rbac/roles`, `POST /rbac/roles`, `DELETE /rbac/roles/{id}`, `GET /rbac/permissions`, `PUT /rbac/roles/{id}/permissions` |
 | **OAuth Providers** | `features/oauth-providers` | `GET /admin/oauth/providers`, `POST /admin/oauth/providers`, `PATCH /admin/oauth/providers/{code}/toggle`, `DELETE /admin/oauth/providers/{code}` |
 | **Audit Logs** | `features/audit` | `GET /audit-logs`, `GET /audit-logs/actions`, `GET /audit-logs/entity/{entity}/{entityId}` |
-| **Customers** | `features/customers` | `GET /customers`, `POST /customers`, `GET /customers/{customerId}/contacts` |
-| **Organization** | `features/employees` | `GET /departments`, `GET /job-titles`, `GET /employees` |
+| **Organization & HR** | `features/employees` | `GET /departments`, `GET /job-titles`, `GET /employees`, attendance & leave requests |
 | **OIDC Engine** | `features/oidc` | `GET /oidc/.well-known/openid-configuration`, `GET /oidc/jwks` |
+| **API Keys & Webhooks** | `features/api-keys`, `features/webhooks` | API keys and HMAC webhook endpoints |
+| **Command Palette** | `features/command-palette` | `⌘K` global search and quick admin actions |
 
 ## Adding Future Components
 

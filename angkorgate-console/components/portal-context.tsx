@@ -36,6 +36,25 @@ import { hasAnyPermission } from "@/lib/sidebar-visibility"
 import { cn } from "@/lib/utils"
 
 const PORTAL_STORAGE_KEY = "angkorgate_active_portal"
+const PORTAL_CHANGE_EVENT = "angkorgate:portal-change"
+
+function subscribePortalStore(callback: () => void) {
+  window.addEventListener("storage", callback)
+  window.addEventListener(PORTAL_CHANGE_EVENT, callback)
+  return () => {
+    window.removeEventListener("storage", callback)
+    window.removeEventListener(PORTAL_CHANGE_EVENT, callback)
+  }
+}
+
+function getPortalStoreSnapshot(): PortalId | null {
+  const saved = window.localStorage.getItem(PORTAL_STORAGE_KEY) as PortalId | null
+  return saved && PORTALS.some((p) => p.id === saved) ? saved : null
+}
+
+function getPortalServerSnapshot(): PortalId | null {
+  return null
+}
 
 interface PortalContextValue {
   activePortal: PortalId
@@ -62,7 +81,11 @@ export function PortalProvider({
   const pathname = usePathname()
   const router = useRouter()
   const { branding } = useBranding()
-  const [activePortal, setActivePortal] = React.useState<PortalId>("all")
+  const storedPortal = React.useSyncExternalStore(
+    subscribePortalStore,
+    getPortalStoreSnapshot,
+    getPortalServerSnapshot
+  )
 
   const visiblePortals = React.useMemo(
     () =>
@@ -82,34 +105,25 @@ export function PortalProvider({
     [userPermissions, userRoles]
   )
 
-  React.useEffect(() => {
-    const saved =
-      typeof window !== "undefined"
-        ? (window.localStorage.getItem(PORTAL_STORAGE_KEY) as PortalId | null)
-        : null
-
+  const activePortal = React.useMemo<PortalId>(() => {
     if (pathname === "/dashboard") {
-      setActivePortal("all")
-      return
+      return "all"
     }
-
     const inferred = inferPortalFromPath(pathname)
     if (inferred) {
-      if (saved === "all") {
-        setActivePortal("all")
-      } else {
-        setActivePortal(inferred)
-      }
-    } else if (saved && PORTALS.some((p) => p.id === saved)) {
-      setActivePortal(saved)
+      return storedPortal === "all" ? "all" : inferred
     }
-  }, [pathname])
+    if (storedPortal) {
+      return storedPortal
+    }
+    return "all"
+  }, [pathname, storedPortal])
 
   const switchPortal = React.useCallback(
     (id: PortalId, navigate = true) => {
-      setActivePortal(id)
       if (typeof window !== "undefined") {
         window.localStorage.setItem(PORTAL_STORAGE_KEY, id)
+        window.dispatchEvent(new CustomEvent(PORTAL_CHANGE_EVENT))
       }
       if (navigate) {
         const target = getPortalById(id).homeHref
@@ -171,14 +185,14 @@ export function AppLauncherMenu() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0"
+            className="h-8 w-8 shrink-0 rounded-none"
             title="Switch Portal (App Launcher)"
           />
         }
       >
         <RiApps2Line className="size-4" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-80 p-2">
+      <DropdownMenuContent align="start" className="w-80 rounded-none border border-border p-2 shadow-none">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             AngkorGate Admin Portals

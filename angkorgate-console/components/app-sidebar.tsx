@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { NavMain } from "@/components/nav-main"
 import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
@@ -31,7 +32,6 @@ import {
   RiExternalLinkLine,
   RiAddLine,
 } from "@remixicon/react"
-import { PORTALS } from "@/lib/portals"
 import { portalIcon, usePortal } from "@/components/portal-context"
 import { BrandLogo, useBranding } from "@/features/system"
 import { cn } from "@/lib/utils"
@@ -42,6 +42,9 @@ import {
   type SecondaryNavItemConfig,
 } from "@/lib/sidebar-visibility"
 
+const ACTIVE_OVERVIEW_CLASS =
+  "border-l-2 border-primary bg-primary/10 font-semibold text-foreground data-active:border-l-2 data-active:border-primary data-active:bg-primary/10 data-active:font-semibold data-active:text-foreground hover:bg-primary/15 hover:text-foreground"
+
 const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
   {
     key: "overview",
@@ -51,40 +54,40 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
     isActive: true,
     items: [
       {
-        title: "System & Metrics",
+        title: "Tenant overview",
         url: "/dashboard",
       },
     ],
   },
   {
     key: "identity",
-    title: "Identity & Access",
+    title: "Identity",
     url: "/apps",
     icon: <RiShieldKeyholeLine className="size-4" />,
     isActive: true,
     items: [
       {
-        title: "Client Applications",
+        title: "App registrations",
         url: "/apps",
         requiredPermissions: ["app:read"],
       },
       {
-        title: "User Accounts",
+        title: "All users",
         url: "/users",
         requiredPermissions: ["user:read"],
       },
       {
-        title: "Roles & Permissions",
+        title: "Roles & admins",
         url: "/rbac",
         requiredPermissions: ["role:read", "permission:read"],
       },
       {
-        title: "OAuth Providers",
+        title: "External providers",
         url: "/oauth-providers",
         requiredPermissions: ["oauth:read"],
       },
       {
-        title: "OIDC Discovery & JWKS",
+        title: "OIDC discovery",
         url: "/oidc",
         requiredPermissions: ["oauth:read", "app:read"],
       },
@@ -99,7 +102,7 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
     isErpHr: true,
     items: [
       {
-        title: "Staff Directory",
+        title: "Staff directory",
         url: "/employees",
         requiredPermissions: ["employee:read"],
       },
@@ -107,28 +110,28 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
   },
   {
     key: "operations",
-    title: "Operations & Branding",
+    title: "Operations",
     url: "/audit",
     icon: <RiFileList3Line className="size-4" />,
     isActive: false,
     items: [
       {
-        title: "Audit Logs",
+        title: "Audit logs",
         url: "/audit",
         requiredPermissions: ["audit:read"],
       },
       {
-        title: "Content Management",
+        title: "Company branding & login",
         url: "/settings/content",
         requiredPermissions: ["app:write"],
       },
       {
-        title: "Environment & Providers",
+        title: "Authentication & env",
         url: "/settings/environment",
         requiredPermissions: ["app:write"],
       },
       {
-        title: "Dev Outbox (Links & OTP)",
+        title: "Dev outbox",
         url: "/settings/dev-inbox",
         requiredPermissions: ["app:read"],
       },
@@ -136,24 +139,24 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
   },
   {
     key: "hr",
-    title: "HR & Workforce",
+    title: "HR",
     url: "/attendance",
     icon: <RiBriefcase4Line className="size-4" />,
     isActive: false,
     isErpHr: true,
     items: [
       {
-        title: "Attendance & Policies",
+        title: "Attendance & payroll",
         url: "/attendance",
         requiredPermissions: ["employee:read"],
       },
       {
-        title: "Leave Queue",
+        title: "Leave requests",
         url: "/employees?tab=leaves",
         requiredPermissions: ["employee:read"],
       },
       {
-        title: "Org & Departments",
+        title: "Org & departments",
         url: "/employees?tab=departments",
         requiredPermissions: ["employee:read"],
       },
@@ -161,28 +164,28 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
   },
   {
     key: "api",
-    title: "Developer & API",
+    title: "Developer",
     url: "/api-keys",
     icon: <RiCodeSSlashLine className="size-4" />,
     isActive: false,
     items: [
       {
-        title: "API Keys & Integrations",
+        title: "API keys",
         url: "/api-keys",
         requiredPermissions: ["apikey:read"],
       },
       {
-        title: "HR & ERP Webhooks",
+        title: "Webhooks",
         url: "/webhooks",
         requiredPermissions: ["app:read"],
       },
       {
-        title: "Swagger API Explorer",
+        title: "API explorer",
         url: "/api-explorer",
         requiredPermissions: ["app:read", "apikey:read"],
       },
       {
-        title: "OpenID Discovery",
+        title: "OpenID discovery",
         url: "/oidc/discovery",
         requiredPermissions: ["oauth:read", "app:read"],
       },
@@ -192,18 +195,18 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
 
 const NAV_SECONDARY_ITEMS: SecondaryNavItemConfig<React.ReactNode>[] = [
   {
-    title: "Account Portal",
+    title: "Account portal",
     url: "/account",
     icon: <RiUserLine className="size-4" />,
   },
   {
-    title: "Core API Health",
+    title: "Core health",
     url: "/system/health",
     icon: <RiServerLine className="size-4" />,
     requiredPermissions: ["app:read"],
   },
   {
-    title: "Cache Metrics",
+    title: "Cache metrics",
     url: "/system/cache",
     icon: <RiRadarLine className="size-4" />,
     requiredPermissions: ["app:read"],
@@ -225,6 +228,7 @@ export function AppSidebar({
   pendingLeaveCount = 0,
   ...props
 }: AppSidebarProps) {
+  const pathname = usePathname()
   const { branding } = useBranding()
   const { activePortal, portalMeta, visiblePortals, connectedApps, canManageApps, switchPortal } =
     usePortal()
@@ -253,7 +257,7 @@ export function AppSidebar({
         return {
           ...scoped,
           items: scoped.items.map((item) =>
-            item.title === "Leave Queue" && pendingLeaveCount > 0
+            item.url === "/employees?tab=leaves" && pendingLeaveCount > 0
               ? { ...item, badge: pendingLeaveCount }
               : item
           ),
@@ -281,6 +285,8 @@ export function AppSidebar({
     role: currentUser?.roles?.join(", ") || "ADMIN",
   }
 
+  const isOverviewActive = pathname === "/dashboard"
+
   return (
     <Sidebar
       className="top-(--header-height) h-[calc(100svh-var(--header-height))]!"
@@ -307,7 +313,7 @@ export function AppSidebar({
           </SidebarMenuItem>
         </SidebarMenu>
         {activePortal !== "all" && (
-          <div className="mt-1 space-y-1.5 rounded-none border bg-muted/40 p-2">
+          <div className="mt-1 space-y-1.5 rounded-none border border-border bg-muted/40 p-2 shadow-none">
             <div className="flex items-center gap-2">
               <span
                 className={cn(
@@ -338,7 +344,8 @@ export function AppSidebar({
               <SidebarMenu>
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    isActive
+                    isActive={isOverviewActive}
+                    className={cn(isOverviewActive && ACTIVE_OVERVIEW_CLASS)}
                     render={<Link href="/dashboard" />}
                     tooltip="Overview"
                   >
@@ -389,6 +396,8 @@ export function AppSidebar({
                   {canManageApps && (
                     <SidebarMenuItem>
                       <SidebarMenuButton
+                        isActive={pathname === "/apps"}
+                        className={cn(pathname === "/apps" && ACTIVE_OVERVIEW_CLASS)}
                         render={<Link href="/apps" />}
                         tooltip="Add or edit connected apps"
                       >
@@ -402,7 +411,7 @@ export function AppSidebar({
             )}
           </>
         ) : (
-          <NavMain items={navMain} />
+          <NavMain items={navMain} label={portalMeta.shortName} />
         )}
         <NavSecondary items={navSecondary} className="mt-auto" />
       </SidebarContent>

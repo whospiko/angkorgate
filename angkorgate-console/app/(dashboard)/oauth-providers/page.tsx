@@ -1,3 +1,8 @@
+import Link from "next/link"
+import { EntraPageHeader } from "@/components/entra-page-header"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { RiGlobalLine, RiShieldKeyholeLine } from "@remixicon/react"
 import {
   getOAuthProviders,
   getOAuthSettings,
@@ -7,7 +12,7 @@ import {
 } from "@/features/oauth-providers"
 
 export const metadata = {
-  title: "OAuth Identity Providers | AngkorGate",
+  title: "External Identity Providers | AngkorGate",
 }
 
 export default async function OAuthProvidersPage() {
@@ -16,19 +21,46 @@ export default async function OAuthProvidersPage() {
     getOAuthSettings(),
   ])
 
+  const activeCount = providers.filter((p) => p.isActive).length
+
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-            OAuth Identity Providers
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Configure and toggle federated social identity providers (Google, GitHub, Discord, Microsoft Entra ID, Telegram).
-          </p>
-        </div>
-        <CreateOAuthProviderDialog callbackBaseUrl={settings.callbackBaseUrl} />
-      </div>
+      <EntraPageHeader
+        title="External identity providers"
+        subtitle="Configure and toggle federated social identity providers (Google, GitHub, Discord, Microsoft Entra ID, Telegram)."
+        icon={<RiGlobalLine />}
+        badge={
+          <Badge
+            variant={settings.oauthEnabled ? "outline" : "secondary"}
+            className="rounded-none gap-1.5 font-mono text-xs"
+          >
+            <span
+              className={`inline-block size-1.5 rounded-none ${
+                settings.oauthEnabled ? "bg-emerald-500" : "bg-muted-foreground"
+              }`}
+            />
+            {settings.oauthEnabled ? "Federation Enabled" : "Federation Paused"}
+          </Badge>
+        }
+        meta={[
+          { label: "Providers", value: String(providers.length), mono: true },
+          { label: "Active", value: String(activeCount), mono: true },
+        ]}
+        actions={
+          <CreateOAuthProviderDialog callbackBaseUrl={settings.callbackBaseUrl} />
+        }
+        commandBar={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 rounded-none text-xs"
+            render={<Link href="/oidc" />}
+          >
+            <RiShieldKeyholeLine className="mr-1.5 size-3.5" />
+            OIDC Provider
+          </Button>
+        }
+      />
 
       <OAuthSettingsCard initialSettings={settings} />
 

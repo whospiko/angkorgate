@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 import { AppSidebar } from "@/components/app-sidebar"
 import { PortalProvider } from "@/components/portal-context"
-import { SiteHeader } from "@/components/site-header"
+import { SiteBreadcrumbBar, SiteHeader } from "@/components/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { getApps } from "@/features/apps"
 import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
@@ -82,7 +82,7 @@ export default async function DashboardLayout({
         userRoles={userRoles}
         userPermissions={userPermissions}
       >
-        <div className="[--header-height:calc(--spacing(14))] min-h-svh flex flex-col">
+        <div className="[--header-height:calc(--spacing(12))] min-h-svh flex flex-col">
         <SidebarProvider className="flex flex-col flex-1">
           <SiteHeader />
           <div className="flex flex-1 min-w-0">
@@ -91,16 +91,19 @@ export default async function DashboardLayout({
               userPermissions={userPermissions}
               pendingLeaveCount={pendingLeaveRequests.length}
             />
-            <SidebarInset className="flex-1 min-w-0 overflow-x-hidden p-6">
-              {maintenanceStatus.maintenanceMode && (
-                <div className="mb-4 flex items-center justify-between rounded-none border border-amber-500/40 bg-amber-500/10 px-4 py-2 font-mono text-xs text-amber-500">
-                  <span>
-                    Maintenance Mode is active — public registration and OAuth/OIDC flows are paused.
-                  </span>
-                  <span className="font-semibold">⌘K to toggle</span>
-                </div>
-              )}
-              {children}
+            <SidebarInset className="flex-1 min-w-0 overflow-x-hidden flex flex-col">
+              <SiteBreadcrumbBar />
+              <div className="flex-1 p-6">
+                {maintenanceStatus.maintenanceMode && (
+                  <div className="mb-4 flex items-center justify-between rounded-none border border-amber-500/40 bg-amber-500/10 px-4 py-2 font-mono text-xs text-amber-500">
+                    <span>
+                      Maintenance Mode is active — public registration and OAuth/OIDC flows are paused.
+                    </span>
+                    <span className="font-semibold">⌘K to toggle</span>
+                  </div>
+                )}
+                {children}
+              </div>
             </SidebarInset>
           </div>
           <CommandPalette initialMaintenanceMode={maintenanceStatus.maintenanceMode} />

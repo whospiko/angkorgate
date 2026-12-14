@@ -1,52 +1,52 @@
-# Design Tokens & Palette Reference (Discord Slate · Sharp Flat)
+# Design Tokens & Palette Reference (Microsoft Entra · Fluent 2 Sharp & Flat)
 
 Source of truth: `angkorgate-console/app/globals.css` and `angkorgate-console/app/layout.tsx`.
-Base Theme Registry Item: `https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m` (adapted to `0px` sharp geometry and `none` flat shadows).
+Visual system: **Microsoft Entra Admin Center (Fluent 2 Neutral Slate + Entra Blue)** adapted to `0px` sharp geometry (`rounded-none`) and `none` flat shadows (`shadow-none`).
 
-## Color System (OKLCH - Discord Slate Palette)
+## Color System (Fluent 2 Neutral Slate + Entra Blue)
 
 ### Light Mode (`:root`)
-- **`--primary`**: `oklch(0.5774 0.2091 273.8504)` (Discord Blurple)
-- **`--primary-foreground`**: `oklch(1.0000 0 0)`
-- **`--background`**: `oklch(0.9881 0 0)`
-- **`--foreground`**: `oklch(0.2789 0.0091 285.7942)`
-- **`--card`**: `oklch(1.0000 0 0)`
-- **`--card-foreground`**: `oklch(0.2789 0.0091 285.7942)`
-- **`--popover`**: `oklch(1.0000 0 0)`
-- **`--popover-foreground`**: `oklch(0.2789 0.0091 285.7942)`
-- **`--secondary`**: `oklch(0.9614 0.0013 286.3750)`
-- **`--secondary-foreground`**: `oklch(0.2789 0.0091 285.7942)`
-- **`--muted`**: `oklch(0.9731 0 0)`
-- **`--muted-foreground`**: `oklch(0.5370 0.0140 280.8555)`
-- **`--accent`**: `oklch(0.9497 0.0027 286.3490)`
-- **`--accent-foreground`**: `oklch(0.2789 0.0091 285.7942)`
-- **`--destructive`**: `oklch(0.5156 0.1810 22.5393)`
-- **`--destructive-foreground`**: `oklch(1.0000 0 0)`
-- **`--border`**: `oklch(0.8650 0.0060 286.3457)` (crisp 1px hairline border)
-- **`--input`**: `oklch(0.8500 0.0050 286.3750)`
-- **`--ring`**: `oklch(0.5774 0.2091 273.8504)`
+- **`--primary`**: `#0F6CBD` (Entra Blue)
+- **`--primary-foreground`**: `#FFFFFF`
+- **`--background`**: `#FAF9F8` (Fluent 2 warm neutral canvas)
+- **`--foreground`**: `#201F1E`
+- **`--card`**: `#FFFFFF`
+- **`--card-foreground`**: `#201F1E`
+- **`--popover`**: `#FFFFFF`
+- **`--popover-foreground`**: `#201F1E`
+- **`--secondary`**: `#F3F2F1`
+- **`--secondary-foreground`**: `#201F1E`
+- **`--muted`**: `#F3F2F1`
+- **`--muted-foreground`**: `#605E5C`
+- **`--accent`**: `#EDEBE9`
+- **`--accent-foreground`**: `#201F1E`
+- **`--destructive`**: `#C50F1F`
+- **`--destructive-foreground`**: `#FFFFFF`
+- **`--border`**: `#E1DFDD` (crisp 1px hairline border)
+- **`--input`**: `#D2D0CE`
+- **`--ring`**: `#0F6CBD`
 - **`--radius`**: `0px`
 
 ### Dark Mode (`.dark`)
-- **`--primary`**: `oklch(0.5774 0.2091 273.8504)` (Discord Blurple)
-- **`--primary-foreground`**: `oklch(1.0000 0 0)`
-- **`--background`**: `oklch(0.3225 0.0107 278.2517)` (Discord Dark Slate)
-- **`--foreground`**: `oklch(1.0000 0 0)`
-- **`--card`**: `oklch(0.3502 0.0122 279.2835)`
-- **`--card-foreground`**: `oklch(1.0000 0 0)`
-- **`--popover`**: `oklch(0.3502 0.0122 279.2835)`
-- **`--popover-foreground`**: `oklch(1.0000 0 0)`
-- **`--secondary`**: `oklch(0.3779 0.0118 285.8207)`
-- **`--secondary-foreground`**: `oklch(1.0000 0 0)`
-- **`--muted`**: `oklch(0.3066 0.0108 278.2166)`
-- **`--muted-foreground`**: `oklch(0.7230 0.0087 278.5820)`
-- **`--accent`**: `oklch(0.4074 0.0134 280.1154)`
-- **`--accent-foreground`**: `oklch(1.0000 0 0)`
-- **`--destructive`**: `oklch(0.8004 0.1141 23.1850)`
-- **`--destructive-foreground`**: `oklch(1.0000 0 0)`
-- **`--border`**: `oklch(0.4350 0.0130 278.3345)` (crisp 1px hairline border)
-- **`--input`**: `oklch(0.4600 0.0140 278.2166)`
-- **`--ring`**: `oklch(0.5774 0.2091 273.8504)`
+- **`--primary`**: `#4F9DFD` (Entra Azure Blue for dark contrast)
+- **`--primary-foreground`**: `#0B1117`
+- **`--background`**: `#141414`
+- **`--foreground`**: `#F3F2F1`
+- **`--card`**: `#1F1F1F`
+- **`--card-foreground`**: `#F3F2F1`
+- **`--popover`**: `#242424`
+- **`--popover-foreground`**: `#F3F2F1`
+- **`--secondary`**: `#292827`
+- **`--secondary-foreground`**: `#F3F2F1`
+- **`--muted`**: `#292827`
+- **`--muted-foreground`**: `#A19F9D`
+- **`--accent`**: `#2D2C2B`
+- **`--accent-foreground`**: `#F3F2F1`
+- **`--destructive`**: `#E37D80`
+- **`--destructive-foreground`**: `#0B1117`
+- **`--border`**: `#323130` (crisp 1px hairline border)
+- **`--input`**: `#3B3A39`
+- **`--ring`**: `#4F9DFD`
 - **`--radius`**: `0px`
 
 ### Geometry & Flat Elevation Tokens (`:root`, `.dark`, `@theme inline`)
@@ -66,21 +66,21 @@ Base Theme Registry Item: `https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5
 - **`--shadow-2xl`**: `none`
 
 ### Chart Palette
-- **`--chart-1`**: `oklch(0.8092 0.1122 345.1956)`
-- **`--chart-2`**: `oklch(0.8757 0.0979 83.6546)`
-- **`--chart-3`**: `oklch(0.9075 0.0946 165.0540)`
-- **`--chart-4`**: `oklch(0.8406 0.0699 242.1914)`
-- **`--chart-5`**: `oklch(0.7865 0.1232 309.4396)`
+- **`--chart-1`**: `#0F6CBD` (light) / `#4F9DFD` (dark)
+- **`--chart-2`**: `#00B7C3` (light) / `#33C6D0` (dark)
+- **`--chart-3`**: `#8764B8` (light) / `#A685D8` (dark)
+- **`--chart-4`**: `#CA5010` (light) / `#E87A3F` (dark)
+- **`--chart-5`**: `#107C10` (light) / `#49B649` (dark)
 
 ### Sidebar Variables
-- **`--sidebar`**: light `oklch(0.9644 0.0013 286.3751)` / dark `oklch(0.2981 0.0091 276.8201)`
-- **`--sidebar-foreground`**: light `oklch(0.5160 0.0141 280.8326)` / dark `oklch(0.6876 0.0102 279.6082)`
-- **`--sidebar-primary`**: light `oklch(0.8984 0.0041 286.3179)` / dark `oklch(0.3804 0.0102 278.3511)`
-- **`--sidebar-primary-foreground`**: light `oklch(0.2789 0.0091 285.7942)` / dark `oklch(1.0000 0 0)`
-- **`--sidebar-accent`**: light `oklch(0.9285 0.0027 286.3475)` / dark `oklch(0.3309 0.0087 285.9137)`
-- **`--sidebar-accent-foreground`**: light `oklch(0.2789 0.0091 285.7942)` / dark `oklch(1.0000 0 0)`
-- **`--sidebar-border`**: light `oklch(0.8650 0.0050 286.3164)` / dark `oklch(0.3950 0.0110 276.9030)`
-- **`--sidebar-ring`**: `oklch(0.7151 0.1523 235.2888)`
+- **`--sidebar`**: `#F3F2F1` (light) / `#1B1A19` (dark)
+- **`--sidebar-foreground`**: `#323130` (light) / `#D2D0CE` (dark)
+- **`--sidebar-primary`**: `#0F6CBD` (light) / `#4F9DFD` (dark)
+- **`--sidebar-primary-foreground`**: `#FFFFFF` (light) / `#0B1117` (dark)
+- **`--sidebar-accent`**: `#E1DFDD` (light) / `#292827` (dark)
+- **`--sidebar-accent-foreground`**: `#201F1E` (light) / `#F3F2F1` (dark)
+- **`--sidebar-border`**: `#E1DFDD` (light) / `#292827` (dark)
+- **`--sidebar-ring`**: `#0F6CBD` (light) / `#4F9DFD` (dark)
 
 ### Typography Variables (`app/layout.tsx` & `app/globals.css`)
 - **`--font-sans`**: `Google_Sans` (default global UI & body font)
