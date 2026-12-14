@@ -213,7 +213,17 @@ CORE_EOF
                     steps {
                         sh '''
                             set -eu
-                            docker build -t "$CI_SDK_TEST" -f - . <<'EOF'
+                            SDK_CTX="/tmp/angkorgate-sdk-ctx-${BUILD_NUMBER}"
+                            rm -rf "$SDK_CTX"
+                            mkdir -p "$SDK_CTX/scripts"
+                            cp -R ./packages "$SDK_CTX/packages"
+                            cp ./scripts/publish-packages.mjs "$SDK_CTX/scripts/publish-packages.mjs"
+                            cat <<'IGNORE' > "$SDK_CTX/.dockerignore"
+**/node_modules
+**/dist
+**/.DS_Store
+IGNORE
+                            cat <<'EOF' > "$SDK_CTX/Dockerfile"
 FROM node:24-trixie-slim
 WORKDIR /repo
 COPY packages ./packages
@@ -226,6 +236,8 @@ RUN set -eu; \
         npm --prefix "$dir" run build; \
     done
 EOF
+                            docker build -t "$CI_SDK_TEST" "$SDK_CTX"
+                            rm -rf "$SDK_CTX"
                             docker run --rm "$CI_SDK_TEST" node scripts/publish-packages.mjs --dry-run
                         '''
                     }
@@ -419,6 +431,7 @@ NPM_EOF
         always {
             sh '''
                 set +e
+                rm -rf "/tmp/angkorgate-sdk-ctx-${BUILD_NUMBER}" >/dev/null 2>&1 || true
                 docker logout "$REGISTRY" >/dev/null 2>&1 || true
                 docker rm -f "$CI_CONTAINER" >/dev/null 2>&1 || true
                 docker network rm "$CI_NET" >/dev/null 2>&1 || true
