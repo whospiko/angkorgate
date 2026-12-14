@@ -1,0 +1,378 @@
+// AngkorGate IAM — Declarative Jenkins CI/CD Pipeline
+// Replaces GitHub Actions CI, GHCR Docker builds, and site version sync while keeping GitHub & GHCR as source/registry.
+// Zero host Node.js dependency on Jenkins agent: all checks, tests, builds, and sync run inside Docker.
+
+pipeline {
+    agent { label 'docker-agent' }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '5'))
+        timestamps()
+        timeout(time: 40, unit: 'MINUTES')
+    }
+
+    parameters {
+        booleanParam(
+            name: 'PUSH_TO_GHCR',
+            defaultValue: true,
+            description: 'Push built AngkorGate single-container image to GitHub Container Registry (ghcr.io)'
+        )
+        string(
+            name: 'IMAGE_TAG',
+            defaultValue: '',
+            description: 'Optional custom image tag override (e.g. 0.4.2 or edge)'
+        )
+        booleanParam(
+            name: 'MULTI_ARCH',
+            defaultValue: false,
+            description: 'Build and push multi-arch (linux/amd64,linux/arm64) via docker buildx'
+        )
+        booleanParam(
+            name: 'RUN_SDK_TESTS',
+            defaultValue: true,
+            description: 'Run typecheck, tests, build, and npm pack dry-run for @angkorgate/* SDK packages'
+        )
+        booleanParam(
+            name: 'RUN_SMOKE_TEST',
+            defaultValue: true,
+            description: 'Boot start-dev single-container stack and verify /system/setup-status, OIDC, Swagger & /login'
+        )
+        booleanParam(
+            name: 'SYNC_SITE_TO_GITHUB',
+            defaultValue: false,
+            description: 'Sync release version manifests & docs directly to whospiko/angkorgate-site on GitHub (also auto-runs on v*.*.* / sdk-v*.*.* tag builds)'
+        )
+    }
+
+    environment {
+        REGISTRY           = 'ghcr.io'
+        APP_IMAGE          = 'ghcr.io/whospiko/angkorgate'
+        SITE_REPO          = 'https://github.com/whospiko/angkorgate-site.git'
+        DOCKER_BUILDKIT    = '1'
+
+        // Per-build identifiers so concurrent Jenkins builds never collide
+        CI_NET             = "angkorgate-ci-${env.BUILD_NUMBER}"
+        CI_CONTAINER       = "angkorgate-ci-${env.BUILD_NUMBER}"
+        CI_CORE_TEST       = "angkorgate-core-test:ci-${env.BUILD_NUMBER}"
+        CI_CONSOLE_BUILDER = "angkorgate-console-builder:ci-${env.BUILD_NUMBER}"
+        CI_SDK_TEST        = "angkorgate-sdk-test:ci-${env.BUILD_NUMBER}"
+        CI_IMAGE_SMOKE     = "angkorgate:ci-${env.BUILD_NUMBER}"
+        CI_BUILDX          = "angkorgate-builder-${env.BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Prepare Metadata') {
+            steps {
+                script {
+                    def shortSha = sh(script: 'git rev-parse --short=7 HEAD', returnStdout: true).trim()
+                    def fullSha  = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+                    def rawBranch = (env.BRANCH_NAME ?: env.GIT_BRANCH ?: sh(
+                        script: 'git rev-parse --abbrev-ref HEAD',
+                        returnStdout: true
+                    ).trim()).replaceFirst(/^origin\//, '')
+
+                    def rawTag = (env.TAG_NAME ?: env.GIT_TAG ?: sh(
+                        script: 'git describe --tags --exact-match HEAD 2>/dev/null || true',
+                        returnStdout: true
+                    ).trim())
+
+                    def customTag = (params.IMAGE_TAG ?: '').trim()
+                    if (customTag && !(customTag ==~ /^[A-Za-z0-9_.-]+$/)) {
+                        error("Invalid IMAGE_TAG '${customTag}'. Allowed characters: [A-Za-z0-9_.-]")
+                    }
+
+                    def pkgVersion = sh(
+                        script: "grep -m1 '\"version\"' angkorgate-core/package.json | sed -E 's/.*\"version\"[[:space:]]*:[[:space:]]*\"([^\"]+)\".*/\\1/'",
+                        returnStdout: true
+                    ).trim()
+
+                    def tags = ["sha-${shortSha}"]
+                    def isReleaseTag = false
+                    def releaseType = 'full'
+                    def syncVersion = pkgVersion
+
+                    if (rawBranch == 'main') {
+                        tags << 'latest'
+                    }
+
+                    def semverMatch = (rawTag =~ /^v(\d+)\.(\d+)\.(\d+)(-[A-Za-z0-9.-]+)?$/)
+                    def sdkTagMatch = (rawTag =~ /^sdk-v(\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?)$/)
+
+                    if (semverMatch.matches()) {
+                        isReleaseTag = true
+                        releaseType = 'full'
+                        def major = semverMatch[0][1]
+                        def minor = semverMatch[0][2]
+                        def patch = semverMatch[0][3]
+                        def pre   = semverMatch[0][4]
+                        syncVersion = "${major}.${minor}.${patch}${pre ?: ''}"
+                        tags << syncVersion
+                        if (!pre) {
+                            tags << "${major}.${minor}"
+                            if (major != '0') {
+                                tags << "${major}"
+                            }
+                            if (!tags.contains('latest')) {
+                                tags << 'latest'
+                            }
+                        }
+                    } else if (sdkTagMatch.matches()) {
+                        isReleaseTag = true
+                        releaseType = 'sdk'
+                        syncVersion = sdkTagMatch[0][1]
+                    } else if (rawTag ==~ /^v[A-Za-z0-9_.-]+$/) {
+                        tags << rawTag.substring(1)
+                    }
+
+                    if (customTag) {
+                        tags << customTag
+                    }
+
+                    env.GIT_SHORT_SHA      = shortSha
+                    env.GIT_FULL_SHA       = fullSha
+                    env.GIT_REF_CLEAN      = rawTag ?: rawBranch
+                    env.IS_RELEASE_TAG     = isReleaseTag ? 'true' : 'false'
+                    env.IS_SDK_ONLY_TAG    = (releaseType == 'sdk') ? 'true' : 'false'
+                    env.RELEASE_TYPE       = releaseType
+                    env.SYNC_VERSION       = syncVersion
+                    env.SYNC_TAG           = rawTag ?: (releaseType == 'sdk' ? "sdk-v${syncVersion}" : "v${syncVersion}")
+                    env.IMAGE_TAGS         = tags.unique().join(' ')
+
+                    echo "Commit: ${fullSha} (${env.GIT_REF_CLEAN})"
+                    echo "Package Version: ${pkgVersion} | Release Tag: ${env.IS_RELEASE_TAG} (${env.RELEASE_TYPE})"
+                    echo "Computed Docker tags: ${env.IMAGE_TAGS}"
+                }
+            }
+        }
+
+        stage('Test & Build (Docker)') {
+            parallel {
+                stage('Core (Lint, Jest, Build, SQLite Smoke)') {
+                    steps {
+                        sh '''
+                            set -eu
+                            docker build -t "$CI_CORE_TEST" -f - ./angkorgate-core <<'EOF'
+FROM node:24-trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+EOF
+                            docker run --rm \
+                              -e NODE_ENV=development \
+                              -e DB_TYPE=sqlite \
+                              -e DB_SQLITE_DATABASE=:memory: \
+                              -e REDIS_ENABLED=false \
+                              -e JWT_ACCESS_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+                              -e JWT_REFRESH_SECRET=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210 \
+                              -e MFA_ENCRYPTION_KEY=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff \
+                              -e OIDC_ISSUER=http://localhost:8080/oidc \
+                              -e APP_WEB_URL=http://localhost:4000 \
+                              -e CONSOLE_URL=http://localhost:4000 \
+                              "$CI_CORE_TEST" \
+                              sh -c "npm run lint && npm test && npm run build && npm run smoke:sqlite"
+                        '''
+                    }
+                }
+
+                stage('Console (Build, Typecheck, Tests)') {
+                    steps {
+                        sh '''
+                            set -eu
+                            docker build --target console-builder -t "$CI_CONSOLE_BUILDER" .
+                            docker run --rm "$CI_CONSOLE_BUILDER" sh -c "npm run typecheck && npm test"
+                        '''
+                    }
+                }
+
+                stage('SDK Packages (Typecheck, Test, Build)') {
+                    when {
+                        expression { return params.RUN_SDK_TESTS }
+                    }
+                    steps {
+                        sh '''
+                            set -eu
+                            docker build -t "$CI_SDK_TEST" -f - . <<'EOF'
+FROM node:24-trixie-slim
+WORKDIR /repo
+COPY packages ./packages
+COPY scripts/publish-packages.mjs ./scripts/publish-packages.mjs
+EOF
+                            docker run --rm "$CI_SDK_TEST" sh -c '
+                                set -eu
+                                for dir in packages/sdk packages/react packages/next packages/express packages/nestjs; do
+                                    npm --prefix "$dir" ci
+                                    npm --prefix "$dir" run typecheck
+                                    npm --prefix "$dir" test
+                                    npm --prefix "$dir" run build
+                                done
+                                node scripts/publish-packages.mjs --dry-run
+                            '
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Build Production Container') {
+            when {
+                expression { return env.IS_SDK_ONLY_TAG != 'true' }
+            }
+            steps {
+                sh '''
+                    set -eu
+                    docker build \
+                      --label "org.opencontainers.image.revision=${GIT_FULL_SHA}" \
+                      --label "org.opencontainers.image.source=https://github.com/whospiko/angkorgate" \
+                      -t "$CI_IMAGE_SMOKE" \
+                      .
+                '''
+            }
+        }
+
+        stage('Smoke Test (Single Container)') {
+            when {
+                expression { return params.RUN_SMOKE_TEST && env.IS_SDK_ONLY_TAG != 'true' }
+            }
+            steps {
+                sh '''
+                    set -eu
+                    docker network create "$CI_NET"
+                    docker run -d \
+                      --name "$CI_CONTAINER" \
+                      --network "$CI_NET" \
+                      "$CI_IMAGE_SMOKE" \
+                      start-dev
+
+                    WAIT_PASS=0
+                    for i in $(seq 1 45); do
+                        if docker exec "$CI_CONTAINER" curl -fsS http://127.0.0.1:8080/system/setup-status >/dev/null 2>&1; then
+                            WAIT_PASS=1
+                            break
+                        fi
+                        sleep 2
+                    done
+
+                    if [ "$WAIT_PASS" -ne 1 ]; then
+                        docker logs "$CI_CONTAINER" || true
+                        exit 1
+                    fi
+
+                    if ! docker exec "$CI_CONTAINER" sh -c '
+                        set -eu
+                        curl -fsS http://127.0.0.1:8080/oidc/.well-known/openid-configuration | grep -q "\"jwks_uri\""
+                        curl -fsS http://127.0.0.1:8080/oidc/jwks | grep -q "\"RS256\""
+                        curl -fsS http://127.0.0.1:8080/api-json | grep -q "\"AngkorGate IAM API\""
+                        curl -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/login | grep -q "^200$"
+                    '; then
+                        docker logs "$CI_CONTAINER" || true
+                        exit 1
+                    fi
+                    echo "Smoke checks passed: /system/setup-status, OIDC discovery & JWKS, Swagger /api-json, and Console /login (200)."
+                '''
+            }
+        }
+
+        stage('Push Image to GHCR') {
+            when {
+                expression { return params.PUSH_TO_GHCR && env.IS_SDK_ONLY_TAG != 'true' }
+            }
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'ghcr-credentials',
+                    usernameVariable: 'GHCR_USER',
+                    passwordVariable: 'GHCR_TOKEN'
+                )]) {
+                    withEnv(["IS_MULTI_ARCH=${params.MULTI_ARCH ? 'true' : 'false'}"]) {
+                        sh '''
+                            set -eu
+                            printf '%s' "$GHCR_TOKEN" | docker login "$REGISTRY" -u "$GHCR_USER" --password-stdin
+
+                            if [ "$IS_MULTI_ARCH" = "true" ]; then
+                                docker buildx create --name "$CI_BUILDX" --driver docker-container --use
+                                docker buildx inspect --bootstrap
+
+                                TAG_ARGS=""
+                                for tag in $IMAGE_TAGS; do
+                                    TAG_ARGS="$TAG_ARGS -t ${APP_IMAGE}:${tag}"
+                                done
+
+                                # shellcheck disable=SC2086
+                                docker buildx build \
+                                  --platform linux/amd64,linux/arm64 \
+                                  --label "org.opencontainers.image.revision=${GIT_FULL_SHA}" \
+                                  --label "org.opencontainers.image.source=https://github.com/whospiko/angkorgate" \
+                                  --push \
+                                  $TAG_ARGS \
+                                  .
+                            else
+                                for tag in $IMAGE_TAGS; do
+                                    docker tag "$CI_IMAGE_SMOKE" "${APP_IMAGE}:${tag}"
+                                    docker push "${APP_IMAGE}:${tag}"
+                                done
+                            fi
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Sync Version to GitHub (angkorgate-site)') {
+            when {
+                expression { return params.SYNC_SITE_TO_GITHUB || env.IS_RELEASE_TAG == 'true' }
+            }
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'ghcr-credentials',
+                    usernameVariable: 'GH_USER',
+                    passwordVariable: 'GH_TOKEN'
+                )]) {
+                    sh '''
+                        set -eu
+                        docker run --rm \
+                          -e GH_USER="$GH_USER" \
+                          -e GH_TOKEN="$GH_TOKEN" \
+                          -e SITE_REPO="$SITE_REPO" \
+                          -e SYNC_VERSION="$SYNC_VERSION" \
+                          -e SYNC_TAG="$SYNC_TAG" \
+                          -e RELEASE_TYPE="$RELEASE_TYPE" \
+                          node:24-trixie-slim sh -c '
+                            set -eu
+                            apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+                            git config --global credential.helper "!f() { printf \"username=%s\\npassword=%s\\n\" \"\$GH_USER\" \"\$GH_TOKEN\"; }; f"
+                            git clone --depth 1 --branch main "$SITE_REPO" /tmp/angkorgate-site
+                            cd /tmp/angkorgate-site
+                            node scripts/sync-version.mjs --version "$SYNC_VERSION" --tag "$SYNC_TAG" --release-type "$RELEASE_TYPE"
+                            if git diff --quiet; then
+                                echo "angkorgate-site is already synced to ${SYNC_TAG}."
+                                exit 0
+                            fi
+                            git config user.name "${GH_USER}"
+                            git config user.email "${GH_USER}@users.noreply.github.com"
+                            git add -A
+                            git commit -m "chore(version): sync AngkorGate v${SYNC_VERSION}"
+                            git push origin main
+                          '
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sh '''
+                set +e
+                docker logout "$REGISTRY" >/dev/null 2>&1 || true
+                docker rm -f "$CI_CONTAINER" >/dev/null 2>&1 || true
+                docker network rm "$CI_NET" >/dev/null 2>&1 || true
+                docker buildx rm "$CI_BUILDX" >/dev/null 2>&1 || true
+                docker rmi -f "$CI_CORE_TEST" "$CI_CONSOLE_BUILDER" "$CI_SDK_TEST" "$CI_IMAGE_SMOKE" >/dev/null 2>&1 || true
+                for tag in ${IMAGE_TAGS:-}; do
+                    docker rmi "${APP_IMAGE}:${tag}" >/dev/null 2>&1 || true
+                done
+            '''
+        }
+    }
+}

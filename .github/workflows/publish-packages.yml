@@ -1,10 +1,8 @@
 name: Publish Packages (npm)
 
+# Automatic tag triggers disabled so GitHub Actions does not run on tag pushes.
+# Trigger manually via workflow_dispatch when ready to publish @angkorgate/* to npm.
 on:
-  push:
-    tags:
-      - "v*.*.*"
-      - "sdk-v*.*.*"
   workflow_dispatch:
     inputs:
       version:

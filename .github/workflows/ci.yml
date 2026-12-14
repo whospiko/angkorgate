@@ -1,20 +1,9 @@
 name: CI
 
+# Automatic triggers disabled — CI now runs on self-hosted Jenkins (/Jenkinsfile).
+# Kept with workflow_dispatch for manual runs when needed.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "examples/**"
-      - ".agents/**"
-  pull_request:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "examples/**"
-      - ".agents/**"
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

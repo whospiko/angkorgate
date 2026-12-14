@@ -1,10 +1,8 @@
 name: Notify Site on Release
 
+# Automatic tag triggers disabled — Jenkins handles release sync directly to GitHub (/Jenkinsfile).
+# Kept with workflow_dispatch for manual triggers when needed.
 on:
-  push:
-    tags:
-      - "v*.*.*"
-      - "sdk-v*.*.*"
   workflow_dispatch:
     inputs:
       version:
