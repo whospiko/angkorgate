@@ -175,19 +175,23 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 EOF
-                            docker run --rm \
-                              -e NODE_ENV=development \
-                              -e DB_TYPE=sqlite \
-                              -e DB_SQLITE_DATABASE=:memory: \
-                              -e REDIS_ENABLED=false \
-                              -e JWT_ACCESS_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
-                              -e JWT_REFRESH_SECRET=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210 \
-                              -e MFA_ENCRYPTION_KEY=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff \
-                              -e OIDC_ISSUER=http://localhost:8080/oidc \
-                              -e APP_WEB_URL=http://localhost:4000 \
-                              -e CONSOLE_URL=http://localhost:4000 \
-                              "$CI_CORE_TEST" \
-                              sh -c "npm run lint && npm test && npm run build && npm run smoke:sqlite"
+                            docker run --rm -i "$CI_CORE_TEST" sh <<'CORE_EOF'
+set -eu
+npm run lint
+npm test
+npm run build
+NODE_ENV=development \
+DB_TYPE=sqlite \
+DB_SQLITE_DATABASE=:memory: \
+REDIS_ENABLED=false \
+JWT_ACCESS_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+JWT_REFRESH_SECRET=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210 \
+MFA_ENCRYPTION_KEY=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff \
+OIDC_ISSUER=http://localhost:8080/oidc \
+APP_WEB_URL=http://localhost:4000 \
+CONSOLE_URL=http://localhost:4000 \
+npm run smoke:sqlite
+CORE_EOF
                         '''
                     }
                 }
