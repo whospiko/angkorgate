@@ -3,6 +3,7 @@ import { z } from "zod"
 export const RuntimeSettingCategorySchema = z.enum([
   "mail",
   "sms",
+  "telegram",
   "passwordless",
   "webauthn",
   "auth",
@@ -55,4 +56,8 @@ export const TestSmsSchema = z.object({
       /^\+?[1-9]\d{6,14}$/,
       "Enter a valid E.164 phone number (e.g. +85512345678)."
     ),
+})
+
+export const TestTelegramSchema = z.object({
+  channel: z.enum(["login", "audit"]),
 })

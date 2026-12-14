@@ -39,6 +39,7 @@ import { magicLinkTemplate } from '../templates/magic-link.template';
 import { otpLoginTemplate } from '../templates/otp-login.template';
 import { AuthService, LoginContext } from './auth.service';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
+import { TelegramAlertService } from '../../system/services/telegram-alert.service';
 
 const MAGIC_LINK_AUDIENCE = 'angkorgate-magic-link';
 const MAGIC_LINK_ISSUER = 'angkorgate-core';
@@ -69,6 +70,7 @@ export class PasswordlessService {
         private readonly audit: AuditService,
         private readonly authService: AuthService,
         @Optional() private readonly runtimeConfig?: RuntimeConfigService,
+        @Optional() private readonly telegramAlerts?: TelegramAlertService,
     ) { }
 
     private get magicLinkTtlMinutes(): number {
@@ -239,10 +241,24 @@ export class PasswordlessService {
                 audience: MAGIC_LINK_AUDIENCE,
             });
         } catch {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Magic Link',
+                reason: 'Invalid or expired magic link',
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
             throw new UnauthorizedException('Invalid or expired magic link.');
         }
 
         if (payload.type !== 'magic_link' || !payload.jti || !payload.tok || !payload.sub) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Magic Link',
+                reason: 'Invalid magic link payload',
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
             throw new UnauthorizedException('Invalid magic link payload.');
         }
 
@@ -251,15 +267,51 @@ export class PasswordlessService {
         });
 
         if (!record || record.userId !== payload.sub) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Magic Link',
+                identifier: payload.email ?? payload.sub,
+                userId: payload.sub,
+                reason: 'Invalid magic link',
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
             throw new UnauthorizedException('Invalid magic link.');
         }
         if (record.usedAt) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Magic Link',
+                identifier: record.identifier,
+                userId: record.userId,
+                reason: 'Magic link already used',
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
             throw new UnauthorizedException('This magic link has already been used.');
         }
         if (record.expiresAt < new Date()) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Magic Link',
+                identifier: record.identifier,
+                userId: record.userId,
+                reason: 'Magic link expired',
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
             throw new UnauthorizedException('This magic link has expired.');
         }
         if (!this.safeCompareHash(hashSha256(payload.tok), record.tokenHash)) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Magic Link',
+                identifier: record.identifier,
+                userId: record.userId,
+                reason: 'Invalid magic link signature',
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
             throw new UnauthorizedException('Invalid magic link signature.');
         }
 
@@ -399,21 +451,21 @@ export class PasswordlessService {
         });
 
         if (!record) {
-            await this.recordAttempt(null, identifier, false, ctx);
+            await this.recordAttempt(null, identifier, false, ctx, channel, 'Invalid or expired code');
             throw new UnauthorizedException('Invalid or expired verification code.');
         }
 
         if (record.expiresAt < new Date()) {
             record.usedAt = new Date();
             await this.tokenRepo.save(record);
-            await this.recordAttempt(record.userId, identifier, false, ctx);
+            await this.recordAttempt(record.userId, identifier, false, ctx, channel, 'Verification code expired');
             throw new UnauthorizedException('Verification code has expired. Please request a new one.');
         }
 
         if (record.attempts >= record.maxAttempts) {
             record.usedAt = new Date();
             await this.tokenRepo.save(record);
-            await this.recordAttempt(record.userId, identifier, false, ctx);
+            await this.recordAttempt(record.userId, identifier, false, ctx, channel, 'Too many invalid OTP attempts');
             throw new UnauthorizedException('Too many invalid attempts. Please request a new code.');
         }
 
@@ -424,7 +476,7 @@ export class PasswordlessService {
                 record.usedAt = new Date();
             }
             await this.tokenRepo.save(record);
-            await this.recordAttempt(record.userId, identifier, false, ctx);
+            await this.recordAttempt(record.userId, identifier, false, ctx, channel, `Invalid OTP code (${record.attempts}/${record.maxAttempts})`);
             throw new UnauthorizedException('Invalid verification code.');
         }
 
@@ -443,11 +495,11 @@ export class PasswordlessService {
         const user = await this.users.findByIdOrFail(userId);
 
         if (!user.isActive) {
-            await this.recordAttempt(user.id, identifier, false, ctx);
+            await this.recordAttempt(user.id, identifier, false, ctx, channel, 'Account disabled');
             throw new ForbiddenException('Account disabled');
         }
         if (user.lockedUntil && user.lockedUntil > new Date()) {
-            await this.recordAttempt(user.id, identifier, false, ctx);
+            await this.recordAttempt(user.id, identifier, false, ctx, channel, `Account locked until ${user.lockedUntil.toISOString()}`);
             throw new ForbiddenException(
                 `Account locked until ${user.lockedUntil.toISOString()}`,
             );
@@ -465,7 +517,7 @@ export class PasswordlessService {
 
         await this.users.setFailedAttempts(user.id, 0, null);
         await this.users.setLastLogin(user.id);
-        await this.recordAttempt(user.id, identifier, true, ctx);
+        await this.recordAttempt(user.id, identifier, true, ctx, channel);
 
         void this.audit.log({
             actorId: user.id,
@@ -543,6 +595,8 @@ export class PasswordlessService {
         emailPhone: string,
         success: boolean,
         ctx: LoginContext,
+        channel?: PasswordlessChannel,
+        reason?: string,
     ): Promise<void> {
         await this.attemptRepo.save(
             this.attemptRepo.create({
@@ -553,6 +607,21 @@ export class PasswordlessService {
                 userAgent: ctx.userAgent ?? null,
             }),
         );
+        const methodLabel =
+            channel === 'magic_link'
+                ? 'Magic Link'
+                : channel === 'sms_otp'
+                  ? 'SMS OTP'
+                  : 'Email OTP';
+        this.telegramAlerts?.notifyLogin({
+            outcome: success ? 'success' : 'failure',
+            method: methodLabel,
+            identifier: emailPhone,
+            userId,
+            reason,
+            ipAddress: ctx.ip ?? null,
+            userAgent: ctx.userAgent ?? null,
+        });
     }
 
     private safeCompareHash(a: string, b: string): boolean {

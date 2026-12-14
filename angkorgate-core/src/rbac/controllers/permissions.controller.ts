@@ -5,9 +5,11 @@ import {
     Get,
     HttpCode,
     HttpStatus,
+    Optional,
     Param,
     Post,
     Query,
+    Req,
 } from '@nestjs/common';
 import {
     ApiBearerAuth,
@@ -17,6 +19,9 @@ import {
     ApiResponse,
     ApiTags,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
+import { AuditService } from '../../audit/services/audit.service';
+import { extractClientContext } from '../../auth/utils/client-context.util';
 import { RbacService } from '../services/rbac.service';
 import { CreatePermissionDto } from '../dto/create-permission.dto';
 import { OverridePermissionDto } from '../dto/override-permission.dto';
@@ -25,7 +30,16 @@ import { OverridePermissionDto } from '../dto/override-permission.dto';
 @ApiBearerAuth('bearerAuth')
 @Controller('rbac')
 export class PermissionsController {
-    constructor(private readonly rbac: RbacService) { }
+    constructor(
+        private readonly rbac: RbacService,
+        @Optional() private readonly audit?: AuditService,
+    ) { }
+
+    private extractActor(req?: Request) {
+        const actorId = (req as { user?: { id?: string } } | undefined)?.user?.id ?? null;
+        const ipAddress = req ? extractClientContext(req).ip ?? null : null;
+        return { actorId, ipAddress };
+    }
 
     @Post('permissions')
     @HttpCode(HttpStatus.CREATED)
@@ -33,8 +47,18 @@ export class PermissionsController {
     @ApiResponse({ status: 201, description: 'Permission created successfully' })
     @ApiResponse({ status: 400, description: 'Validation error' })
     @ApiResponse({ status: 409, description: 'Permission code already exists' })
-    create(@Body() dto: CreatePermissionDto) {
-        return this.rbac.createPermission(dto);
+    async create(@Body() dto: CreatePermissionDto, @Req() req?: Request) {
+        const created = await this.rbac.createPermission(dto);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'permission.created',
+            entity: 'permission',
+            entityId: dto.code,
+            newValue: { code: dto.code, resource: dto.resource, action: dto.action },
+            ipAddress,
+        });
+        return created;
     }
 
     @Get('permissions')
@@ -82,12 +106,22 @@ export class PermissionsController {
     @ApiOperation({ summary: 'Set user-specific permission override (GRANT or REVOKE)' })
     @ApiResponse({ status: 204, description: 'Permission override set successfully' })
     @ApiResponse({ status: 404, description: 'User or permission not found' })
-    setOverride(@Body() dto: OverridePermissionDto) {
-        return this.rbac.setUserPermissionOverride(
+    async setOverride(@Body() dto: OverridePermissionDto, @Req() req?: Request) {
+        const res = await this.rbac.setUserPermissionOverride(
             dto.userId,
             dto.permissionCode,
             dto.effect,
         );
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'permission.override.set',
+            entity: 'user',
+            entityId: dto.userId,
+            newValue: { permissionCode: dto.permissionCode, effect: dto.effect },
+            ipAddress,
+        });
+        return res;
     }
 
     @Delete('overrides')
@@ -96,10 +130,21 @@ export class PermissionsController {
     @ApiQuery({ name: 'userId', description: 'User UUID' })
     @ApiQuery({ name: 'permissionCode', description: 'Permission code' })
     @ApiResponse({ status: 204, description: 'Permission override cleared successfully' })
-    clearOverride(
+    async clearOverride(
         @Query('userId') userId: string,
         @Query('permissionCode') permissionCode: string,
+        @Req() req?: Request,
     ) {
-        return this.rbac.clearUserPermissionOverride(userId, permissionCode);
+        const res = await this.rbac.clearUserPermissionOverride(userId, permissionCode);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'permission.override.removed',
+            entity: 'user',
+            entityId: userId,
+            newValue: { permissionCode },
+            ipAddress,
+        });
+        return res;
     }
 }

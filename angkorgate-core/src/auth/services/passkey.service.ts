@@ -23,6 +23,7 @@ import { AuthService, LoginContext } from './auth.service';
 import { CacheService } from '../../cache/cache.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
+import { TelegramAlertService } from '../../system/services/telegram-alert.service';
 
 @Injectable()
 export class PasskeyService {
@@ -37,6 +38,7 @@ export class PasskeyService {
         private readonly configService: ConfigService,
         private readonly auditService: AuditService,
         @Optional() private readonly runtimeConfig?: RuntimeConfigService,
+        @Optional() private readonly telegramAlerts?: TelegramAlertService,
     ) { }
 
     private assertPasskeyEnabled(): void {
@@ -386,13 +388,39 @@ export class PasskeyService {
         });
 
         if (!passkey || !passkey.user) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Passkey',
+                identifier: credentialId || 'unknown-credential',
+                reason: 'Unrecognized passkey credential',
+                ipAddress: ctx?.ip ?? null,
+                userAgent: ctx?.userAgent ?? null,
+            });
             throw new UnauthorizedException('Unrecognized passkey credential. Please sign in with password or register this passkey.');
         }
 
         if (!passkey.user.isActive) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Passkey',
+                identifier: passkey.user.email ?? passkey.user.phone ?? passkey.userId,
+                userId: passkey.userId,
+                reason: 'Account disabled',
+                ipAddress: ctx?.ip ?? null,
+                userAgent: ctx?.userAgent ?? null,
+            });
             throw new ForbiddenException('Account disabled');
         }
         if (passkey.user.lockedUntil && passkey.user.lockedUntil > new Date()) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Passkey',
+                identifier: passkey.user.email ?? passkey.user.phone ?? passkey.userId,
+                userId: passkey.userId,
+                reason: `Account locked until ${passkey.user.lockedUntil.toISOString()}`,
+                ipAddress: ctx?.ip ?? null,
+                userAgent: ctx?.userAgent ?? null,
+            });
             throw new ForbiddenException(`Account locked until ${passkey.user.lockedUntil.toISOString()}`);
         }
 
@@ -416,10 +444,28 @@ export class PasskeyService {
             });
         } catch (err: any) {
             this.logger.warn(`Passkey auth failed for user ${passkey.userId}: ${err.message}`);
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Passkey',
+                identifier: passkey.user.email ?? passkey.user.phone ?? passkey.userId,
+                userId: passkey.userId,
+                reason: err?.message || 'Passkey verification error',
+                ipAddress: ctx?.ip ?? null,
+                userAgent: ctx?.userAgent ?? null,
+            });
             throw new UnauthorizedException(`Passkey authentication failed: ${err.message}`);
         }
 
         if (!verification.verified) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Passkey',
+                identifier: passkey.user.email ?? passkey.user.phone ?? passkey.userId,
+                userId: passkey.userId,
+                reason: 'Passkey verification failed',
+                ipAddress: ctx?.ip ?? null,
+                userAgent: ctx?.userAgent ?? null,
+            });
             throw new UnauthorizedException('Passkey verification failed.');
         }
 
@@ -443,6 +489,14 @@ export class PasskeyService {
                 credentialId: passkey.credentialId,
                 friendlyName: passkey.friendlyName,
             },
+        });
+        this.telegramAlerts?.notifyLogin({
+            outcome: 'success',
+            method: 'Passkey',
+            identifier: passkey.user.email ?? passkey.user.phone ?? passkey.userId,
+            userId: passkey.userId,
+            ipAddress: ctx?.ip ?? null,
+            userAgent: ctx?.userAgent ?? null,
         });
 
         // Issue tokens

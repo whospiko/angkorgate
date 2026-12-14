@@ -5,11 +5,13 @@ import {
     Get,
     HttpCode,
     HttpStatus,
+    Optional,
     Param,
     ParseUUIDPipe,
     Patch,
     Post,
     Put,
+    Req,
 } from '@nestjs/common';
 import {
     ApiBearerAuth,
@@ -18,6 +20,9 @@ import {
     ApiResponse,
     ApiTags,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
+import { AuditService } from '../../audit/services/audit.service';
+import { extractClientContext } from '../../auth/utils/client-context.util';
 import { RbacService } from '../services/rbac.service';
 import { CreateRoleDto } from '../dto/create-role.dto';
 import { UpdateRoleDto } from '../dto/update-role.dto';
@@ -28,7 +33,16 @@ import { SetRolePermissionsDto } from '../dto/set-role-permissions.dto';
 @ApiBearerAuth('bearerAuth')
 @Controller('rbac/roles')
 export class RolesController {
-    constructor(private readonly rbac: RbacService) { }
+    constructor(
+        private readonly rbac: RbacService,
+        @Optional() private readonly audit?: AuditService,
+    ) { }
+
+    private extractActor(req?: Request) {
+        const actorId = (req as { user?: { id?: string } } | undefined)?.user?.id ?? null;
+        const ipAddress = req ? extractClientContext(req).ip ?? null : null;
+        return { actorId, ipAddress };
+    }
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
@@ -36,8 +50,18 @@ export class RolesController {
     @ApiResponse({ status: 201, description: 'Role created successfully' })
     @ApiResponse({ status: 400, description: 'Validation error' })
     @ApiResponse({ status: 409, description: 'Role code already exists' })
-    create(@Body() dto: CreateRoleDto) {
-        return this.rbac.createRole(dto);
+    async create(@Body() dto: CreateRoleDto, @Req() req?: Request) {
+        const role = await this.rbac.createRole(dto);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'role.created',
+            entity: 'role',
+            entityId: (role as { id?: string } | undefined)?.id ?? dto.code,
+            newValue: { code: dto.code, name: dto.name },
+            ipAddress,
+        });
+        return role;
     }
 
     @Get()
@@ -61,11 +85,22 @@ export class RolesController {
     @ApiParam({ name: 'id', description: 'Role UUID' })
     @ApiResponse({ status: 200, description: 'Role updated successfully' })
     @ApiResponse({ status: 404, description: 'Role not found' })
-    update(
+    async update(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: UpdateRoleDto,
+        @Req() req?: Request,
     ) {
-        return this.rbac.updateRole(id, dto);
+        const role = await this.rbac.updateRole(id, dto);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'role.updated',
+            entity: 'role',
+            entityId: id,
+            newValue: { name: dto.name },
+            ipAddress,
+        });
+        return role;
     }
 
     @Delete(':id')
@@ -74,8 +109,17 @@ export class RolesController {
     @ApiParam({ name: 'id', description: 'Role UUID' })
     @ApiResponse({ status: 204, description: 'Role deleted successfully' })
     @ApiResponse({ status: 404, description: 'Role not found' })
-    remove(@Param('id', ParseUUIDPipe) id: string) {
-        return this.rbac.deleteRole(id);
+    async remove(@Param('id', ParseUUIDPipe) id: string, @Req() req?: Request) {
+        const res = await this.rbac.deleteRole(id);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'role.deleted',
+            entity: 'role',
+            entityId: id,
+            ipAddress,
+        });
+        return res;
     }
 
     @Get(':id/permissions')
@@ -93,11 +137,22 @@ export class RolesController {
     @ApiParam({ name: 'id', description: 'Role UUID' })
     @ApiResponse({ status: 204, description: 'Role permissions updated successfully' })
     @ApiResponse({ status: 404, description: 'Role not found' })
-    setPermissions(
+    async setPermissions(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() body: SetRolePermissionsDto,
+        @Req() req?: Request,
     ) {
-        return this.rbac.setRolePermissions(id, body.permissionCodes);
+        const res = await this.rbac.setRolePermissions(id, body.permissionCodes);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'role.permissions.updated',
+            entity: 'role',
+            entityId: id,
+            newValue: { permissionCount: body.permissionCodes?.length ?? 0 },
+            ipAddress,
+        });
+        return res;
     }
 
     @Post('assign')
@@ -105,8 +160,18 @@ export class RolesController {
     @ApiOperation({ summary: 'Assign a single role to a user' })
     @ApiResponse({ status: 204, description: 'Role assigned successfully' })
     @ApiResponse({ status: 404, description: 'User or role not found' })
-    assign(@Body() dto: AssignRoleDto) {
-        return this.rbac.assignRoleToUser(dto.userId, dto.roleCode, dto.assignedBy);
+    async assign(@Body() dto: AssignRoleDto, @Req() req?: Request) {
+        const res = await this.rbac.assignRoleToUser(dto.userId, dto.roleCode, dto.assignedBy);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId: actorId ?? dto.assignedBy ?? null,
+            action: 'role.assigned',
+            entity: 'user',
+            entityId: dto.userId,
+            newValue: { roleCode: dto.roleCode },
+            ipAddress,
+        });
+        return res;
     }
 
     @Post('unassign')
@@ -114,8 +179,18 @@ export class RolesController {
     @ApiOperation({ summary: 'Unassign a role from a user' })
     @ApiResponse({ status: 204, description: 'Role unassigned successfully' })
     @ApiResponse({ status: 404, description: 'User or role not found' })
-    unassign(@Body() dto: UnassignRoleDto) {
-        return this.rbac.revokeRoleFromUser(dto.userId, dto.roleCode);
+    async unassign(@Body() dto: UnassignRoleDto, @Req() req?: Request) {
+        const res = await this.rbac.revokeRoleFromUser(dto.userId, dto.roleCode);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'role.unassigned',
+            entity: 'user',
+            entityId: dto.userId,
+            newValue: { roleCode: dto.roleCode },
+            ipAddress,
+        });
+        return res;
     }
 
     @Put('assign-bulk')
@@ -123,7 +198,17 @@ export class RolesController {
     @ApiOperation({ summary: 'Replace all roles assigned to a user' })
     @ApiResponse({ status: 204, description: 'User roles replaced successfully' })
     @ApiResponse({ status: 404, description: 'User or role not found' })
-    assignBulk(@Body() dto: BulkAssignRolesDto) {
-        return this.rbac.replaceUserRoles(dto.userId, dto.roleCodes, dto.assignedBy);
+    async assignBulk(@Body() dto: BulkAssignRolesDto, @Req() req?: Request) {
+        const res = await this.rbac.replaceUserRoles(dto.userId, dto.roleCodes, dto.assignedBy);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId: actorId ?? dto.assignedBy ?? null,
+            action: 'role.assigned_bulk',
+            entity: 'user',
+            entityId: dto.userId,
+            newValue: { roleCodes: dto.roleCodes },
+            ipAddress,
+        });
+        return res;
     }
 }

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsObject, IsString, Matches } from 'class-validator';
+import { IsEmail, IsIn, IsNotEmpty, IsObject, IsString, Matches } from 'class-validator';
 
 export class UpdateRuntimeConfigDto {
     @ApiProperty({
@@ -36,4 +36,15 @@ export class TestSmsConfigDto {
         message: 'Phone number must be a valid international format (e.g. +85512345678)',
     })
     to: string;
+}
+
+export class TestTelegramConfigDto {
+    @ApiProperty({
+        description: 'Telegram bot channel to test',
+        enum: ['login', 'audit'],
+        example: 'login',
+    })
+    @IsString()
+    @IsIn(['login', 'audit'])
+    channel: 'login' | 'audit';
 }

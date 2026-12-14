@@ -71,6 +71,7 @@ describe("runtime-config helpers", () => {
     assert.deepEqual(getDirtyKeysByCategory(settings, drafts), {
       mail: 1,
       sms: 0,
+      telegram: 0,
       passwordless: 0,
       webauthn: 0,
       auth: 0,
@@ -127,6 +128,18 @@ describe("runtime-config helpers", () => {
         inputType: "boolean",
         value: "false",
       }),
+      makeSetting({
+        key: "TELEGRAM_LOGIN_BOT_ENABLED",
+        category: "telegram",
+        inputType: "boolean",
+        value: "true",
+      }),
+      makeSetting({
+        key: "TELEGRAM_AUDIT_BOT_ENABLED",
+        category: "telegram",
+        inputType: "boolean",
+        value: "false",
+      }),
     ]
 
     const drafts = Object.fromEntries(settings.map((s) => [s.key, s.value]))
@@ -134,6 +147,7 @@ describe("runtime-config helpers", () => {
 
     assert.equal(getCategorySummary("mail", settings, drafts), "SMTP")
     assert.equal(getCategorySummary("sms", settings, drafts), "Twilio")
+    assert.equal(getCategorySummary("telegram", settings, drafts), "1/2 on")
     assert.equal(getCategorySummary("passwordless", settings, drafts), "2/3 on")
     assert.equal(getCategorySummary("webauthn", settings, drafts), "Off")
     assert.equal(getCategorySummary("auth", settings, drafts), "1h / 180d")
@@ -211,6 +225,7 @@ describe("runtime-config helpers", () => {
     )
 
     assert.ok(html.includes("Search settings..."))
+    assert.ok(html.includes("Telegram Alerts"))
     assert.ok(html.includes("Console Log"))
     assert.ok(html.includes("SMTP Server"))
     assert.ok(html.includes("1h / 180d"))

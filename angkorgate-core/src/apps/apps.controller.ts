@@ -115,8 +115,22 @@ export class AppsController {
     @ApiOperation({ summary: 'Register a new client application' })
     @ApiResponse({ status: 201, description: 'Application registered successfully' })
     @ApiResponse({ status: 400, description: 'Validation failed or invalid format' })
-    create(@Body() dto: CreateAppDto) {
-        return this.apps.create(dto);
+    async create(
+        @Body() dto: CreateAppDto,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
+    ) {
+        const app = await this.apps.create(dto);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'app.created',
+            entity: 'app_setting',
+            entityId: dto.appCode,
+            newValue: { appCode: dto.appCode, name: dto.name },
+            ipAddress: ctx.ip ?? null,
+        });
+        return app;
     }
 
     @Patch(':code')
@@ -125,11 +139,23 @@ export class AppsController {
     @ApiParam({ name: 'code', description: 'Application code', example: 'clinic-prod' })
     @ApiResponse({ status: 200, description: 'Application updated successfully' })
     @ApiResponse({ status: 404, description: 'Application not found' })
-    update(
+    async update(
         @Param('code') code: string,
         @Body() dto: UpdateAppSettingsDto,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
     ) {
-        return this.apps.update(code, dto);
+        const app = await this.apps.update(code, dto);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'app.updated',
+            entity: 'app_setting',
+            entityId: code,
+            newValue: { name: dto.name, appCode: code },
+            ipAddress: ctx.ip ?? null,
+        });
+        return app;
     }
 
     @Delete(':code')
@@ -139,8 +165,21 @@ export class AppsController {
     @ApiParam({ name: 'code', description: 'Application code', example: 'clinic-prod' })
     @ApiResponse({ status: 204, description: 'Application deleted successfully' })
     @ApiResponse({ status: 404, description: 'Application not found' })
-    remove(@Param('code') code: string) {
-        return this.apps.remove(code);
+    async remove(
+        @Param('code') code: string,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
+    ) {
+        const res = await this.apps.remove(code);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'app.deleted',
+            entity: 'app_setting',
+            entityId: code,
+            ipAddress: ctx.ip ?? null,
+        });
+        return res;
     }
 
     @Post(':code/regenerate-secret')
@@ -151,11 +190,24 @@ export class AppsController {
     @ApiQuery({ name: 'gracePeriodHours', required: false, description: 'Hours before secondary secret expires', example: 24 })
     @ApiResponse({ status: 200, description: 'Client secret regenerated successfully' })
     @ApiResponse({ status: 404, description: 'Application not found' })
-    regenerateSecret(
+    async regenerateSecret(
         @Param('code') code: string,
         @Query('gracePeriodHours') gracePeriodHours?: number,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
     ) {
-        return this.apps.regenerateSecret(code, gracePeriodHours ? Number(gracePeriodHours) : 24);
+        const hours = gracePeriodHours ? Number(gracePeriodHours) : 24;
+        const res = await this.apps.regenerateSecret(code, hours);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'app.secret.regenerated',
+            entity: 'app_setting',
+            entityId: code,
+            newValue: { gracePeriodHours: hours },
+            ipAddress: ctx.ip ?? null,
+        });
+        return res;
     }
 
     @Put(':code/scopes')
@@ -163,11 +215,23 @@ export class AppsController {
     @ApiOperation({ summary: 'Update scopes assigned to an application' })
     @ApiParam({ name: 'code', description: 'Application code', example: 'clinic-prod' })
     @ApiResponse({ status: 200, description: 'Scopes assigned successfully' })
-    setScopes(
+    async setScopes(
         @Param('code') code: string,
         @Body('scopeIds') scopeIds: string[],
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
     ) {
-        return this.apps.setScopes(code, scopeIds || []);
+        const res = await this.apps.setScopes(code, scopeIds || []);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'app.scopes.updated',
+            entity: 'app_setting',
+            entityId: code,
+            newValue: { scopeCount: (scopeIds || []).length },
+            ipAddress: ctx.ip ?? null,
+        });
+        return res;
     }
 
     @Patch(':code/toggle')
@@ -177,10 +241,22 @@ export class AppsController {
     @ApiQuery({ name: 'feature', required: false, enum: ['passwordLogin', 'oauth', 'registration'] })
     @ApiResponse({ status: 200, description: 'Application state toggled successfully' })
     @ApiResponse({ status: 404, description: 'Application not found' })
-    toggle(
+    async toggle(
         @Param('code') code: string,
         @Query('feature') feature?: 'passwordLogin' | 'oauth' | 'registration',
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
     ) {
-        return this.apps.toggleActive(code, feature);
+        const res = await this.apps.toggleActive(code, feature);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'app.toggled',
+            entity: 'app_setting',
+            entityId: code,
+            newValue: { feature: feature ?? 'isActive' },
+            ipAddress: ctx.ip ?? null,
+        });
+        return res;
     }
 }

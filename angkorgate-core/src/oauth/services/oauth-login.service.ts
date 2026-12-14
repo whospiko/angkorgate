@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OauthAccount } from '../entities/oauth-account.entity';
@@ -7,6 +7,7 @@ import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { AuthService } from '../../auth/services/auth.service';
 import { AuditService } from '../../audit/services/audit.service';
+import { TelegramAlertService } from '../../system/services/telegram-alert.service';
 import { generateSecureToken } from '../../common/utils/crypto.util';
 
 export interface OauthLoginResult {
@@ -26,6 +27,7 @@ export class OauthLoginService {
         private readonly rbac: RbacService,
         private readonly audit: AuditService,
         private readonly auth: AuthService,
+        @Optional() private readonly telegramAlerts?: TelegramAlertService,
     ) { }
 
     /**
@@ -53,7 +55,19 @@ export class OauthLoginService {
             const user = await this.users.findById(existing.userId);
             if (user) {
                 await this.accountsRepo.update(existing.id, { lastLoginAt: new Date() });
-                if (!user.isActive) throw new ForbiddenException('Account disabled');
+                if (!user.isActive) {
+                    this.telegramAlerts?.notifyLogin({
+                        outcome: 'failure',
+                        method: 'OAuth Social',
+                        provider: profile.provider,
+                        identifier: user.email ?? profile.email ?? profile.username ?? existing.userId,
+                        userId: user.id,
+                        reason: 'Account disabled',
+                        ipAddress: ctx.ip ?? null,
+                        userAgent: ctx.userAgent ?? null,
+                    });
+                    throw new ForbiddenException('Account disabled');
+                }
 
                 void this.audit.log({
                     actorId: user.id,
@@ -61,6 +75,15 @@ export class OauthLoginService {
                     entity: 'user',
                     entityId: user.id,
                     ipAddress: ctx.ip ?? null,
+                });
+                this.telegramAlerts?.notifyLogin({
+                    outcome: 'success',
+                    method: 'OAuth Social',
+                    provider: profile.provider,
+                    identifier: user.email ?? profile.email ?? profile.username ?? user.id,
+                    userId: user.id,
+                    ipAddress: ctx.ip ?? null,
+                    userAgent: ctx.userAgent ?? null,
                 });
 
                 const tokens = await this.auth.issueTokensForUser(user.id, user.email, user.phone, ctx);
@@ -84,6 +107,15 @@ export class OauthLoginService {
                     entity: 'user',
                     entityId: user.id,
                     ipAddress: ctx.ip ?? null,
+                });
+                this.telegramAlerts?.notifyLogin({
+                    outcome: 'success',
+                    method: 'OAuth Social',
+                    provider: profile.provider,
+                    identifier: user.email ?? profile.email ?? user.id,
+                    userId: user.id,
+                    ipAddress: ctx.ip ?? null,
+                    userAgent: ctx.userAgent ?? null,
                 });
 
                 const tokens = await this.auth.issueTokensForUser(
@@ -153,6 +185,15 @@ export class OauthLoginService {
     ): Promise<{ tokens: unknown; userId: string }> {
         const allowEmailLess = profile.provider === 'telegram';
         if (!profile.email && !allowEmailLess) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'OAuth Social',
+                provider: profile.provider,
+                identifier: profile.username ?? profile.providerUserId,
+                reason: 'Provider did not return an email address',
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
             throw new ForbiddenException(
                 `Provider '${profile.provider}' did not return an email. Cannot auto-create account.`,
             );
@@ -183,6 +224,15 @@ export class OauthLoginService {
                 provider: profile.provider,
             },
             ipAddress: ctx.ip ?? null,
+        });
+        this.telegramAlerts?.notifyLogin({
+            outcome: 'success',
+            method: 'OAuth Social (New Account)',
+            provider: profile.provider,
+            identifier: profile.email ?? profile.username ?? user.id,
+            userId: user.id,
+            ipAddress: ctx.ip ?? null,
+            userAgent: ctx.userAgent ?? null,
         });
 
         const tokens = await this.auth.issueTokensForUser(

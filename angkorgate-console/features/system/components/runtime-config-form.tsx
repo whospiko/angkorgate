@@ -20,6 +20,7 @@ import {
   RiSearchLine,
   RiServerLine,
   RiSmartphoneLine,
+  RiTelegramLine,
 } from "@remixicon/react"
 import type {
   RuntimeSettingCategory,
@@ -28,6 +29,7 @@ import type {
 import {
   testMailConfigAction,
   testSmsConfigAction,
+  testTelegramConfigAction,
   updateRuntimeConfigAction,
 } from "../server/runtime-config-actions"
 import { AuthSettingsPanel } from "./runtime-config/auth-settings-panel"
@@ -43,6 +45,7 @@ import {
 import { RuntimeField } from "./runtime-config/runtime-field"
 import { SmsSettingsPanel } from "./runtime-config/sms-settings-panel"
 import { SystemSettingsPanel } from "./runtime-config/system-settings-panel"
+import { TelegramSettingsPanel } from "./runtime-config/telegram-settings-panel"
 import { WebauthnSettingsPanel } from "./runtime-config/webauthn-settings-panel"
 
 const CATEGORIES: {
@@ -51,6 +54,7 @@ const CATEGORIES: {
 }[] = [
   { id: "mail", label: "Email" },
   { id: "sms", label: "SMS" },
+  { id: "telegram", label: "Telegram Alerts" },
   { id: "passwordless", label: "Passwordless" },
   { id: "webauthn", label: "Passkeys" },
   { id: "auth", label: "Sessions" },
@@ -73,6 +77,8 @@ function CategoryIcon({
       return <RiMailSendLine className={cls} />
     case "sms":
       return <RiSmartphoneLine className={cls} />
+    case "telegram":
+      return <RiTelegramLine className={cls} />
     case "passwordless":
       return <RiMagicLine className={cls} />
     case "webauthn":
@@ -116,6 +122,9 @@ export function RuntimeConfigForm({
   const [testingMail, setTestingMail] = React.useState(false)
   const [testPhone, setTestPhone] = React.useState("")
   const [testingSms, setTestingSms] = React.useState(false)
+  const [testingTelegram, setTestingTelegram] = React.useState<
+    "login" | "audit" | null
+  >(null)
 
   const dirtyKeys = React.useMemo(
     () => getDirtyKeys(settings, drafts),
@@ -210,6 +219,17 @@ export function RuntimeConfigForm({
     setFeedback(null)
     const res = await testSmsConfigAction(testPhone)
     setTestingSms(false)
+    setFeedback({
+      type: res.success ? "success" : "error",
+      message: res.message,
+    })
+  }
+
+  const handleTestTelegram = async (channel: "login" | "audit") => {
+    setTestingTelegram(channel)
+    setFeedback(null)
+    const res = await testTelegramConfigAction(channel)
+    setTestingTelegram(null)
     setFeedback({
       type: res.success ? "success" : "error",
       message: res.message,
@@ -475,6 +495,17 @@ export function RuntimeConfigForm({
                     onTestPhoneChange={setTestPhone}
                     testingSms={testingSms}
                     onTestSms={handleTestSms}
+                  />
+                )}
+                {activeCategory === "telegram" && (
+                  <TelegramSettingsPanel
+                    items={activeItems}
+                    drafts={drafts}
+                    onDraftChange={handleDraftChange}
+                    onResetKey={handleResetKey}
+                    saving={saving}
+                    testingChannel={testingTelegram}
+                    onTestChannel={handleTestTelegram}
                   />
                 )}
                 {activeCategory === "passwordless" && (

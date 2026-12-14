@@ -17,6 +17,17 @@ export const SHORT_FIELD_LABELS: Record<string, string> = {
   TWILIO_FROM_NUMBER: "From Number",
   SMS_WEBHOOK_URL: "Webhook URL",
   SMS_WEBHOOK_SECRET: "Webhook Secret",
+  TELEGRAM_LOGIN_BOT_ENABLED: "Enable Login Bot",
+  TELEGRAM_LOGIN_BOT_TOKEN: "Login Bot Token",
+  TELEGRAM_LOGIN_CHAT_ID: "Login Chat ID",
+  TELEGRAM_LOGIN_THREAD_ID: "Topic Thread ID",
+  TELEGRAM_LOGIN_ALERT_SUCCESS: "Alert on Success",
+  TELEGRAM_LOGIN_ALERT_FAILURE: "Alert on Failure",
+  TELEGRAM_AUDIT_BOT_ENABLED: "Enable Audit Bot",
+  TELEGRAM_AUDIT_BOT_TOKEN: "Audit Bot Token",
+  TELEGRAM_AUDIT_CHAT_ID: "Audit Chat ID",
+  TELEGRAM_AUDIT_THREAD_ID: "Topic Thread ID",
+  TELEGRAM_AUDIT_INCLUDE_DELETE: "Include Deletes",
   PASSWORDLESS_MAGIC_LINK_ENABLED: "Magic Link",
   PASSWORDLESS_EMAIL_OTP_ENABLED: "Email OTP",
   PASSWORDLESS_SMS_OTP_ENABLED: "SMS OTP",
@@ -94,6 +105,7 @@ export function getDirtyKeysByCategory(
   const counts: Record<RuntimeSettingCategory, number> = {
     mail: 0,
     sms: 0,
+    telegram: 0,
     passwordless: 0,
     webauthn: 0,
     auth: 0,
@@ -146,6 +158,13 @@ export function getCategorySummary(
       if (provider === "twilio") return "Twilio"
       if (provider === "webhook") return "Webhook"
       return "Console"
+    }
+    case "telegram": {
+      const enabledCount = [
+        "TELEGRAM_LOGIN_BOT_ENABLED",
+        "TELEGRAM_AUDIT_BOT_ENABLED",
+      ].filter((k) => read(k) === "true").length
+      return `${enabledCount}/2 on`
     }
     case "passwordless": {
       const enabledCount = [

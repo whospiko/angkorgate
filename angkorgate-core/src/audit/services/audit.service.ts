@@ -1,9 +1,10 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, FindOptionsWhere, Repository } from 'typeorm';
 import { AuditLog } from '../entities/audit-log.entity';
 import { AuditLogResponseDto, PaginatedAuditLogsDto } from '../dto/audit-log-response.dto';
 import { normalizePagination } from '../../common/utils/pagination.util';
+import { TelegramAlertService } from '../../system/services/telegram-alert.service';
 
 export interface AuditEvent {
     actorId?: string | null;
@@ -23,6 +24,8 @@ export class AuditService {
     constructor(
         @InjectRepository(AuditLog)
         private readonly logRepo: Repository<AuditLog>,
+        @Optional()
+        private readonly telegramAlerts?: TelegramAlertService,
     ) { }
 
     /**
@@ -43,6 +46,7 @@ export class AuditService {
      * Errors are logged but never thrown — auditing must not break the app.
      */
     async log(event: AuditEvent): Promise<void> {
+        this.telegramAlerts?.notifyAuditMutation(event);
         const writePromise = (async () => {
             try {
                 await this.logRepo.save(

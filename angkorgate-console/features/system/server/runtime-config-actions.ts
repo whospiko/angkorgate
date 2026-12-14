@@ -4,6 +4,7 @@ import { apiClient, ApiError } from "@/lib/api-client"
 import {
   TestMailSchema,
   TestSmsSchema,
+  TestTelegramSchema,
   UpdateRuntimeConfigSchema,
   type PublicAuthMethods,
   type RuntimeSettingView,
@@ -122,6 +123,35 @@ export async function testSmsConfigAction(to: string): Promise<{
       error instanceof ApiError
         ? error.message
         : "Test SMS dispatch failed. Verify your SMS gateway settings."
+    return { success: false, message }
+  }
+}
+
+export async function testTelegramConfigAction(
+  channel: "login" | "audit"
+): Promise<{
+  success: boolean
+  message: string
+}> {
+  const parsed = TestTelegramSchema.safeParse({ channel })
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Invalid Telegram alert channel.",
+    }
+  }
+
+  try {
+    const res = await apiClient.post<{ message: string }>(
+      "/system/runtime-config/test-telegram",
+      parsed.data
+    )
+    return { success: true, message: res.message }
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.message
+        : "Test Telegram alert failed. Verify your Bot Token and Chat ID."
     return { success: false, message }
   }
 }

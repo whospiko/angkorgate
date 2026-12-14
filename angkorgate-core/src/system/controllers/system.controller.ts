@@ -24,6 +24,7 @@ import { type Request } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { SystemService } from '../services/system.service';
 import { RuntimeConfigService, RuntimeSettingView } from '../services/runtime-config.service';
+import { TelegramAlertService } from '../services/telegram-alert.service';
 import { MailService } from '../../notifications/services/mail.service';
 import { SmsService } from '../../notifications/services/sms.service';
 import {
@@ -36,6 +37,7 @@ import { CacheService } from '../../cache/cache.service';
 import {
     TestMailConfigDto,
     TestSmsConfigDto,
+    TestTelegramConfigDto,
     UpdateRuntimeConfigDto,
 } from '../dto/runtime-config.dto';
 import { SetupStatusResponseDto } from '../dto/setup-status-response.dto';
@@ -55,6 +57,7 @@ export class SystemController {
     constructor(
         private readonly systemService: SystemService,
         private readonly runtimeConfig: RuntimeConfigService,
+        private readonly telegramAlert: TelegramAlertService,
         private readonly mailService: MailService,
         private readonly smsService: SmsService,
         private readonly devOutbox: DevOutboxService,
@@ -218,6 +221,16 @@ export class SystemController {
             'AngkorGate test SMS: your SMS gateway configuration is working!',
         );
         return { message: `Test SMS dispatched to ${dto.to}` };
+    }
+
+    @Post('runtime-config/test-telegram')
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @Permissions('app:write')
+    @HttpCode(HttpStatus.OK)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Send a test Telegram alert using the active live Login or System Changes bot' })
+    async testTelegramConfig(@Body() dto: TestTelegramConfigDto): Promise<{ message: string }> {
+        return this.telegramAlert.sendTestAlert(dto.channel);
     }
 
     @Get('dev-outbox')

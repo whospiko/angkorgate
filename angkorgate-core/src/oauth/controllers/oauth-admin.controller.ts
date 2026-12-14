@@ -103,9 +103,26 @@ export class OauthAdminController {
     @Permissions('oauth:write')
     @ApiOperation({ summary: 'Update global OAuth federation settings without editing .env or restarting' })
     @ApiResponse({ status: 200, description: 'Global OAuth settings updated' })
-    async updateSettings(@Body() dto: UpdateOauthSettingsDto) {
+    async updateSettings(
+        @Body() dto: UpdateOauthSettingsDto,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
+    ) {
         const updated = await this.config?.updateGlobalSettings(dto);
         this.registry?.invalidateAll();
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'oauth.settings.updated',
+            entity: 'oauth_settings',
+            entityId: 'global',
+            newValue: {
+                oauthEnabled: dto.oauthEnabled,
+                callbackBaseUrl: dto.callbackBaseUrl,
+                webUrl: dto.webUrl,
+            },
+            ipAddress: ctx.ip ?? null,
+        });
         return updated;
     }
 
@@ -171,8 +188,22 @@ export class OauthAdminController {
     @ApiResponse({ status: 400, description: 'Validation error' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
-    create(@Body() dto: CreateProviderDto) {
-        return this.providers.create(dto);
+    async create(
+        @Body() dto: CreateProviderDto,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
+    ) {
+        const created = await this.providers.create(dto);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'oauth.provider.created',
+            entity: 'oauth_provider',
+            entityId: dto.code,
+            newValue: { code: dto.code, name: dto.name, isActive: dto.isActive },
+            ipAddress: ctx.ip ?? null,
+        });
+        return created;
     }
 
     @Patch(':code')
@@ -183,8 +214,23 @@ export class OauthAdminController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     @ApiResponse({ status: 404, description: 'Provider not found' })
-    update(@Param('code') code: string, @Body() dto: UpdateProviderDto) {
-        return this.providers.update(code, dto);
+    async update(
+        @Param('code') code: string,
+        @Body() dto: UpdateProviderDto,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
+    ) {
+        const updated = await this.providers.update(code, dto);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'oauth.provider.updated',
+            entity: 'oauth_provider',
+            entityId: code,
+            newValue: { name: dto.name, isActive: dto.isActive },
+            ipAddress: ctx.ip ?? null,
+        });
+        return updated;
     }
 
     @Patch(':code/toggle')
@@ -196,8 +242,20 @@ export class OauthAdminController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     @ApiResponse({ status: 404, description: 'Provider not found' })
-    async toggle(@Param('code') code: string) {
+    async toggle(
+        @Param('code') code: string,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
+    ) {
         await this.providers.toggleActive(code);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'oauth.provider.toggled',
+            entity: 'oauth_provider',
+            entityId: code,
+            ipAddress: ctx.ip ?? null,
+        });
     }
 
     @Delete(':code')
@@ -209,7 +267,20 @@ export class OauthAdminController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     @ApiResponse({ status: 404, description: 'Provider not found' })
-    remove(@Param('code') code: string) {
-        return this.providers.remove(code);
+    async remove(
+        @Param('code') code: string,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
+    ) {
+        const res = await this.providers.remove(code);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'oauth.provider.deleted',
+            entity: 'oauth_provider',
+            entityId: code,
+            ipAddress: ctx.ip ?? null,
+        });
+        return res;
     }
 }

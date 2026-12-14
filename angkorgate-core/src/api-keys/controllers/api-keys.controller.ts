@@ -5,10 +5,12 @@ import {
     Get,
     HttpCode,
     HttpStatus,
+    Optional,
     Param,
     ParseUUIDPipe,
     Patch,
     Post,
+    Req,
     UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -19,9 +21,12 @@ import {
     ApiResponse,
     ApiTags,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { AuditService } from '../../audit/services/audit.service';
+import { extractClientContext } from '../../auth/utils/client-context.util';
 import { ApiKeysService, ResourceSchemaMeta } from '../services/api-keys.service';
 import { CreateApiKeyDto } from '../dto/create-api-key.dto';
 import { UpdateApiKeyDto } from '../dto/update-api-key.dto';
@@ -35,7 +40,10 @@ import {
 @UseGuards(AuthGuard('jwt'), PermissionsGuard)
 @Controller('admin/api-keys')
 export class ApiKeysController {
-    constructor(private readonly apiKeysService: ApiKeysService) { }
+    constructor(
+        private readonly apiKeysService: ApiKeysService,
+        @Optional() private readonly audit?: AuditService,
+    ) { }
 
     @Get('resources')
     @Permissions('apikey:read')
@@ -71,11 +79,22 @@ export class ApiKeysController {
     @ApiOperation({ summary: 'Generate a new API key with method and projection policies' })
     @ApiResponse({ status: 201, type: ApiKeyCreatedResponseDto })
     @ApiResponse({ status: 400, description: 'Validation failed' })
-    create(
+    async create(
         @Body() dto: CreateApiKeyDto,
         @CurrentUser('id') userId: string,
+        @Req() req?: Request,
     ) {
-        return this.apiKeysService.create(dto, userId);
+        const created = await this.apiKeysService.create(dto, userId);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId,
+            action: 'api_key.created',
+            entity: 'api_key',
+            entityId: (created as { id?: string } | undefined)?.id ?? null,
+            newValue: { name: dto.name },
+            ipAddress: ctx.ip ?? null,
+        });
+        return created;
     }
 
     @Patch(':id')
@@ -84,11 +103,23 @@ export class ApiKeysController {
     @ApiParam({ name: 'id', description: 'API Key UUID' })
     @ApiResponse({ status: 200, type: ApiKeyResponseDto })
     @ApiResponse({ status: 404, description: 'API Key not found' })
-    update(
+    async update(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: UpdateApiKeyDto,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
     ) {
-        return this.apiKeysService.update(id, dto);
+        const updated = await this.apiKeysService.update(id, dto);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'api_key.updated',
+            entity: 'api_key',
+            entityId: id,
+            newValue: { name: dto.name },
+            ipAddress: ctx.ip ?? null,
+        });
+        return updated;
     }
 
     @Post(':id/revoke')
@@ -97,8 +128,21 @@ export class ApiKeysController {
     @ApiOperation({ summary: 'Revoke an API key immediately' })
     @ApiParam({ name: 'id', description: 'API Key UUID' })
     @ApiResponse({ status: 200, type: ApiKeyResponseDto })
-    revoke(@Param('id', ParseUUIDPipe) id: string) {
-        return this.apiKeysService.revoke(id);
+    async revoke(
+        @Param('id', ParseUUIDPipe) id: string,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
+    ) {
+        const revoked = await this.apiKeysService.revoke(id);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'api_key.revoked',
+            entity: 'api_key',
+            entityId: id,
+            ipAddress: ctx.ip ?? null,
+        });
+        return revoked;
     }
 
     @Delete(':id')
@@ -107,7 +151,20 @@ export class ApiKeysController {
     @ApiOperation({ summary: 'Delete an API key permanently' })
     @ApiParam({ name: 'id', description: 'API Key UUID' })
     @ApiResponse({ status: 204, description: 'API Key deleted' })
-    remove(@Param('id', ParseUUIDPipe) id: string) {
-        return this.apiKeysService.remove(id);
+    async remove(
+        @Param('id', ParseUUIDPipe) id: string,
+        @CurrentUser('id') userId?: string,
+        @Req() req?: Request,
+    ) {
+        const res = await this.apiKeysService.remove(id);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: userId ?? null,
+            action: 'api_key.deleted',
+            entity: 'api_key',
+            entityId: id,
+            ipAddress: ctx.ip ?? null,
+        });
+        return res;
     }
 }

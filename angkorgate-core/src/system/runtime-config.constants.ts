@@ -1,6 +1,7 @@
 export type RuntimeSettingCategory =
     | 'mail'
     | 'sms'
+    | 'telegram'
     | 'passwordless'
     | 'webauthn'
     | 'auth'
@@ -143,6 +144,104 @@ export const RUNTIME_SETTING_DEFINITIONS: RuntimeSettingDefinition[] = [
         inputType: 'password',
         isSecret: true,
         defaultValue: '',
+    },
+
+    // ── Telegram Alerts (Dual Bot: Login Tracking + System Changes) ─
+    {
+        key: 'TELEGRAM_LOGIN_BOT_ENABLED',
+        category: 'telegram',
+        label: 'Enable Login Alert Bot',
+        description: 'Send real-time Telegram alerts on login successes and failures without restarting.',
+        inputType: 'boolean',
+        defaultValue: 'false',
+    },
+    {
+        key: 'TELEGRAM_LOGIN_BOT_TOKEN',
+        category: 'telegram',
+        label: 'Login Bot Token',
+        description: 'Bot token from @BotFather for authentication & login tracking. Encrypted at rest.',
+        inputType: 'password',
+        isSecret: true,
+        defaultValue: '',
+        placeholder: '123456789:AAH...',
+    },
+    {
+        key: 'TELEGRAM_LOGIN_CHAT_ID',
+        category: 'telegram',
+        label: 'Login Alert Chat / Group ID',
+        description: 'Target Telegram user ID, group/supergroup ID (-100...), or @channel for login alerts.',
+        inputType: 'text',
+        defaultValue: '',
+        placeholder: '-1001234567890',
+    },
+    {
+        key: 'TELEGRAM_LOGIN_THREAD_ID',
+        category: 'telegram',
+        label: 'Login Alert Topic Thread ID (Optional)',
+        description: 'Optional Telegram supergroup forum topic ID (message_thread_id).',
+        inputType: 'text',
+        defaultValue: '',
+        placeholder: 'e.g. 42',
+    },
+    {
+        key: 'TELEGRAM_LOGIN_ALERT_SUCCESS',
+        category: 'telegram',
+        label: 'Alert on Login Success',
+        description: 'Notify Telegram whenever a user signs in successfully (Password, Passkey, OTP, OAuth).',
+        inputType: 'boolean',
+        defaultValue: 'true',
+    },
+    {
+        key: 'TELEGRAM_LOGIN_ALERT_FAILURE',
+        category: 'telegram',
+        label: 'Alert on Login Failure',
+        description: 'Notify Telegram immediately on invalid passwords, wrong OTP/MFA, locked or disabled accounts.',
+        inputType: 'boolean',
+        defaultValue: 'true',
+    },
+    {
+        key: 'TELEGRAM_AUDIT_BOT_ENABLED',
+        category: 'telegram',
+        label: 'Enable System Changes Bot',
+        description: 'Send real-time Telegram alerts whenever resources or settings are created or updated.',
+        inputType: 'boolean',
+        defaultValue: 'false',
+    },
+    {
+        key: 'TELEGRAM_AUDIT_BOT_TOKEN',
+        category: 'telegram',
+        label: 'System Changes Bot Token',
+        description: 'Dedicated BotFather token for Create / Update / Delete notifications. Encrypted at rest.',
+        inputType: 'password',
+        isSecret: true,
+        defaultValue: '',
+        placeholder: '987654321:AAH...',
+    },
+    {
+        key: 'TELEGRAM_AUDIT_CHAT_ID',
+        category: 'telegram',
+        label: 'System Changes Chat / Group ID',
+        description: 'Target Telegram chat ID (-100...) or @channel for system create & update notifications.',
+        inputType: 'text',
+        defaultValue: '',
+        placeholder: '-1009876543210',
+    },
+    {
+        key: 'TELEGRAM_AUDIT_THREAD_ID',
+        category: 'telegram',
+        label: 'System Changes Topic Thread ID (Optional)',
+        description: 'Optional Telegram supergroup forum topic ID for system mutation alerts.',
+        inputType: 'text',
+        defaultValue: '',
+        placeholder: 'e.g. 77',
+    },
+    {
+        key: 'TELEGRAM_AUDIT_INCLUDE_DELETE',
+        category: 'telegram',
+        label: 'Include Delete & Revoke Events',
+        description: 'Also alert on delete, revoke, unassign, and cache purge actions in addition to Create/Update.',
+        inputType: 'boolean',
+        defaultValue: 'true',
     },
 
     // ── Passwordless (Magic Link & OTP) ─────────────────────────

@@ -37,6 +37,7 @@ import { UpdateProfileDto } from '../dto/update-profile.dto';
 
 import { MfaService } from './mfa.service';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
+import { TelegramAlertService } from '../../system/services/telegram-alert.service';
 import { CacheService } from '../../cache/cache.service';
 import { parseUserAgent } from '../utils/user-agent.util';
 
@@ -87,6 +88,7 @@ export class AuthService {
         private readonly passkeyRepo: Repository<UserPasskey>,
         @Optional() private readonly runtimeConfig?: RuntimeConfigService,
         @Optional() private readonly cache?: CacheService,
+        @Optional() private readonly telegramAlerts?: TelegramAlertService,
     ) { }
 
     async hashPassword(plain: string): Promise<string> {
@@ -106,8 +108,12 @@ export class AuthService {
         ctx: LoginContext,
     ): Promise<LoginResponseDto> {
         const identifier = dto.email ?? dto.phone ?? '';
-        const audit = (success: boolean, userId: string | null = null) =>
-            this.attemptRepo.save(
+        const audit = async (
+            success: boolean,
+            userId: string | null = null,
+            reason?: string,
+        ) => {
+            await this.attemptRepo.save(
                 this.attemptRepo.create({
                     userId,
                     emailPhone: identifier,
@@ -116,6 +122,16 @@ export class AuthService {
                     userAgent: ctx.userAgent ?? null,
                 }),
             );
+            this.telegramAlerts?.notifyLogin({
+                outcome: success ? 'success' : 'failure',
+                method: 'Password',
+                identifier,
+                userId,
+                reason,
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
+        };
 
         // 1. Look up user
         const record = dto.email
@@ -123,17 +139,17 @@ export class AuthService {
             : await this.users.findAuthRecordByPhone(dto.phone!);
 
         if (!record) {
-            await audit(false);
+            await audit(false, null, 'Account not found');
             throw new UnauthorizedException('Invalid credentials');
         }
 
         // 2. Check active and lockout status
         if (!record.isActive) {
-            await audit(false, record.id);
+            await audit(false, record.id, 'Account disabled');
             throw new ForbiddenException('Account disabled');
         }
         if (record.lockedUntil && record.lockedUntil > new Date()) {
-            await audit(false, record.id);
+            await audit(false, record.id, `Account locked until ${record.lockedUntil.toISOString()}`);
             throw new ForbiddenException(
                 `Account locked until ${record.lockedUntil.toISOString()}`,
             );
@@ -149,13 +165,19 @@ export class AuthService {
                     : null;
 
             await this.users.setFailedAttempts(record.id, failed, lockedUntil);
-            await audit(false, record.id);
+            await audit(
+                false,
+                record.id,
+                lockedUntil
+                    ? `Invalid password — account locked (${failed}/${MAX_FAILED_ATTEMPTS})`
+                    : `Invalid password (attempt ${failed}/${MAX_FAILED_ATTEMPTS})`,
+            );
             throw new UnauthorizedException('Invalid credentials');
         }
 
         // 4. Check email verification before MFA
         if (record.email && !record.isEmailVerified) {
-            await audit(false, record.id);
+            await audit(false, record.id, 'Email not verified');
             throw new ForbiddenException(
                 'Email not verified. Check your inbox or request a new link.',
             );
@@ -233,6 +255,17 @@ export class AuthService {
                 entityId: userId,
                 ipAddress: ctx.ip ?? null,
             });
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'MFA',
+                identifier: (record as { email?: string; phone?: string }).email ??
+                    (record as { phone?: string }).phone ??
+                    userId,
+                userId,
+                reason: 'Invalid MFA code',
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
 
             throw new UnauthorizedException('Invalid MFA code');
         }
@@ -241,7 +274,18 @@ export class AuthService {
         await this.users.setLastLogin(userId);
 
         const user = await this.users.findByIdOrFail(userId);
-        if (!user.isActive) throw new ForbiddenException('Account disabled');
+        if (!user.isActive) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: `MFA (${result.method})`,
+                identifier: user.email ?? user.phone ?? userId,
+                userId,
+                reason: 'Account disabled',
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
+            throw new ForbiddenException('Account disabled');
+        }
 
         const roles = await this.rbac.getUserRoleCodes(userId);
 
@@ -252,6 +296,14 @@ export class AuthService {
             entityId: userId,
             ipAddress: ctx.ip ?? null,
             newValue: { method: result.method, remaining: result.remaining },
+        });
+        this.telegramAlerts?.notifyLogin({
+            outcome: 'success',
+            method: `MFA (${result.method})`,
+            identifier: user.email ?? user.phone ?? userId,
+            userId,
+            ipAddress: ctx.ip ?? null,
+            userAgent: ctx.userAgent ?? null,
         });
 
         // Issue tokens (existing helper)
