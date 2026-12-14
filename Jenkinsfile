@@ -24,8 +24,8 @@ pipeline {
         )
         booleanParam(
             name: 'MULTI_ARCH',
-            defaultValue: false,
-            description: 'Build and push multi-arch (linux/amd64,linux/arm64) via docker buildx'
+            defaultValue: true,
+            description: 'Build and push multi-arch (linux/amd64,linux/arm64) using native host compilation + BuildKit cache'
         )
         booleanParam(
             name: 'RUN_SDK_TESTS',
@@ -87,7 +87,7 @@ pipeline {
         CI_CONSOLE_BUILDER = "angkorgate-console-builder:ci-${env.BUILD_NUMBER}"
         CI_SDK_TEST        = "angkorgate-sdk-test:ci-${env.BUILD_NUMBER}"
         CI_IMAGE_SMOKE     = "angkorgate:ci-${env.BUILD_NUMBER}"
-        CI_BUILDX          = "angkorgate-builder-${env.BUILD_NUMBER}"
+        CI_BUILDX          = "angkorgate-multiarch"
     }
 
     stages {
@@ -547,17 +547,31 @@ SMOKE_EOF
                             printf '%s' "$GHCR_TOKEN" | docker login "$REGISTRY" -u "$GHCR_USER" --password-stdin
 
                             if [ "$IS_MULTI_ARCH" = "true" ]; then
-                                docker buildx create --name "$CI_BUILDX" --driver docker-container --use
-                                docker buildx inspect --bootstrap
+                                # Reclaim memory/disk from single-arch smoke/DAST stages before multi-arch push
+                                docker rm -f "$CI_CONTAINER" >/dev/null 2>&1 || true
+                                docker network rm "$CI_NET" >/dev/null 2>&1 || true
+                                docker rmi -f "$CI_IMAGE_SMOKE" >/dev/null 2>&1 || true
+
+                                if ! docker buildx inspect "$CI_BUILDX" >/dev/null 2>&1; then
+                                    docker buildx create --name "$CI_BUILDX" --driver docker-container
+                                fi
+                                docker buildx use "$CI_BUILDX"
+                                if ! docker buildx inspect --bootstrap | grep -Fq "linux/arm64"; then
+                                    docker run --privileged --rm tonistiigi/binfmt --install arm64 >/dev/null 2>&1 || true
+                                    docker buildx inspect --bootstrap
+                                fi
 
                                 TAG_ARGS=""
                                 for tag in $IMAGE_TAGS; do
                                     TAG_ARGS="$TAG_ARGS -t ${APP_IMAGE}:${tag}"
                                 done
 
+                                mkdir -p reports
                                 # shellcheck disable=SC2086
                                 docker buildx build \
                                   --platform linux/amd64,linux/arm64 \
+                                  --provenance=false \
+                                  --metadata-file reports/buildx-metadata.json \
                                   --label "org.opencontainers.image.revision=${GIT_FULL_SHA}" \
                                   --label "org.opencontainers.image.source=https://github.com/whospiko/angkorgate" \
                                   --push \
@@ -594,9 +608,17 @@ SMOKE_EOF
                     sh '''
                         set -eu
                         PRIMARY_TAG="$(printf '%s' "$IMAGE_TAGS" | awk '{print $1}')"
-                        SIGN_TARGET=$(docker inspect --format='{{index .RepoDigests 0}}' "${APP_IMAGE}:${PRIMARY_TAG}" 2>/dev/null || true)
-                        if [ -z "$SIGN_TARGET" ]; then
-                            SIGN_TARGET="${APP_IMAGE}:${PRIMARY_TAG}"
+                        SIGN_DIGEST=""
+                        if [ -f reports/buildx-metadata.json ]; then
+                            SIGN_DIGEST=$(sed -nE 's/.*"containerimage\.digest"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' reports/buildx-metadata.json | head -n1)
+                        fi
+                        if [ -n "$SIGN_DIGEST" ]; then
+                            SIGN_TARGET="${APP_IMAGE}@${SIGN_DIGEST}"
+                        else
+                            SIGN_TARGET=$(docker inspect --format='{{index .RepoDigests 0}}' "${APP_IMAGE}:${PRIMARY_TAG}" 2>/dev/null || true)
+                            if [ -z "$SIGN_TARGET" ]; then
+                                SIGN_TARGET="${APP_IMAGE}:${PRIMARY_TAG}"
+                            fi
                         fi
 
                         COSIGN_CID="angkorgate-cosign-${BUILD_NUMBER}"
@@ -717,7 +739,7 @@ NPM_EOF
                   "$CI_CONTAINER" >/dev/null 2>&1 || true
                 docker logout "$REGISTRY" >/dev/null 2>&1 || true
                 docker network rm "$CI_NET" >/dev/null 2>&1 || true
-                docker buildx rm "$CI_BUILDX" >/dev/null 2>&1 || true
+                docker buildx prune --builder "$CI_BUILDX" -f --keep-storage=3GB >/dev/null 2>&1 || true
                 docker rmi -f "$CI_CORE_TEST" "$CI_CONSOLE_BUILDER" "$CI_SDK_TEST" "$CI_IMAGE_SMOKE" >/dev/null 2>&1 || true
                 for tag in ${IMAGE_TAGS:-}; do
                     docker rmi "${APP_IMAGE}:${tag}" >/dev/null 2>&1 || true

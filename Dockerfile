@@ -1,9 +1,25 @@
 # syntax=docker/dockerfile:1.7
 
 # ==============================================================================
-# Stage 1: Build angkorgate-core (NestJS + native addons)
+# Stage 1a: Compile angkorgate-core TypeScript once on host ($BUILDPLATFORM)
 # ==============================================================================
-FROM node:24-trixie-slim AS core-builder
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS core-ts-builder
+
+WORKDIR /build/angkorgate-core
+
+COPY angkorgate-core/package.json angkorgate-core/package-lock.json ./
+RUN --mount=type=cache,id=npm-core-ts,target=/root/.npm \
+    npm ci --ignore-scripts --no-audit --no-fund --maxsockets=4 --fetch-retries=5
+
+COPY angkorgate-core/ ./
+ENV NODE_OPTIONS="--max-old-space-size=1536"
+RUN npm run build
+
+# ==============================================================================
+# Stage 1b: Install Core production deps per $TARGETPLATFORM (bcrypt, sqlite)
+# ==============================================================================
+FROM node:24-trixie-slim AS core-prod-deps
+ARG TARGETARCH
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
@@ -14,26 +30,26 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /build/angkorgate-core
 
 COPY angkorgate-core/package.json angkorgate-core/package-lock.json ./
-RUN npm ci
-
-COPY angkorgate-core/ ./
-RUN npm run build && npm prune --omit=dev
+RUN --mount=type=cache,id=npm-core-prod-${TARGETARCH},target=/root/.npm \
+    npm ci --omit=dev --no-audit --no-fund --maxsockets=4 --fetch-retries=5
 
 # ==============================================================================
-# Stage 2: Build angkorgate-console (Next.js standalone)
+# Stage 2: Build angkorgate-console once on host ($BUILDPLATFORM)
 # ==============================================================================
-FROM node:24-trixie-slim AS console-builder
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS console-builder
 
 WORKDIR /build/angkorgate-console
 
 COPY angkorgate-console/package.json angkorgate-console/package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,id=npm-console,target=/root/.npm \
+    npm ci --no-audit --no-fund --maxsockets=4 --fetch-retries=5
 
 COPY angkorgate-console/ ./
 
 # Build with same-origin sentinels so one image works across localhost, 127.0.0.1,
 # custom host ports, and --hostname / reverse-proxy deployments without rebuilds.
 ENV NEXT_TELEMETRY_DISABLED=1 \
+    NODE_OPTIONS="--max-old-space-size=1536" \
     NEXT_PUBLIC_CORE_API_URL=__SAME_ORIGIN__ \
     NEXT_PUBLIC_CONSOLE_URL=__SAME_ORIGIN__
 
@@ -63,10 +79,10 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
 
 WORKDIR /app
 
-# 1. Core runtime artifacts + production dependencies
-COPY --from=core-builder /build/angkorgate-core/package.json /app/angkorgate-core/package.json
-COPY --from=core-builder /build/angkorgate-core/node_modules /app/angkorgate-core/node_modules
-COPY --from=core-builder /build/angkorgate-core/dist /app/angkorgate-core/dist
+# 1. Core runtime artifacts + target-arch production dependencies
+COPY --from=core-ts-builder /build/angkorgate-core/package.json /app/angkorgate-core/package.json
+COPY --from=core-prod-deps /build/angkorgate-core/node_modules /app/angkorgate-core/node_modules
+COPY --from=core-ts-builder /build/angkorgate-core/dist /app/angkorgate-core/dist
 
 # 2. Console standalone server + static assets
 COPY --from=console-builder /build/angkorgate-console/.next/standalone /app/angkorgate-console
