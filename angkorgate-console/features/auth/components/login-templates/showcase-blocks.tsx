@@ -82,7 +82,7 @@ export function ShowcaseBlockList({
         if (isEditorial) {
           return (
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-md border border-primary/40 bg-primary/15 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-indigo-200">
+              <div className="inline-flex items-center gap-2 rounded-none border border-primary/40 bg-primary/15 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-indigo-200">
                 <RiShieldCheckLine className="size-3.5 text-primary" />
                 Zero-Trust Access Gateway
               </div>
@@ -105,10 +105,10 @@ export function ShowcaseBlockList({
           >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_oklch,var(--primary)_16%,transparent),transparent_70%)]"
+              className="pointer-events-none absolute -right-12 -top-12 size-44 bg-[radial-gradient(circle,color-mix(in_oklch,var(--primary)_16%,transparent),transparent_70%)]"
             />
             <div className="relative space-y-3">
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-2.5 py-1 font-mono text-[11px] font-medium text-primary">
+              <div className="inline-flex items-center gap-1.5 rounded-none border border-primary/30 bg-primary/10 px-2.5 py-1 font-mono text-[11px] font-medium text-primary">
                 <RiServerLine className="size-3.5" />
                 Enterprise Identity &amp; Policy Plane
               </div>
@@ -119,16 +119,16 @@ export function ShowcaseBlockList({
                 {appDescription}
               </p>
               <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px] text-muted-foreground">
-                <span className="rounded-md border border-border bg-muted/40 px-2 py-1">
+                <span className="rounded-none border border-border bg-muted/40 px-2 py-1">
                   PKCE S256
                 </span>
-                <span className="rounded-md border border-border bg-muted/40 px-2 py-1">
+                <span className="rounded-none border border-border bg-muted/40 px-2 py-1">
                   Scoped RBAC
                 </span>
-                <span className="rounded-md border border-border bg-muted/40 px-2 py-1">
+                <span className="rounded-none border border-border bg-muted/40 px-2 py-1">
                   Step-Up Auth
                 </span>
-                <span className="rounded-md border border-border bg-muted/40 px-2 py-1">
+                <span className="rounded-none border border-border bg-muted/40 px-2 py-1">
                   Signed Audit Logs
                 </span>
               </div>
@@ -140,7 +140,7 @@ export function ShowcaseBlockList({
         return (
           <div
             className={cn(
-              "border p-5 backdrop-blur-xs",
+              "border p-5",
               cardRadius,
               isEditorial
                 ? "border-white/10 bg-white/[0.04] text-zinc-100"
@@ -172,7 +172,7 @@ export function ShowcaseBlockList({
                   <div
                     key={step.title}
                     className={cn(
-                      "rounded-lg border p-3",
+                      "rounded-none border p-3",
                       isEditorial
                         ? "border-white/10 bg-black/25"
                         : "border-border/70 bg-muted/35"
@@ -210,7 +210,7 @@ export function ShowcaseBlockList({
             >
               <span
                 className={cn(
-                  "inline-flex items-center gap-1 rounded px-2 py-0.5",
+                  "inline-flex items-center gap-1 rounded-none px-2 py-0.5",
                   isEditorial ? "bg-white/5" : "bg-muted/60"
                 )}
               >
@@ -220,7 +220,7 @@ export function ShowcaseBlockList({
               {authMethods.passkeyEnabled && (
                 <span
                   className={cn(
-                    "rounded px-2 py-0.5",
+                    "rounded-none px-2 py-0.5",
                     isEditorial ? "bg-white/5" : "bg-muted/60"
                   )}
                 >
@@ -230,7 +230,7 @@ export function ShowcaseBlockList({
               {oauthProviders.length > 0 && (
                 <span
                   className={cn(
-                    "rounded px-2 py-0.5",
+                    "rounded-none px-2 py-0.5",
                     isEditorial ? "bg-white/5" : "bg-muted/60"
                   )}
                 >
@@ -263,7 +263,7 @@ export function ShowcaseBlockList({
                 >
                   Auth Factors
                 </span>
-                <span className="rounded-full bg-primary/15 px-2 py-0.5 font-mono text-[11px] font-medium text-primary">
+                <span className="rounded-none bg-primary/15 px-2 py-0.5 font-mono text-[11px] font-medium text-primary">
                   {enabledFactorCount} Active
                 </span>
               </div>
@@ -420,7 +420,7 @@ export function ShowcaseBlockList({
                 href={`mailto:${supportEmail}`}
                 onClick={isEditor ? (e) => e.preventDefault() : undefined}
                 className={cn(
-                  "rounded-lg border px-3 py-1.5 text-[11px] transition-colors",
+                  "rounded-none border px-3 py-1.5 text-[11px] transition-colors",
                   isEditorial
                     ? "border-white/15 bg-white/5 text-zinc-100 hover:border-primary"
                     : "border-border bg-background text-foreground hover:border-primary/50 hover:text-primary"

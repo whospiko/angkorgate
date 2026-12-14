@@ -137,7 +137,7 @@ export function WebhooksManager({
     <div className="space-y-6">
       {feedback && (
         <div
-          className={`font-mono text-xs p-3 rounded-md border ${
+          className={`font-mono text-xs p-3 rounded-none border ${
             feedback.type === "success"
               ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
               : "bg-destructive/10 text-destructive border-destructive/20"
@@ -230,7 +230,7 @@ export function WebhooksManager({
               No webhook endpoints configured yet.
             </p>
           ) : (
-            <div className="rounded-md border border-border/50 overflow-hidden">
+            <div className="rounded-none border border-border/50 overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">
@@ -335,7 +335,7 @@ export function WebhooksManager({
                 No delivery attempts recorded for this endpoint yet.
               </p>
             ) : (
-              <div className="rounded-md border border-border/50 overflow-hidden">
+              <div className="rounded-none border border-border/50 overflow-hidden">
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/30">

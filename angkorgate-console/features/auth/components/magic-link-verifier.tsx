@@ -73,8 +73,8 @@ export function MagicLinkVerifier() {
   }, [token, redirectParam, interactionParam])
 
   return (
-    <div className="w-full max-w-sm rounded-lg border border-border/60 bg-card p-6 text-center shadow-sm">
-      <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+    <div className="w-full max-w-sm rounded-none border border-border/60 bg-card p-6 text-center shadow-none">
+      <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-none bg-primary/10 text-primary">
         {status === "verifying" ? (
           <RiLoader4Line className="size-5 animate-spin" />
         ) : status === "success" ? (

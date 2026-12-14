@@ -181,7 +181,7 @@ export function GpsMapPicker({
   }
 
   return (
-    <div className="space-y-2.5 rounded-[0.625rem] border border-border/60 bg-background/60 p-3">
+    <div className="space-y-2.5 rounded-none border border-border/60 bg-background/60 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[220px]">
           <RiSearchLine className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
@@ -219,7 +219,7 @@ export function GpsMapPicker({
       )}
 
       {results.length > 0 && (
-        <div className="max-h-36 overflow-y-auto rounded-md border border-border/60 bg-card divide-y divide-border/40">
+        <div className="max-h-36 overflow-y-auto rounded-none border border-border/60 bg-card divide-y divide-border/40">
           {results.map((item, idx) => (
             <button
               key={idx}
@@ -239,7 +239,7 @@ export function GpsMapPicker({
 
       <div
         ref={containerRef}
-        className="h-64 w-full overflow-hidden rounded-lg border border-border/60 z-0"
+        className="h-64 w-full overflow-hidden rounded-none border border-border/60 z-0"
       />
 
       <p className="text-[10px] font-mono text-muted-foreground">

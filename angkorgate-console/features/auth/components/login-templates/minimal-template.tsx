@@ -5,6 +5,7 @@ import { LoginAuthSurface } from "../login-auth-surface"
 import { DraggableCardFrame } from "./draggable-card-frame"
 import {
   LoginBackgroundBackdrop,
+  buildCardSurfaceStyle,
   buildLoginThemeStyle,
   getCardBlurClass,
   getCardRadiusClass,
@@ -27,7 +28,10 @@ export function MinimalTemplate({
 }: LoginTemplateComponentProps) {
   const { style } = customization
   const themeStyle = buildLoginThemeStyle(style)
-  const hasCustomBgColor = Boolean(style.backgroundColor)
+  const cardSurfaceStyle = buildCardSurfaceStyle(style)
+  const hasCustomBgColor = Boolean(
+    style.backgroundColor || style.backgroundSecondaryColor
+  )
 
   return (
     <div
@@ -60,6 +64,7 @@ export function MinimalTemplate({
           cardClassName={getCardWidthClass(style.cardWidth)}
         >
           <div
+            style={cardSurfaceStyle}
             className={cn(
               "w-full border border-border/85 bg-card p-6 sm:p-8",
               style.cardBlur !== "none" && "bg-card/85",

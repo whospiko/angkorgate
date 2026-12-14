@@ -88,14 +88,14 @@ export function PublicHolidaysManager({ holidays }: PublicHolidaysManagerProps) 
       </div>
 
       {error && (
-        <div className="rounded-md bg-destructive/15 border border-destructive/30 p-3 font-mono text-xs text-destructive">
+        <div className="rounded-none bg-destructive/15 border border-destructive/30 p-3 font-mono text-xs text-destructive">
           {error}
         </div>
       )}
 
       <form
         onSubmit={handleCreate}
-        className="rounded-lg border border-border/50 bg-card p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
+        className="rounded-none border border-border/50 bg-card p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
       >
         <Input
           type="date"
@@ -123,7 +123,7 @@ export function PublicHolidaysManager({ holidays }: PublicHolidaysManagerProps) 
             type="checkbox"
             checked={isRecurring}
             onChange={(e) => setIsRecurring(e.target.checked)}
-            className="rounded border-input"
+            className="rounded-none border-input"
           />
           Recurring yearly
         </label>
@@ -144,14 +144,14 @@ export function PublicHolidaysManager({ holidays }: PublicHolidaysManagerProps) 
       </form>
 
       {holidays.length === 0 ? (
-        <div className="rounded-lg border border-border/50 bg-card p-8 text-center">
+        <div className="rounded-none border border-border/50 bg-card p-8 text-center">
           <RiCalendarEventLine className="mx-auto size-8 text-muted-foreground/40" />
           <p className="mt-2 font-mono text-xs text-muted-foreground">
             No public holidays configured yet.
           </p>
         </div>
       ) : (
-        <div className="rounded-lg border border-border/50 bg-card overflow-x-auto">
+        <div className="rounded-none border border-border/50 bg-card overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30 font-mono text-[11px] uppercase tracking-wider">

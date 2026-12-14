@@ -31,7 +31,9 @@ import type { LoginBrandingData } from "./login-auth-surface"
 import { DraggableCardFrame } from "./login-templates/draggable-card-frame"
 import {
   LoginBackgroundBackdrop,
+  buildCardSurfaceStyle,
   buildLoginThemeStyle,
+  buildSplitPanelBackgroundStyle,
   getButtonStyleClass,
   getCardBlurClass,
   getCardRadiusClass,
@@ -118,7 +120,7 @@ function NotFoundBrandMark({
 }) {
   const hasCustomLogo = Boolean(logoUrl && logoUrl.trim().length > 0)
   const src = hasCustomLogo ? logoUrl! : "/logo.jpeg"
-  const boxSize = size === "sm" ? "size-8 rounded-md" : "size-10 rounded-lg"
+  const boxSize = size === "sm" ? "size-8 rounded-none" : "size-10 rounded-none"
   const imgClass = hasCustomLogo
     ? size === "sm"
       ? "size-5 object-contain"
@@ -129,7 +131,7 @@ function NotFoundBrandMark({
     <Link href="/" className="inline-flex items-center gap-2 font-medium">
       <div
         className={cn(
-          "flex shrink-0 items-center justify-center overflow-hidden bg-primary text-primary-foreground shadow-sm",
+          "flex shrink-0 items-center justify-center overflow-hidden bg-primary text-primary-foreground shadow-none",
           boxSize
         )}
       >
@@ -222,14 +224,14 @@ function NotFoundRouteBar({
   return (
     <div
       className={cn(
-        "flex w-full items-center justify-between gap-2.5 border px-3 py-2 font-mono text-xs",
+        "flex w-full items-center justify-between gap-2.5 rounded-none border px-3 py-2 font-mono text-xs",
         terminal
-          ? "rounded-md border-border/90 bg-background/90"
-          : "rounded-lg border-border/75 bg-muted/40"
+          ? "border-border/90 bg-background/90"
+          : "border-border/75 bg-muted/40"
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+        <span className="shrink-0 rounded-none bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
           GET
         </span>
         <span className="truncate text-foreground">{pathname || "/"}</span>
@@ -283,7 +285,7 @@ function NotFoundQuickLinks({
   align?: "center" | "left"
 }) {
   const linkClass =
-    "inline-flex items-center gap-1 rounded-md border border-border/70 bg-muted/35 px-2.5 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/45 hover:text-foreground"
+    "inline-flex items-center gap-1 rounded-none border border-border/70 bg-muted/35 px-2.5 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/45 hover:text-foreground"
 
   return (
     <div
@@ -367,7 +369,7 @@ function NotFoundCardContent({
             isCentered ? "items-center" : "items-start"
           )}
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-primary">
+          <span className="inline-flex items-center gap-1.5 rounded-none border border-primary/30 bg-primary/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-primary">
             <span className="size-1.5 rounded-full bg-primary" />
             {(organizationName || appName)} &bull; Gateway 404
           </span>
@@ -437,7 +439,18 @@ export function NotFoundExperienceShell({
     resolveBrandingCopy(branding)
   const { style, copy, splitDirection } = customization
   const themeStyle = buildLoginThemeStyle(style)
-  const hasCustomBgColor = Boolean(style.backgroundColor)
+  const cardSurfaceStyle = buildCardSurfaceStyle(style)
+  const splitPanelStyle = buildSplitPanelBackgroundStyle(style)
+  const hasCustomBgColor = Boolean(
+    style.backgroundColor || style.backgroundSecondaryColor
+  )
+  const hasCustomGradient = Boolean(
+    style.backgroundColor &&
+      style.backgroundSecondaryColor &&
+      style.backgroundMode !== "solid"
+  )
+  const showSplitCardChrome =
+    style.cardShadow !== "flat" || Boolean(style.cardBackgroundColor)
   const cardRadius = getCardRadiusClass(style.cardRadius)
   const cardShadow = getCardShadowClass(style.cardShadow)
   const cardBlur = getCardBlurClass(style.cardBlur)
@@ -452,7 +465,7 @@ export function NotFoundExperienceShell({
         data-not-found-embedded="true"
         style={themeStyle}
         className={cn(
-          "relative flex min-h-[70vh] w-full flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-border/60 bg-background/60 p-6 sm:p-10",
+          "relative flex min-h-[70vh] w-full flex-1 flex-col items-center justify-center overflow-hidden rounded-none border border-border/60 bg-background/60 p-6 sm:p-10",
           className
         )}
       >
@@ -461,6 +474,7 @@ export function NotFoundExperienceShell({
           hasCustomBgColor={hasCustomBgColor}
         />
         <div
+          style={cardSurfaceStyle}
           className={cn(
             "relative z-10 w-full border border-border/80 bg-card p-6 sm:p-8",
             style.cardBlur !== "none" && "bg-card/85",
@@ -524,6 +538,7 @@ export function NotFoundExperienceShell({
               cardClassName={cardWidth}
             >
               <div
+                style={cardSurfaceStyle}
                 className={cn(
                   "relative w-full overflow-hidden border border-white/65 bg-white/75 p-6 sm:p-8 dark:border-white/15 dark:bg-card/65",
                   cardRadius,
@@ -584,7 +599,12 @@ export function NotFoundExperienceShell({
           )}
 
           {/* Top Monospace Telemetry Bar */}
-          <header className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-background/85 px-4 py-3 font-mono text-[11px] backdrop-blur-xs sm:px-8">
+          <header
+            className={cn(
+              "relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border/80 px-4 py-3 font-mono text-[11px] backdrop-blur-xs sm:px-8",
+              hasCustomGradient ? "bg-background/45" : "bg-background/85"
+            )}
+          >
             <div className="flex items-center gap-2.5">
               <RiTerminalBoxLine className="size-4 text-primary" />
               <span className="font-semibold tracking-wider text-foreground">
@@ -634,6 +654,7 @@ export function NotFoundExperienceShell({
                 />
 
                 <div
+                  style={cardSurfaceStyle}
                   className={cn(
                     "overflow-hidden border border-border bg-card/95",
                     cardRadius,
@@ -681,7 +702,12 @@ export function NotFoundExperienceShell({
           </main>
 
           {/* Bottom Telemetry Status Bar */}
-          <footer className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border/80 bg-background/85 px-4 py-3 font-mono text-[11px] text-muted-foreground backdrop-blur-xs sm:px-8">
+          <footer
+            className={cn(
+              "relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border/80 px-4 py-3 font-mono text-[11px] text-muted-foreground backdrop-blur-xs sm:px-8",
+              hasCustomGradient ? "bg-background/45" : "bg-background/85"
+            )}
+          >
             <div className="flex flex-wrap items-center gap-3">
               <span>ORG // {(organizationName || appName).toUpperCase()}</span>
               {resolvedFooterText && (
@@ -723,6 +749,7 @@ export function NotFoundExperienceShell({
         >
           {/* Architectural Showcase Panel (Desktop) */}
           <aside
+            style={splitPanelStyle}
             className={cn(
               "relative hidden flex-col justify-between overflow-hidden bg-[#171921] p-10 text-zinc-100 lg:flex xl:p-14 dark:bg-[#1d1f28]",
               isShowcaseRight
@@ -767,7 +794,7 @@ export function NotFoundExperienceShell({
                 </div>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-[11px] text-zinc-200">
+              <span className="inline-flex items-center gap-1.5 rounded-none border border-white/15 bg-white/5 px-3 py-1 font-mono text-[11px] text-zinc-200">
                 <span className="size-1.5 rounded-full bg-amber-400" />
                 HTTP 404
               </span>
@@ -788,7 +815,7 @@ export function NotFoundExperienceShell({
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-white/5 p-4 font-mono text-[11px]">
+              <div className="grid grid-cols-2 gap-3 rounded-none border border-white/10 bg-white/5 p-4 font-mono text-[11px]">
                 <div>
                   <div className="text-zinc-400">METHOD</div>
                   <div className="mt-0.5 font-semibold text-white">GET</div>
@@ -845,7 +872,7 @@ export function NotFoundExperienceShell({
                   {appName}
                 </div>
               </div>
-              <span className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              <span className="rounded-none border border-border bg-muted/50 px-2.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                 HTTP 404
               </span>
             </div>
@@ -857,9 +884,10 @@ export function NotFoundExperienceShell({
               className="py-8 lg:py-0"
             >
               <div
+                style={cardSurfaceStyle}
                 className={cn(
                   "w-full",
-                  style.cardShadow !== "flat" &&
+                  showSplitCardChrome &&
                     cn(
                       "border border-border/75 bg-card/90 p-6 sm:p-7",
                       cardRadius,
@@ -925,7 +953,7 @@ export function NotFoundExperienceShell({
             {/* Top Enterprise Header Bar */}
             <header
               className={cn(
-                "flex flex-wrap items-center justify-between gap-3 border border-border/80 bg-card/90 px-5 py-3.5 shadow-2xs backdrop-blur-xs",
+                "flex flex-wrap items-center justify-between gap-3 border border-border/80 bg-card px-5 py-3.5 shadow-none",
                 cardRadius
               )}
             >
@@ -951,11 +979,11 @@ export function NotFoundExperienceShell({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-amber-700 dark:text-amber-300">
+                <span className="inline-flex items-center gap-1.5 rounded-none border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-amber-700 dark:text-amber-300">
                   <span className="size-1.5 rounded-full bg-amber-500" />
                   HTTP 404 &bull; Route Unresolved
                 </span>
-                <span className="hidden rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-muted-foreground sm:inline-flex">
+                <span className="hidden rounded-none border border-border bg-muted/50 px-2.5 py-0.5 text-muted-foreground sm:inline-flex">
                   OIDC 1.0 &bull; OAuth 2.1
                 </span>
               </div>
@@ -976,6 +1004,7 @@ export function NotFoundExperienceShell({
                   cardClassName={cardWidth}
                 >
                   <section
+                    style={cardSurfaceStyle}
                     className={cn(
                       "w-full border border-border/85 bg-card p-6 sm:p-7",
                       cardRadius,
@@ -1034,7 +1063,7 @@ export function NotFoundExperienceShell({
                     const tileInner = (
                       <>
                         <div className="flex items-center justify-between">
-                          <span className="flex size-9 items-center justify-center rounded-lg border border-border/70 bg-muted/50 text-primary transition-colors group-hover:border-primary/45 group-hover:bg-primary/10">
+                          <span className="flex size-9 items-center justify-center rounded-none border border-border/70 bg-muted/50 text-primary transition-colors group-hover:border-primary/45 group-hover:bg-primary/10">
                             <Icon className="size-4" />
                           </span>
                           <RiArrowRightUpLine className="size-4 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
@@ -1050,7 +1079,7 @@ export function NotFoundExperienceShell({
                       </>
                     )
                     const tileClass = cn(
-                      "group flex flex-col justify-between border border-border/80 bg-card/85 p-5 transition-all hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md",
+                      "group flex flex-col justify-between border border-border/80 bg-card/85 p-5 transition-colors hover:border-primary/60 hover:bg-card",
                       cardRadius
                     )
 
@@ -1138,6 +1167,7 @@ export function NotFoundExperienceShell({
               cardClassName={cardWidth}
             >
               <div
+                style={cardSurfaceStyle}
                 className={cn(
                   "w-full border border-border/85 bg-card p-6 sm:p-8",
                   style.cardBlur !== "none" && "bg-card/85",

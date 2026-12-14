@@ -94,7 +94,7 @@ export function ApiKeysTable({
         </div>
       </div>
 
-      <div className="rounded-lg border border-border/50 bg-card overflow-hidden">
+      <div className="rounded-none border border-border/50 bg-card overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -167,7 +167,7 @@ export function ApiKeysTable({
                     <TableCell>
                       <div className="flex flex-wrap gap-1 max-w-[220px]">
                         {Object.entries(key.allowedMethods || {}).map(([res, methods]) => (
-                          <div key={res} className="flex items-center gap-1 text-[11px] font-mono bg-muted/60 px-1.5 py-0.5 rounded border border-border/40">
+                          <div key={res} className="flex items-center gap-1 text-[11px] font-mono bg-muted/60 px-1.5 py-0.5 rounded-none border border-border/40">
                             <span className="text-muted-foreground font-semibold">{res.slice(0, 3)}:</span>
                             {methods.map((m) => (
                               <span

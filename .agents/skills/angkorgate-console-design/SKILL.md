@@ -3,32 +3,35 @@ name: angkorgate-console-design
 description: >-
   Use this skill when developing, designing, styling, or adding new UI components and pages in angkorgate-console.
   Enforces consistency with the Discord theme (https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m), base-luma style,
-  Discord Blurple primary accents, dark slate surfaces, 0.625rem radius, Remixicon icons, JetBrains Mono body typography,
-  Merriweather headings, sidebar-16 dashboard layout, and the Feature-Driven Modular Architecture.
+  Discord Blurple primary accents, dark slate surfaces, angular sharp 0px corners (rounded-none), strict flat elevation (shadow-none)
+  with crisp 1px border-border hairlines, Remixicon icons, Google Sans & JetBrains Mono typography, sidebar-16 dashboard layout,
+  and the Feature-Driven Modular Architecture.
 ---
 
 # AngkorGate Console Design System & Architecture Guide
 
 This skill governs the visual design, component architecture, styling rules, and code organization for `angkorgate-console`.
-All UI and feature development in `angkorgate-console` must follow these conventions to maintain brand, aesthetic integrity, and maintainable architecture.
+All UI and feature development in `angkorgate-console` must follow these conventions to maintain brand consistency, architectural clarity, and maintainable code.
 
 ---
 
 ## 1. Theme Specifications & Design Tokens
 
-The console is configured with the **Discord Theme** via tweakcn (`https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m`):
+The console is configured with the **Discord Slate Palette** (`https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m`) adapted into an **Angular Sharp + Pure Flat** design system:
 
 | Property | Value | Notes |
 | :--- | :--- | :--- |
 | **Theme / Accent** | `discord` (Blurple) | `oklch(0.5774 0.2091 273.8504)` signature Discord Blurple accent |
 | **Surfaces** | Light Mode / Discord Slate Dark | Light: `oklch(0.9881 0 0)` · Dark: `oklch(0.3225 0.0107 278.2517)` |
-| **Style Foundation** | `base-luma` | Base UI with Luma fluid rounded architecture |
-| **Border Radius** | `0.625rem` (`10px`) | Modern smooth rounded corners across cards, buttons, inputs |
-| **Chart Palette** | Discord Violet & Multi-spectrum | Chart 1-5 definitions in `globals.css` |
+| **Style Foundation** | `base-luma` (`components.json`) | Base UI primitives adapted to sharp `0px` boxy geometry & flat frames |
+| **Border Radius** | `0px` (`--radius: 0px`, `rounded-none`) | Angular sharp corners across all cards, buttons, inputs, dialogs, badges, tabs, avatars, and sidebar controls |
+| **Elevation / Shadows** | `none` (`--shadow-*: none`, `shadow-none`) | Strict flat elevation; zero drop shadows or ambient blur blobs |
+| **Surface Separation** | `1px solid` (`border-border`) | Crisp 1px architectural hairlines + tonal surface contrast (`bg-background` vs `bg-card` vs `bg-muted/40`) |
+| **Chart Palette** | Discord Violet & Multi-spectrum | Chart 1-5 definitions in `app/globals.css` |
 | **Icon Library** | `@remixicon/react` | Standardized on Remixicon (`Ri...Line`) |
-| **Body & UI Font** | `gg sans` | Discord's primary typeface applied globally on `html` / `body` (`var(--font-sans)`) |
-| **Heading Font** | `gg sans` | Bold Discord sans-serif headings via `font-heading` (`var(--font-heading)`) |
-| **Code & Data Font** | `JetBrains Mono` | Applied selectively on code, tokens, IDs, and terminal logs (`var(--font-mono)`) |
+| **Body & UI Font** | `Google Sans` (`--font-sans`) | Loaded in `app/layout.tsx` and applied globally on `html` / `body` |
+| **Heading Font** | `Google Sans` (`--font-heading`) | Mapped to `var(--font-sans)` in `app/globals.css` via `font-heading` |
+| **Code & Data Font** | `JetBrains Mono` (`--font-mono`) | Applied selectively on code, tokens, IDs, badges, timestamps, and terminal logs |
 | **Menu Accent** | `subtle` | Subtle background shifts on hover |
 | **Menu Color** | `inverted` | Inverted popover / menu backgrounds |
 | **Shell Layout** | `sidebar-16` | Sticky header, inset collapsible sidebar |
@@ -40,7 +43,8 @@ For exact OKLCH values and CSS variable definitions, see [tokens.md](./reference
 ## 2. Typography Rules
 
 1. **Body & Interface Text**:
-   - Default font is **JetBrains Mono** (`var(--font-mono)`).
+   - Default UI font is **Google Sans** (`var(--font-sans)`), applied globally on `html` and `body`.
+   - Use **JetBrains Mono** (`font-mono` / `var(--font-mono)`) selectively for technical tokens, client IDs, secret previews, timestamps, badges, and terminal logs.
    - Use standard Tailwind text utilities: `text-xs`, `text-sm`, `text-base`.
    - Prefer `text-sm` for standard data tables, lists, and forms.
    - Use `text-xs text-muted-foreground font-mono` for metadata, timestamps, and metric subtitles.
@@ -56,21 +60,27 @@ For exact OKLCH values and CSS variable definitions, see [tokens.md](./reference
 
 ---
 
-## 3. Component Styling & Radius Rules
+## 3. Angular Sharp Geometry & Pure Flat Elevation Rules
 
-1. **Border Radius (`radius: 0.5rem`)**:
-   - Components use standard rounded borders (`rounded-md`, `rounded-lg`).
-   - Cards and containers use `border border-border/50 bg-card`.
+1. **Angular Sharp Geometry (`0px` / `rounded-none`)**:
+   - `--radius` is `0px` across `:root`, `.dark`, and `@theme inline` in `app/globals.css`, so `--radius-sm` through `--radius-4xl` all resolve to `0px`.
+   - Explicitly use `rounded-none` on **all** UI chrome and containers: cards, buttons, inputs, textareas, dialogs, sheets, popovers, dropdown menus/items, selects, badges, tabs, switches, checkboxes, avatars, skeletons, and sidebar controls.
+   - **Never** use rounded corners (`rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-2xl`, `rounded-3xl`) or pill shapes (`rounded-full`) on buttons, badges, tabs, avatars, or cards.
+   - **Permitted Exceptions Only**:
+     - Tiny status indicator dots (`size-1.5` or `size-2`, e.g., `<span className="size-1.5 rounded-full bg-emerald-500" />` or `AvatarBadge`).
+     - Circular loading spinners (`animate-spin`).
 
-2. **Borders & Elevation**:
-   - Use subtle borders: `border border-border/40` or `border border-border`.
-   - Clean flat surfaces with warm contrast (`bg-card`, `bg-muted/50`).
+2. **Strict Flat Elevation (`shadow-none`)**:
+   - All `--shadow-2xs` through `--shadow-2xl` tokens in `app/globals.css` are set to `none`.
+   - **Never** add drop-shadow classes (`shadow-xs`, `shadow-sm`, `shadow`, `shadow-md`, `shadow-lg`, `shadow-xl`, `shadow-2xl`, `drop-shadow-*`) or frosted ambient background blobs on console chrome.
+   - Establish hierarchy strictly through **crisp `1px` `border-border` hairlines** and **tonal surface contrast** (`bg-background` vs `bg-card` vs `bg-muted/40`).
+   - Elevated overlays (`DialogContent`, `DropdownMenuContent`, `SelectContent`, `PopoverContent`, `TooltipContent`, `SheetContent`) MUST use `shadow-none` paired with an explicit `border border-border`.
 
 3. **Status Badges**:
-   - Use `<Badge variant="outline">` or `<Badge variant="secondary">` with `font-mono text-xs`.
-   - For health and state indicators, pair with small Remixicon symbols:
+   - Use crisp rectangular `<Badge variant="outline">` or `<Badge variant="secondary">` (`rounded-none`) with `font-mono text-xs`.
+   - For health and state indicators, pair with tiny status dots or Remixicon symbols:
      ```tsx
-     <Badge variant="outline" className="font-mono text-xs gap-1">
+     <Badge variant="outline" className="rounded-none font-mono text-xs gap-1">
        <span className="size-1.5 rounded-full bg-emerald-500 inline-block" />
        Healthy
      </Badge>
@@ -106,8 +116,9 @@ npm run shadcn add <component-name>
 ```
 
 When new components are added:
-1. Verify `components.json` is respected (`style: base-lyra`, `iconLibrary: remixicon`).
-2. Run typecheck and build to confirm:
+1. Verify `components.json` is respected (`style: base-luma`, `iconLibrary: remixicon`).
+2. Strip any generated `rounded-*` (except `rounded-full` on `size-1.5`/`size-2` status dots or spinners) and `shadow-*` / `ring-1` elevation classes from the generated `components/ui/*` file, replacing them with `rounded-none`, `shadow-none`, and `border border-border`.
+3. Run typecheck and build to confirm:
    ```bash
    npm run typecheck && npm run build
    ```
@@ -120,7 +131,7 @@ For a full list of existing components, see [components.md](./references/compone
 
 1. All dashboard subpages should live under `app/(dashboard)/...` or use `SidebarProvider` + `AppSidebar` + `SiteHeader` + `SidebarInset`.
 2. Header height variable is `--header-height:calc(var(--spacing)*14)`.
-3. Keep the sticky header pinned at `top-0 z-50` with `border-b bg-background`.
+3. Keep the sticky header pinned at `top-0 z-50` with `border-b bg-background` (flat, no drop shadow).
 4. Wrap layout trees in `<TooltipProvider>` inside `<ThemeProvider>` in `app/layout.tsx`.
 
 ---

@@ -144,7 +144,7 @@ function UriListEditor({
   }
 
   return (
-    <div className="space-y-2 rounded-lg border border-border/60 bg-muted/15 p-3">
+    <div className="space-y-2 rounded-none border border-border/60 bg-muted/15 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Label htmlFor={id} className="text-xs font-medium text-foreground">
@@ -192,11 +192,11 @@ function UriListEditor({
                 return (
                   <div
                     key={uri}
-                    className="group flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-2.5 py-1.5 text-xs font-mono"
+                    className="group flex items-center justify-between gap-2 rounded-none border border-border/60 bg-card px-2.5 py-1.5 text-xs font-mono"
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <span
-                        className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase ${badge.tone}`}
+                        className={`shrink-0 rounded-none border px-1.5 py-0.5 text-[9px] font-semibold uppercase ${badge.tone}`}
                       >
                         {badge.text}
                       </span>
@@ -213,7 +213,7 @@ function UriListEditor({
                           setCopiedUri(uri)
                           setTimeout(() => setCopiedUri(null), 1200)
                         }}
-                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        className="rounded-none p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
                         {copiedUri === uri ? (
                           <RiCheckLine className="size-3.5 text-emerald-500" />
@@ -225,7 +225,7 @@ function UriListEditor({
                         type="button"
                         title="Remove URI"
                         onClick={() => handleRemove(uri)}
-                        className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        className="rounded-none p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       >
                         <RiCloseLine className="size-3.5" />
                       </button>
@@ -235,7 +235,7 @@ function UriListEditor({
               })}
             </div>
           ) : (
-            <div className="rounded-md border border-dashed border-border/60 bg-background/50 px-3 py-2 text-[11px] font-sans text-muted-foreground">
+            <div className="rounded-none border border-dashed border-border/60 bg-background/50 px-3 py-2 text-[11px] font-sans text-muted-foreground">
               No entries configured yet. Add one below.
             </div>
           )}
@@ -683,7 +683,7 @@ curl -X POST "${issuer}/oidc/token" \\
                 setHeaderCodeCopied(true)
                 setTimeout(() => setHeaderCodeCopied(false), 1500)
               }}
-              className="inline-flex items-center gap-1.5 font-mono text-xs px-2.5 py-1 rounded-md bg-muted/80 hover:bg-muted border border-border/60 font-bold text-foreground transition-colors"
+              className="inline-flex items-center gap-1.5 font-mono text-xs px-2.5 py-1 rounded-none bg-muted/80 hover:bg-muted border border-border/60 font-bold text-foreground transition-colors"
             >
               <span>{app.appCode}</span>
               {codeCopied ? (
@@ -741,7 +741,7 @@ curl -X POST "${issuer}/oidc/token" \\
                 href={launchPreviewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 shrink-0 rounded-md border border-border bg-background px-2.5 py-1.5 text-[11px] font-mono text-primary hover:bg-muted transition-colors"
+                className="inline-flex items-center gap-1 shrink-0 rounded-none border border-border bg-background px-2.5 py-1.5 text-[11px] font-mono text-primary hover:bg-muted transition-colors"
               >
                 Open App <RiExternalLinkLine className="size-3" />
               </a>
@@ -756,45 +756,45 @@ curl -X POST "${issuer}/oidc/token" \\
           <TabsList className="bg-transparent h-auto p-0 gap-1 border-none inline-flex">
             <TabsTrigger
               value="settings"
-              className="font-mono text-xs px-3 py-1.5 rounded-md data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-xs data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
+              className="font-mono text-xs px-3 py-1.5 rounded-none data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
             >
               <RiSettings4Line className="size-3.5" />
               <span>Settings</span>
             </TabsTrigger>
             <TabsTrigger
               value="credentials"
-              className="font-mono text-xs px-3 py-1.5 rounded-md data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-xs data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
+              className="font-mono text-xs px-3 py-1.5 rounded-none data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
             >
               <RiKey2Line className="size-3.5" />
               <span>Credentials</span>
             </TabsTrigger>
             <TabsTrigger
               value="scopes"
-              className="font-mono text-xs px-3 py-1.5 rounded-md data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-xs data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
+              className="font-mono text-xs px-3 py-1.5 rounded-none data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
             >
               <RiShieldCheckLine className="size-3.5" />
               <span>Scopes</span>
-              <span className="px-1.5 py-0 rounded-full bg-muted border border-border/50 text-[10px]">
+              <span className="px-1.5 py-0 rounded-none bg-muted border border-border/50 text-[10px]">
                 {assignedScopeIds.length}
               </span>
             </TabsTrigger>
             <TabsTrigger
               value="quickstart"
-              className="font-mono text-xs px-3 py-1.5 rounded-md data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-xs data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
+              className="font-mono text-xs px-3 py-1.5 rounded-none data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
             >
               <RiCodeSSlashLine className="size-3.5" />
               <span>SDK</span>
             </TabsTrigger>
             <TabsTrigger
               value="simulator"
-              className="font-mono text-xs px-3 py-1.5 rounded-md data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-xs data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
+              className="font-mono text-xs px-3 py-1.5 rounded-none data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
             >
               <RiSparklingLine className="size-3.5" />
               <span>Simulator</span>
             </TabsTrigger>
             <TabsTrigger
               value="export"
-              className="font-mono text-xs px-3 py-1.5 rounded-md data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-xs data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
+              className="font-mono text-xs px-3 py-1.5 rounded-none data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
             >
               <RiDownloadLine className="size-3.5" />
               <span>Export</span>
@@ -804,7 +804,7 @@ curl -X POST "${issuer}/oidc/token" \\
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
           {actionError && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-sans text-destructive flex items-center justify-between gap-2">
+            <div className="rounded-none border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-sans text-destructive flex items-center justify-between gap-2">
               <span>{actionError}</span>
               <button
                 type="button"
@@ -819,7 +819,7 @@ curl -X POST "${issuer}/oidc/token" \\
           {/* TAB 1: SETTINGS */}
           <TabsContent value="settings" className="m-0 space-y-5">
             {/* Section 1: App Identity & Portal Launcher */}
-            <div className="rounded-xl border border-border/60 bg-card/70 p-4 sm:p-5 space-y-4">
+            <div className="rounded-none border border-border/60 bg-card/70 p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="font-heading text-sm font-semibold text-foreground">
@@ -887,7 +887,7 @@ curl -X POST "${issuer}/oidc/token" \\
             </div>
 
             {/* Section 2: Redirect URIs & CORS Origins */}
-            <div className="rounded-xl border border-border/60 bg-card/70 p-4 sm:p-5 space-y-4">
+            <div className="rounded-none border border-border/60 bg-card/70 p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <RiLinksLine className="size-4 text-primary" />
@@ -948,7 +948,7 @@ curl -X POST "${issuer}/oidc/token" \\
                       <button
                         type="button"
                         onClick={() => setWebOrigins((prev) => mergeUniqueUris(prev, ["+"]))}
-                        className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground hover:text-foreground"
+                        className="rounded-none border border-border bg-background px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground hover:text-foreground"
                       >
                         + Inherit (+)
                       </button>
@@ -957,7 +957,7 @@ curl -X POST "${issuer}/oidc/token" \\
                       <button
                         type="button"
                         onClick={handleDeriveCorsFromRedirects}
-                        className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground hover:text-foreground"
+                        className="rounded-none border border-border bg-background px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground hover:text-foreground"
                       >
                         Sync from Redirects
                       </button>
@@ -968,7 +968,7 @@ curl -X POST "${issuer}/oidc/token" \\
             </div>
 
             {/* Section 3: Capabilities & Flows */}
-            <div className="rounded-xl border border-border/60 bg-card/70 p-4 sm:p-5 space-y-4">
+            <div className="rounded-none border border-border/60 bg-card/70 p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="font-heading text-sm font-semibold text-foreground">
@@ -1010,7 +1010,7 @@ curl -X POST "${issuer}/oidc/token" \\
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="flex items-start justify-between p-3 rounded-lg border border-border/60 bg-background/60 gap-3">
+                <div className="flex items-start justify-between p-3 rounded-none border border-border/60 bg-background/60 gap-3">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-1.5 font-medium text-foreground text-xs">
                       <RiShieldKeyholeLine className="size-3.5 text-primary" />
@@ -1023,7 +1023,7 @@ curl -X POST "${issuer}/oidc/token" \\
                   <Switch checked={!isPublicClient} onCheckedChange={(c) => setIsPublicClient(!c)} />
                 </div>
 
-                <div className="flex items-start justify-between p-3 rounded-lg border border-border/60 bg-background/60 gap-3">
+                <div className="flex items-start justify-between p-3 rounded-none border border-border/60 bg-background/60 gap-3">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-1.5 font-medium text-foreground text-xs">
                       <RiGlobalLine className="size-3.5 text-primary" />
@@ -1036,7 +1036,7 @@ curl -X POST "${issuer}/oidc/token" \\
                   <Switch checked={standardFlowEnabled} onCheckedChange={setStandardFlowEnabled} />
                 </div>
 
-                <div className="flex items-start justify-between p-3 rounded-lg border border-border/60 bg-background/60 gap-3">
+                <div className="flex items-start justify-between p-3 rounded-none border border-border/60 bg-background/60 gap-3">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-1.5 font-medium text-foreground text-xs">
                       <RiLockPasswordLine className="size-3.5 text-primary" />
@@ -1052,7 +1052,7 @@ curl -X POST "${issuer}/oidc/token" \\
                   />
                 </div>
 
-                <div className="flex items-start justify-between p-3 rounded-lg border border-border/60 bg-background/60 gap-3">
+                <div className="flex items-start justify-between p-3 rounded-none border border-border/60 bg-background/60 gap-3">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-1.5 font-medium text-foreground text-xs">
                       <RiCpuLine className="size-3.5 text-primary" />
@@ -1065,7 +1065,7 @@ curl -X POST "${issuer}/oidc/token" \\
                   <Switch checked={serviceAccountsEnabled} onCheckedChange={setServiceAccountsEnabled} />
                 </div>
 
-                <div className="flex items-start justify-between p-3 rounded-lg border border-border/60 bg-background/60 gap-3 sm:col-span-2">
+                <div className="flex items-start justify-between p-3 rounded-none border border-border/60 bg-background/60 gap-3 sm:col-span-2">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-1.5 font-medium text-foreground text-xs">
                       <RiShieldCheckLine className="size-3.5 text-emerald-500" />
@@ -1083,7 +1083,7 @@ curl -X POST "${issuer}/oidc/token" \\
 
           {/* TAB 2: CREDENTIALS */}
           <TabsContent value="credentials" className="m-0 space-y-5">
-            <div className="p-4 sm:p-5 rounded-lg border border-border/60 bg-card/60 space-y-4">
+            <div className="p-4 sm:p-5 rounded-none border border-border/60 bg-card/60 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="font-heading text-sm font-semibold text-foreground">Active Client Secret</h4>
@@ -1097,7 +1097,7 @@ curl -X POST "${issuer}/oidc/token" \\
               </div>
 
               {isPublicClient ? (
-                <div className="p-4 rounded-lg bg-muted/40 border border-border/50 text-muted-foreground font-sans text-xs space-y-2">
+                <div className="p-4 rounded-none bg-muted/40 border border-border/50 text-muted-foreground font-sans text-xs space-y-2">
                   <div className="flex items-center gap-2 text-foreground font-medium">
                     <RiGlobalLine className="size-4 text-emerald-500" />
                     Public SPA Security Model
@@ -1139,7 +1139,7 @@ curl -X POST "${issuer}/oidc/token" \\
             </div>
 
             {secondarySecret && (
-              <div className="p-4 sm:p-5 rounded-lg border border-amber-500/30 bg-amber-500/5 space-y-2.5">
+              <div className="p-4 sm:p-5 rounded-none border border-amber-500/30 bg-amber-500/5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-semibold text-xs">
                     <RiTimeLine className="size-4" /> Expiring Secondary Secret (Grace Period)
@@ -1176,7 +1176,7 @@ curl -X POST "${issuer}/oidc/token" \\
             )}
 
             {!isPublicClient && (
-              <div className="p-4 sm:p-5 rounded-lg border border-border/50 bg-muted/20 space-y-3.5">
+              <div className="p-4 sm:p-5 rounded-none border border-border/50 bg-muted/20 space-y-3.5">
                 <div>
                   <h4 className="font-heading text-sm font-semibold text-foreground">Zero-Downtime Secret Rotation</h4>
                   <p className="text-[11px] text-muted-foreground font-sans mt-0.5 leading-relaxed">
@@ -1193,7 +1193,7 @@ curl -X POST "${issuer}/oidc/token" \\
                       id="grace-select"
                       value={graceHours}
                       onChange={(e) => setGraceHours(Number(e.target.value))}
-                      className="bg-card border border-border/60 rounded-md px-3 py-1.5 text-xs font-mono text-foreground outline-none focus:border-primary"
+                      className="bg-card border border-border/60 rounded-none px-3 py-1.5 text-xs font-mono text-foreground outline-none focus:border-primary"
                     >
                       <option value={1}>1 hour</option>
                       <option value={12}>12 hours</option>
@@ -1219,7 +1219,7 @@ curl -X POST "${issuer}/oidc/token" \\
 
           {/* TAB 3: CLIENT SCOPES */}
           <TabsContent value="scopes" className="m-0 space-y-4">
-            <div className="p-3.5 rounded-lg bg-muted/30 border border-border/40 text-[11px] font-sans text-muted-foreground leading-relaxed">
+            <div className="p-3.5 rounded-none bg-muted/30 border border-border/40 text-[11px] font-sans text-muted-foreground leading-relaxed">
               Assigned scopes control which user claims and RBAC permissions are minted into Access and ID tokens issued for this client application.
             </div>
 
@@ -1235,7 +1235,7 @@ curl -X POST "${issuer}/oidc/token" \\
 
             <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
               {filteredScopes.length === 0 ? (
-                <div className="p-8 text-center text-muted-foreground font-sans text-xs border border-dashed border-border/60 rounded-lg">
+                <div className="p-8 text-center text-muted-foreground font-sans text-xs border border-dashed border-border/60 rounded-none">
                   No scopes match your search filter.
                 </div>
               ) : (
@@ -1245,7 +1245,7 @@ curl -X POST "${issuer}/oidc/token" \\
                     <div
                       key={scope.id}
                       onClick={() => toggleScope(scope.id)}
-                      className={`flex items-start justify-between p-3.5 rounded-lg border cursor-pointer select-none transition-all ${
+                      className={`flex items-start justify-between p-3.5 rounded-none border cursor-pointer select-none transition-all ${
                         isAssigned
                           ? "border-primary/50 bg-primary/5"
                           : "border-border/50 hover:bg-muted/30"
@@ -1275,7 +1275,7 @@ curl -X POST "${issuer}/oidc/token" \\
                             {scope.claims.map((claim) => (
                               <span
                                 key={claim}
-                                className="text-[10px] bg-muted/80 text-muted-foreground px-2 py-0.5 rounded border border-border/40 font-mono"
+                                className="text-[10px] bg-muted/80 text-muted-foreground px-2 py-0.5 rounded-none border border-border/40 font-mono"
                               >
                                 {claim}
                               </span>
@@ -1284,7 +1284,7 @@ curl -X POST "${issuer}/oidc/token" \\
                         )}
                       </div>
                       <div
-                        className={`size-4 rounded border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                        className={`size-4 rounded-none border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                           isAssigned
                             ? "bg-primary border-primary text-primary-foreground"
                             : "border-muted-foreground/40 bg-background"
@@ -1302,12 +1302,12 @@ curl -X POST "${issuer}/oidc/token" \\
           {/* TAB 4: QUICKSTART SDK SNIPPETS */}
           <TabsContent value="quickstart" className="m-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex gap-1 bg-muted/40 p-1 rounded-lg border border-border/40 font-mono text-xs">
+              <div className="flex gap-1 bg-muted/40 p-1 rounded-none border border-border/60 font-mono text-xs">
                 <button
                   type="button"
                   onClick={() => setSdkType("nextauth")}
-                  className={`px-3 py-1 rounded-md transition-colors ${
-                    sdkType === "nextauth" ? "bg-card shadow-sm font-semibold text-primary" : "text-muted-foreground hover:text-foreground"
+                  className={`px-3 py-1 rounded-none border transition-colors ${
+                    sdkType === "nextauth" ? "bg-card border-border/80 shadow-none font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   NextAuth v5
@@ -1315,8 +1315,8 @@ curl -X POST "${issuer}/oidc/token" \\
                 <button
                   type="button"
                   onClick={() => setSdkType("nestjs")}
-                  className={`px-3 py-1 rounded-md transition-colors ${
-                    sdkType === "nestjs" ? "bg-card shadow-sm font-semibold text-primary" : "text-muted-foreground hover:text-foreground"
+                  className={`px-3 py-1 rounded-none border transition-colors ${
+                    sdkType === "nestjs" ? "bg-card border-border/80 shadow-none font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   NestJS
@@ -1324,8 +1324,8 @@ curl -X POST "${issuer}/oidc/token" \\
                 <button
                   type="button"
                   onClick={() => setSdkType("react")}
-                  className={`px-3 py-1 rounded-md transition-colors ${
-                    sdkType === "react" ? "bg-card shadow-sm font-semibold text-primary" : "text-muted-foreground hover:text-foreground"
+                  className={`px-3 py-1 rounded-none border transition-colors ${
+                    sdkType === "react" ? "bg-card border-border/80 shadow-none font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   React SPA
@@ -1333,8 +1333,8 @@ curl -X POST "${issuer}/oidc/token" \\
                 <button
                   type="button"
                   onClick={() => setSdkType("curl")}
-                  className={`px-3 py-1 rounded-md transition-colors ${
-                    sdkType === "curl" ? "bg-card shadow-sm font-semibold text-primary" : "text-muted-foreground hover:text-foreground"
+                  className={`px-3 py-1 rounded-none border transition-colors ${
+                    sdkType === "curl" ? "bg-card border-border/80 shadow-none font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   cURL
@@ -1356,7 +1356,7 @@ curl -X POST "${issuer}/oidc/token" \\
               </Button>
             </div>
 
-            <div className="rounded-lg border border-border/50 bg-black/40 p-4 overflow-x-auto">
+            <div className="rounded-none border border-border/50 bg-black/40 p-4 overflow-x-auto">
               <pre className="text-[11px] leading-relaxed text-foreground font-mono">
                 {getSnippets()}
               </pre>
@@ -1365,7 +1365,7 @@ curl -X POST "${issuer}/oidc/token" \\
 
           {/* TAB 5: REDIRECT URI SIMULATOR */}
           <TabsContent value="simulator" className="m-0 space-y-4">
-            <div className="p-3.5 rounded-lg bg-muted/30 border border-border/40 text-[11px] font-sans text-muted-foreground leading-relaxed">
+            <div className="p-3.5 rounded-none bg-muted/30 border border-border/40 text-[11px] font-sans text-muted-foreground leading-relaxed">
               Test and debug your application callback URLs against this client&apos;s configured redirect URI patterns and wildcards before testing in a live browser.
             </div>
 
@@ -1393,7 +1393,7 @@ curl -X POST "${issuer}/oidc/token" \\
 
             {simResult !== null && (
               <div
-                className={`p-4 rounded-lg border text-xs font-mono flex items-start gap-3 ${
+                className={`p-4 rounded-none border text-xs font-mono flex items-start gap-3 ${
                   simResult.match
                     ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
                     : "border-destructive/30 bg-destructive/10 text-destructive"
@@ -1404,7 +1404,7 @@ curl -X POST "${issuer}/oidc/token" \\
                     <RiCheckboxCircleFill className="size-4 shrink-0 mt-0.5 text-emerald-400" />
                     <div className="space-y-1">
                       <strong>MATCH VALIDATED:</strong> The test URI matches an authorized redirect URI pattern:
-                      <div className="mt-1 font-mono text-[11px] bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20 text-emerald-300">
+                      <div className="mt-1 font-mono text-[11px] bg-emerald-500/10 px-2 py-1 rounded-none border border-emerald-500/20 text-emerald-300">
                         {simResult.pattern}
                       </div>
                     </div>
@@ -1461,7 +1461,7 @@ curl -X POST "${issuer}/oidc/token" \\
               </div>
             </div>
 
-            <div className="rounded-lg border border-border/50 bg-black/40 p-4 max-h-[360px] overflow-auto">
+            <div className="rounded-none border border-border/50 bg-black/40 p-4 max-h-[360px] overflow-auto">
               <pre className="text-[11px] text-foreground font-mono">
                 {JSON.stringify(keycloakExportJson, null, 2)}
               </pre>
@@ -1470,7 +1470,7 @@ curl -X POST "${issuer}/oidc/token" \\
         </div>
 
         {/* Sticky Sheet Action Footer */}
-        <div className="border-t border-border/50 bg-card/95 backdrop-blur px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0">
+        <div className="border-t border-border/80 bg-card px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             {settingsSuccess && (
               <span className="text-emerald-500 font-sans text-xs flex items-center gap-1.5">

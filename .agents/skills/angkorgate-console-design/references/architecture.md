@@ -7,7 +7,7 @@ When building scalable Next.js applications, organizing files by technical type 
 - **Domain-first**: Code is grouped around business features (`features/gateways`, `features/identity`, `features/auth`, `features/telemetry`).
 - **Thin Route Layer**: The Next.js `app/` folder contains only minimal routing wireup, layouts, metadata, and suspense boundaries.
 - **Strict Public API**: Each feature exposes its public components, hooks, actions, and types strictly through its `index.ts`.
-- **Dumb Atomic UI**: `components/ui/` contains only domain-agnostic primitive components (shadcn/ui base-lyra primitives).
+- **Dumb Atomic UI**: `components/ui/` contains only domain-agnostic primitive components (shadcn/ui `base-luma` primitives adapted to sharp `0px` corners and flat `shadow-none` elevation).
 
 ```mermaid
 graph TD
@@ -53,7 +53,7 @@ angkorgate-console/
 │   │   └── identity/page.tsx   # OIDC client management
 │   ├── api/                    # Route handlers (webhooks, healthz)
 │   ├── layout.tsx              # Root HTML, ThemeProvider, TooltipProvider, Fonts
-│   └── globals.css             # Claude Code theme tokens
+│   └── globals.css             # Discord Slate tokens (0px radius, flat shadow-none)
 │
 ├── features/                   # FEATURE MODULES (Domain Logic)
 │   ├── auth/                   # Authentication & Session

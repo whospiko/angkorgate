@@ -150,7 +150,7 @@ export function UserOverridesDialog({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6 font-mono text-xs">
           {error && (
-            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md border border-destructive/20">
+            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
               {error}
             </div>
           )}
@@ -207,7 +207,7 @@ export function UserOverridesDialog({
           {queriedUserId && (
             <div className="space-y-6 pt-2 border-t border-border/40">
               {/* User Roles */}
-              <div className="p-3 rounded-lg border border-border/50 bg-muted/20 space-y-2">
+              <div className="p-3 rounded-none border border-border/50 bg-muted/20 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-foreground">Assigned Roles:</span>
                   <Badge variant="outline" className="font-mono text-xs">
@@ -238,11 +238,11 @@ export function UserOverridesDialog({
                 </div>
 
                 {overrides.length === 0 ? (
-                  <p className="text-muted-foreground text-xs italic p-3 rounded-md border border-border/40 bg-muted/10">
+                  <p className="text-muted-foreground text-xs italic p-3 rounded-none border border-border/40 bg-muted/10">
                     No custom overrides configured for this user.
                   </p>
                 ) : (
-                  <div className="divide-y divide-border/30 rounded-md border border-border/50 overflow-hidden">
+                  <div className="divide-y divide-border/30 rounded-none border border-border/50 overflow-hidden">
                     {overrides.map((ov) => (
                       <div
                         key={ov.permissionCode}
@@ -281,7 +281,7 @@ export function UserOverridesDialog({
                 {/* Add Override Form */}
                 <form
                   onSubmit={handleAddOverride}
-                  className="p-3 rounded-lg border border-border/50 bg-muted/20 space-y-3"
+                  className="p-3 rounded-none border border-border/50 bg-muted/20 space-y-3"
                 >
                   <span className="font-semibold text-foreground block">
                     Add User-Specific Override
@@ -292,7 +292,7 @@ export function UserOverridesDialog({
                         value={overridePermCode}
                         onChange={(e) => setOverridePermCode(e.target.value)}
                         required
-                        className="w-full h-9 rounded-md border border-input bg-background px-3 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                        className="w-full h-9 rounded-none border border-input bg-background px-3 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                       >
                         <option value="">Select permission to override...</option>
                         {allPermissions.map((p) => (
@@ -308,7 +308,7 @@ export function UserOverridesDialog({
                         onChange={(e) =>
                           setOverrideEffect(e.target.value as "GRANT" | "REVOKE")
                         }
-                        className="w-full h-9 rounded-md border border-input bg-background px-3 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                        className="w-full h-9 rounded-none border border-input bg-background px-3 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                       >
                         <option value="GRANT">GRANT (Allow)</option>
                         <option value="REVOKE">REVOKE (Deny)</option>
@@ -338,7 +338,7 @@ export function UserOverridesDialog({
                   </span>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 p-3 rounded-md border border-border/40 bg-muted/10 max-h-48 overflow-y-auto">
+                <div className="flex flex-wrap gap-1.5 p-3 rounded-none border border-border/40 bg-muted/10 max-h-48 overflow-y-auto">
                   {effectivePerms.length === 0 ? (
                     <span className="text-muted-foreground italic">
                       No effective permissions resolved for this user.

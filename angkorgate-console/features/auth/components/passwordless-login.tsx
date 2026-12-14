@@ -164,15 +164,15 @@ export function PasswordlessLogin({
       </div>
 
       {/* Method Selector */}
-      <div className="flex gap-1.5 rounded-lg border border-border/60 bg-muted/40 p-1">
+      <div className="flex gap-1.5 rounded-none border border-border/60 bg-muted/40 p-1">
         {enabledMethods.magicLinkEnabled && (
           <button
             type="button"
             onClick={() => resetFlow("magic_link")}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 font-mono text-[11px] transition-colors",
+              "flex flex-1 items-center justify-center gap-1.5 rounded-none px-2 py-1.5 font-mono text-[11px] transition-colors",
               method === "magic_link"
-                ? "bg-background text-foreground shadow-xs font-medium"
+                ? "bg-background text-foreground shadow-none font-medium"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -185,9 +185,9 @@ export function PasswordlessLogin({
             type="button"
             onClick={() => resetFlow("email_otp")}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 font-mono text-[11px] transition-colors",
+              "flex flex-1 items-center justify-center gap-1.5 rounded-none px-2 py-1.5 font-mono text-[11px] transition-colors",
               method === "email_otp"
-                ? "bg-background text-foreground shadow-xs font-medium"
+                ? "bg-background text-foreground shadow-none font-medium"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -200,9 +200,9 @@ export function PasswordlessLogin({
             type="button"
             onClick={() => resetFlow("sms_otp")}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 font-mono text-[11px] transition-colors",
+              "flex flex-1 items-center justify-center gap-1.5 rounded-none px-2 py-1.5 font-mono text-[11px] transition-colors",
               method === "sms_otp"
-                ? "bg-background text-foreground shadow-xs font-medium"
+                ? "bg-background text-foreground shadow-none font-medium"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -213,14 +213,14 @@ export function PasswordlessLogin({
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs font-mono text-destructive shadow-xs">
+        <div className="flex items-start gap-2.5 rounded-none border border-destructive/40 bg-destructive/10 p-3 text-xs font-mono text-destructive shadow-none">
           <RiAlertLine className="mt-0.5 size-4 shrink-0" />
           <div className="flex-1 leading-relaxed">{error}</div>
         </div>
       )}
 
       {statusMessage && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs font-mono text-emerald-700 dark:text-emerald-300 shadow-xs">
+        <div className="flex items-start gap-2.5 rounded-none border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs font-mono text-emerald-700 dark:text-emerald-300 shadow-none">
           <RiCheckDoubleLine className="mt-0.5 size-4 shrink-0" />
           <div className="flex-1 leading-relaxed">{statusMessage}</div>
         </div>
@@ -286,7 +286,7 @@ export function PasswordlessLogin({
           </FieldGroup>
         </form>
       ) : method === "magic_link" ? (
-        <div className="space-y-4 rounded-lg border border-border/60 bg-muted/30 p-4 text-center">
+        <div className="space-y-4 rounded-none border border-border/60 bg-muted/30 p-4 text-center">
           <RiMailSendLine className="mx-auto size-8 text-primary" />
           <div className="space-y-1">
             <h2 className="font-heading text-base font-semibold">

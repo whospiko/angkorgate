@@ -56,7 +56,7 @@ export function PasswordlessSettingsPanel({
   return (
     <div className="space-y-4">
       {/* Card 1: Clean divide-y Toggle List */}
-      <Card className="border border-border/50 bg-card">
+      <Card className="rounded-none border border-border/80 bg-card shadow-none">
         <CardHeader className="pb-3">
           <CardTitle className="font-heading text-base font-semibold">
             Sign-In Methods
@@ -92,7 +92,7 @@ export function PasswordlessSettingsPanel({
       </Card>
 
       {/* Card 2: Base URL + 4-Col Numeric Limits */}
-      <Card className="border border-border/50 bg-card">
+      <Card className="rounded-none border border-border/80 bg-card shadow-none">
         <CardHeader className="pb-3">
           <CardTitle className="font-heading text-base font-semibold">
             Links &amp; Rate Limits

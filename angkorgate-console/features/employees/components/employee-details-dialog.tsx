@@ -655,7 +655,7 @@ export function EmployeeDetailsDialog({
         </DialogHeader>
 
         {feedbackError && (
-          <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md border border-destructive/20">
+          <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
             {feedbackError}
           </div>
         )}
@@ -668,7 +668,7 @@ export function EmployeeDetailsDialog({
             const hasSchedule = schedules.some((s) => s.isActive)
             const doneCount = [hasUser, hasPrimaryPos, hasSchedule].filter(Boolean).length
             return (
-              <div className="rounded-lg border border-border/50 bg-muted/20 p-3 space-y-2">
+              <div className="rounded-none border border-border/50 bg-muted/20 p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-heading text-xs font-semibold">Onboarding Checklist</span>
                   <Badge
@@ -702,14 +702,14 @@ export function EmployeeDetailsDialog({
 
           {/* Status & User Link Bar */}
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex items-center justify-between p-3 rounded-lg border border-border/50 bg-muted/20">
+            <div className="flex items-center justify-between p-3 rounded-none border border-border/50 bg-muted/20">
               <span className="text-muted-foreground">Status:</span>
               <div className="flex items-center gap-2">
                 <select
                   value={status}
                   disabled={statusLoading}
                   onChange={(e) => handleStatusChange(e.target.value as EmploymentStatus)}
-                  className="h-7 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
+                  className="h-7 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
                 >
                   <option value="ACTIVE">ACTIVE</option>
                   <option value="ON_LEAVE">ON_LEAVE</option>
@@ -720,7 +720,7 @@ export function EmployeeDetailsDialog({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 p-3 rounded-lg border border-border/50 bg-muted/20 min-w-0">
+            <div className="flex items-center justify-between gap-2 p-3 rounded-none border border-border/50 bg-muted/20 min-w-0">
               {linkedUserId ? (
                 <>
                   {(() => {
@@ -788,7 +788,7 @@ export function EmployeeDetailsDialog({
           </div>
 
           {/* Core Info Grid */}
-          <div className="grid grid-cols-2 gap-3 p-3 rounded-lg border border-border/50 bg-card">
+          <div className="grid grid-cols-2 gap-3 p-3 rounded-none border border-border/50 bg-card">
             <div className="flex items-center gap-2 text-muted-foreground">
               <RiPhoneLine className="size-4 shrink-0 text-primary" />
               <span className="text-foreground">{employee.phone || "No phone"}</span>
@@ -823,7 +823,7 @@ export function EmployeeDetailsDialog({
                 {positions.map((pos) => (
                   <div
                     key={pos.id}
-                    className="rounded-md border border-border/40 bg-muted/10 text-xs overflow-hidden"
+                    className="rounded-none border border-border/40 bg-muted/10 text-xs overflow-hidden"
                   >
                     <div className="flex items-center justify-between p-2 gap-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -929,7 +929,7 @@ export function EmployeeDetailsDialog({
               <select
                 value={selectedJobTitle}
                 onChange={(e) => setSelectedJobTitle(e.target.value)}
-                className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono text-foreground focus-visible:border-primary outline-none flex-1"
+                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono text-foreground focus-visible:border-primary outline-none flex-1"
                 required
               >
                 <option value="">Select Job Title...</option>
@@ -943,7 +943,7 @@ export function EmployeeDetailsDialog({
               <select
                 value={selectedDept}
                 onChange={(e) => setSelectedDept(e.target.value)}
-                className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono text-foreground focus-visible:border-primary outline-none flex-1"
+                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono text-foreground focus-visible:border-primary outline-none flex-1"
               >
                 <option value="">Department (Optional)...</option>
                 {departments.map((d) => (
@@ -973,14 +973,14 @@ export function EmployeeDetailsDialog({
                 {schedules.map((s) => (
                   <div
                     key={s.id}
-                    className="p-2 rounded-md border border-border/40 bg-muted/10 text-xs"
+                    className="p-2 rounded-none border border-border/40 bg-muted/10 text-xs"
                   >
                     {editingSchedId === s.id ? (
                       <div className="flex flex-wrap items-center gap-2">
                         <select
                           value={editDay}
                           onChange={(e) => setEditDay(Number(e.target.value))}
-                          className="h-7 rounded-md border border-input bg-background px-2 text-xs font-mono"
+                          className="h-7 rounded-none border border-input bg-background px-2 text-xs font-mono"
                         >
                           {DAYS.map((name, i) => (
                             <option key={name} value={i}>
@@ -1074,7 +1074,7 @@ export function EmployeeDetailsDialog({
               <select
                 value={dayOfWeek}
                 onChange={(e) => setDayOfWeek(Number(e.target.value))}
-                className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono text-foreground focus-visible:border-primary outline-none w-32"
+                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono text-foreground focus-visible:border-primary outline-none w-32"
               >
                 {DAYS.map((name, i) => (
                   <option key={name} value={i}>
@@ -1113,7 +1113,7 @@ export function EmployeeDetailsDialog({
                 {overrides.map((ov) => (
                   <div
                     key={ov.id}
-                    className="flex items-center justify-between p-2 rounded-md border border-border/40 bg-muted/10 text-xs"
+                    className="flex items-center justify-between p-2 rounded-none border border-border/40 bg-muted/10 text-xs"
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-semibold">{ov.date}</span>
@@ -1145,7 +1145,7 @@ export function EmployeeDetailsDialog({
               <select
                 value={ovAvailable ? "true" : "false"}
                 onChange={(e) => setOvAvailable(e.target.value === "true")}
-                className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono"
+                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono"
               >
                 <option value="false">Day Off / Holiday</option>
                 <option value="true">Available</option>
@@ -1172,7 +1172,7 @@ export function EmployeeDetailsDialog({
                 {leaveBalance.items.map((item) => (
                   <div
                     key={item.leaveType}
-                    className="rounded-md border border-border/50 bg-muted/20 p-2 text-xs font-mono"
+                    className="rounded-none border border-border/50 bg-muted/20 p-2 text-xs font-mono"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-foreground">{item.leaveType}</span>
@@ -1193,7 +1193,7 @@ export function EmployeeDetailsDialog({
                 {leaves.map((lv) => (
                   <div
                     key={lv.id}
-                    className="flex items-center justify-between p-2 rounded-md border border-border/40 bg-muted/10 text-xs"
+                    className="flex items-center justify-between p-2 rounded-none border border-border/40 bg-muted/10 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="secondary" className="text-[10px]">
@@ -1250,7 +1250,7 @@ export function EmployeeDetailsDialog({
               <select
                 value={leaveType}
                 onChange={(e) => setLeaveType(e.target.value as LeaveType)}
-                className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono sm:col-span-3"
+                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono sm:col-span-3"
               >
                 <option value="ANNUAL">ANNUAL</option>
                 <option value="SICK">SICK</option>
@@ -1287,7 +1287,7 @@ export function EmployeeDetailsDialog({
                   type="file"
                   accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
                   onChange={handleLeaveFileChange}
-                  className="text-[11px] font-mono text-muted-foreground file:mr-2 file:rounded file:border file:border-border file:bg-muted file:px-2 file:py-1 file:text-[11px] file:font-mono file:text-foreground"
+                  className="text-[11px] font-mono text-muted-foreground file:mr-2 file:rounded-none file:border file:border-border file:bg-muted file:px-2 file:py-1 file:text-[11px] file:font-mono file:text-foreground"
                 />
                 {leaveAttachment && (
                   <span className="text-[11px] font-mono text-primary truncate">
@@ -1313,7 +1313,7 @@ export function EmployeeDetailsDialog({
                 {documents.map((doc) => (
                   <div
                     key={doc.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-md border border-border/40 bg-muted/10 text-xs font-mono"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-none border border-border/40 bg-muted/10 text-xs font-mono"
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1390,7 +1390,7 @@ export function EmployeeDetailsDialog({
               <select
                 value={docType}
                 onChange={(e) => setDocType(e.target.value as EmployeeDocumentType)}
-                className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono sm:col-span-3"
+                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono sm:col-span-3"
               >
                 <option value="contract">Contract</option>
                 <option value="id_card">ID Card</option>
@@ -1417,7 +1417,7 @@ export function EmployeeDetailsDialog({
                   accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
                   onChange={handleDocFileChange}
                   required
-                  className="w-full text-[11px] font-mono text-muted-foreground file:mr-2 file:rounded file:border file:border-border file:bg-muted file:px-2 file:py-1 file:text-[11px] file:font-mono file:text-foreground"
+                  className="w-full text-[11px] font-mono text-muted-foreground file:mr-2 file:rounded-none file:border file:border-border file:bg-muted file:px-2 file:py-1 file:text-[11px] file:font-mono file:text-foreground"
                 />
               </div>
               <Button
@@ -1447,19 +1447,19 @@ export function EmployeeDetailsDialog({
               {previewDoc?.name}
             </DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-auto rounded-md border border-border/50 bg-muted/20 p-2 flex items-center justify-center">
+          <div className="flex-1 overflow-auto rounded-none border border-border/50 bg-muted/20 p-2 flex items-center justify-center">
             {previewDoc?.mimeType === "application/pdf" ? (
               <iframe
                 src={previewDoc.dataUrl}
                 title={previewDoc.name}
-                className="w-full h-[65vh] rounded border-0 bg-white"
+                className="w-full h-[65vh] rounded-none border-0 bg-white"
               />
             ) : previewDoc ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={previewDoc.dataUrl}
                 alt={previewDoc.name}
-                className="max-h-[65vh] w-auto rounded object-contain"
+                className="max-h-[65vh] w-auto rounded-none object-contain"
               />
             ) : null}
           </div>

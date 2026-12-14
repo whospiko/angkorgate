@@ -10,6 +10,7 @@ import { DraggableCardFrame } from "./draggable-card-frame"
 import { ShowcaseBlockList } from "./showcase-blocks"
 import {
   LoginBackgroundBackdrop,
+  buildCardSurfaceStyle,
   buildLoginThemeStyle,
   getCardBlurClass,
   getCardRadiusClass,
@@ -33,7 +34,10 @@ export function EnterpriseBentoTemplate({
   const { appName, logoUrl, organizationName } = resolveLoginCopy(branding)
   const { style, splitDirection } = customization
   const themeStyle = buildLoginThemeStyle(style)
-  const hasCustomBgColor = Boolean(style.backgroundColor)
+  const cardSurfaceStyle = buildCardSurfaceStyle(style)
+  const hasCustomBgColor = Boolean(
+    style.backgroundColor || style.backgroundSecondaryColor
+  )
   const isShowcaseLeft = splitDirection === "showcase-left"
 
   const cardRadius = getCardRadiusClass(style.cardRadius)
@@ -67,7 +71,7 @@ export function EnterpriseBentoTemplate({
         {/* Top Enterprise Header Bar */}
         <header
           className={cn(
-            "flex flex-wrap items-center justify-between gap-3 border border-border/80 bg-card/90 px-5 py-3.5 shadow-2xs backdrop-blur-xs",
+            "flex flex-wrap items-center justify-between gap-3 border border-border/80 bg-card px-5 py-3.5 shadow-none",
             cardRadius
           )}
         >
@@ -89,11 +93,11 @@ export function EnterpriseBentoTemplate({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 rounded-none border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-300">
               <span className="size-1.5 rounded-full bg-emerald-500" />
               Gateway Operational
             </span>
-            <span className="hidden rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-muted-foreground sm:inline-flex">
+            <span className="hidden rounded-none border border-border bg-muted/50 px-2.5 py-0.5 text-muted-foreground sm:inline-flex">
               OIDC 1.0 • OAuth 2.1
             </span>
           </div>
@@ -115,6 +119,7 @@ export function EnterpriseBentoTemplate({
               cardClassName={getCardWidthClass(style.cardWidth)}
             >
               <section
+                style={cardSurfaceStyle}
                 className={cn(
                   "w-full border border-border/85 bg-card p-6 sm:p-7",
                   cardRadius,

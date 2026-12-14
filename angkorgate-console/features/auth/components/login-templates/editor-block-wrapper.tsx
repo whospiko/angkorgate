@@ -140,7 +140,7 @@ function DraggableCanvasItem<TId extends string>({
         }
       }}
       className={cn(
-        "group/editor relative cursor-grab rounded-xl transition-all active:cursor-grabbing",
+        "group/editor relative cursor-grab rounded-none transition-all active:cursor-grabbing",
         isDragging && "opacity-45 scale-[0.99]",
         isSelected
           ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
@@ -152,13 +152,13 @@ function DraggableCanvasItem<TId extends string>({
       {dropPosition === "before" && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-1.5 inset-x-0 z-30 h-0.5 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]"
+          className="pointer-events-none absolute -top-1.5 inset-x-0 z-30 h-0.5 rounded-none bg-primary"
         />
       )}
       {dropPosition === "after" && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-1.5 inset-x-0 z-30 h-0.5 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]"
+          className="pointer-events-none absolute -bottom-1.5 inset-x-0 z-30 h-0.5 rounded-none bg-primary"
         />
       )}
 
@@ -166,7 +166,7 @@ function DraggableCanvasItem<TId extends string>({
       <div
         data-editor-control="true"
         className={cn(
-          "absolute -top-3 right-1.5 z-20 flex items-center gap-0.5 rounded-full border border-border bg-card/95 px-1.5 py-0.5 font-mono text-[10px] text-foreground shadow-md backdrop-blur-sm transition-opacity",
+          "absolute -top-3 right-1.5 z-20 flex items-center gap-0.5 rounded-none border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-foreground shadow-none transition-opacity",
           isSelected
             ? "opacity-100"
             : "opacity-0 group-hover/editor:opacity-100"
@@ -186,7 +186,7 @@ function DraggableCanvasItem<TId extends string>({
                 moveBy(-1)
               }}
               aria-label={`Move ${label} up`}
-              className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+              className="rounded-none p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
             >
               <RiArrowUpLine className="size-3" />
             </button>
@@ -198,7 +198,7 @@ function DraggableCanvasItem<TId extends string>({
                 moveBy(1)
               }}
               aria-label={`Move ${label} down`}
-              className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+              className="rounded-none p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
             >
               <RiArrowDownLine className="size-3" />
             </button>
@@ -212,7 +212,7 @@ function DraggableCanvasItem<TId extends string>({
               onToggleHide(id)
             }}
             aria-label={`Hide ${label}`}
-            className="rounded-full p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+            className="rounded-none p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
           >
             <RiEyeOffLine className="size-3" />
           </button>

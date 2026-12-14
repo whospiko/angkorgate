@@ -196,7 +196,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
       <div className="grid gap-6 md:grid-cols-7">
         {/* Form Column (4 cols) */}
         <div className="md:col-span-4">
-          <Card className="border border-border/50">
+          <Card className="rounded-none border border-border/80 shadow-none">
             <CardHeader>
               <CardTitle className="font-heading text-lg">Application Identity</CardTitle>
               <CardDescription className="font-mono text-xs">
@@ -212,7 +212,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                 {state && (
                   <div
                     className={cn(
-                      "rounded-md border p-3 font-mono text-xs flex items-center gap-2",
+                      "rounded-none border p-3 font-mono text-xs flex items-center gap-2",
                       state.success
                         ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                         : "border-destructive/30 bg-destructive/10 text-destructive"
@@ -258,7 +258,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                 </div>
 
                 {/* Logo Uploader / URL */}
-                <div className="rounded-lg border border-border/50 bg-muted/20 p-4 space-y-3">
+                <div className="rounded-none border border-border/60 bg-muted/20 p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <Label className="font-mono text-xs font-semibold">Application Logo</Label>
                     <span className="font-mono text-[11px] text-muted-foreground">PNG, SVG, WebP (&lt; 2MB)</span>
@@ -276,7 +276,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                     <div className="flex items-center gap-2">
                       <label
                         htmlFor="content-logo-upload"
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border/60 bg-background px-3 py-1.5 font-mono text-xs hover:bg-muted/50 transition-colors"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-none border border-border/60 bg-background px-3 py-1.5 font-mono text-xs hover:bg-muted/50 transition-colors"
                       >
                         <RiUpload2Line className="size-3.5" /> Upload Image File
                       </label>
@@ -366,7 +366,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                     </Badge>
                   </div>
 
-                  <div className="rounded-lg border border-border/50 overflow-hidden divide-y divide-border/40 font-mono text-xs">
+                  <div className="rounded-none border border-border/60 overflow-hidden divide-y divide-border/40 font-mono text-xs">
                     {availableRoles.map((role) => {
                       const isChecked = selectedDashboardRoles.includes(role.code)
                       return (
@@ -442,7 +442,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                       }
                     }}
                     className={cn(
-                      "flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-xs font-mono transition-colors cursor-pointer select-none",
+                      "flex items-center justify-between gap-3 rounded-none border px-3 py-2.5 text-xs font-mono transition-colors cursor-pointer select-none",
                       enableErpHrModules
                         ? "border-primary/40 bg-primary/5"
                         : "border-border/60 bg-muted/20 hover:bg-muted/40"
@@ -505,7 +505,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                         <div
                           key={section.key}
                           className={cn(
-                            "rounded-lg border p-3 space-y-2 transition-colors",
+                            "rounded-none border p-3 space-y-2 transition-colors",
                             isDisabledByModule
                               ? "border-border/40 bg-muted/10 opacity-60"
                               : "border-border/60 bg-muted/20"
@@ -544,7 +544,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                                     disabled={isDisabledByModule}
                                     onClick={() => handleToggleSectionRole(section.key, role.code)}
                                     className={cn(
-                                      "rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors cursor-pointer disabled:cursor-not-allowed",
+                                      "rounded-none border px-2 py-0.5 font-mono text-[11px] transition-colors cursor-pointer disabled:cursor-not-allowed",
                                       active
                                         ? "border-primary bg-primary/15 text-primary font-semibold"
                                         : "border-border/60 bg-background/60 text-muted-foreground hover:text-foreground hover:border-border"
@@ -592,7 +592,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
 
         {/* Live Preview Column (3 cols) */}
         <div className="md:col-span-3 space-y-6">
-          <Card className="border border-border/50">
+          <Card className="rounded-none border border-border/80 shadow-none">
             <CardHeader>
               <CardTitle className="font-heading text-lg">Live Brand Preview</CardTitle>
               <CardDescription className="font-mono text-xs">
@@ -601,12 +601,12 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Sidebar Header Preview */}
-              <div className="rounded-md border border-border/60 bg-sidebar p-3 space-y-1">
+              <div className="rounded-none border border-border/60 bg-sidebar p-3 space-y-1">
                 <span className="font-mono text-[10px] text-muted-foreground uppercase tracking-wider block">
                   Sidebar Brand Header
                 </span>
-                <div className="flex items-center gap-3 rounded-lg border border-border/40 bg-card p-2">
-                  <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs overflow-hidden">
+                <div className="flex items-center gap-3 rounded-none border border-border/40 bg-card p-2">
+                  <div className="flex aspect-square size-8 items-center justify-center rounded-none bg-primary text-primary-foreground shadow-none overflow-hidden">
                     <BrandLogo
                       logoUrl={logoUrl}
                       alt="Logo"
@@ -625,7 +625,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
               </div>
 
               {/* Login Card Preview */}
-              <div className="rounded-md border border-border/60 bg-muted/20 p-4 text-center space-y-3">
+              <div className="rounded-none border border-border/60 bg-muted/20 p-4 text-center space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] text-muted-foreground uppercase tracking-wider">
                     Login Screen Preview
@@ -636,7 +636,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                 </div>
                 <LoginTemplateWireframe templateId={loginTemplate} active />
                 <div className="flex flex-col items-center gap-2 pt-1">
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm overflow-hidden">
+                  <div className="flex size-10 items-center justify-center rounded-none bg-primary text-primary-foreground shadow-none overflow-hidden">
                     <BrandLogo
                       logoUrl={logoUrl}
                       alt="Logo"
@@ -652,7 +652,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <Link
                       href={`/settings/content/customizer?template=${loginTemplate}`}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 font-mono text-[11px] font-medium text-primary hover:bg-primary/15 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-none border border-primary/40 bg-primary/10 px-2.5 py-1 font-mono text-[11px] font-medium text-primary hover:bg-primary/15 transition-colors"
                     >
                       <RiDragMove2Line className="size-3" />
                       <span>Customize Layout</span>
@@ -661,7 +661,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                       href={`/login?template=${loginTemplate}&preview=1`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-2.5 py-1 font-mono text-[11px] text-primary hover:bg-muted/50 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-none border border-border/60 bg-background px-2.5 py-1 font-mono text-[11px] text-primary hover:bg-muted/50 transition-colors"
                     >
                       <span>Open Live Preview</span>
                       <RiExternalLinkLine className="size-3" />
@@ -671,7 +671,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
               </div>
 
               {/* Console Access Roles Preview */}
-              <div className="rounded-md border border-border/60 bg-muted/20 p-3 space-y-1.5 font-mono text-xs">
+              <div className="rounded-none border border-border/60 bg-muted/20 p-3 space-y-1.5 font-mono text-xs">
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
                   Authorized Console Roles
                 </span>

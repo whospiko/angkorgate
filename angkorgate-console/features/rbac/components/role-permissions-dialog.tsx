@@ -195,7 +195,7 @@ export function RolePermissionsDialog({
         </DialogHeader>
 
         {error && (
-          <div className="mx-6 mt-3 font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md border border-destructive/20">
+          <div className="mx-6 mt-3 font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
             {error}
           </div>
         )}
@@ -243,9 +243,9 @@ export function RolePermissionsDialog({
                 key={res}
                 type="button"
                 onClick={() => setSelectedResource(res)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors ${
+                className={`px-2.5 py-1 rounded-none text-[11px] font-mono transition-colors ${
                   selectedResource === res
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                    ? "bg-primary text-primary-foreground font-semibold shadow-none"
                     : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
               >
@@ -270,7 +270,7 @@ export function RolePermissionsDialog({
               return (
                 <div
                   key={resource}
-                  className="rounded-lg border border-border/50 bg-card overflow-hidden"
+                  className="rounded-none border border-border/50 bg-card overflow-hidden"
                 >
                   {/* Group Header */}
                   <div className="flex items-center justify-between px-3.5 py-2.5 bg-muted/40 border-b border-border/40">

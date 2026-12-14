@@ -72,7 +72,7 @@ export function UsersTable({ users }: UsersTableProps) {
 
   if (users.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/60 p-12 text-center bg-card">
+      <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-12 text-center bg-card">
         <RiUserLine className="size-10 text-muted-foreground/60 mb-3" />
         <h3 className="font-heading text-base font-semibold">No Users Found</h3>
         <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
@@ -83,7 +83,7 @@ export function UsersTable({ users }: UsersTableProps) {
   }
 
   return (
-    <div className="rounded-lg border border-border/50 bg-card overflow-hidden">
+    <div className="rounded-none border border-border/50 bg-card overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/30">

@@ -155,7 +155,7 @@ export function UserSelect({
           type="button"
           disabled={disabled}
           className={cn(
-            "flex w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground transition-colors outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50 hover:border-primary/40",
+            "flex w-full min-w-0 items-center justify-between gap-2 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground transition-colors outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50 hover:border-primary/40",
             size === "sm" ? "h-7 text-[11px] px-2" : "h-9 px-3",
             allowClear && value ? "pr-12" : ""
           )}
@@ -186,7 +186,7 @@ export function UserSelect({
               e.stopPropagation()
               onValueChange("", undefined)
             }}
-            className="absolute right-7 inline-flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="absolute right-7 inline-flex size-5 items-center justify-center rounded-none text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <RiCloseLine className="size-3.5" />
           </button>
@@ -202,7 +202,7 @@ export function UserSelect({
         >
           <PopoverPrimitive.Popup
             className={cn(
-              "z-[70] w-72 sm:w-84 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-xl outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+              "z-[70] w-72 sm:w-84 max-w-[calc(100vw-2rem)] rounded-none border border-border bg-popover p-2 text-popover-foreground shadow-none outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
               popoverClassName
             )}
           >
@@ -254,7 +254,7 @@ export function UserSelect({
                         setOpen(false)
                       }}
                       className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-mono transition-colors",
+                        "flex w-full items-center justify-between gap-2 rounded-none px-2.5 py-2 text-left text-xs font-mono transition-colors",
                         isSelected
                           ? "bg-primary/10 text-primary"
                           : "hover:bg-muted/70 text-foreground",
@@ -265,7 +265,7 @@ export function UserSelect({
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="truncate font-semibold">{primaryLabel}</span>
                           {isExcluded && (
-                            <span className="shrink-0 rounded border border-border bg-muted px-1 py-0.5 text-[9px] uppercase text-muted-foreground">
+                            <span className="shrink-0 rounded-none border border-border bg-muted px-1 py-0.5 text-[9px] uppercase text-muted-foreground">
                               {excludedLabel}
                             </span>
                           )}

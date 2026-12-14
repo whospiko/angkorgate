@@ -103,7 +103,7 @@ export function EditEmployeeDialog({
           </DialogHeader>
 
           {error && (
-            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md my-2 border border-destructive/20">
+            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none my-2 border border-destructive/20">
               {error}
             </div>
           )}
@@ -126,7 +126,7 @@ export function EditEmployeeDialog({
                   id="edit-emp-gender"
                   value={gender}
                   onChange={(e) => setGender(e.target.value as EmployeeGender)}
-                  className="flex h-9 w-full min-w-0 rounded-md border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 text-xs font-mono text-foreground transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 outline-none"
+                  className="flex h-9 w-full min-w-0 rounded-none border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 text-xs font-mono text-foreground transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 outline-none"
                 >
                   <option value="FEMALE">Female</option>
                   <option value="MALE">Male</option>
@@ -182,7 +182,7 @@ export function EditEmployeeDialog({
                   id="edit-emp-type"
                   value={employmentType}
                   onChange={(e) => setEmploymentType(e.target.value as EmploymentType)}
-                  className="flex h-9 w-full min-w-0 rounded-md border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 text-xs font-mono text-foreground outline-none"
+                  className="flex h-9 w-full min-w-0 rounded-none border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 text-xs font-mono text-foreground outline-none"
                 >
                   <option value="FULL_TIME">FULL_TIME</option>
                   <option value="PART_TIME">PART_TIME</option>
@@ -197,7 +197,7 @@ export function EditEmployeeDialog({
                   id="edit-emp-manager"
                   value={managerId}
                   onChange={(e) => setManagerId(e.target.value)}
-                  className="flex h-9 w-full min-w-0 rounded-md border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 text-xs font-mono text-foreground outline-none"
+                  className="flex h-9 w-full min-w-0 rounded-none border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 text-xs font-mono text-foreground outline-none"
                 >
                   <option value="">None (Top-level)</option>
                   {employees

@@ -93,7 +93,7 @@ export default async function DashboardLayout({
             />
             <SidebarInset className="flex-1 min-w-0 overflow-x-hidden p-6">
               {maintenanceStatus.maintenanceMode && (
-                <div className="mb-4 flex items-center justify-between rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 font-mono text-xs text-amber-500">
+                <div className="mb-4 flex items-center justify-between rounded-none border border-amber-500/40 bg-amber-500/10 px-4 py-2 font-mono text-xs text-amber-500">
                   <span>
                     Maintenance Mode is active — public registration and OAuth/OIDC flows are paused.
                   </span>

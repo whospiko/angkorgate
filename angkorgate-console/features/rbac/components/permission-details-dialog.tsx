@@ -83,7 +83,7 @@ export function PermissionDetailsDialog({
           </div>
         ) : (
           <div className="space-y-4 py-2 font-mono text-xs">
-            <div className="p-3 rounded-lg border border-border/50 bg-muted/20 space-y-2.5">
+            <div className="p-3 rounded-none border border-border/50 bg-muted/20 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Permission Code:</span>
                 <Badge variant="default" className="font-mono text-xs">
@@ -123,11 +123,11 @@ export function PermissionDetailsDialog({
               </div>
 
               {rolesWithPermission.length === 0 ? (
-                <p className="text-muted-foreground text-xs italic p-3 rounded-md border border-border/40 bg-muted/10">
+                <p className="text-muted-foreground text-xs italic p-3 rounded-none border border-border/40 bg-muted/10">
                   No roles currently assign this permission code.
                 </p>
               ) : (
-                <div className="flex flex-wrap gap-1.5 p-3 rounded-md border border-border/40 bg-muted/10 max-h-40 overflow-y-auto">
+                <div className="flex flex-wrap gap-1.5 p-3 rounded-none border border-border/40 bg-muted/10 max-h-40 overflow-y-auto">
                   {rolesWithPermission.map((r) => (
                     <Badge
                       key={r.id}

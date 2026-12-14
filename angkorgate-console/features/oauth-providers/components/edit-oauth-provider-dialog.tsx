@@ -143,7 +143,7 @@ export function EditOAuthProviderDialog({
           </DialogHeader>
 
           {error && (
-            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md my-2 border border-destructive/20">
+            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none my-2 border border-destructive/20">
               {error}
             </div>
           )}
@@ -258,7 +258,7 @@ export function EditOAuthProviderDialog({
               </div>
             )}
 
-            <div className="flex items-center justify-between rounded-md border border-border/50 p-3">
+            <div className="flex items-center justify-between rounded-none border border-border/50 p-3">
               <div>
                 <Label htmlFor={`edit-active-${provider.code}`} className="text-xs font-medium">
                   Provider Enabled

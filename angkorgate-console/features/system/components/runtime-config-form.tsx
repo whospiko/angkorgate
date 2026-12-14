@@ -291,8 +291,8 @@ export function RuntimeConfigForm({
           <div
             className={
               feedback.type === "success"
-                ? "flex items-center gap-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-mono text-emerald-700 dark:text-emerald-300"
-                : "flex items-center gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-mono text-destructive"
+                ? "flex items-center gap-2.5 rounded-none border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-mono text-emerald-700 dark:text-emerald-300"
+                : "flex items-center gap-2.5 rounded-none border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-mono text-destructive"
             }
           >
             {feedback.type === "success" ? (
@@ -324,7 +324,7 @@ export function RuntimeConfigForm({
                   aria-selected={active}
                   onClick={() => setActiveCategory(cat.id)}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-none border px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer",
                     active
                       ? "border-primary/50 bg-primary/10 text-foreground font-medium"
                       : "border-border/60 bg-card text-muted-foreground hover:text-foreground"
@@ -332,7 +332,7 @@ export function RuntimeConfigForm({
                 >
                   <CategoryIcon category={cat.id} active={active} />
                   <span>{cat.label}</span>
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                  <span className="rounded-none bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                     {summary}
                   </span>
                   {hasDirty && (
@@ -366,9 +366,9 @@ export function RuntimeConfigForm({
                     type="button"
                     onClick={() => setActiveCategory(cat.id)}
                     className={cn(
-                      "flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-all cursor-pointer",
+                      "flex items-center justify-between gap-2 rounded-none border px-3 py-2 text-left transition-all cursor-pointer",
                       active
-                        ? "border-primary/40 bg-primary/8 text-foreground shadow-2xs"
+                        ? "border-primary/40 bg-primary/8 text-foreground shadow-none"
                         : "border-transparent bg-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground"
                     )}
                   >
@@ -404,7 +404,7 @@ export function RuntimeConfigForm({
           {/* Active Category Panel or Cross-Category Search Results */}
           <div className="flex-1 min-w-0">
             {isSearching ? (
-              <Card className="border border-border/50 bg-card">
+              <Card className="rounded-none border border-border/80 bg-card shadow-none">
                 <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
                   <CardTitle className="font-heading text-base font-semibold">
                     Search Results
@@ -424,7 +424,7 @@ export function RuntimeConfigForm({
                       {searchResults.map((item) => (
                         <div
                           key={item.key}
-                          className="rounded-lg border border-border/50 bg-muted/15 p-3 space-y-2"
+                          className="rounded-none border border-border/60 bg-muted/15 p-3 space-y-2"
                         >
                           <div className="flex items-center justify-between">
                             <Badge
@@ -520,7 +520,7 @@ export function RuntimeConfigForm({
 
         {/* Sticky Bottom Save Bar */}
         {dirtyKeys.length > 0 && (
-          <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-xl border border-primary/40 bg-card/95 px-4 py-2.5 shadow-lg backdrop-blur-md">
+          <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-none border border-primary/40 bg-card px-4 py-2.5 shadow-none">
             <div className="flex items-center gap-2 font-mono text-xs">
               <span className="size-2 rounded-full bg-amber-500" />
               <span className="font-medium text-foreground">

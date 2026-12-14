@@ -229,7 +229,7 @@ export function AccountProfileTab({
 
             {/* Linked Directory Record */}
             {profile.employee && (
-              <div className="p-3 rounded-lg border border-border/60 bg-muted/20 text-xs font-mono space-y-1">
+              <div className="p-3 rounded-none border border-border/60 bg-muted/20 text-xs font-mono space-y-1">
                 <div className="flex items-center gap-1.5 text-muted-foreground font-semibold">
                   <RiInformationLine className="h-3.5 w-3.5 text-primary" />
                   LINKED DIRECTORY RECORD
@@ -247,7 +247,7 @@ export function AccountProfileTab({
             {/* Feedback Alert */}
             {feedback && (
               <div
-                className={`p-3 rounded-lg flex items-center gap-2 text-sm font-sans ${
+                className={`p-3 rounded-none flex items-center gap-2 text-sm font-sans ${
                   feedback.type === "success"
                     ? "bg-green-500/10 text-green-500 border border-green-500/20"
                     : "bg-red-500/10 text-red-500 border border-red-500/20"

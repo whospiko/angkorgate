@@ -37,13 +37,13 @@ export function PortalHubCards() {
           <Card
             key={portal.id}
             onClick={() => switchPortal(portal.id, true)}
-            className="group cursor-pointer border border-border/60 transition-all hover:border-primary/40 hover:shadow-sm"
+            className="group cursor-pointer border border-border/60 shadow-none transition-colors hover:border-primary/60"
           >
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div
                   className={cn(
-                    "flex size-9 items-center justify-center rounded-lg border",
+                    "flex size-9 items-center justify-center rounded-none border",
                     portal.accentClass
                   )}
                 >
@@ -71,11 +71,11 @@ export function PortalHubCards() {
           <Card
             key={app.id}
             onClick={() => window.open(app.launchUrl, "_blank", "noopener,noreferrer")}
-            className="group cursor-pointer border border-border/60 transition-all hover:border-teal-500/40 hover:shadow-sm"
+            className="group cursor-pointer border border-border/60 shadow-none transition-colors hover:border-teal-500/60"
           >
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <div className="flex size-9 items-center justify-center rounded-lg border border-teal-500/20 bg-teal-500/10 text-teal-600">
+                <div className="flex size-9 items-center justify-center rounded-none border border-teal-500/20 bg-teal-500/10 text-teal-600">
                   <RiExternalLinkLine className="size-4" />
                 </div>
                 <RiArrowRightUpLine className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-teal-600" />
@@ -97,7 +97,7 @@ export function PortalHubCards() {
         {canManageApps && (
           <Link href="/apps" className="block">
             <Card className="group flex h-full min-h-[132px] cursor-pointer flex-col items-center justify-center border border-dashed border-border/80 bg-muted/20 p-4 text-center transition-colors hover:border-primary/50 hover:bg-muted/40">
-              <div className="flex size-8 items-center justify-center rounded-full border bg-background text-muted-foreground group-hover:text-primary">
+              <div className="flex size-8 items-center justify-center rounded-none border bg-background text-muted-foreground group-hover:text-primary">
                 <RiAddLine className="size-4" />
               </div>
               <div className="mt-2 text-xs font-semibold text-foreground">

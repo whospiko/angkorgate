@@ -13,13 +13,13 @@ export default async function DevInboxPage() {
         </h1>
         <p className="mt-1 font-mono text-xs text-muted-foreground">
           Inspect Magic Links and 6-digit Email / SMS OTPs sent via the{" "}
-          <code className="rounded bg-muted px-1 py-0.5">console</code>{" "}
+          <code className="rounded-none bg-muted px-1 py-0.5">console</code>{" "}
           provider without checking server terminal logs.
         </p>
       </div>
 
       {!res.success || !res.messages ? (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 font-mono text-xs text-destructive">
+        <div className="rounded-none border border-destructive/40 bg-destructive/10 p-4 font-mono text-xs text-destructive">
           {res.message || "Unable to load dev outbox messages."}
         </div>
       ) : (

@@ -86,7 +86,7 @@ export function NavMain({
                         >
                           <span className="flex-1 truncate">{subItem.title}</span>
                           {subItem.badge !== undefined && (
-                            <span className="ml-auto shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                            <span className="ml-auto shrink-0 rounded-none bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-600 dark:text-amber-400">
                               {subItem.badge}
                             </span>
                           )}

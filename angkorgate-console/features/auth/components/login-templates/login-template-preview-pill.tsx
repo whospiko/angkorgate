@@ -43,7 +43,7 @@ export function LoginTemplatePreviewPill({
     <div
       role="region"
       aria-label="Login template preview switcher"
-      className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full border border-border/90 bg-card/90 px-2.5 py-1.5 font-mono text-[11px] shadow-xl backdrop-blur-md"
+      className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-none border border-border bg-card px-2.5 py-1.5 font-mono text-[11px] shadow-none"
     >
       <span className="hidden shrink-0 items-center gap-1 pl-1 pr-1 text-muted-foreground sm:inline-flex">
         <RiPaletteLine className="size-3.5 text-primary" />
@@ -60,9 +60,9 @@ export function LoginTemplatePreviewPill({
               onClick={() => onSelectTemplate(tpl.id)}
               title={tpl.description}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 transition-colors",
+                "inline-flex shrink-0 items-center gap-1 rounded-none px-2.5 py-1 transition-colors",
                 isActive
-                  ? "bg-primary text-primary-foreground shadow-2xs"
+                  ? "bg-primary text-primary-foreground shadow-none"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
@@ -80,7 +80,7 @@ export function LoginTemplatePreviewPill({
         onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
         aria-label="Toggle light or dark preview theme"
         title="Toggle light / dark theme"
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded-none text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         {!mounted ? (
           <span aria-hidden="true" className="size-3.5" />
@@ -96,7 +96,7 @@ export function LoginTemplatePreviewPill({
         onClick={onDismiss}
         aria-label="Hide template preview switcher"
         title="Dismiss preview bar"
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded-none text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <RiCloseLine className="size-3.5" />
       </button>

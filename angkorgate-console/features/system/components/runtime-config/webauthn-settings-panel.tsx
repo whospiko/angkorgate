@@ -48,17 +48,17 @@ export function WebauthnSettingsPanel({
       {enabledItem && (
         <Card
           className={cn(
-            "border transition-colors",
+            "rounded-none border shadow-none transition-colors",
             isEnabled
               ? "border-primary/40 bg-primary/5"
-              : "border-border/50 bg-card"
+              : "border-border/80 bg-card"
           )}
         >
           <CardContent className="flex items-center justify-between gap-4 py-4">
             <div className="flex items-center gap-3 min-w-0">
               <div
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-lg border",
+                  "flex size-9 shrink-0 items-center justify-center rounded-none border",
                   isEnabled
                     ? "border-primary/40 bg-primary/15 text-primary"
                     : "border-border/60 bg-muted/40 text-muted-foreground"
@@ -92,7 +92,7 @@ export function WebauthnSettingsPanel({
       )}
 
       {/* Relying Party Config */}
-      <Card className="border border-border/50 bg-card">
+      <Card className="rounded-none border border-border/80 bg-card shadow-none">
         <CardHeader className="pb-3">
           <CardTitle className="font-heading text-base font-semibold">
             Relying Party

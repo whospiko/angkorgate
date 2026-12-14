@@ -109,7 +109,7 @@ export function CustomizerCopyTab({ copy, onChange }: CustomizerCopyTabProps) {
                   type="button"
                   onClick={() => onChange({ announcementTone: tone.value })}
                   className={cn(
-                    "rounded-md border px-2 py-1.5 font-mono text-[11px] transition-colors cursor-pointer",
+                    "rounded-none border px-2 py-1.5 font-mono text-[11px] transition-colors cursor-pointer",
                     active
                       ? "border-primary bg-primary/12 text-primary font-semibold"
                       : "border-border/60 bg-card text-muted-foreground hover:text-foreground"
@@ -140,7 +140,7 @@ export function CustomizerCopyTab({ copy, onChange }: CustomizerCopyTabProps) {
         />
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-3 rounded-none border border-border/60 bg-muted/20 px-3 py-2.5">
         <div className="space-y-0.5">
           <Label
             htmlFor="showForgotPassword"

@@ -11,6 +11,7 @@ import {
 import { DraggableCardFrame } from "./draggable-card-frame"
 import {
   LoginBackgroundBackdrop,
+  buildCardSurfaceStyle,
   buildLoginThemeStyle,
   getCardBlurClass,
   getCardRadiusClass,
@@ -35,7 +36,15 @@ export function TerminalCyberTemplate({
     resolveLoginCopy(branding)
   const { style, copy } = customization
   const themeStyle = buildLoginThemeStyle(style)
-  const hasCustomBgColor = Boolean(style.backgroundColor)
+  const cardSurfaceStyle = buildCardSurfaceStyle(style)
+  const hasCustomBgColor = Boolean(
+    style.backgroundColor || style.backgroundSecondaryColor
+  )
+  const hasCustomGradient = Boolean(
+    style.backgroundColor &&
+      style.backgroundSecondaryColor &&
+      style.backgroundMode !== "solid"
+  )
   const useNativeGrid =
     style.backgroundMode === "default" || style.backgroundMode === "grid"
   const isEditor = Boolean(editorMode?.enabled)
@@ -69,7 +78,12 @@ export function TerminalCyberTemplate({
       )}
 
       {/* Top Monospace Telemetry Bar */}
-      <header className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-background/85 px-4 py-3 font-mono text-[11px] backdrop-blur-xs sm:px-8">
+      <header
+        className={cn(
+          "relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border/80 px-4 py-3 font-mono text-[11px] backdrop-blur-xs sm:px-8",
+          hasCustomGradient ? "bg-background/45" : "bg-background/85"
+        )}
+      >
         <div className="flex items-center gap-2.5">
           <RiTerminalBoxLine className="size-4 text-primary" />
           <span className="font-semibold tracking-wider text-foreground">
@@ -123,6 +137,7 @@ export function TerminalCyberTemplate({
             />
 
             <div
+              style={cardSurfaceStyle}
               className={cn(
                 "overflow-hidden border border-border bg-card/95",
                 getCardRadiusClass(style.cardRadius),
@@ -169,7 +184,12 @@ export function TerminalCyberTemplate({
 
       {/* Bottom Telemetry Status Bar */}
       {!footerHidden && (
-        <footer className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border/80 bg-background/85 px-4 py-3 font-mono text-[11px] text-muted-foreground backdrop-blur-xs sm:px-8">
+        <footer
+          className={cn(
+            "relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border/80 px-4 py-3 font-mono text-[11px] text-muted-foreground backdrop-blur-xs sm:px-8",
+            hasCustomGradient ? "bg-background/45" : "bg-background/85"
+          )}
+        >
           <div className="flex flex-wrap items-center gap-3">
             <span>ORG // {(organizationName || appName).toUpperCase()}</span>
             {(copy.customFooterText || footerText) && (

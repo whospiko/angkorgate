@@ -55,7 +55,7 @@ function cellBadge(cell: RosterDayCell) {
   switch (cell.status) {
     case "SHIFT":
       return (
-        <div className="rounded bg-primary/15 border border-primary/30 px-1.5 py-1 text-[10px] text-primary">
+        <div className="rounded-none bg-primary/15 border border-primary/30 px-1.5 py-1 text-[10px] text-primary">
           {cell.shifts.map((s, idx) => (
             <div key={idx}>
               {s.startTime}–{s.endTime}
@@ -65,7 +65,7 @@ function cellBadge(cell: RosterDayCell) {
       )
     case "OVERRIDE_SHIFT":
       return (
-        <div className="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-1 text-[10px] text-emerald-500">
+        <div className="rounded-none bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-1 text-[10px] text-emerald-500">
           {cell.shifts.map((s, idx) => (
             <div key={idx}>
               {s.startTime}–{s.endTime}
@@ -76,13 +76,13 @@ function cellBadge(cell: RosterDayCell) {
       )
     case "OVERRIDE_OFF":
       return (
-        <div className="rounded bg-rose-500/10 border border-rose-500/30 px-1.5 py-1 text-[10px] text-rose-500">
+        <div className="rounded-none bg-rose-500/10 border border-rose-500/30 px-1.5 py-1 text-[10px] text-rose-500">
           OFF ({cell.note || "Override"})
         </div>
       )
     case "ON_LEAVE":
       return (
-        <div className="rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-1 text-[10px] text-amber-500">
+        <div className="rounded-none bg-amber-500/15 border border-amber-500/30 px-1.5 py-1 text-[10px] text-amber-500">
           {cell.leaveType || "LEAVE"}
         </div>
       )
@@ -181,7 +181,7 @@ export function TeamRosterView({
                 setSpanDays(next)
                 void loadRoster(startDate, next, deptCode)
               }}
-              className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono outline-none"
+              className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono outline-none"
             >
               <option value={7}>Weekly (7d)</option>
               <option value={14}>Bi-Weekly (14d)</option>
@@ -193,7 +193,7 @@ export function TeamRosterView({
                 setDeptCode(e.target.value)
                 void loadRoster(startDate, spanDays, e.target.value)
               }}
-              className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono outline-none"
+              className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono outline-none"
             >
               <option value="">All Departments</option>
               {departments.map((d) => (
@@ -217,11 +217,11 @@ export function TeamRosterView({
 
         <CardContent className="min-w-0">
           {roster.employees.length === 0 ? (
-            <div className="rounded-md border border-dashed border-border p-8 text-center font-mono text-xs text-muted-foreground">
+            <div className="rounded-none border border-dashed border-border p-8 text-center font-mono text-xs text-muted-foreground">
               No active employees match the selected filters.
             </div>
           ) : (
-            <div className="w-full rounded-md border border-border/50 overflow-hidden">
+            <div className="w-full rounded-none border border-border/50 overflow-hidden">
               <Table className="w-max min-w-full">
                 <TableHeader>
                   <TableRow className="bg-muted/30">
@@ -307,19 +307,19 @@ export function TeamRosterView({
             const totalHrs = (totalMin / 60).toFixed(1)
             return (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
-                <div className="rounded-md border border-border/50 bg-muted/20 p-2.5">
+                <div className="rounded-none border border-border/50 bg-muted/20 p-2.5">
                   <div className="text-[10px] text-muted-foreground uppercase">Logs</div>
                   <div className="font-heading text-base font-bold">{attendance.length}</div>
                 </div>
-                <div className="rounded-md border border-border/50 bg-muted/20 p-2.5">
+                <div className="rounded-none border border-border/50 bg-muted/20 p-2.5">
                   <div className="text-[10px] text-muted-foreground uppercase">On Time</div>
                   <div className="font-heading text-base font-bold text-emerald-500">{onTime}</div>
                 </div>
-                <div className="rounded-md border border-border/50 bg-muted/20 p-2.5">
+                <div className="rounded-none border border-border/50 bg-muted/20 p-2.5">
                   <div className="text-[10px] text-muted-foreground uppercase">Late</div>
                   <div className="font-heading text-base font-bold text-amber-500">{late}</div>
                 </div>
-                <div className="rounded-md border border-border/50 bg-muted/20 p-2.5">
+                <div className="rounded-none border border-border/50 bg-muted/20 p-2.5">
                   <div className="text-[10px] text-muted-foreground uppercase">Hours Worked</div>
                   <div className="font-heading text-base font-bold text-primary">{totalHrs}h</div>
                 </div>
@@ -328,7 +328,7 @@ export function TeamRosterView({
           })()}
           {feedback && (
             <div
-              className={`font-mono text-xs p-2.5 rounded-md border ${
+              className={`font-mono text-xs p-2.5 rounded-none border ${
                 feedback.type === "success"
                   ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
                   : "bg-destructive/10 text-destructive border-destructive/20"
@@ -342,7 +342,7 @@ export function TeamRosterView({
             <select
               value={selectedEmpId}
               onChange={(e) => setSelectedEmpId(e.target.value)}
-              className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono outline-none min-w-[220px]"
+              className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono outline-none min-w-[220px]"
             >
               <option value="">Select employee...</option>
               {employees.map((e) => (
@@ -380,7 +380,7 @@ export function TeamRosterView({
           </div>
 
           {attendance.length > 0 && (
-            <div className="w-full max-w-full overflow-x-auto rounded-md border border-border/50">
+            <div className="w-full max-w-full overflow-x-auto rounded-none border border-border/50">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">

@@ -163,7 +163,7 @@ export function SecretDisplayField({
     <div className={`space-y-1.5 ${className}`}>
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
         <div
-          className={`flex-1 bg-black/40 border border-border/60 rounded-md px-3.5 py-2 font-mono text-xs truncate ${
+          className={`flex-1 bg-black/40 border border-border/60 rounded-none px-3.5 py-2 font-mono text-xs truncate ${
             revealed ? "text-primary select-all" : "text-muted-foreground tracking-wider"
           }`}
         >

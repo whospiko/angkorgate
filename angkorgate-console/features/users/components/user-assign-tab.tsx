@@ -100,7 +100,7 @@ export function UserAssignTab({ user, allRoles, allPermissions }: UserAssignTabP
   return (
     <div className="grid gap-6">
       {/* Role Assignment & Reassignment Card */}
-      <Card className="border-border/60 shadow-xs">
+      <Card className="border-border/60 shadow-none">
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -128,7 +128,7 @@ export function UserAssignTab({ user, allRoles, allPermissions }: UserAssignTabP
         <CardContent className="space-y-4">
           {feedback && (
             <div
-              className={`p-3 rounded-md font-mono text-xs flex items-center gap-2 ${
+              className={`p-3 rounded-none font-mono text-xs flex items-center gap-2 ${
                 feedback.type === "success"
                   ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                   : "bg-destructive/10 text-destructive border border-destructive/30"
@@ -144,7 +144,7 @@ export function UserAssignTab({ user, allRoles, allPermissions }: UserAssignTabP
           )}
 
           {/* Current Roles Pill Bar */}
-          <div className="rounded-lg border border-border/50 bg-muted/20 p-3 space-y-2">
+          <div className="rounded-none border border-border/50 bg-muted/20 p-3 space-y-2">
             <span className="font-heading text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
               Active Role Assignments
             </span>
@@ -183,7 +183,7 @@ export function UserAssignTab({ user, allRoles, allPermissions }: UserAssignTabP
           </div>
 
           {/* Roles Selector Table/List */}
-          <div className="rounded-lg border border-border/50 overflow-hidden">
+          <div className="rounded-none border border-border/50 overflow-hidden">
             <div className="bg-muted/40 px-4 py-2 border-b border-border/50 grid grid-cols-12 text-[11px] font-mono text-muted-foreground font-medium">
               <span className="col-span-1 text-center">Assign</span>
               <span className="col-span-3">Role Code</span>
@@ -253,7 +253,7 @@ export function UserAssignTab({ user, allRoles, allPermissions }: UserAssignTabP
       </Card>
 
       {/* Permissions on Assigned Roles Card */}
-      <Card className="border-border/60 shadow-xs">
+      <Card className="border-border/60 shadow-none">
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -275,7 +275,7 @@ export function UserAssignTab({ user, allRoles, allPermissions }: UserAssignTabP
           {grantedPermissionsMap.size > 0 ? (
             <div className="space-y-6">
               {Array.from(groupedPermissions.entries()).map(([resource, perms]) => (
-                <div key={resource} className="rounded-lg border border-border/50 bg-muted/10 p-3 space-y-2">
+                <div key={resource} className="rounded-none border border-border/50 bg-muted/10 p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-heading text-xs font-semibold uppercase tracking-wider text-primary">
                       {resource} Capabilities
@@ -289,7 +289,7 @@ export function UserAssignTab({ user, allRoles, allPermissions }: UserAssignTabP
                     {perms.map((p) => (
                       <div
                         key={p.code}
-                        className="flex items-start justify-between p-2 rounded-md bg-card border border-border/40 font-mono text-xs"
+                        className="flex items-start justify-between p-2 rounded-none bg-card border border-border/40 font-mono text-xs"
                       >
                         <div className="space-y-0.5">
                           <span className="font-semibold text-foreground flex items-center gap-1">
@@ -316,7 +316,7 @@ export function UserAssignTab({ user, allRoles, allPermissions }: UserAssignTabP
               ))}
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-border/60 p-8 text-center bg-card">
+            <div className="rounded-none border border-dashed border-border/60 p-8 text-center bg-card">
               <RiInformationLine className="size-8 text-muted-foreground/60 mx-auto mb-2" />
               <h4 className="font-heading text-sm font-semibold">No Permissions Granted</h4>
               <p className="font-mono text-xs text-muted-foreground mt-1 max-w-md mx-auto">

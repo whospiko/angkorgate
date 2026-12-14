@@ -97,7 +97,7 @@ const PRESETS: Record<string, { name: string; sessions: AttendanceSessionRule[] 
 }
 
 const selectClass =
-  "h-8 rounded-md border border-input bg-background px-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+  "h-8 rounded-none border border-input bg-background px-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
 
 export function AttendanceManager({
   initialPolicies,
@@ -518,7 +518,7 @@ export function AttendanceManager({
 
       {banner && (
         <div
-          className={`rounded-lg border px-3.5 py-2 text-xs font-mono flex items-center justify-between gap-2 ${
+          className={`rounded-none border px-3.5 py-2 text-xs font-mono flex items-center justify-between gap-2 ${
             banner.type === "ok"
               ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
               : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
@@ -617,7 +617,7 @@ export function AttendanceManager({
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 px-2.5 py-1 text-xs font-mono cursor-pointer">
+                <label className="flex items-center gap-1.5 rounded-none border border-border/60 bg-muted/30 px-2.5 py-1 text-xs font-mono cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showDeleted}
@@ -628,7 +628,7 @@ export function AttendanceManager({
                         await refreshAttendanceData(filterEmpId, next)
                       })
                     }}
-                    className="rounded border-input"
+                    className="rounded-none border-input"
                   />
                   Show Deleted
                 </label>
@@ -665,7 +665,7 @@ export function AttendanceManager({
 
             <CardContent className="space-y-4">
               {/* Quick Clock Bar */}
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/20 p-3">
+              <div className="flex flex-wrap items-center gap-2 rounded-none border border-border/60 bg-muted/20 p-3">
                 <select
                   value={selectedEmpId}
                   onChange={(e) => setSelectedEmpId(e.target.value)}
@@ -714,7 +714,7 @@ export function AttendanceManager({
               </div>
 
               {/* Logs Table */}
-              <div className="w-full overflow-x-auto rounded-lg border border-border/60">
+              <div className="w-full overflow-x-auto rounded-none border border-border/60">
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/40">
@@ -923,8 +923,8 @@ export function AttendanceManager({
             </CardHeader>
             <CardContent>
               {policies.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border/60 p-8 text-center space-y-3">
-                  <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <div className="rounded-none border border-dashed border-border/60 p-8 text-center space-y-3">
+                  <div className="mx-auto flex size-10 items-center justify-center rounded-none bg-muted text-muted-foreground">
                     <RiSettings3Line className="size-5" />
                   </div>
                   <div className="space-y-1">
@@ -958,7 +958,7 @@ export function AttendanceManager({
                   {policies.map((pol) => (
                     <div
                       key={pol.id}
-                      className="flex flex-col justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 p-4"
+                      className="flex flex-col justify-between gap-3 rounded-none border border-border/60 bg-muted/20 p-4"
                     >
                       <div className="space-y-2.5">
                         <div className="flex items-start justify-between gap-2">
@@ -1112,7 +1112,7 @@ export function AttendanceManager({
                   Select a month and click &quot;Load Timesheet&quot; to compute regular &amp; overtime hours.
                 </p>
               ) : (
-                <div className="rounded-lg border border-border/60 overflow-x-auto">
+                <div className="rounded-none border border-border/60 overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="font-mono text-[11px] uppercase bg-muted/40">
@@ -1180,14 +1180,14 @@ export function AttendanceManager({
                 </DialogDescription>
               </div>
               {!editingPolicyId && (
-                <div className="flex items-center gap-1 rounded-md border border-border bg-muted/40 p-1">
+                <div className="flex items-center gap-1 rounded-none border border-border bg-muted/40 p-1">
                   <button
                     type="button"
                     onClick={() => applyPresetInModal("SINGLE")}
-                    className={`rounded px-2 py-1 text-[11px] font-mono transition-colors ${
+                    className={`rounded-none border px-2 py-1 text-[11px] font-mono transition-colors ${
                       sessions.length === 1
-                        ? "bg-card text-primary shadow-xs font-semibold"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "bg-card text-primary border-border/80 shadow-none font-semibold"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     1x Full Day
@@ -1195,10 +1195,10 @@ export function AttendanceManager({
                   <button
                     type="button"
                     onClick={() => applyPresetInModal("SPLIT")}
-                    className={`rounded px-2 py-1 text-[11px] font-mono transition-colors ${
+                    className={`rounded-none border px-2 py-1 text-[11px] font-mono transition-colors ${
                       sessions.length >= 2
-                        ? "bg-card text-primary shadow-xs font-semibold"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "bg-card text-primary border-border/80 shadow-none font-semibold"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     2x Split Shift
@@ -1263,7 +1263,7 @@ export function AttendanceManager({
               </div>
 
               {/* Check-In Sessions */}
-              <div className="space-y-2.5 rounded-lg border border-border/60 bg-muted/20 p-3.5">
+              <div className="space-y-2.5 rounded-none border border-border/60 bg-muted/20 p-3.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono font-semibold">
                     Shift Sessions ({sessions.length})
@@ -1293,7 +1293,7 @@ export function AttendanceManager({
                   {sessions.map((session, idx) => (
                     <div
                       key={idx}
-                      className="flex flex-wrap items-center gap-2 rounded-md border border-border/50 bg-background p-2"
+                      className="flex flex-wrap items-center gap-2 rounded-none border border-border/50 bg-background p-2"
                     >
                       <Input
                         value={session.label}
@@ -1358,14 +1358,14 @@ export function AttendanceManager({
               </div>
 
               {/* Anti-Spoof & Location Rules (Progressive Disclosure) */}
-              <div className="space-y-3 rounded-lg border border-border/60 bg-muted/20 p-3.5">
+              <div className="space-y-3 rounded-none border border-border/60 bg-muted/20 p-3.5">
                 <div className="flex items-center gap-1.5 text-xs font-mono font-semibold">
                   <RiShieldCheckLine className="size-4 text-primary" />
                   Check-In Security &amp; Location Rules
                 </div>
 
                 {/* Toggle 1: Self-Service Web */}
-                <div className="flex items-center justify-between gap-3 rounded-md border border-border/50 bg-background px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3 rounded-none border border-border/50 bg-background px-3 py-2.5">
                   <div>
                     <div className="text-xs font-medium">Allow remote web clock-in (/account)</div>
                     <div className="text-[11px] text-muted-foreground">
@@ -1376,7 +1376,7 @@ export function AttendanceManager({
                 </div>
 
                 {/* Toggle 2: Office Wi-Fi IP Lock */}
-                <div className="rounded-md border border-border/50 bg-background px-3 py-2.5 space-y-2.5">
+                <div className="rounded-none border border-border/50 bg-background px-3 py-2.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <RiWifiLine className="size-4 text-sky-500 shrink-0" />
@@ -1418,7 +1418,7 @@ export function AttendanceManager({
                 </div>
 
                 {/* Toggle 3: GPS Geofence */}
-                <div className="rounded-md border border-border/50 bg-background px-3 py-2.5 space-y-3">
+                <div className="rounded-none border border-border/50 bg-background px-3 py-2.5 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <RiMapPinLine className="size-4 text-emerald-500 shrink-0" />
@@ -1502,7 +1502,7 @@ export function AttendanceManager({
                                   key={r}
                                   type="button"
                                   onClick={() => setGeofenceRadiusMeters(r)}
-                                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] border transition-colors ${
+                                  className={`rounded-none px-1.5 py-0.5 font-mono text-[10px] border transition-colors ${
                                     geofenceRadiusMeters === r
                                       ? "border-primary bg-primary/15 text-primary"
                                       : "border-border text-muted-foreground hover:text-foreground"
@@ -1549,7 +1549,7 @@ export function AttendanceManager({
                     type="checkbox"
                     checked={isDefault}
                     onChange={(e) => setIsDefault(e.target.checked)}
-                    className="rounded border-input"
+                    className="rounded-none border-input"
                   />
                   Default global
                 </label>
@@ -1558,7 +1558,7 @@ export function AttendanceManager({
                     type="checkbox"
                     checked={isActive}
                     onChange={(e) => setIsActive(e.target.checked)}
-                    className="rounded border-input"
+                    className="rounded-none border-input"
                   />
                   Active
                 </label>
@@ -1625,7 +1625,7 @@ export function AttendanceManager({
                 <select
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value as "ON_TIME" | "LATE")}
-                  className="h-8 w-full rounded-md border border-border bg-background px-2 font-mono text-xs"
+                  className="h-8 w-full rounded-none border border-border bg-background px-2 font-mono text-xs"
                 >
                   <option value="ON_TIME">ON TIME</option>
                   <option value="LATE">LATE</option>

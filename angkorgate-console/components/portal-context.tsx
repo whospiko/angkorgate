@@ -191,13 +191,13 @@ export function AppLauncherMenu() {
                   key={portal.id}
                   onClick={() => switchPortal(portal.id, true)}
                   className={cn(
-                    "flex items-start gap-2.5 rounded-md p-2 cursor-pointer",
+                    "flex items-start gap-2.5 rounded-none p-2 cursor-pointer",
                     isActive && "bg-accent"
                   )}
                 >
                   <div
                     className={cn(
-                      "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border",
+                      "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-none border",
                       portal.accentClass
                     )}
                   >
@@ -207,7 +207,7 @@ export function AppLauncherMenu() {
                     <div className="flex items-center justify-between gap-2 text-xs font-semibold">
                       <span>{portal.name}</span>
                       {isActive && (
-                        <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary">
+                        <span className="rounded-none bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary">
                           Active
                         </span>
                       )}
@@ -242,7 +242,7 @@ export function AppLauncherMenu() {
           {connectedApps.length === 0 ? (
             <DropdownMenuItem
               onClick={() => canManageApps && router.push("/apps")}
-              className="mt-1 cursor-pointer rounded-md p-2 text-xs text-muted-foreground"
+              className="mt-1 cursor-pointer rounded-none p-2 text-xs text-muted-foreground"
             >
               {canManageApps
                 ? "No app Home URLs configured. Click to add in Client Applications →"
@@ -253,10 +253,10 @@ export function AppLauncherMenu() {
               <DropdownMenuItem
                 key={app.id}
                 onClick={() => window.open(app.launchUrl, "_blank", "noopener,noreferrer")}
-                className="mt-1 flex items-center justify-between gap-2.5 rounded-md p-2 cursor-pointer"
+                className="mt-1 flex items-center justify-between gap-2.5 rounded-none p-2 cursor-pointer"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-teal-500/25 bg-teal-500/10 text-teal-600">
+                  <div className="flex size-7 shrink-0 items-center justify-center rounded-none border border-teal-500/25 bg-teal-500/10 text-teal-600">
                     <RiExternalLinkLine className="size-4" />
                   </div>
                   <div className="min-w-0">

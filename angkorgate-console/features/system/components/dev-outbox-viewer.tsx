@@ -151,7 +151,7 @@ export function DevOutboxViewer({
       </div>
 
       {visibleMessages.length === 0 ? (
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <RiInboxLine className="size-10 text-muted-foreground/60 mb-3" />
             <h2 className="font-heading text-base font-semibold">
@@ -159,7 +159,7 @@ export function DevOutboxViewer({
             </h2>
             <p className="mt-1 max-w-md font-mono text-xs text-muted-foreground">
               When Mail Provider or SMS Provider is set to{" "}
-              <code className="rounded bg-muted px-1 py-0.5">console</code>,
+              <code className="rounded-none bg-muted px-1 py-0.5">console</code>,
               dispatched Magic Links and 6-digit OTPs appear here automatically.
             </p>
           </CardContent>
@@ -167,7 +167,7 @@ export function DevOutboxViewer({
       ) : (
         <div className="space-y-3">
           {visibleMessages.map((msg) => (
-            <Card key={msg.id} className="border border-border/50 bg-card">
+            <Card key={msg.id} className="rounded-none border border-border/80 bg-card shadow-none">
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -200,14 +200,14 @@ export function DevOutboxViewer({
               <CardContent className="space-y-3">
                 {/* Quick Action Bar for Extracted OTP Code or Magic Link */}
                 {(msg.extractedCode || msg.extractedLinks.length > 0) && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                  <div className="flex flex-wrap items-center gap-2 rounded-none border border-primary/30 bg-primary/5 p-3">
                     {msg.extractedCode && (
                       <div className="flex items-center gap-2 mr-auto">
                         <RiKey2Line className="size-4 text-primary" />
                         <span className="font-mono text-xs text-muted-foreground">
                           OTP Code:
                         </span>
-                        <span className="rounded bg-background px-2.5 py-1 font-mono text-base font-bold tracking-[0.25em] text-foreground border border-border">
+                        <span className="rounded-none bg-background px-2.5 py-1 font-mono text-base font-bold tracking-[0.25em] text-foreground border border-border">
                           {msg.extractedCode}
                         </span>
                         <Button
@@ -277,7 +277,7 @@ export function DevOutboxViewer({
                   </div>
                 )}
 
-                <pre className="whitespace-pre-wrap break-all rounded-md border border-border/40 bg-muted/30 p-3 font-mono text-xs text-muted-foreground">
+                <pre className="whitespace-pre-wrap break-all rounded-none border border-border/40 bg-muted/30 p-3 font-mono text-xs text-muted-foreground">
                   {msg.body}
                 </pre>
               </CardContent>

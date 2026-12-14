@@ -169,7 +169,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
   return (
     <div className="grid gap-6">
       {/* Administrative Password Reset Card */}
-      <Card className="border-border/60 shadow-xs">
+      <Card className="border-border/60 shadow-none">
         <CardHeader>
           <div className="flex items-center gap-2">
             <RiLockPasswordLine className="size-5 text-primary" />
@@ -186,7 +186,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
           <form onSubmit={handleResetPassword} className="space-y-4 max-w-xl">
             {passwordFeedback && (
               <div
-                className={`p-3 rounded-md font-mono text-xs flex items-center gap-2 ${
+                className={`p-3 rounded-none font-mono text-xs flex items-center gap-2 ${
                   passwordFeedback.type === "success"
                     ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                     : "bg-destructive/10 text-destructive border border-destructive/30"
@@ -235,7 +235,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-md bg-muted/30 border border-border/40">
+            <div className="flex items-center justify-between p-3 rounded-none bg-muted/30 border border-border/40">
               <div className="space-y-0.5">
                 <Label htmlFor="enforce-change" className="font-mono text-xs font-medium cursor-pointer">
                   Require Password Change on Next Login
@@ -260,7 +260,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
       </Card>
 
       {/* Account Lockout & Brute-Force Telemetry Card */}
-      <Card className="border-border/60 shadow-xs">
+      <Card className="border-border/60 shadow-none">
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -294,7 +294,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
         <CardContent className="space-y-4">
           {lockFeedback && (
             <div
-              className={`p-3 rounded-md font-mono text-xs flex items-center gap-2 ${
+              className={`p-3 rounded-none font-mono text-xs flex items-center gap-2 ${
                 lockFeedback.type === "success"
                   ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                   : "bg-destructive/10 text-destructive border border-destructive/30"
@@ -310,14 +310,14 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 font-mono text-xs">
-            <div className="p-3 rounded-md bg-muted/30 border border-border/40 space-y-1">
+            <div className="p-3 rounded-none bg-muted/30 border border-border/40 space-y-1">
               <span className="text-muted-foreground text-[11px] block">Failed Login Attempts</span>
               <span className={`text-base font-bold ${failedAttempts > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground"}`}>
                 {failedAttempts} attempts
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-muted/30 border border-border/40 space-y-1">
+            <div className="p-3 rounded-none bg-muted/30 border border-border/40 space-y-1">
               <span className="text-muted-foreground text-[11px] block">Locked Until</span>
               <span className="text-foreground flex items-center gap-1 font-medium">
                 <RiTimeLine className="size-3.5 text-muted-foreground" />
@@ -325,7 +325,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
               </span>
             </div>
 
-            <div className="p-3 rounded-md bg-muted/30 border border-border/40 space-y-1">
+            <div className="p-3 rounded-none bg-muted/30 border border-border/40 space-y-1">
               <span className="text-muted-foreground text-[11px] block">Security Status</span>
               <span className="text-foreground font-medium">
                 {isLocked ? "Lockout Active" : "Clean State"}
@@ -354,7 +354,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
       <PasskeyManager userId={user.id} isAdminView={true} userEmail={user.email} />
 
       {/* Account Lifecycle & Activation State */}
-      <Card className="border-border/60 shadow-xs">
+      <Card className="border-border/60 shadow-none">
         <CardHeader>
           <div className="flex items-center gap-2">
             <RiShieldFlashLine className="size-5 text-primary" />
@@ -368,7 +368,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
         </CardHeader>
 
         <CardContent>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-lg border border-border/50 bg-muted/20">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-none border border-border/50 bg-muted/20">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <span className="font-heading font-semibold text-sm">
@@ -399,7 +399,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
       </Card>
 
       {/* Danger Zone: Account Deletion */}
-      <Card className="border-destructive/30 bg-destructive/5 shadow-xs">
+      <Card className="border-destructive/30 bg-destructive/5 shadow-none">
         <CardHeader>
           <div className="flex items-center gap-2 text-destructive">
             <RiDeleteBinLine className="size-5" />

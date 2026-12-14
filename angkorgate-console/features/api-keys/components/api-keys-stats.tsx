@@ -36,7 +36,7 @@ export function ApiKeysStats({ apiKeys }: ApiKeysStatsProps) {
               </span>
             </h3>
           </div>
-          <div className="size-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+          <div className="size-10 rounded-none bg-primary/10 text-primary flex items-center justify-center">
             <RiKey2Line className="size-5" />
           </div>
         </CardContent>
@@ -50,7 +50,7 @@ export function ApiKeysStats({ apiKeys }: ApiKeysStatsProps) {
               {totalRequests.toLocaleString()}
             </h3>
           </div>
-          <div className="size-10 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+          <div className="size-10 rounded-none bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
             <RiSpeedUpLine className="size-5" />
           </div>
         </CardContent>
@@ -67,7 +67,7 @@ export function ApiKeysStats({ apiKeys }: ApiKeysStatsProps) {
               </span>
             </h3>
           </div>
-          <div className="size-10 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+          <div className="size-10 rounded-none bg-blue-500/10 text-blue-500 flex items-center justify-center">
             <RiServerLine className="size-5" />
           </div>
         </CardContent>
@@ -84,7 +84,7 @@ export function ApiKeysStats({ apiKeys }: ApiKeysStatsProps) {
               Zero-Trust One-Time Secret
             </p>
           </div>
-          <div className="size-10 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+          <div className="size-10 rounded-none bg-amber-500/10 text-amber-500 flex items-center justify-center">
             <RiShieldCheckLine className="size-5" />
           </div>
         </CardContent>

@@ -144,7 +144,7 @@ export function ApiExplorerView({
           href={`${coreApiUrl}/api`}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground hover:bg-muted/60 transition-colors shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-none border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground hover:bg-muted/60 transition-colors shrink-0"
         >
           <RiExternalLinkLine className="size-3.5" />
           Open Standalone Swagger
@@ -152,7 +152,7 @@ export function ApiExplorerView({
       </div>
 
       {!spec ? (
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardHeader>
             <CardTitle className="font-heading text-lg">
               OpenAPI Specification Unavailable
@@ -166,7 +166,7 @@ export function ApiExplorerView({
       ) : (
         <>
           {/* Filter & Search Bar */}
-          <Card className="border border-border/50 bg-card">
+          <Card className="rounded-none border border-border/80 bg-card shadow-none">
             <CardContent className="pt-4 space-y-3">
               <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
                 <div className="relative flex-1 max-w-md">
@@ -217,7 +217,7 @@ export function ApiExplorerView({
               return (
                 <Card
                   key={ep.id}
-                  className="border border-border/50 bg-card overflow-hidden"
+                  className="rounded-none border border-border/80 bg-card shadow-none overflow-hidden"
                 >
                   <button
                     type="button"
@@ -298,7 +298,7 @@ export function ApiExplorerView({
                               {ep.operation.parameters.map((p) => (
                                 <div
                                   key={`${p.in}-${p.name}`}
-                                  className="flex items-center justify-between rounded-md border border-border/50 bg-background px-2.5 py-1.5"
+                                  className="flex items-center justify-between rounded-none border border-border/50 bg-background px-2.5 py-1.5"
                                 >
                                   <span>
                                     <code className="font-semibold text-foreground">
@@ -348,7 +348,7 @@ export function ApiExplorerView({
           </div>
 
           {/* Collapsible Raw OpenAPI JSON */}
-          <Card className="border border-border/50 bg-card">
+          <Card className="rounded-none border border-border/80 bg-card shadow-none">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -374,7 +374,7 @@ export function ApiExplorerView({
             </CardHeader>
             {showRaw && (
               <CardContent>
-                <pre className="max-h-96 overflow-auto rounded-lg border border-border/60 bg-muted/40 p-4 font-mono text-xs text-foreground">
+                <pre className="max-h-96 overflow-auto rounded-none border border-border/60 bg-muted/40 p-4 font-mono text-xs text-foreground">
                   {JSON.stringify(spec, null, 2)}
                 </pre>
               </CardContent>

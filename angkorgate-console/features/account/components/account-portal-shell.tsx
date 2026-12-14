@@ -71,11 +71,11 @@ export function AccountPortalShell({
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-50 border-b border-border bg-card/80 backdrop-blur-md px-4 sm:px-8 h-16 flex items-center justify-between">
+      <header className="sticky top-0 z-50 border-b border-border bg-card px-4 sm:px-8 h-16 flex items-center justify-between">
         {/* Brand & Return Link */}
         <div className="flex items-center gap-4">
           <Link href="/account" className="flex items-center gap-2.5 font-bold text-lg font-sans">
-            <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm overflow-hidden">
+            <div className="flex aspect-square size-8 items-center justify-center rounded-none bg-primary text-primary-foreground border border-primary/40 shadow-none overflow-hidden">
               <BrandLogo
                 logoUrl={logoUrl}
                 alt={appName}
@@ -90,7 +90,7 @@ export function AccountPortalShell({
             <div className="hidden sm:flex items-center border-l border-border pl-4">
               <a
                 href={returnUrl}
-                className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-primary hover:text-primary/80 transition-colors bg-primary/10 hover:bg-primary/20 px-3 py-1.5 rounded-md border border-primary/30"
+                className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-primary hover:text-primary/80 transition-colors bg-primary/10 hover:bg-primary/20 px-3 py-1.5 rounded-none border border-primary/30"
               >
                 <RiArrowLeftLine className="h-3.5 w-3.5" />
                 Return to {clientAppName}
@@ -105,7 +105,7 @@ export function AccountPortalShell({
           {canAccessDashboard && (
             <Link
               href="/dashboard"
-              className="hidden sm:inline-flex items-center gap-1 text-xs font-mono text-muted-foreground hover:text-foreground px-2.5 py-1.5 rounded-md hover:bg-muted transition-colors"
+              className="hidden sm:inline-flex items-center gap-1 text-xs font-mono text-muted-foreground hover:text-foreground px-2.5 py-1.5 rounded-none hover:bg-muted transition-colors"
             >
               <RiDashboardLine className="h-3.5 w-3.5 text-primary" />
               Admin Console
@@ -129,7 +129,7 @@ export function AccountPortalShell({
 
           {/* User Menu Dropdown */}
           <DropdownMenu>
-            <DropdownMenuTrigger render={<button />} className="flex items-center gap-2 rounded-full focus:outline-none focus:ring-2 focus:ring-primary/50">
+            <DropdownMenuTrigger render={<button />} className="flex items-center gap-2 rounded-none focus:outline-none focus:ring-2 focus:ring-primary/50">
               <Avatar className="h-8 w-8 border border-border bg-muted">
                 <AvatarFallback className="text-xs font-bold text-primary font-mono">
                   {initials}
@@ -210,7 +210,7 @@ export function AccountPortalShell({
           }
           className="w-full space-y-6"
         >
-          <TabsList className="grid w-full h-auto bg-muted/60 p-1 border border-border rounded-lg grid-cols-2 sm:grid-cols-4 max-w-2xl">
+          <TabsList className="grid w-full h-auto bg-muted/60 p-1 border border-border rounded-none grid-cols-2 sm:grid-cols-4 max-w-2xl">
             <TabsTrigger
               value="profile"
               className="gap-2 text-xs sm:text-sm font-medium data-[state=active]:bg-card data-[state=active]:text-foreground"

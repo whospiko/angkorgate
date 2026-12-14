@@ -286,7 +286,7 @@ export function CreateApiKeyDialog({
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+            <div className="size-8 rounded-none bg-primary/10 text-primary flex items-center justify-center">
               <RiKey2Line className="size-4" />
             </div>
             <div>
@@ -306,7 +306,7 @@ export function CreateApiKeyDialog({
         </DialogHeader>
 
         {error && (
-          <div className="p-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-xs font-mono flex items-center gap-2">
+          <div className="p-3 rounded-none border border-destructive/40 bg-destructive/10 text-destructive text-xs font-mono flex items-center gap-2">
             <RiAlertLine className="size-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -362,7 +362,7 @@ export function CreateApiKeyDialog({
                 <select
                   value={expirationDays}
                   onChange={(e) => setExpirationDays(Number(e.target.value))}
-                  className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs font-mono shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="w-full h-9 rounded-none border border-input bg-background px-3 py-1 text-xs font-mono shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <option value={30}>30 Days (Recommended)</option>
                   <option value={60}>60 Days</option>
@@ -394,7 +394,7 @@ export function CreateApiKeyDialog({
                 return (
                   <div
                     key={res.resource}
-                    className={`p-3 rounded-lg border transition-all ${
+                    className={`p-3 rounded-none border transition-all ${
                       isSelected
                         ? "border-primary/50 bg-primary/5"
                         : "border-border/40 bg-card/50 opacity-60"
@@ -441,7 +441,7 @@ export function CreateApiKeyDialog({
                                 key={m}
                                 type="button"
                                 onClick={() => handleToggleMethod(res.resource, m)}
-                                className={`px-2.5 py-1 rounded text-xs font-mono font-semibold border transition-all cursor-pointer ${badgeStyle}`}
+                                className={`px-2.5 py-1 rounded-none text-xs font-mono font-semibold border transition-all cursor-pointer ${badgeStyle}`}
                               >
                                 {m} {isAllowed ? "✓" : "+"}
                               </button>
@@ -515,7 +515,7 @@ export function CreateApiKeyDialog({
                   </Button>
                 </div>
 
-                <div className="border border-border/50 rounded-lg p-3 max-h-[260px] overflow-y-auto space-y-2 bg-card">
+                <div className="border border-border/50 rounded-none p-3 max-h-[260px] overflow-y-auto space-y-2 bg-card">
                   {effectiveResources
                     .find((r) => r.resource === activeResourceTab)
                     ?.fields.map((f) => {
@@ -526,7 +526,7 @@ export function CreateApiKeyDialog({
                       return (
                         <label
                           key={f.name}
-                          className="flex items-center justify-between p-1.5 rounded hover:bg-muted/40 cursor-pointer text-xs"
+                          className="flex items-center justify-between p-1.5 rounded-none hover:bg-muted/40 cursor-pointer text-xs"
                         >
                           <div className="flex items-center gap-2">
                             <Checkbox
@@ -570,7 +570,7 @@ export function CreateApiKeyDialog({
                   </Badge>
                 </div>
 
-                <div className="rounded-lg border border-border/60 bg-muted/30 p-3 font-mono text-xs overflow-x-auto max-h-[290px] text-emerald-400">
+                <div className="rounded-none border border-border/60 bg-muted/30 p-3 font-mono text-xs overflow-x-auto max-h-[290px] text-emerald-400">
                   <pre className="text-[11px] leading-relaxed">
                     {currentPreviewData()}
                   </pre>
@@ -583,7 +583,7 @@ export function CreateApiKeyDialog({
         {/* STEP 4: Secret Key Handshake Reveal Screen */}
         {step === 4 && createdKey && (
           <div className="space-y-4 py-2">
-            <div className="p-4 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 space-y-2">
+            <div className="p-4 rounded-none border border-amber-500/40 bg-amber-500/10 text-amber-300 space-y-2">
               <div className="flex items-center gap-2 font-heading font-semibold text-sm">
                 <RiLockLine className="size-4" />
                 Zero-Trust Secret Key Generated
@@ -629,7 +629,7 @@ export function CreateApiKeyDialog({
                 </TabsList>
 
                 <TabsContent value="curl" className="mt-2">
-                  <pre className="p-3 rounded-lg border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
+                  <pre className="p-3 rounded-none border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
                     {`curl -X GET "http://localhost:8080${getSnippetResourcePath(selectedResources, effectiveResources)}" \\
   -H "x-api-key: ${
     showCreatedSecret
@@ -641,7 +641,7 @@ export function CreateApiKeyDialog({
                 </TabsContent>
 
                 <TabsContent value="ts" className="mt-2">
-                  <pre className="p-3 rounded-lg border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
+                  <pre className="p-3 rounded-none border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
                     {`const response = await fetch("http://localhost:8080${getSnippetResourcePath(selectedResources, effectiveResources)}", {
   headers: {
     "x-api-key": "${
@@ -657,7 +657,7 @@ const data = await response.json();`}
                 </TabsContent>
 
                 <TabsContent value="python" className="mt-2">
-                  <pre className="p-3 rounded-lg border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
+                  <pre className="p-3 rounded-none border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
                     {`import requests
 
 headers = {

@@ -63,7 +63,7 @@ export function RbacTabsView({
           <TabsList className="bg-muted/40 p-1 font-mono text-xs">
             <TabsTrigger
               value="roles"
-              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs px-4"
+              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:border data-[state=active]:border-border/80 data-[state=active]:shadow-none px-4"
             >
               <RiShieldUserLine className="size-4" />
               <span>Roles</span>
@@ -77,7 +77,7 @@ export function RbacTabsView({
 
             <TabsTrigger
               value="permissions"
-              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs px-4"
+              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:border data-[state=active]:border-border/80 data-[state=active]:shadow-none px-4"
             >
               <RiKey2Line className="size-4" />
               <span>Permissions</span>

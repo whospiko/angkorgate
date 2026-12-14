@@ -1,8 +1,9 @@
-# Design Tokens & Palette Reference (Discord Theme)
+# Design Tokens & Palette Reference (Discord Slate · Sharp Flat)
 
-Theme Registry Item: `https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m`
+Source of truth: `angkorgate-console/app/globals.css` and `angkorgate-console/app/layout.tsx`.
+Base Theme Registry Item: `https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m` (adapted to `0px` sharp geometry and `none` flat shadows).
 
-## Color System (OKLCH - Discord Palette)
+## Color System (OKLCH - Discord Slate Palette)
 
 ### Light Mode (`:root`)
 - **`--primary`**: `oklch(0.5774 0.2091 273.8504)` (Discord Blurple)
@@ -21,10 +22,10 @@ Theme Registry Item: `https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m`
 - **`--accent-foreground`**: `oklch(0.2789 0.0091 285.7942)`
 - **`--destructive`**: `oklch(0.5156 0.1810 22.5393)`
 - **`--destructive-foreground`**: `oklch(1.0000 0 0)`
-- **`--border`**: `oklch(0.9042 0.0027 286.3457)`
-- **`--input`**: `oklch(0.9614 0.0013 286.3750)`
+- **`--border`**: `oklch(0.8650 0.0060 286.3457)` (crisp 1px hairline border)
+- **`--input`**: `oklch(0.8500 0.0050 286.3750)`
 - **`--ring`**: `oklch(0.5774 0.2091 273.8504)`
-- **`--radius`**: `0.625rem` (10px)
+- **`--radius`**: `0px`
 
 ### Dark Mode (`.dark`)
 - **`--primary`**: `oklch(0.5774 0.2091 273.8504)` (Discord Blurple)
@@ -43,10 +44,26 @@ Theme Registry Item: `https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m`
 - **`--accent-foreground`**: `oklch(1.0000 0 0)`
 - **`--destructive`**: `oklch(0.8004 0.1141 23.1850)`
 - **`--destructive-foreground`**: `oklch(1.0000 0 0)`
-- **`--border`**: `oklch(0.3690 0.0103 278.3345)`
-- **`--input`**: `oklch(0.3066 0.0108 278.2166)`
+- **`--border`**: `oklch(0.4350 0.0130 278.3345)` (crisp 1px hairline border)
+- **`--input`**: `oklch(0.4600 0.0140 278.2166)`
 - **`--ring`**: `oklch(0.5774 0.2091 273.8504)`
-- **`--radius`**: `0.625rem` (10px)
+- **`--radius`**: `0px`
+
+### Geometry & Flat Elevation Tokens (`:root`, `.dark`, `@theme inline`)
+- **`--radius`**: `0px` (`--radius-sm` through `--radius-4xl` derive from `--radius`, resolving to `0px`)
+- **`--shadow-opacity`**: `0`
+- **`--shadow-blur`**: `0px`
+- **`--shadow-spread`**: `0px`
+- **`--shadow-offset-x`**: `0`
+- **`--shadow-offset-y`**: `0`
+- **`--shadow-2xs`**: `none`
+- **`--shadow-xs`**: `none`
+- **`--shadow-sm`**: `none`
+- **`--shadow`**: `none`
+- **`--shadow-md`**: `none`
+- **`--shadow-lg`**: `none`
+- **`--shadow-xl`**: `none`
+- **`--shadow-2xl`**: `none`
 
 ### Chart Palette
 - **`--chart-1`**: `oklch(0.8092 0.1122 345.1956)`
@@ -62,14 +79,10 @@ Theme Registry Item: `https://tweakcn.com/r/themes/cmn4wp9hz000104lbgtucaj5m`
 - **`--sidebar-primary-foreground`**: light `oklch(0.2789 0.0091 285.7942)` / dark `oklch(1.0000 0 0)`
 - **`--sidebar-accent`**: light `oklch(0.9285 0.0027 286.3475)` / dark `oklch(0.3309 0.0087 285.9137)`
 - **`--sidebar-accent-foreground`**: light `oklch(0.2789 0.0091 285.7942)` / dark `oklch(1.0000 0 0)`
-- **`--sidebar-border`**: light `oklch(0.8862 0.0041 286.3164)` / dark `oklch(0.3494 0.0087 276.9030)`
+- **`--sidebar-border`**: light `oklch(0.8650 0.0050 286.3164)` / dark `oklch(0.3950 0.0110 276.9030)`
 - **`--sidebar-ring`**: `oklch(0.7151 0.1523 235.2888)`
-- **`--sidebar-primary`**: `oklch(0.6171 0.1375 39.0427)` / dark `oklch(0.3250 0 0)`
-- **`--sidebar-primary-foreground`**: `oklch(0.9881 0 0)`
-- **`--sidebar-accent`**: light `oklch(0.9245 0.0138 92.9892)` / dark `oklch(0.1680 0.0020 106.6177)`
-- **`--sidebar-border`**: `oklch(0.9401 0 0)`
 
-### Typography Variables
-- **`--font-mono`**: `JetBrains_Mono` (default system text)
-- **`--font-heading`**: `Merriweather` (headings and brand display)
-- **`--font-sans`**: `Geist` (clean sans fallback)
+### Typography Variables (`app/layout.tsx` & `app/globals.css`)
+- **`--font-sans`**: `Google_Sans` (default global UI & body font)
+- **`--font-heading`**: `var(--font-sans)` (`Google_Sans`, headings and titles)
+- **`--font-mono`**: `JetBrains_Mono` (code, secrets, IDs, timestamps, terminal logs)

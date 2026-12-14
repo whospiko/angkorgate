@@ -229,7 +229,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
       >
         <DialogTrigger
           render={
-            <Button size="sm" className="font-mono gap-1.5 shadow-sm">
+            <Button size="sm" className="font-mono gap-1.5 shadow-none">
               <RiAddLine className="size-4" /> Register Client
             </Button>
           }
@@ -240,7 +240,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
             <div className="space-y-4 py-2 font-mono text-xs">
               <DialogHeader>
                 <div className="flex items-center gap-2 text-emerald-500 mb-1">
-                  <div className="size-8 rounded-full bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20">
+                  <div className="size-8 rounded-none bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20">
                     <RiCheckLine className="size-5" />
                   </div>
                   <DialogTitle className="font-heading text-lg text-foreground">
@@ -252,7 +252,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="rounded-lg border border-border/60 bg-muted/30 p-4 space-y-3">
+              <div className="rounded-none border border-border/60 bg-muted/30 p-4 space-y-3">
                 <div>
                   <span className="text-[11px] text-muted-foreground uppercase tracking-wider block">Client ID</span>
                   <span className="font-bold text-foreground text-sm">{createdData.appCode}</span>
@@ -270,7 +270,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                   </div>
                 )}
 
-                <div className="rounded border border-amber-500/20 bg-amber-500/10 p-2.5 flex items-start gap-2 text-[11px] text-amber-600 dark:text-amber-400 font-sans">
+                <div className="rounded-none border border-amber-500/20 bg-amber-500/10 p-2.5 flex items-start gap-2 text-[11px] text-amber-600 dark:text-amber-400 font-sans">
                   <RiInformationLine className="size-4 shrink-0 mt-0.5" />
                   <span>
                     Store this client secret securely in your backend environment variables. It will not be shown in plain text again unless regenerated.
@@ -343,7 +343,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
               </div>
 
               {error && (
-                <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md my-2 border border-destructive/20">
+                <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none my-2 border border-destructive/20">
                   {error}
                 </div>
               )}
@@ -395,7 +395,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
               {/* Step 2: Capability Config */}
               {step === 2 && (
                 <div className="space-y-4 py-2 font-mono text-xs">
-                  <div className="rounded-lg border border-border/60 bg-card p-3 space-y-3">
+                  <div className="rounded-none border border-border/60 bg-card p-3 space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="space-y-0.5">
                         <Label className="text-xs font-semibold flex items-center gap-1.5">
@@ -420,7 +420,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                   </div>
 
                   <div className="space-y-3 pt-1">
-                    <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/40 transition-colors">
+                    <div className="flex items-center justify-between p-2 rounded-none hover:bg-muted/40 transition-colors">
                       <div className="space-y-0.5">
                         <Label className="text-xs font-semibold">Standard Flow (Authorization Code)</Label>
                         <p className="text-[11px] text-muted-foreground font-sans">
@@ -430,7 +430,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                       <Switch checked={standardFlowEnabled} onCheckedChange={setStandardFlowEnabled} />
                     </div>
 
-                    <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/40 transition-colors">
+                    <div className="flex items-center justify-between p-2 rounded-none hover:bg-muted/40 transition-colors">
                       <div className="space-y-0.5">
                         <Label className="text-xs font-semibold">Direct Access Grants (Resource Owner Password)</Label>
                         <p className="text-[11px] text-muted-foreground font-sans">
@@ -443,7 +443,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                       />
                     </div>
 
-                    <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/40 transition-colors">
+                    <div className="flex items-center justify-between p-2 rounded-none hover:bg-muted/40 transition-colors">
                       <div className="space-y-0.5">
                         <Label className="text-xs font-semibold">Service Accounts (Client Credentials)</Label>
                         <p className="text-[11px] text-muted-foreground font-sans">
@@ -456,7 +456,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                       />
                     </div>
 
-                    <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/40 transition-colors">
+                    <div className="flex items-center justify-between p-2 rounded-none hover:bg-muted/40 transition-colors">
                       <div className="space-y-0.5">
                         <Label className="text-xs font-semibold">Require PKCE</Label>
                         <p className="text-[11px] text-muted-foreground font-sans">
@@ -535,7 +535,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
               {/* Step 4: Client Scopes */}
               {step === 4 && (
                 <div className="space-y-3 py-2 font-mono text-xs">
-                  <div className="p-2.5 rounded-md bg-muted/40 border border-border/40 font-sans text-xs text-muted-foreground">
+                  <div className="p-2.5 rounded-none bg-muted/40 border border-border/40 font-sans text-xs text-muted-foreground">
                     Select the scopes this client is authorized to request. Scopes filter which user claims and RBAC roles are embedded in the access and ID tokens.
                   </div>
 
@@ -571,7 +571,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                             <div
                               key={scope.id}
                               onClick={() => toggleScope(scope.id)}
-                              className={`flex items-start justify-between p-3 rounded-lg border cursor-pointer select-none transition-colors ${
+                              className={`flex items-start justify-between p-3 rounded-none border cursor-pointer select-none transition-colors ${
                                 isSelected
                                   ? "border-primary/50 bg-primary/5"
                                   : "border-border/50 hover:bg-muted/30"
@@ -599,7 +599,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                                     {scope.claims.map((claim) => (
                                       <span
                                         key={claim}
-                                        className="text-[10px] bg-muted px-1.5 py-0.2 rounded border border-border/40 font-mono"
+                                        className="text-[10px] bg-muted px-1.5 py-0.2 rounded-none border border-border/40 font-mono"
                                       >
                                         {claim}
                                       </span>
@@ -608,7 +608,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                                 )}
                               </div>
                               <div
-                                className={`size-4 rounded border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                                className={`size-4 rounded-none border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                                   isSelected
                                     ? "bg-primary border-primary text-primary-foreground"
                                     : "border-muted-foreground/40 bg-background"
@@ -625,7 +625,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
               )}
 
               {error && (
-                <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md my-2 border border-destructive/20 flex items-start gap-2">
+                <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none my-2 border border-destructive/20 flex items-start gap-2">
                   <RiAlertLine className="size-4 shrink-0 mt-0.5" />
                   <span>{error}</span>
                 </div>
@@ -707,7 +707,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
           </DialogHeader>
 
           {importError && (
-            <div className="text-destructive bg-destructive/10 p-2 rounded border border-destructive/20 text-xs">
+            <div className="text-destructive bg-destructive/10 p-2 rounded-none border border-destructive/20 text-xs">
               {importError}
             </div>
           )}

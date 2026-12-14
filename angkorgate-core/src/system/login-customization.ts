@@ -61,6 +61,8 @@ export interface LoginTemplateStyle {
     accentColor?: string | null;
     backgroundMode?: LoginBackgroundMode;
     backgroundColor?: string | null;
+    backgroundSecondaryColor?: string | null;
+    cardBackgroundColor?: string | null;
     cardRadius?: LoginCardRadius;
     cardShadow?: LoginCardShadow;
     cardWidth?: LoginCardWidth;
@@ -110,6 +112,8 @@ const ALLOWED_STYLE_KEYS = new Set([
     'accentColor',
     'backgroundMode',
     'backgroundColor',
+    'backgroundSecondaryColor',
+    'cardBackgroundColor',
     'cardRadius',
     'cardShadow',
     'cardWidth',
@@ -269,6 +273,16 @@ export function validateLoginCustomizationMap(value: unknown): string | null {
                 `loginCustomization.${templateKey}.style.backgroundColor`,
             );
             if (bgColorErr) return bgColorErr;
+            const bgSecondaryErr = validateOptionalHexColor(
+                s.backgroundSecondaryColor,
+                `loginCustomization.${templateKey}.style.backgroundSecondaryColor`,
+            );
+            if (bgSecondaryErr) return bgSecondaryErr;
+            const cardBgErr = validateOptionalHexColor(
+                s.cardBackgroundColor,
+                `loginCustomization.${templateKey}.style.cardBackgroundColor`,
+            );
+            if (cardBgErr) return cardBgErr;
 
             if (s.backgroundMode !== undefined && !isOneOf(s.backgroundMode, LOGIN_BACKGROUND_MODES)) {
                 return `loginCustomization.${templateKey}.style.backgroundMode is invalid`;
@@ -406,6 +420,20 @@ export function sanitizeLoginCustomizationMap(
                 (typeof s.backgroundColor === 'string' && HEX_COLOR_RE.test(s.backgroundColor))
             ) {
                 style.backgroundColor = s.backgroundColor;
+            }
+            if (
+                s.backgroundSecondaryColor === null ||
+                (typeof s.backgroundSecondaryColor === 'string' &&
+                    HEX_COLOR_RE.test(s.backgroundSecondaryColor))
+            ) {
+                style.backgroundSecondaryColor = s.backgroundSecondaryColor;
+            }
+            if (
+                s.cardBackgroundColor === null ||
+                (typeof s.cardBackgroundColor === 'string' &&
+                    HEX_COLOR_RE.test(s.cardBackgroundColor))
+            ) {
+                style.cardBackgroundColor = s.cardBackgroundColor;
             }
             if (isOneOf(s.cardRadius, LOGIN_CARD_RADII)) style.cardRadius = s.cardRadius;
             if (isOneOf(s.cardShadow, LOGIN_CARD_SHADOWS)) style.cardShadow = s.cardShadow;

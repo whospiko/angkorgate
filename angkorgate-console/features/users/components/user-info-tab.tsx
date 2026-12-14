@@ -94,7 +94,7 @@ export function UserInfoTab({
   return (
     <div className="grid gap-6">
       {/* Linked Account Card */}
-      <Card className="border-border/60 shadow-xs">
+      <Card className="border-border/60 shadow-none">
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -123,7 +123,7 @@ export function UserInfoTab({
 
         <CardContent>
           {linkedAccount.type === "employee" ? (
-            <div className="rounded-lg border border-border/50 bg-muted/20 p-4 space-y-4 font-mono text-xs">
+            <div className="rounded-none border border-border/50 bg-muted/20 p-4 space-y-4 font-mono text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
                   <span className="text-muted-foreground block text-[11px]">Full Name</span>
@@ -158,7 +158,7 @@ export function UserInfoTab({
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-border/60 bg-muted/10 p-4 space-y-3">
+            <div className="rounded-none border border-dashed border-border/60 bg-muted/10 p-4 space-y-3">
               <div className="text-center sm:text-left sm:flex sm:items-center sm:justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -188,7 +188,7 @@ export function UserInfoTab({
 
               {assignStaffFeedback && (
                 <div
-                  className={`rounded-md border px-3 py-2 font-mono text-xs ${
+                  className={`rounded-none border px-3 py-2 font-mono text-xs ${
                     assignStaffFeedback.type === "ok"
                       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
                       : "border-destructive/30 bg-destructive/10 text-destructive"
@@ -223,7 +223,7 @@ export function UserInfoTab({
                     <select
                       value={staffType}
                       onChange={(e) => setStaffType(e.target.value as EmploymentType)}
-                      className="h-8 w-full rounded-md border border-input bg-background px-2 font-mono text-xs"
+                      className="h-8 w-full rounded-none border border-input bg-background px-2 font-mono text-xs"
                     >
                       <option value="FULL_TIME">FULL_TIME</option>
                       <option value="PART_TIME">PART_TIME</option>
@@ -272,7 +272,7 @@ export function UserInfoTab({
       </Card>
 
       {/* Connected Social Identities Card */}
-      <Card className="border-border/60 shadow-xs">
+      <Card className="border-border/60 shadow-none">
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -299,13 +299,13 @@ export function UserInfoTab({
 
         <CardContent>
           {unlinkFeedback && (
-            <div className="mb-3 rounded-md border border-destructive/30 bg-destructive/10 p-2 font-mono text-xs text-destructive">
+            <div className="mb-3 rounded-none border border-destructive/30 bg-destructive/10 p-2 font-mono text-xs text-destructive">
               {unlinkFeedback}
             </div>
           )}
 
           {oauthAccounts.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border/60 bg-muted/10 p-4 font-mono text-xs text-muted-foreground">
+            <div className="rounded-none border border-dashed border-border/60 bg-muted/10 p-4 font-mono text-xs text-muted-foreground">
               No external social providers linked. This user signs in using local credentials (email/phone + password or passkey).
             </div>
           ) : (
@@ -318,10 +318,10 @@ export function UserInfoTab({
                 return (
                   <div
                     key={acc.id}
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-border/50 bg-muted/20 p-3.5 font-mono text-xs"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-none border border-border/50 bg-muted/20 p-3.5 font-mono text-xs"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border/60 bg-card text-foreground">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-none border border-border/60 bg-card text-foreground">
                         <OAuthProviderIcon code={acc.provider} className="size-4" />
                       </div>
                       <div className="min-w-0 space-y-0.5">
@@ -378,7 +378,7 @@ export function UserInfoTab({
       </Card>
 
       {/* Edit User Information Form Card */}
-      <Card className="border-border/60 shadow-xs">
+      <Card className="border-border/60 shadow-none">
         <CardHeader>
           <div className="flex items-center gap-2">
             <RiInformationLine className="size-5 text-primary" />
@@ -395,7 +395,7 @@ export function UserInfoTab({
           <form onSubmit={handleSubmit} className="space-y-6">
             {feedback && (
               <div
-                className={`p-3 rounded-md font-mono text-xs flex items-center gap-2 ${
+                className={`p-3 rounded-none font-mono text-xs flex items-center gap-2 ${
                   feedback.type === "success"
                     ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                     : "bg-destructive/10 text-destructive border border-destructive/30"
@@ -446,13 +446,13 @@ export function UserInfoTab({
               </div>
             </div>
 
-            <div className="rounded-lg border border-border/50 bg-muted/20 p-4 space-y-4">
+            <div className="rounded-none border border-border/50 bg-muted/20 p-4 space-y-4">
               <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Account Status & Verification Flags
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="flex items-center justify-between p-3 rounded-md bg-card border border-border/40">
+                <div className="flex items-center justify-between p-3 rounded-none bg-card border border-border/40">
                   <div className="space-y-0.5">
                     <Label htmlFor="is-active" className="font-mono text-xs font-medium cursor-pointer">
                       Account Active
@@ -468,7 +468,7 @@ export function UserInfoTab({
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3 rounded-md bg-card border border-border/40">
+                <div className="flex items-center justify-between p-3 rounded-none bg-card border border-border/40">
                   <div className="space-y-0.5">
                     <Label htmlFor="is-email-verified" className="font-mono text-xs font-medium cursor-pointer">
                       Email Verified
@@ -484,7 +484,7 @@ export function UserInfoTab({
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3 rounded-md bg-card border border-border/40">
+                <div className="flex items-center justify-between p-3 rounded-none bg-card border border-border/40">
                   <div className="space-y-0.5">
                     <Label htmlFor="is-phone-verified" className="font-mono text-xs font-medium cursor-pointer">
                       Phone Verified
@@ -500,7 +500,7 @@ export function UserInfoTab({
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3 rounded-md bg-card border border-border/40">
+                <div className="flex items-center justify-between p-3 rounded-none bg-card border border-border/40">
                   <div className="space-y-0.5">
                     <Label htmlFor="must-change-password" className="font-mono text-xs font-medium cursor-pointer">
                       Force Password Change
@@ -534,7 +534,7 @@ export function UserInfoTab({
       </Card>
 
       {/* Readonly Account Metadata */}
-      <Card className="border-border/50 bg-muted/10 shadow-xs">
+      <Card className="border-border/50 bg-muted/10 shadow-none">
         <CardContent className="pt-4 pb-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 font-mono text-xs">
             <div>

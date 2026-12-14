@@ -161,7 +161,7 @@ export function AccountSessionsTab() {
         <CardContent>
           {feedback && (
             <div
-              className={`mb-4 p-3 rounded-lg flex items-center gap-2 text-xs font-mono ${
+              className={`mb-4 p-3 rounded-none flex items-center gap-2 text-xs font-mono ${
                 feedback.type === "success"
                   ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                   : "bg-destructive/10 text-destructive border border-destructive/20"
@@ -197,7 +197,7 @@ export function AccountSessionsTab() {
                     className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 first:pt-0 last:pb-0"
                   >
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="p-2.5 rounded-lg bg-muted/60 border border-border/50 text-foreground mt-0.5 shrink-0">
+                      <div className="p-2.5 rounded-none bg-muted/60 border border-border/50 text-foreground mt-0.5 shrink-0">
                         <DeviceIcon className="h-5 w-5 text-primary" />
                       </div>
                       <div className="space-y-1.5 min-w-0">

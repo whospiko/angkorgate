@@ -20,7 +20,7 @@ export default async function EnvironmentSettingsPage() {
       </div>
 
       {!res.success || !res.settings ? (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 font-mono text-xs text-destructive">
+        <div className="rounded-none border border-destructive/40 bg-destructive/10 p-4 font-mono text-xs text-destructive">
           {res.message || "Unable to load runtime environment settings."}
         </div>
       ) : (

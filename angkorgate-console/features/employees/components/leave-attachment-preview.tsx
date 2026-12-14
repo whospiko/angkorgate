@@ -47,19 +47,19 @@ export function LeaveAttachmentPreview({
             </DialogTitle>
           </DialogHeader>
 
-          <div className="flex-1 overflow-auto rounded-md border border-border/50 bg-muted/20 p-2 flex items-center justify-center">
+          <div className="flex-1 overflow-auto rounded-none border border-border/50 bg-muted/20 p-2 flex items-center justify-center">
             {isPdf ? (
               <iframe
                 src={dataUrl}
                 title={displayName}
-                className="w-full h-[65vh] rounded border-0 bg-white"
+                className="w-full h-[65vh] rounded-none border-0 bg-white"
               />
             ) : (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={dataUrl}
                 alt={displayName}
-                className="max-h-[65vh] w-auto rounded object-contain"
+                className="max-h-[65vh] w-auto rounded-none object-contain"
               />
             )}
           </div>
@@ -77,7 +77,7 @@ export function LeaveAttachmentPreview({
             <a
               href={dataUrl}
               download={name || "leave-attachment"}
-              className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 font-mono text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 rounded-none bg-primary px-3 py-1.5 font-mono text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
             >
               <RiDownload2Line className="size-3.5" />
               Download

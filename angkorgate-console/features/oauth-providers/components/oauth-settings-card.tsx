@@ -167,7 +167,7 @@ export function OAuthSettingsCard({ initialSettings }: OAuthSettingsCardProps) {
 
         {feedback && (
           <div
-            className={`mt-3 flex items-center gap-1.5 rounded-md border p-2 font-mono text-xs ${
+            className={`mt-3 flex items-center gap-1.5 rounded-none border p-2 font-mono text-xs ${
               feedback.type === "success"
                 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
                 : "border-destructive/30 bg-destructive/10 text-destructive"

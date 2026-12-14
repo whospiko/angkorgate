@@ -150,7 +150,7 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground outline-none"
+            className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground outline-none"
           >
             <option value="">All Categories</option>
             {availableCategories.map((cat) => (
@@ -178,7 +178,7 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
                 </DialogHeader>
 
                 {createError && (
-                  <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md my-2 border border-destructive/20">
+                  <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none my-2 border border-destructive/20">
                     {createError}
                   </div>
                 )}
@@ -258,13 +258,13 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
       </div>
 
       {actionError && (
-        <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md border border-destructive/20">
+        <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
           {actionError}
         </div>
       )}
 
       {filteredJobTitles.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/60 p-10 text-center bg-card">
+        <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-10 text-center bg-card">
           <RiSuitcaseLine className="size-8 text-muted-foreground/60 mb-2" />
           <h4 className="font-heading text-sm font-semibold">No Job Titles Found</h4>
           <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
@@ -272,7 +272,7 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
           </p>
         </div>
       ) : (
-        <div className="rounded-lg border border-border/50 bg-card overflow-hidden">
+        <div className="rounded-none border border-border/50 bg-card overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">

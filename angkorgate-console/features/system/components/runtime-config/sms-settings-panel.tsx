@@ -94,7 +94,7 @@ export function SmsSettingsPanel({
   ]
 
   return (
-    <Card className="border border-border/50 bg-card">
+    <Card className="rounded-none border border-border/80 bg-card shadow-none">
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="font-heading text-base font-semibold">
@@ -129,7 +129,7 @@ export function SmsSettingsPanel({
                 aria-checked={active}
                 onClick={() => onDraftChange("SMS_PROVIDER", p.id)}
                 className={cn(
-                  "flex items-start gap-2.5 rounded-lg border p-3 text-left transition-all cursor-pointer",
+                  "flex items-start gap-2.5 rounded-none border p-3 text-left transition-all cursor-pointer",
                   active
                     ? "border-primary bg-primary/6 ring-1 ring-primary/30"
                     : "border-border/60 bg-background/50 hover:border-border"
@@ -137,7 +137,7 @@ export function SmsSettingsPanel({
               >
                 <div
                   className={cn(
-                    "flex size-7 shrink-0 items-center justify-center rounded-md border",
+                    "flex size-7 shrink-0 items-center justify-center rounded-none border",
                     active
                       ? "border-primary/40 bg-primary/15 text-primary"
                       : "border-border/60 bg-muted/40 text-muted-foreground"
@@ -160,7 +160,7 @@ export function SmsSettingsPanel({
 
         {/* Provider-Specific Fields */}
         {providerVal === "console" && (
-          <div className="rounded-lg border border-border/50 bg-muted/25 px-3 py-2.5 font-mono text-xs text-muted-foreground">
+          <div className="rounded-none border border-border/60 bg-muted/25 px-3 py-2.5 font-mono text-xs text-muted-foreground">
             SMS OTP codes log to server stdout &amp; Dev Inbox. Select{" "}
             <span className="text-foreground font-medium">Twilio</span> or{" "}
             <span className="text-foreground font-medium">Webhook</span> for

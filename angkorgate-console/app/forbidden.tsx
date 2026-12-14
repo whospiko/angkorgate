@@ -22,9 +22,9 @@ export default async function Forbidden() {
 
   return (
     <div className="flex min-h-svh flex-col items-center justify-center p-6 bg-background">
-      <div className="w-full max-w-lg rounded-xl border border-border/60 bg-card p-8 shadow-sm">
+      <div className="w-full max-w-lg rounded-none border border-border/80 bg-card p-8 shadow-none">
         <div className="flex flex-col items-center text-center space-y-4">
-          <div className="flex size-14 items-center justify-center rounded-full bg-destructive/10 text-destructive border border-destructive/20 shadow-xs">
+          <div className="flex size-14 items-center justify-center rounded-none bg-destructive/10 text-destructive border border-destructive/20 shadow-none">
             <RiShieldCrossLine className="size-7" />
           </div>
 
@@ -47,7 +47,7 @@ export default async function Forbidden() {
 
           {/* Account & Role Context Card */}
           {currentUser && (
-            <div className="w-full rounded-lg border border-border/50 bg-muted/20 p-4 font-mono text-xs text-left space-y-3">
+            <div className="w-full rounded-none border border-border/60 bg-muted/20 p-4 font-mono text-xs text-left space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-[11px]">Signed in as:</span>
                 <span className="font-medium text-foreground truncate max-w-[240px]">{currentUser.email || currentUser.id}</span>

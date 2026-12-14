@@ -134,7 +134,7 @@ export function EditApiKeyDialog({
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+            <div className="size-8 rounded-none bg-primary/10 text-primary flex items-center justify-center">
               <RiSettingsLine className="size-4" />
             </div>
             <div>
@@ -149,7 +149,7 @@ export function EditApiKeyDialog({
         </DialogHeader>
 
         {error && (
-          <div className="p-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-xs font-mono flex items-center gap-2">
+          <div className="p-3 rounded-none border border-destructive/40 bg-destructive/10 text-destructive text-xs font-mono flex items-center gap-2">
             <RiAlertLine className="size-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -184,7 +184,7 @@ export function EditApiKeyDialog({
               return (
                 <div
                   key={res}
-                  className={`p-3 rounded-lg border border-border/40 flex items-center justify-between ${
+                  className={`p-3 rounded-none border border-border/40 flex items-center justify-between ${
                     isResourceEnabled ? "bg-muted/20" : "bg-muted/10 opacity-60"
                   }`}
                 >
@@ -206,7 +206,7 @@ export function EditApiKeyDialog({
                           type="button"
                           disabled={!isResourceEnabled}
                           onClick={() => handleToggleMethod(res, m)}
-                          className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-all cursor-pointer disabled:cursor-not-allowed ${
+                          className={`px-2 py-0.5 rounded-none text-[11px] font-mono border transition-all cursor-pointer disabled:cursor-not-allowed ${
                             isAllowed
                               ? "bg-primary/20 text-primary border-primary/50 font-semibold"
                               : "bg-muted text-muted-foreground border-transparent"
@@ -241,7 +241,7 @@ export function EditApiKeyDialog({
               </div>
             </div>
 
-            <div className="border border-border/50 rounded-lg p-3 max-h-[160px] overflow-y-auto grid grid-cols-2 gap-2 bg-card">
+            <div className="border border-border/50 rounded-none p-3 max-h-[160px] overflow-y-auto grid grid-cols-2 gap-2 bg-card">
               {effectiveResources
                 .find((r) => r.resource === activeTab)
                 ?.fields.map((f) => {
@@ -251,7 +251,7 @@ export function EditApiKeyDialog({
                   return (
                     <label
                       key={f.name}
-                      className="flex items-center gap-2 p-1 rounded hover:bg-muted/40 cursor-pointer text-xs"
+                      className="flex items-center gap-2 p-1 rounded-none hover:bg-muted/40 cursor-pointer text-xs"
                     >
                       <Checkbox
                         checked={isChecked}

@@ -191,6 +191,8 @@ export interface LoginTemplateStyleConfig {
   accentColor?: string | null
   backgroundMode?: LoginBackgroundMode
   backgroundColor?: string | null
+  backgroundSecondaryColor?: string | null
+  cardBackgroundColor?: string | null
   cardRadius?: LoginCardRadius
   cardShadow?: LoginCardShadow
   cardWidth?: LoginCardWidth

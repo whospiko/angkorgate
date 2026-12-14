@@ -118,7 +118,7 @@ export function CoreHealthView({
 
       {feedback && (
         <div
-          className={`rounded-lg border px-4 py-2.5 font-mono text-xs ${
+          className={`rounded-none border px-4 py-2.5 font-mono text-xs ${
             feedback.type === "success"
               ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
               : "border-destructive/40 bg-destructive/10 text-destructive"
@@ -130,7 +130,7 @@ export function CoreHealthView({
 
       {/* Top KPI Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs">
               API Status
@@ -161,7 +161,7 @@ export function CoreHealthView({
           </CardContent>
         </Card>
 
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs">
               Cache Backend
@@ -178,7 +178,7 @@ export function CoreHealthView({
           </CardContent>
         </Card>
 
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs">
               Maintenance Gate
@@ -197,7 +197,7 @@ export function CoreHealthView({
           </CardContent>
         </Card>
 
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs">
               Upstream Core
@@ -219,7 +219,7 @@ export function CoreHealthView({
       <SystemStatusCard health={health} cache={cache} />
 
       {/* Collapsible Raw JSON Telemetry */}
-      <Card className="border border-border/50 bg-card">
+      <Card className="rounded-none border border-border/80 bg-card shadow-none">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -244,7 +244,7 @@ export function CoreHealthView({
         </CardHeader>
         {showRaw && (
           <CardContent>
-            <pre className="overflow-x-auto rounded-lg border border-border/60 bg-muted/40 p-4 font-mono text-xs text-foreground">
+            <pre className="overflow-x-auto rounded-none border border-border/60 bg-muted/40 p-4 font-mono text-xs text-foreground">
               {JSON.stringify(health, null, 2)}
             </pre>
           </CardContent>

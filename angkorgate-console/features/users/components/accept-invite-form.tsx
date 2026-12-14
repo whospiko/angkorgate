@@ -46,8 +46,8 @@ export function AcceptInviteForm() {
 
   if (!token) {
     return (
-      <div className="w-full max-w-sm rounded-lg border border-border/60 bg-card p-6 text-center shadow-sm">
-        <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
+      <div className="w-full max-w-sm rounded-none border border-border/60 bg-card p-6 text-center shadow-none">
+        <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-none bg-destructive/10 text-destructive">
           <RiAlertLine className="size-5" />
         </div>
         <h1 className="font-heading text-xl font-bold tracking-tight text-foreground">
@@ -71,8 +71,8 @@ export function AcceptInviteForm() {
 
   if (activatedEmail !== null) {
     return (
-      <div className="w-full max-w-sm rounded-lg border border-border/60 bg-card p-6 text-center shadow-sm">
-        <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
+      <div className="w-full max-w-sm rounded-none border border-border/60 bg-card p-6 text-center shadow-none">
+        <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-none bg-emerald-500/10 text-emerald-500">
           <RiCheckDoubleLine className="size-5" />
         </div>
         <h1 className="font-heading text-xl font-bold tracking-tight text-foreground">
@@ -123,8 +123,8 @@ export function AcceptInviteForm() {
   }
 
   return (
-    <div className="w-full max-w-sm rounded-lg border border-border/60 bg-card p-6 shadow-sm">
-      <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+    <div className="w-full max-w-sm rounded-none border border-border/60 bg-card p-6 shadow-none">
+      <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-none bg-primary/10 text-primary">
         <RiLockPasswordLine className="size-5" />
       </div>
 
@@ -138,7 +138,7 @@ export function AcceptInviteForm() {
       </div>
 
       {error && (
-        <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/10 p-2.5 font-mono text-xs text-destructive">
+        <div className="mt-4 rounded-none border border-destructive/20 bg-destructive/10 p-2.5 font-mono text-xs text-destructive">
           {error}
         </div>
       )}

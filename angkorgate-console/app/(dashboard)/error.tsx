@@ -19,8 +19,8 @@ export default function DashboardError({
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center p-6 min-h-[60vh]">
-      <div className="w-full max-w-md rounded-lg border border-border/60 bg-card p-6 shadow-sm text-center space-y-4">
-        <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive border border-destructive/20">
+      <div className="w-full max-w-md rounded-none border border-border/60 bg-card p-6 shadow-none text-center space-y-4">
+        <div className="mx-auto flex size-12 items-center justify-center rounded-none bg-destructive/10 text-destructive border border-destructive/20">
           <RiAlertLine className="size-6" />
         </div>
 

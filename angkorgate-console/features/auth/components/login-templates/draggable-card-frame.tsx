@@ -190,7 +190,7 @@ export function DraggableCardFrame({
               data-editor-control="true"
               onPointerDown={handlePointerDown}
               className={cn(
-                "absolute -top-9 left-1/2 z-30 flex -translate-x-1/2 touch-none select-none items-center gap-1.5 whitespace-nowrap rounded-full border bg-card/95 px-2.5 py-1 font-mono text-[10px] text-foreground shadow-md backdrop-blur-sm transition-colors",
+                "absolute -top-9 left-1/2 z-30 flex -translate-x-1/2 touch-none select-none items-center gap-1.5 whitespace-nowrap rounded-none border bg-card px-2.5 py-1 font-mono text-[10px] text-foreground shadow-none transition-colors",
                 isDragging
                   ? "cursor-grabbing border-primary ring-2 ring-primary/30"
                   : "cursor-grab border-border hover:border-primary/60"
@@ -198,7 +198,7 @@ export function DraggableCardFrame({
             >
               <RiDragMove2Line className="size-3.5 shrink-0 text-primary" />
               <span className="font-medium">Move Card</span>
-              <span className="rounded bg-muted px-1.5 py-0.5 text-[9px] tabular-nums text-muted-foreground">
+              <span className="rounded-none bg-muted px-1.5 py-0.5 text-[9px] tabular-nums text-muted-foreground">
                 {displayX}% · {displayY}%
               </span>
               {(displayX !== 50 || displayY !== 50) && (
@@ -210,7 +210,7 @@ export function DraggableCardFrame({
                     e.stopPropagation()
                     editorMode?.onMoveCard?.(50, 50)
                   }}
-                  className="cursor-pointer rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary transition-colors hover:bg-primary/20"
+                  className="cursor-pointer rounded-none bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary transition-colors hover:bg-primary/20"
                 >
                   Center
                 </button>

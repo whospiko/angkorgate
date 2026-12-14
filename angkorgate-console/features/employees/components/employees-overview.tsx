@@ -197,7 +197,7 @@ export function EmployeesOverview({
   return (
     <div className="space-y-6">
       {expiringDocuments.length > 0 && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 space-y-2.5">
+        <div className="rounded-none border border-amber-500/40 bg-amber-500/10 p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
               <RiAlertLine className="size-4 shrink-0" />
@@ -215,7 +215,7 @@ export function EmployeesOverview({
               return (
                 <div
                   key={doc.id}
-                  className="flex items-center justify-between gap-2 rounded-md border border-amber-500/25 bg-background/80 px-2.5 py-1.5 text-xs font-mono"
+                  className="flex items-center justify-between gap-2 rounded-none border border-amber-500/25 bg-background/80 px-2.5 py-1.5 text-xs font-mono"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 truncate font-medium text-foreground">
@@ -349,7 +349,7 @@ export function EmployeesOverview({
           {/* Search & Filters Toolbar */}
           <form
             onSubmit={handleSearchSubmit}
-            className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-border/50 bg-card p-3"
+            className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-none border border-border/50 bg-card p-3"
           >
             <div className="flex flex-1 flex-wrap items-center gap-2 font-mono text-xs">
               <div className="relative flex-1 min-w-[200px]">
@@ -369,7 +369,7 @@ export function EmployeesOverview({
                   setStatusFilter(val)
                   pushFilters({ status: val, page: 1 })
                 }}
-                className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
+                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
               >
                 <option value="">All Statuses</option>
                 <option value="ACTIVE">ACTIVE</option>
@@ -385,7 +385,7 @@ export function EmployeesOverview({
                   setDeptFilter(val)
                   pushFilters({ departmentCode: val, page: 1 })
                 }}
-                className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
+                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
               >
                 <option value="">All Departments</option>
                 {departments.map((d) => (
@@ -402,7 +402,7 @@ export function EmployeesOverview({
                   setJtFilter(val)
                   pushFilters({ jobTitleCode: val, page: 1 })
                 }}
-                className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
+                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
               >
                 <option value="">All Job Titles</option>
                 {jobTitles.map((jt) => (
@@ -432,13 +432,13 @@ export function EmployeesOverview({
           </form>
 
           {actionError && (
-            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md border border-destructive/20">
+            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
               {actionError}
             </div>
           )}
 
           {employees.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/60 p-12 text-center bg-card">
+            <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-12 text-center bg-card">
               <RiUserLine className="size-10 text-muted-foreground/60 mb-3" />
               <h3 className="font-heading text-base font-semibold">No Employees Found</h3>
               <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
@@ -448,7 +448,7 @@ export function EmployeesOverview({
               </p>
             </div>
           ) : (
-            <div className="rounded-lg border border-border/50 bg-card overflow-hidden">
+            <div className="rounded-none border border-border/50 bg-card overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30">

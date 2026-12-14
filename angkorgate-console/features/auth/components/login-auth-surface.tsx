@@ -108,10 +108,10 @@ export function LoginBrandMark({
 }) {
   const boxSize =
     size === "sm"
-      ? "size-8 rounded-md"
+      ? "size-8 rounded-none"
       : size === "lg"
-        ? "size-11 rounded-xl"
-        : "size-10 rounded-lg"
+        ? "size-11 rounded-none"
+        : "size-10 rounded-none"
   const imgSize =
     size === "sm"
       ? "size-5 object-contain"
@@ -126,7 +126,7 @@ export function LoginBrandMark({
     >
       <div
         className={cn(
-          "flex shrink-0 items-center justify-center overflow-hidden bg-primary text-primary-foreground shadow-sm",
+          "flex shrink-0 items-center justify-center overflow-hidden bg-primary text-primary-foreground shadow-none",
           boxSize
         )}
       >
@@ -244,7 +244,7 @@ export function LoginAuthSurface({
     surfaceTone === "glass"
       ? "bg-background/70 backdrop-blur-sm border-border/75 focus-visible:bg-background/90"
       : surfaceTone === "terminal"
-        ? "rounded-md bg-background/90 border-border/90"
+        ? "rounded-none bg-background/90 border-border/90"
         : ""
 
   const secondaryBtnSurfaceClass =
@@ -256,7 +256,7 @@ export function LoginAuthSurface({
 
   if (!isEditor && controller.isResumingSsoView && existingOidcSession) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-border/80 bg-muted/20 p-6 text-center">
+      <div className="flex flex-col items-center gap-3 rounded-none border border-border/80 bg-muted/20 p-6 text-center">
         <LoginBrandMark logoUrl={logoUrl} appName={appName} />
         <div className="space-y-1">
           <h1 className="font-heading text-lg font-semibold text-foreground">
@@ -342,7 +342,7 @@ export function LoginAuthSurface({
   const statusBanners = (
     <div className="space-y-3">
       {controller.interactionParam && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-primary/40 bg-primary/10 p-3 font-mono text-xs text-primary shadow-xs">
+        <div className="flex items-start gap-2.5 rounded-none border border-primary/40 bg-primary/10 p-3 font-mono text-xs text-primary shadow-none">
           <RiShieldKeyholeLine className="mt-0.5 size-4 shrink-0" />
           <div className="flex-1 space-y-1">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider">
@@ -358,7 +358,7 @@ export function LoginAuthSurface({
       )}
 
       {controller.isUnauthorized && !controller.state?.message && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-900 shadow-xs dark:text-amber-300">
+        <div className="flex items-start gap-2.5 rounded-none border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-900 shadow-none dark:text-amber-300">
           <RiShieldKeyholeLine className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div className="flex-1 space-y-1">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
@@ -377,7 +377,7 @@ export function LoginAuthSurface({
       )}
 
       {controller.isExpired && !controller.state?.message && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-900 shadow-xs dark:text-amber-300">
+        <div className="flex items-start gap-2.5 rounded-none border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-900 shadow-none dark:text-amber-300">
           <RiTimerLine className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div className="flex-1 space-y-1">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
@@ -391,7 +391,7 @@ export function LoginAuthSurface({
       )}
 
       {controller.activeErrorMessage && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 font-mono text-xs text-destructive shadow-xs">
+        <div className="flex items-start gap-2.5 rounded-none border border-destructive/40 bg-destructive/10 p-3 font-mono text-xs text-destructive shadow-none">
           <RiAlertLine className="mt-0.5 size-4 shrink-0" />
           <div className="flex-1 space-y-1">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider">
@@ -424,7 +424,7 @@ export function LoginAuthSurface({
               headerAlign === "center" ? "justify-center" : "justify-start"
             )}
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-muted/45 px-3 py-1 font-mono text-[11px] text-muted-foreground">
+            <div className="inline-flex items-center gap-2 rounded-none border border-border/80 bg-muted/45 px-3 py-1 font-mono text-[11px] text-muted-foreground">
               <RiShieldCheckLine className="size-3.5 text-primary" />
               <span className="font-medium text-foreground">
                 {organizationName || appName}
@@ -478,7 +478,7 @@ export function LoginAuthSurface({
         return (
           <div
             className={cn(
-              "flex items-start gap-2.5 rounded-lg border p-3 font-mono text-xs shadow-2xs",
+              "flex items-start gap-2.5 rounded-none border p-3 font-mono text-xs shadow-none",
               toneClasses
             )}
           >
@@ -649,7 +649,7 @@ export function LoginAuthSurface({
         if (!hasPasskeyOrPasswordless) {
           if (!isEditor) return null
           return (
-            <div className="rounded-lg border border-dashed border-border/80 bg-muted/30 p-3 text-center font-mono text-[11px] text-muted-foreground">
+            <div className="rounded-none border border-dashed border-border/80 bg-muted/30 p-3 text-center font-mono text-[11px] text-muted-foreground">
               <RiFingerprintLine className="mx-auto mb-1 size-4 text-primary/70" />
               Passkeys &amp; Magic Link (enable Simulate Auth Methods to preview)
             </div>
@@ -717,7 +717,7 @@ export function LoginAuthSurface({
         if (!hasOAuth) {
           if (!isEditor) return null
           return (
-            <div className="rounded-lg border border-dashed border-border/80 bg-muted/30 p-3 text-center font-mono text-[11px] text-muted-foreground">
+            <div className="rounded-none border border-dashed border-border/80 bg-muted/30 p-3 text-center font-mono text-[11px] text-muted-foreground">
               <RiGlobalLine className="mx-auto mb-1 size-4 text-primary/70" />
               Federated OAuth Providers (enable Simulate Auth Methods to preview)
             </div>
@@ -753,15 +753,15 @@ export function LoginAuthSurface({
               headerAlign === "center" ? "justify-center" : "justify-start"
             )}
           >
-            <span className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-muted/40 px-2 py-1">
+            <span className="inline-flex items-center gap-1 rounded-none border border-border/80 bg-muted/40 px-2 py-1">
               <RiLock2Line className="size-3 text-primary" />
               TLS 1.3 Encrypted
             </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-muted/40 px-2 py-1">
+            <span className="inline-flex items-center gap-1 rounded-none border border-border/80 bg-muted/40 px-2 py-1">
               <RiVerifiedBadgeLine className="size-3 text-primary" />
               OIDC PKCE S256
             </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-muted/40 px-2 py-1">
+            <span className="inline-flex items-center gap-1 rounded-none border border-border/80 bg-muted/40 px-2 py-1">
               <RiShieldCheckLine className="size-3 text-primary" />
               FIDO2 Ready
             </span>

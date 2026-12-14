@@ -107,7 +107,7 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
 
           <div className="flex-1 overflow-y-auto p-6 space-y-4 font-mono text-xs">
             {error && (
-              <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md border border-destructive/20">
+              <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
                 {error}
               </div>
             )}
@@ -167,7 +167,7 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
                   />
                 </div>
 
-                <div className="max-h-48 overflow-y-auto rounded-md border border-border/50 divide-y divide-border/30 bg-muted/20">
+                <div className="max-h-48 overflow-y-auto rounded-none border border-border/50 divide-y divide-border/30 bg-muted/20">
                   {filteredPermissions.map((p) => {
                     const checked = selectedCodes.has(p.code)
                     return (

@@ -39,17 +39,17 @@ export function SystemSettingsPanel({
       {maintenanceItem && (
         <Card
           className={cn(
-            "border transition-colors",
+            "rounded-none border shadow-none transition-colors",
             isMaintenance
               ? "border-amber-500/50 bg-amber-500/8"
-              : "border-border/50 bg-card"
+              : "border-border/80 bg-card"
           )}
         >
           <CardContent className="flex items-center justify-between gap-4 py-5">
             <div className="flex items-start gap-3 min-w-0">
               <div
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-lg border",
+                  "flex size-9 shrink-0 items-center justify-center rounded-none border",
                   isMaintenance
                     ? "border-amber-500/40 bg-amber-500/15 text-amber-500"
                     : "border-border/60 bg-muted/40 text-muted-foreground"
@@ -103,7 +103,7 @@ export function SystemSettingsPanel({
       )}
 
       {extraItems.length > 0 && (
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardContent className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2">
             {extraItems.map((item) => (
               <RuntimeField

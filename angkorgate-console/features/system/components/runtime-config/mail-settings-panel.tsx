@@ -131,7 +131,7 @@ export function MailSettingsPanel({
   )
 
   return (
-    <Card className="border border-border/50 bg-card">
+    <Card className="rounded-none border border-border/80 bg-card shadow-none">
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="font-heading text-base font-semibold">
@@ -162,7 +162,7 @@ export function MailSettingsPanel({
             aria-checked={providerVal === "console"}
             onClick={() => onDraftChange("MAIL_PROVIDER", "console")}
             className={cn(
-              "flex items-start gap-3 rounded-lg border p-3.5 text-left transition-all cursor-pointer",
+              "flex items-start gap-3 rounded-none border p-3.5 text-left transition-all cursor-pointer",
               providerVal === "console"
                 ? "border-primary bg-primary/6 ring-1 ring-primary/30"
                 : "border-border/60 bg-background/50 hover:border-border"
@@ -170,7 +170,7 @@ export function MailSettingsPanel({
           >
             <div
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-md border",
+                "flex size-8 shrink-0 items-center justify-center rounded-none border",
                 providerVal === "console"
                   ? "border-primary/40 bg-primary/15 text-primary"
                   : "border-border/60 bg-muted/40 text-muted-foreground"
@@ -194,7 +194,7 @@ export function MailSettingsPanel({
             aria-checked={providerVal === "smtp"}
             onClick={() => onDraftChange("MAIL_PROVIDER", "smtp")}
             className={cn(
-              "flex items-start gap-3 rounded-lg border p-3.5 text-left transition-all cursor-pointer",
+              "flex items-start gap-3 rounded-none border p-3.5 text-left transition-all cursor-pointer",
               providerVal === "smtp"
                 ? "border-primary bg-primary/6 ring-1 ring-primary/30"
                 : "border-border/60 bg-background/50 hover:border-border"
@@ -202,7 +202,7 @@ export function MailSettingsPanel({
           >
             <div
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-md border",
+                "flex size-8 shrink-0 items-center justify-center rounded-none border",
                 providerVal === "smtp"
                   ? "border-primary/40 bg-primary/15 text-primary"
                   : "border-border/60 bg-muted/40 text-muted-foreground"
@@ -235,7 +235,7 @@ export function MailSettingsPanel({
         {/* Mode-Specific Body */}
         {providerVal === "console" ? (
           <div className="space-y-3">
-            <div className="rounded-lg border border-border/50 bg-muted/25 px-3 py-2.5 font-mono text-xs text-muted-foreground">
+            <div className="rounded-none border border-border/60 bg-muted/25 px-3 py-2.5 font-mono text-xs text-muted-foreground">
               Emails log to server stdout &amp; Dev Inbox. Switch to{" "}
               <span className="text-foreground font-medium">SMTP Server</span>{" "}
               for live delivery.

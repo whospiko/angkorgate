@@ -79,7 +79,7 @@ export function CreateAppDialog() {
           </DialogHeader>
 
           {error && (
-            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md my-2 border border-destructive/20">
+            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none my-2 border border-destructive/20">
               {error}
             </div>
           )}

@@ -145,11 +145,11 @@ export function UserSessionsCard({
   const hasOtherSessions = sessions.filter((s) => !s.isCurrent).length > 0
 
   return (
-    <Card className="border-border/60 shadow-xs">
+    <Card className="border-border/60 shadow-none">
       <CardHeader className="pb-3">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-primary/10 text-primary">
+            <div className="p-2 rounded-none bg-primary/10 text-primary">
               <RiMacbookLine className="size-5" />
             </div>
             <div>
@@ -222,7 +222,7 @@ export function UserSessionsCard({
       <CardContent className="space-y-4">
         {feedback && (
           <div
-            className={`p-3 rounded-md font-mono text-xs flex items-center justify-between gap-2 ${
+            className={`p-3 rounded-none font-mono text-xs flex items-center justify-between gap-2 ${
               feedback.type === "success"
                 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                 : "bg-destructive/10 text-destructive border border-destructive/30"
@@ -247,11 +247,11 @@ export function UserSessionsCard({
         )}
 
         {sessions.length === 0 ? (
-          <div className="p-6 text-center rounded-lg border border-dashed border-border/60 bg-muted/20 font-mono text-xs text-muted-foreground">
+          <div className="p-6 text-center rounded-none border border-dashed border-border/60 bg-muted/20 font-mono text-xs text-muted-foreground">
             No active refresh token sessions found for this user.
           </div>
         ) : (
-          <div className="divide-y divide-border/40 rounded-md border border-border/50 overflow-hidden bg-card/40">
+          <div className="divide-y divide-border/40 rounded-none border border-border/50 overflow-hidden bg-card/40">
             {sessions.map((session) => {
               const meta = resolveSessionMetadata(session)
               const DeviceIcon = getDeviceIcon(meta.deviceType)
@@ -262,7 +262,7 @@ export function UserSessionsCard({
                   className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-muted/20 transition-colors"
                 >
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="p-2 rounded-md bg-muted/60 shrink-0 mt-0.5">
+                    <div className="p-2 rounded-none bg-muted/60 shrink-0 mt-0.5">
                       <DeviceIcon className="size-5 text-primary" />
                     </div>
                     <div className="space-y-1 min-w-0">

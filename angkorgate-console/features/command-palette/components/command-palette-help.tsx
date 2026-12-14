@@ -115,7 +115,7 @@ export function CommandPaletteHelpButton() {
         <DialogContent className="sm:max-w-xl max-h-[85vh] overflow-y-auto border border-border bg-popover p-6">
           <DialogHeader>
             <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
+              <span className="flex size-8 items-center justify-center rounded-none bg-primary/15 text-primary">
                 <RiKeyboardBoxLine className="size-4" />
               </span>
               <div>
@@ -139,7 +139,7 @@ export function CommandPaletteHelpButton() {
                 {SHORTCUTS.map((item) => (
                   <div
                     key={item.label}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-none border border-border/60 bg-muted/30 px-3 py-2"
                   >
                     <span className="font-mono text-xs text-foreground">
                       {item.label}
@@ -148,7 +148,7 @@ export function CommandPaletteHelpButton() {
                       {item.keys.map((k) => (
                         <kbd
                           key={k}
-                          className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                          className="rounded-none border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
                         >
                           {k}
                         </kbd>
@@ -168,9 +168,9 @@ export function CommandPaletteHelpButton() {
                 {CAPABILITIES.map((cap) => (
                   <div
                     key={cap.title}
-                    className="flex items-start gap-3 rounded-lg border border-border/60 bg-card p-3"
+                    className="flex items-start gap-3 rounded-none border border-border/60 bg-card p-3"
                   >
-                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background">
+                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-none border border-border/60 bg-background">
                       {cap.icon}
                     </span>
                     <div className="space-y-0.5">
@@ -195,9 +195,9 @@ export function CommandPaletteHelpButton() {
                 {QUICK_ACTIONS.map((action) => (
                   <div
                     key={action.title}
-                    className="flex items-start gap-3 rounded-lg border border-border/60 bg-card p-3"
+                    className="flex items-start gap-3 rounded-none border border-border/60 bg-card p-3"
                   >
-                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background">
+                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-none border border-border/60 bg-background">
                       {action.icon}
                     </span>
                     <div className="min-w-0 flex-1 space-y-0.5">

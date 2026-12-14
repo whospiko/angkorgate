@@ -67,7 +67,7 @@ export function CreateUserDialog() {
           </DialogHeader>
 
           {error && (
-            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md my-2 border border-destructive/20">
+            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none my-2 border border-destructive/20">
               {error}
             </div>
           )}
@@ -102,7 +102,7 @@ export function CreateUserDialog() {
               <Label htmlFor="user-role">Primary Role</Label>
               <select
                 id="user-role"
-                className="w-full h-9 rounded-md border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 font-mono text-xs text-foreground shadow-xs transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 outline-none"
+                className="w-full h-9 rounded-none border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 font-mono text-xs text-foreground shadow-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 outline-none"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
               >

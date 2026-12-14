@@ -4,6 +4,7 @@ import type { CSSProperties } from "react"
 import { cn } from "cn"
 import {
   getContrastingHexForeground,
+  isLightHexColor,
   sanitizeHexColor,
   type LoginBackgroundMode,
   type LoginButtonStyle,
@@ -14,12 +15,75 @@ import {
   type ResolvedLoginTemplateStyle,
 } from "../../types/login-customization"
 
+function parseHexRgb(hex: string): [number, number, number] {
+  const raw = hex.slice(1)
+  const full =
+    raw.length === 3
+      ? raw
+          .split("")
+          .map((ch) => ch + ch)
+          .join("")
+      : raw
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ]
+}
+
+export function mixHexColors(
+  baseHex: string,
+  targetHex: string,
+  ratio: number
+): string {
+  const [r1, g1, b1] = parseHexRgb(baseHex)
+  const [r2, g2, b2] = parseHexRgb(targetHex)
+  const t = Math.min(1, Math.max(0, ratio))
+  const ch = (a: number, b: number) =>
+    Math.round(a + (b - a) * t)
+      .toString(16)
+      .padStart(2, "0")
+  return `#${ch(r1, r2)}${ch(g1, g2)}${ch(b1, b2)}`.toUpperCase()
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const [r, g, b] = parseHexRgb(hex)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+function applySurfaceContrastVars(
+  target: Record<string, string>,
+  isLight: boolean
+) {
+  if (isLight) {
+    target["--foreground"] = "#0f172a"
+    target["--card-foreground"] = "#0f172a"
+    target["--muted-foreground"] = "#475569"
+    target["--border"] = "rgba(15, 23, 42, 0.14)"
+    target["--input"] = "rgba(15, 23, 42, 0.16)"
+    target["--muted"] = "rgba(15, 23, 42, 0.05)"
+    target["--secondary"] = "rgba(15, 23, 42, 0.06)"
+    target["--secondary-foreground"] = "#0f172a"
+  } else {
+    target["--foreground"] = "#f8fafc"
+    target["--card-foreground"] = "#f8fafc"
+    target["--muted-foreground"] = "#94a3b8"
+    target["--border"] = "rgba(248, 250, 252, 0.15)"
+    target["--input"] = "rgba(248, 250, 252, 0.18)"
+    target["--muted"] = "rgba(248, 250, 252, 0.07)"
+    target["--secondary"] = "rgba(248, 250, 252, 0.09)"
+    target["--secondary-foreground"] = "#f8fafc"
+  }
+}
+
 export function buildLoginThemeStyle(
   style: ResolvedLoginTemplateStyle
 ): CSSProperties | undefined {
   const accent = sanitizeHexColor(style.accentColor)
   const bg = sanitizeHexColor(style.backgroundColor)
-  if (!accent && !bg) return undefined
+  const bg2 = sanitizeHexColor(style.backgroundSecondaryColor)
+  const cardBg = sanitizeHexColor(style.cardBackgroundColor)
+  if (!accent && !bg && !bg2 && !cardBg) return undefined
 
   const cssVars: Record<string, string> = {}
   if (accent) {
@@ -27,10 +91,69 @@ export function buildLoginThemeStyle(
     cssVars["--ring"] = accent
     cssVars["--primary-foreground"] = getContrastingHexForeground(accent)
   }
-  if (bg) {
-    cssVars["backgroundColor"] = bg
+
+  const baseBg = bg ?? bg2
+  if (baseBg) {
+    cssVars["--background"] = baseBg
+    cssVars["backgroundColor"] = baseBg
+    if (bg && bg2 && style.backgroundMode !== "solid") {
+      cssVars["backgroundImage"] = `linear-gradient(135deg, ${bg} 0%, ${bg2} 100%)`
+    } else if (style.backgroundMode === "gradient") {
+      const endColor = mixHexColors(baseBg, accent ?? "#5865F2", 0.24)
+      cssVars["backgroundImage"] =
+        `linear-gradient(135deg, ${baseBg} 0%, ${endColor} 100%)`
+    }
+
+    const bgIsLight = isLightHexColor(baseBg)
+    applySurfaceContrastVars(cssVars, bgIsLight)
+
+    // Harmonize auto card surface with custom page background when cardColor is unset
+    if (!cardBg) {
+      const autoCard = bgIsLight
+        ? baseBg.toUpperCase() === "#FFFFFF"
+          ? "#F8FAFC"
+          : "#FFFFFF"
+        : mixHexColors(baseBg, "#FFFFFF", 0.07)
+      cssVars["--card"] = autoCard
+      cssVars["--popover"] = autoCard
+    }
   }
+
+  if (cardBg) {
+    cssVars["--card"] = cardBg
+    cssVars["--popover"] = cardBg
+    cssVars["--card-foreground"] = getContrastingHexForeground(cardBg)
+  }
+
   return cssVars as CSSProperties
+}
+
+export function buildCardSurfaceStyle(
+  style: ResolvedLoginTemplateStyle
+): CSSProperties | undefined {
+  const cardBg = sanitizeHexColor(style.cardBackgroundColor)
+  if (!cardBg) return undefined
+
+  const cssVars: Record<string, string> = {}
+  const isTranslucent = style.cardBlur !== "none"
+  cssVars["--card"] = cardBg
+  cssVars["backgroundColor"] = isTranslucent ? hexToRgba(cardBg, 0.84) : cardBg
+  applySurfaceContrastVars(cssVars, isLightHexColor(cardBg))
+  return cssVars as CSSProperties
+}
+
+export function buildSplitPanelBackgroundStyle(
+  style: ResolvedLoginTemplateStyle
+): CSSProperties | undefined {
+  const bg = sanitizeHexColor(style.backgroundColor)
+  const bg2 = sanitizeHexColor(style.backgroundSecondaryColor)
+  const baseBg = bg2 ?? bg
+  if (!baseBg) return undefined
+  // Keep split showcase architectural dark so light typography stays crisp
+  const darkTint = isLightHexColor(baseBg)
+    ? mixHexColors(baseBg, "#0B1120", 0.82)
+    : mixHexColors(baseBg, "#09090B", 0.35)
+  return { backgroundColor: darkTint }
 }
 
 export function getCardRadiusClass(radius: LoginCardRadius): string {

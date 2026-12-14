@@ -225,7 +225,7 @@ export function CustomizerBlocksTab({
         </div>
 
         {guardNotice && (
-          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 font-mono text-[11px] text-amber-600 dark:text-amber-400">
+          <div className="rounded-none border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 font-mono text-[11px] text-amber-600 dark:text-amber-400">
             {guardNotice}
           </div>
         )}
@@ -280,7 +280,7 @@ export function CustomizerBlocksTab({
                   setDragOverBlock(null)
                 }}
                 className={cn(
-                  "group flex items-center gap-2 rounded-md border px-2 py-2 transition-all",
+                  "group flex items-center gap-2 rounded-none border px-2 py-2 transition-all",
                   isSelected
                     ? "border-primary bg-primary/8 ring-1 ring-primary/30"
                     : "border-border/60 bg-card hover:border-border",
@@ -385,7 +385,7 @@ export function CustomizerBlocksTab({
               <div
                 key={addonId}
                 className={cn(
-                  "flex items-center justify-between gap-2 rounded-md border px-2.5 py-2",
+                  "flex items-center justify-between gap-2 rounded-none border px-2.5 py-2",
                   isVisible
                     ? "border-primary/40 bg-primary/5"
                     : "border-border/60 bg-muted/20"
@@ -451,7 +451,7 @@ export function CustomizerBlocksTab({
               type="button"
               onClick={() => onChangeSplitDirection("showcase-left")}
               className={cn(
-                "flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 font-mono text-[11px] transition-colors cursor-pointer",
+                "flex items-center justify-center gap-1.5 rounded-none border px-2.5 py-2 font-mono text-[11px] transition-colors cursor-pointer",
                 splitDirection === "showcase-left"
                   ? "border-primary bg-primary/10 text-primary font-semibold"
                   : "border-border/60 bg-card text-muted-foreground hover:text-foreground"
@@ -464,7 +464,7 @@ export function CustomizerBlocksTab({
               type="button"
               onClick={() => onChangeSplitDirection("showcase-right")}
               className={cn(
-                "flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 font-mono text-[11px] transition-colors cursor-pointer",
+                "flex items-center justify-center gap-1.5 rounded-none border px-2.5 py-2 font-mono text-[11px] transition-colors cursor-pointer",
                 splitDirection === "showcase-right"
                   ? "border-primary bg-primary/10 text-primary font-semibold"
                   : "border-border/60 bg-card text-muted-foreground hover:text-foreground"
@@ -525,7 +525,7 @@ export function CustomizerBlocksTab({
                     setDragOverShowcase(null)
                   }}
                   className={cn(
-                    "flex items-center gap-2 rounded-md border px-2 py-1.5 transition-all",
+                    "flex items-center gap-2 rounded-none border px-2 py-1.5 transition-all",
                     isHidden
                       ? "border-border/50 bg-muted/20 opacity-55"
                       : "border-border/60 bg-card",

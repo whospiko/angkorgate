@@ -67,7 +67,7 @@ export function RuntimeFieldHeader({
           <TooltipTrigger
             type="button"
             aria-label={`About ${labelText}`}
-            className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground/75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex size-4 shrink-0 items-center justify-center rounded-none text-muted-foreground/75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <RiQuestionLine className="size-3.5" />
           </TooltipTrigger>
@@ -128,7 +128,7 @@ export function RuntimeField({
     return (
       <div
         className={cn(
-          "flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-muted/15 px-3 py-2.5",
+          "flex items-center justify-between gap-3 rounded-none border border-border/60 bg-muted/15 px-3 py-2.5",
           className
         )}
       >
@@ -161,7 +161,7 @@ export function RuntimeField({
           id={item.key}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 font-mono text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+          className="h-9 w-full rounded-none border border-input bg-background px-3 py-1 font-mono text-xs shadow-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
         >
           {item.options.map((opt) => (
             <option key={opt} value={opt}>
@@ -196,7 +196,7 @@ export function RuntimeField({
             )}
           />
           {durationLabel && (
-            <span className="pointer-events-none absolute right-2 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+            <span className="pointer-events-none absolute right-2 rounded-none bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
               = {durationLabel}
             </span>
           )}

@@ -90,13 +90,13 @@ export function InviteUserDialog() {
           </DialogHeader>
 
           {error && (
-            <div className="my-2 rounded-md border border-destructive/20 bg-destructive/10 p-2.5 font-mono text-xs text-destructive">
+            <div className="my-2 rounded-none border border-destructive/20 bg-destructive/10 p-2.5 font-mono text-xs text-destructive">
               {error}
             </div>
           )}
 
           {successMsg && (
-            <div className="my-2 flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-2.5 font-mono text-xs text-emerald-600 dark:text-emerald-400">
+            <div className="my-2 flex items-center gap-2 rounded-none border border-emerald-500/30 bg-emerald-500/10 p-2.5 font-mono text-xs text-emerald-600 dark:text-emerald-400">
               <RiCheckDoubleLine className="size-4 shrink-0" />
               <span>{successMsg}</span>
             </div>
@@ -119,7 +119,7 @@ export function InviteUserDialog() {
               <Label htmlFor="invite-role">Assigned Role</Label>
               <select
                 id="invite-role"
-                className="h-9 w-full rounded-md border border-input bg-background/90 px-3 py-1.5 font-mono text-xs text-foreground shadow-xs outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 dark:bg-black/25"
+                className="h-9 w-full rounded-none border border-input bg-background/90 px-3 py-1.5 font-mono text-xs text-foreground shadow-none outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 dark:bg-black/25"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
               >
@@ -135,7 +135,7 @@ export function InviteUserDialog() {
               <Label htmlFor="invite-expiry">Link Expiration</Label>
               <select
                 id="invite-expiry"
-                className="h-9 w-full rounded-md border border-input bg-background/90 px-3 py-1.5 font-mono text-xs text-foreground shadow-xs outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 dark:bg-black/25"
+                className="h-9 w-full rounded-none border border-input bg-background/90 px-3 py-1.5 font-mono text-xs text-foreground shadow-none outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 dark:bg-black/25"
                 value={expiresInHours}
                 onChange={(e) => setExpiresInHours(Number(e.target.value))}
               >

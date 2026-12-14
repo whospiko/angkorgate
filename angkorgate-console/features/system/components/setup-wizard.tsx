@@ -62,7 +62,7 @@ function ConnectionTestFeedback({
     <div
       role="status"
       className={cn(
-        "flex items-start gap-2.5 rounded-md border px-3 py-2 font-mono text-xs",
+        "flex items-start gap-2.5 rounded-none border px-3 py-2 font-mono text-xs",
         result.ok
           ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
           : "border-destructive/30 bg-destructive/10 text-destructive"
@@ -379,14 +379,14 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
       <div className="mx-auto w-full max-w-3xl space-y-6">
         {/* Top Header */}
         <header className="space-y-3 text-center">
-          <div className="mx-auto flex size-12 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 shadow-xs">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-none border border-primary/20 bg-primary/10 shadow-none">
             <BrandLogo
               logoUrl={logoUrl || setupStatus?.logoUrl}
               alt={appName || "AngkorGate"}
               customClassName="size-8 object-contain"
             />
           </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 font-mono text-xs text-primary">
+          <div className="inline-flex items-center gap-2 rounded-none border border-primary/20 bg-primary/10 px-3 py-1 font-mono text-xs text-primary">
             <RiSparklingLine className="size-3.5" />
             {isSetupMode ? "Initial Configuration" : "First-Time Onboarding"}
           </div>
@@ -403,7 +403,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
         {/* Error Banners */}
         <div ref={errorBannerRef}>
           {state && !state.success && (
-            <div className="mb-4 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 font-mono text-xs text-destructive">
+            <div className="mb-4 flex items-start gap-3 rounded-none border border-destructive/30 bg-destructive/10 p-4 font-mono text-xs text-destructive">
               <RiAlertLine className="mt-0.5 size-4 shrink-0" />
               <div className="space-y-1">
                 <p className="font-semibold">{state.message}</p>
@@ -426,7 +426,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
           )}
 
           {hasClientErrorSummary && (
-            <div className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 font-mono text-xs text-destructive">
+            <div className="flex items-start gap-3 rounded-none border border-destructive/30 bg-destructive/10 p-4 font-mono text-xs text-destructive">
               <RiAlertLine className="mt-0.5 size-4 shrink-0" />
               <div>
                 <p className="font-semibold">
@@ -474,11 +474,11 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
 
           {/* SECTION 1: Database Settings */}
           {isSetupMode ? (
-            <Card className="border border-border/60 bg-card shadow-xs">
+            <Card className="rounded-none border border-border/80 bg-card shadow-none">
               <CardHeader className="border-b border-border/50 pb-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex size-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                    <div className="flex size-8 items-center justify-center rounded-none border border-primary/20 bg-primary/10 text-primary">
                       <RiDatabase2Line className="size-4" />
                     </div>
                     <div>
@@ -508,7 +508,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                         setDbTestResult(null)
                       }}
                       className={cn(
-                        "flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors",
+                        "flex flex-col items-start rounded-none border p-3.5 text-left transition-colors",
                         dbType === "postgres"
                           ? "border-primary bg-primary/10 text-foreground"
                           : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted/40"
@@ -529,7 +529,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                         setDbTestResult(null)
                       }}
                       className={cn(
-                        "flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors",
+                        "flex flex-col items-start rounded-none border p-3.5 text-left transition-colors",
                         dbType === "sqlite"
                           ? "border-primary bg-primary/10 text-foreground"
                           : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted/40"
@@ -694,7 +694,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                         )}
                       </div>
 
-                      <div className="flex h-9 items-center justify-between rounded-md border border-border/60 bg-muted/20 px-3">
+                      <div className="flex h-9 items-center justify-between rounded-none border border-border/60 bg-muted/20 px-3">
                         <Label
                           htmlFor="databaseSslSwitch"
                           className="cursor-pointer font-mono text-xs"
@@ -776,11 +776,11 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
               </CardContent>
             </Card>
           ) : (
-            <Card className="border border-border/50 bg-muted/20 shadow-none">
+            <Card className="rounded-none border border-border/60 bg-muted/20 shadow-none">
               <CardHeader className="py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex size-8 items-center justify-center rounded-md border border-border/60 bg-background text-muted-foreground">
+                    <div className="flex size-8 items-center justify-center rounded-none border border-border/60 bg-background text-muted-foreground">
                       <RiLockLine className="size-4" />
                     </div>
                     <div>
@@ -802,11 +802,11 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
 
           {/* SECTION 2: Cache Settings (Setup Mode) */}
           {isSetupMode && (
-            <Card className="border border-border/60 bg-card shadow-xs">
+            <Card className="rounded-none border border-border/80 bg-card shadow-none">
               <CardHeader className="border-b border-border/50 pb-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex size-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                    <div className="flex size-8 items-center justify-center rounded-none border border-primary/20 bg-primary/10 text-primary">
                       <RiServerLine className="size-4" />
                     </div>
                     <div>
@@ -835,7 +835,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                         setRedisTestResult(null)
                       }}
                       className={cn(
-                        "flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors",
+                        "flex flex-col items-start rounded-none border p-3.5 text-left transition-colors",
                         cacheProvider === "memory"
                           ? "border-primary bg-primary/10 text-foreground"
                           : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted/40"
@@ -856,7 +856,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                         setRedisTestResult(null)
                       }}
                       className={cn(
-                        "flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors",
+                        "flex flex-col items-start rounded-none border p-3.5 text-left transition-colors",
                         cacheProvider === "redis"
                           ? "border-primary bg-primary/10 text-foreground"
                           : "border-border/60 bg-background/50 text-muted-foreground hover:bg-muted/40"
@@ -1038,7 +1038,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                     </div>
                   </>
                 ) : (
-                  <p className="rounded-md border border-border/50 bg-muted/20 px-3 py-2.5 font-mono text-xs text-muted-foreground">
+                  <p className="rounded-none border border-border/50 bg-muted/20 px-3 py-2.5 font-mono text-xs text-muted-foreground">
                     Using built-in in-memory cache. No external Redis server is required.
                   </p>
                 )}
@@ -1047,10 +1047,10 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
           )}
 
           {/* SECTION 3: General & Application Settings */}
-          <Card className="border border-border/60 bg-card shadow-xs">
+          <Card className="rounded-none border border-border/80 bg-card shadow-none">
             <CardHeader className="border-b border-border/50 pb-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex size-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                <div className="flex size-8 items-center justify-center rounded-none border border-primary/20 bg-primary/10 text-primary">
                   <RiGlobalLine className="size-4" />
                 </div>
                 <div>
@@ -1165,7 +1165,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                   render={
                     <button
                       type="button"
-                      className="flex w-full items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-left font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                      className="flex w-full items-center justify-between rounded-none border border-border/50 bg-muted/20 px-3 py-2 text-left font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
                     />
                   }
                 >
@@ -1180,7 +1180,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                   )}
                 </CollapsibleTrigger>
 
-                <CollapsibleContent className="mt-3 space-y-4 rounded-lg border border-border/50 bg-muted/10 p-4">
+                <CollapsibleContent className="mt-3 space-y-4 rounded-none border border-border/50 bg-muted/10 p-4">
                   <div className="space-y-1.5">
                     <Label htmlFor="appDescription" className="font-mono text-xs">
                       Application Tagline / Subtitle
@@ -1194,7 +1194,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                     />
                   </div>
 
-                  <div className="rounded-lg border border-border/50 bg-card/60 p-4 space-y-3">
+                  <div className="rounded-none border border-border/50 bg-card/60 p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <Label className="font-mono text-xs font-semibold">
                         Application Logo
@@ -1216,7 +1216,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                         <div className="flex items-center gap-2">
                           <label
                             htmlFor="logo-file-upload"
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border/60 bg-background px-3 py-1.5 font-mono text-xs transition-colors hover:bg-muted/50"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-none border border-border/60 bg-background px-3 py-1.5 font-mono text-xs transition-colors hover:bg-muted/50"
                           >
                             <RiUpload2Line className="size-3.5" /> Upload Image
                           </label>
@@ -1244,11 +1244,11 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                         )}
                       </div>
 
-                      <div className="flex flex-col items-center justify-center rounded-md border border-border/40 bg-card p-3">
+                      <div className="flex flex-col items-center justify-center rounded-none border border-border/40 bg-card p-3">
                         <span className="mb-1 font-mono text-[10px] text-muted-foreground">
                           Live Preview
                         </span>
-                        <div className="flex size-12 items-center justify-center overflow-hidden rounded-lg border border-primary/20 bg-primary/10">
+                        <div className="flex size-12 items-center justify-center overflow-hidden rounded-none border border-primary/20 bg-primary/10">
                           <BrandLogo
                             logoUrl={logoUrl}
                             alt="Logo Preview"
@@ -1283,11 +1283,11 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
           </Card>
 
           {/* SECTION 4: Administrator Account */}
-          <Card className="border border-border/60 bg-card shadow-xs">
+          <Card className="rounded-none border border-border/80 bg-card shadow-none">
             <CardHeader className="border-b border-border/50 pb-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex size-8 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                  <div className="flex size-8 items-center justify-center rounded-none border border-primary/20 bg-primary/10 text-primary">
                     <RiShieldUserLine className="size-4" />
                   </div>
                   <div>
@@ -1441,7 +1441,7 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
           </Card>
 
           {/* Submit Footer */}
-          <div className="flex flex-col items-center justify-between gap-4 rounded-lg border border-border/60 bg-card p-5 sm:flex-row">
+          <div className="flex flex-col items-center justify-between gap-4 rounded-none border border-border/80 bg-card p-5 sm:flex-row">
             <p className="font-mono text-xs text-muted-foreground">
               Once installed, <span className="text-foreground">/setup</span> is permanently locked and you will be signed in to the dashboard.
             </p>

@@ -11,7 +11,9 @@ import { DraggableCardFrame } from "./draggable-card-frame"
 import { ShowcaseBlockList } from "./showcase-blocks"
 import {
   LoginBackgroundBackdrop,
+  buildCardSurfaceStyle,
   buildLoginThemeStyle,
+  buildSplitPanelBackgroundStyle,
   getCardBlurClass,
   getCardRadiusClass,
   getCardShadowClass,
@@ -35,9 +37,15 @@ export function SplitEditorialTemplate({
     resolveLoginCopy(branding)
   const { style, copy, splitDirection } = customization
   const themeStyle = buildLoginThemeStyle(style)
+  const cardSurfaceStyle = buildCardSurfaceStyle(style)
+  const splitPanelStyle = buildSplitPanelBackgroundStyle(style)
   const isShowcaseRight = splitDirection === "showcase-right"
   const isEditor = Boolean(editorMode?.enabled)
-  const hasCustomBgColor = Boolean(style.backgroundColor)
+  const hasCustomBgColor = Boolean(
+    style.backgroundColor || style.backgroundSecondaryColor
+  )
+  const showCardChrome =
+    style.cardShadow !== "flat" || Boolean(style.cardBackgroundColor)
   const footerHidden = customization.hiddenBlocks.includes("legal-footer")
 
   return (
@@ -51,6 +59,7 @@ export function SplitEditorialTemplate({
     >
       {/* Architectural Showcase Panel (Desktop) */}
       <aside
+        style={splitPanelStyle}
         className={cn(
           "relative hidden flex-col justify-between overflow-hidden bg-[#171921] p-10 text-zinc-100 lg:flex xl:p-14 dark:bg-[#1d1f28]",
           isShowcaseRight
@@ -91,7 +100,7 @@ export function SplitEditorialTemplate({
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-[11px] text-zinc-200">
+          <span className="inline-flex items-center gap-1.5 rounded-none border border-white/15 bg-white/5 px-3 py-1 font-mono text-[11px] text-zinc-200">
             <span className="size-1.5 rounded-full bg-emerald-400" />
             OIDC Core Active
           </span>
@@ -147,7 +156,7 @@ export function SplitEditorialTemplate({
             </div>
           </div>
           {organizationName && (
-            <span className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+            <span className="rounded-none border border-border bg-muted/50 px-2.5 py-0.5 font-mono text-[10px] text-muted-foreground">
               {organizationName}
             </span>
           )}
@@ -162,9 +171,10 @@ export function SplitEditorialTemplate({
           className="py-8 lg:py-0"
         >
           <div
+            style={cardSurfaceStyle}
             className={cn(
               "w-full",
-              style.cardShadow !== "flat" &&
+              showCardChrome &&
                 cn(
                   "border border-border/75 bg-card/90 p-6 sm:p-7",
                   getCardRadiusClass(style.cardRadius),

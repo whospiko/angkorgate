@@ -20,6 +20,8 @@ export const LoginTemplateStyleSchema = z.object({
     .enum(["default", "aurora", "grid", "dots", "gradient", "solid"])
     .optional(),
   backgroundColor: HexColorSchema,
+  backgroundSecondaryColor: HexColorSchema,
+  cardBackgroundColor: HexColorSchema,
   cardRadius: z.enum(["sharp", "rounded", "pill"]).optional(),
   cardShadow: z.enum(["flat", "soft", "elevated", "glow"]).optional(),
   cardWidth: z.enum(["compact", "default", "wide"]).optional(),

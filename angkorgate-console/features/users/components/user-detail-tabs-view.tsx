@@ -63,10 +63,10 @@ export function UserDetailTabsView({
       </div>
 
       {/* User Header Identity Banner */}
-      <div className="rounded-xl border border-border/60 bg-card p-6 shadow-xs">
+      <div className="rounded-none border border-border/60 bg-card p-6 shadow-none">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex aspect-square size-14 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
+            <div className="flex aspect-square size-14 items-center justify-center rounded-none bg-primary/10 text-primary border border-primary/20 shadow-none">
               <RiUserLine className="size-7" />
             </div>
 
@@ -133,7 +133,7 @@ export function UserDetailTabsView({
 
               <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground flex-wrap">
                 <span>UUID:</span>
-                <code className="text-foreground select-all bg-muted/50 px-1.5 py-0.5 rounded text-[11px]">
+                <code className="text-foreground select-all bg-muted/50 px-1.5 py-0.5 rounded-none text-[11px]">
                   {user.id}
                 </code>
                 {user.phone && (
@@ -148,15 +148,15 @@ export function UserDetailTabsView({
 
           {/* Quick Header Summary Pills */}
           <div className="flex items-center gap-2 shrink-0 font-mono text-xs">
-            <div className="px-3 py-2 rounded-lg bg-muted/30 border border-border/40 text-center">
+            <div className="px-3 py-2 rounded-none bg-muted/30 border border-border/40 text-center">
               <span className="text-[10px] text-muted-foreground block uppercase">Active Sessions</span>
               <span className="font-bold text-foreground text-sm">{sessions.length}</span>
             </div>
-            <div className="px-3 py-2 rounded-lg bg-muted/30 border border-border/40 text-center">
+            <div className="px-3 py-2 rounded-none bg-muted/30 border border-border/40 text-center">
               <span className="text-[10px] text-muted-foreground block uppercase">Assigned Roles</span>
               <span className="font-bold text-foreground text-sm">{(user.roles || []).length}</span>
             </div>
-            <div className="px-3 py-2 rounded-lg bg-muted/30 border border-border/40 text-center">
+            <div className="px-3 py-2 rounded-none bg-muted/30 border border-border/40 text-center">
               <span className="text-[10px] text-muted-foreground block uppercase">Failed Logins</span>
               <span className={`text-sm font-bold ${failedAttempts > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground"}`}>
                 {failedAttempts}
@@ -177,7 +177,7 @@ export function UserDetailTabsView({
             {/* Information Tab */}
             <TabsTrigger
               value="information"
-              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs px-4"
+              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:border data-[state=active]:border-border/80 data-[state=active]:shadow-none px-4"
             >
               <RiInformationLine className="size-4" />
               <span>Information</span>
@@ -186,7 +186,7 @@ export function UserDetailTabsView({
             {/* Assign Tab */}
             <TabsTrigger
               value="assign"
-              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs px-4"
+              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:border data-[state=active]:border-border/80 data-[state=active]:shadow-none px-4"
             >
               <RiShieldUserLine className="size-4" />
               <span>Assign</span>
@@ -201,7 +201,7 @@ export function UserDetailTabsView({
             {/* Security Tab */}
             <TabsTrigger
               value="security"
-              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs px-4"
+              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:border data-[state=active]:border-border/80 data-[state=active]:shadow-none px-4"
             >
               <RiLockPasswordLine className="size-4" />
               <span>Security</span>

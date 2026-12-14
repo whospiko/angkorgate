@@ -120,7 +120,7 @@ export function LeaveQueueManager({
           <select
             value={routingFilter}
             onChange={(e) => setRoutingFilter(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground outline-none"
+            className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground outline-none"
           >
             <option value="">All Routing</option>
             <option value="MANAGER">Routed to Manager</option>
@@ -130,7 +130,7 @@ export function LeaveQueueManager({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground outline-none"
+            className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground outline-none"
           >
             <option value="">All Statuses</option>
             <option value="PENDING">PENDING</option>
@@ -142,7 +142,7 @@ export function LeaveQueueManager({
       </div>
 
       {/* Yearly Leave Quotas Configuration */}
-      <div className="rounded-lg border border-border/50 bg-card p-3 flex flex-wrap items-center gap-4 font-mono text-xs">
+      <div className="rounded-none border border-border/50 bg-card p-3 flex flex-wrap items-center gap-4 font-mono text-xs">
         <span className="text-muted-foreground font-semibold">Yearly Leave Quotas:</span>
         {(["ANNUAL", "SICK", "MATERNITY"] as const).map((lt) => (
           <div key={lt} className="flex items-center gap-1.5">
@@ -173,13 +173,13 @@ export function LeaveQueueManager({
       </div>
 
       {error && (
-        <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md border border-destructive/20">
+        <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
           {error}
         </div>
       )}
 
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/60 p-10 text-center bg-card">
+        <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-10 text-center bg-card">
           <RiCalendarCheckLine className="size-8 text-muted-foreground/60 mb-2" />
           <h4 className="font-heading text-sm font-semibold">No Leave Requests</h4>
           <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
@@ -187,7 +187,7 @@ export function LeaveQueueManager({
           </p>
         </div>
       ) : (
-        <div className="rounded-lg border border-border/50 bg-card overflow-hidden">
+        <div className="rounded-none border border-border/50 bg-card overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">

@@ -12,7 +12,7 @@ export function SystemStatusCard({ health, cache }: SystemStatusCardProps) {
   const isHealthy = health.status === "ok" || health.status === "healthy"
 
   return (
-    <Card className="border border-border/50">
+    <Card className="rounded-none border border-border/80 shadow-none">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -42,23 +42,23 @@ export function SystemStatusCard({ health, cache }: SystemStatusCardProps) {
       </CardHeader>
       <CardContent>
         <div className="grid gap-3 sm:grid-cols-2 text-xs">
-          <div className="flex items-center justify-between p-2.5 rounded-md bg-muted/40 border border-border/40">
+          <div className="flex items-center justify-between p-2.5 rounded-none bg-muted/40 border border-border/40">
             <span className="text-muted-foreground flex items-center gap-1.5">
               <RiDatabase2Line className="size-4" /> Cache Provider
             </span>
             <span className="font-mono font-semibold uppercase">{cache.provider || "memory"}</span>
           </div>
-          <div className="flex items-center justify-between p-2.5 rounded-md bg-muted/40 border border-border/40">
+          <div className="flex items-center justify-between p-2.5 rounded-none bg-muted/40 border border-border/40">
             <span className="text-muted-foreground">Cache Status</span>
             <span className="font-medium">
               {cache.connected ? "Connected" : cache.enabled ? "Active" : "In-Memory"}
             </span>
           </div>
-          <div className="flex items-center justify-between p-2.5 rounded-md bg-muted/40 border border-border/40">
+          <div className="flex items-center justify-between p-2.5 rounded-none bg-muted/40 border border-border/40">
             <span className="text-muted-foreground">Cache Prefix</span>
             <span className="font-mono font-semibold">{cache.prefix || "angkorgate:"}</span>
           </div>
-          <div className="flex items-center justify-between p-2.5 rounded-md bg-muted/40 border border-border/40">
+          <div className="flex items-center justify-between p-2.5 rounded-none bg-muted/40 border border-border/40">
             <span className="text-muted-foreground">Cached Items</span>
             <span className="font-mono font-semibold">{cache.itemCount ?? 0} keys</span>
           </div>

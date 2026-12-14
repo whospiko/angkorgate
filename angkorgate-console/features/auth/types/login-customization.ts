@@ -193,6 +193,8 @@ export interface LoginTemplateStyleConfig {
   accentColor?: string | null
   backgroundMode?: LoginBackgroundMode
   backgroundColor?: string | null
+  backgroundSecondaryColor?: string | null
+  cardBackgroundColor?: string | null
   cardRadius?: LoginCardRadius
   cardShadow?: LoginCardShadow
   cardWidth?: LoginCardWidth
@@ -232,6 +234,8 @@ export interface ResolvedLoginTemplateStyle {
   accentColor: string | null
   backgroundMode: LoginBackgroundMode
   backgroundColor: string | null
+  backgroundSecondaryColor: string | null
+  cardBackgroundColor: string | null
   cardRadius: LoginCardRadius
   cardShadow: LoginCardShadow
   cardWidth: LoginCardWidth
@@ -245,8 +249,10 @@ export const DEFAULT_STYLE: ResolvedLoginTemplateStyle = {
   accentColor: null,
   backgroundMode: "default",
   backgroundColor: null,
-  cardRadius: "rounded",
-  cardShadow: "soft",
+  backgroundSecondaryColor: null,
+  cardBackgroundColor: null,
+  cardRadius: "sharp",
+  cardShadow: "flat",
   cardWidth: "default",
   cardBlur: "none",
   buttonStyle: "solid",
@@ -311,11 +317,11 @@ export function sanitizeHexColor(value: unknown): string | null {
 }
 
 /**
- * Computes accessible foreground hex (`#ffffff` or `#111827`) for a valid `#RRGGBB`/`#RGB` color.
+ * Returns normalized 0..1 WCAG relative luminance for a `#RRGGBB`/`#RGB` hex color.
  */
-export function getContrastingHexForeground(hexColor: string): string {
+export function getHexLuminance(hexColor: string): number | null {
   const sanitized = sanitizeHexColor(hexColor)
-  if (!sanitized) return "#ffffff"
+  if (!sanitized) return null
   const raw = sanitized.slice(1)
   const full =
     raw.length === 3
@@ -329,9 +335,22 @@ export function getContrastingHexForeground(hexColor: string): string {
   const b = parseInt(full.slice(4, 6), 16) / 255
   const toLinear = (c: number) =>
     c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
-  const luminance =
-    0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
-  return luminance > 0.45 ? "#111827" : "#ffffff"
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
+}
+
+/**
+ * Returns true when a valid `#RRGGBB`/`#RGB` color should use dark text/ink.
+ */
+export function isLightHexColor(hexColor: string): boolean {
+  const lum = getHexLuminance(hexColor)
+  return lum !== null && lum > 0.45
+}
+
+/**
+ * Computes accessible foreground hex (`#ffffff` or `#111827`) for a valid `#RRGGBB`/`#RGB` color.
+ */
+export function getContrastingHexForeground(hexColor: string): string {
+  return isLightHexColor(hexColor) ? "#111827" : "#ffffff"
 }
 
 export function getDefaultTemplateCustomization(
@@ -378,8 +397,6 @@ export function getDefaultTemplateCustomization(
         style: {
           ...base.style,
           backgroundMode: "aurora",
-          cardShadow: "elevated",
-          cardBlur: "frosted",
         },
       }
     case "enterprise-bento":
@@ -396,7 +413,6 @@ export function getDefaultTemplateCustomization(
         style: {
           ...base.style,
           backgroundMode: "default",
-          cardShadow: "soft",
         },
       }
     case "terminal-cyber":
@@ -405,9 +421,6 @@ export function getDefaultTemplateCustomization(
         style: {
           ...base.style,
           backgroundMode: "grid",
-          cardRadius: "sharp",
-          cardShadow: "flat",
-          cardBlur: "subtle",
         },
       }
     case "minimal":
@@ -568,6 +581,16 @@ export function resolveEffectiveCustomization(
           ? null
           : (sanitizeHexColor(styleInput.backgroundColor) ??
             defaults.style.backgroundColor),
+      backgroundSecondaryColor:
+        styleInput.backgroundSecondaryColor === null
+          ? null
+          : (sanitizeHexColor(styleInput.backgroundSecondaryColor) ??
+            defaults.style.backgroundSecondaryColor),
+      cardBackgroundColor:
+        styleInput.cardBackgroundColor === null
+          ? null
+          : (sanitizeHexColor(styleInput.cardBackgroundColor) ??
+            defaults.style.cardBackgroundColor),
       cardRadius: isOneOf(styleInput.cardRadius, LOGIN_CARD_RADII)
         ? styleInput.cardRadius
         : defaults.style.cardRadius,

@@ -67,7 +67,7 @@ export function OAuthProvidersTable({
 
   if (providers.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/60 p-12 text-center bg-card">
+      <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-12 text-center bg-card">
         <RiShieldUserLine className="size-10 text-muted-foreground/60 mb-3" />
         <h3 className="font-heading text-base font-semibold">
           No OAuth Providers Configured
@@ -82,12 +82,12 @@ export function OAuthProvidersTable({
   return (
     <div className="space-y-3">
       {actionError && (
-        <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md border border-destructive/20">
+        <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
           {actionError}
         </div>
       )}
 
-      <div className="rounded-lg border border-border/50 bg-card overflow-hidden">
+      <div className="rounded-none border border-border/50 bg-card overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30">

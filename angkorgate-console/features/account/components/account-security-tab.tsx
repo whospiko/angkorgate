@@ -161,7 +161,7 @@ export function AccountSecurityTab({ profile }: AccountSecurityTabProps) {
             {/* Feedback alert */}
             {passwordFeedback && (
               <div
-                className={`p-3 rounded-lg flex items-center gap-2 text-sm font-sans ${
+                className={`p-3 rounded-none flex items-center gap-2 text-sm font-sans ${
                   passwordFeedback.type === "success"
                     ? "bg-green-500/10 text-green-500 border border-green-500/20"
                     : "bg-red-500/10 text-red-500 border border-red-500/20"

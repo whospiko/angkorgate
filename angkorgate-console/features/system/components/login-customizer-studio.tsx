@@ -140,6 +140,12 @@ function sanitizeCustomizationMapForSave(
       if (entry.style.backgroundColor) {
         styleDiff.backgroundColor = entry.style.backgroundColor
       }
+      if (entry.style.backgroundSecondaryColor) {
+        styleDiff.backgroundSecondaryColor = entry.style.backgroundSecondaryColor
+      }
+      if (entry.style.cardBackgroundColor) {
+        styleDiff.cardBackgroundColor = entry.style.cardBackgroundColor
+      }
       if (
         entry.style.cardRadius &&
         entry.style.cardRadius !== defaults.style.cardRadius
@@ -517,11 +523,11 @@ export function LoginCustomizerStudio({
   return (
     <div className="-m-6 flex min-h-[calc(100svh-var(--header-height))] flex-col bg-background">
       {/* Studio Top Bar */}
-      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-card/95 px-4 py-2.5 backdrop-blur-sm">
+      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-card px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             href="/settings/content"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-2.5 py-1.5 font-mono text-xs text-muted-foreground hover:text-foreground hover:border-border transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-none border border-border/60 bg-background px-2.5 py-1.5 font-mono text-xs text-muted-foreground hover:text-foreground hover:border-border transition-colors"
           >
             <RiArrowLeftLine className="size-3.5" />
             <span>Back</span>
@@ -608,14 +614,14 @@ export function LoginCustomizerStudio({
         {/* Viewport, Theme, Simulation & Actions */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Viewport Switcher */}
-          <div className="inline-flex items-center rounded-md border border-border/60 bg-background p-0.5">
+          <div className="inline-flex items-center rounded-none border border-border/60 bg-background p-0.5">
             <button
               type="button"
               onClick={() => setViewport("desktop")}
               aria-label="Desktop viewport"
               title="Desktop"
               className={cn(
-                "rounded px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer flex items-center gap-1",
+                "rounded-none px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer flex items-center gap-1",
                 viewport === "desktop"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -630,7 +636,7 @@ export function LoginCustomizerStudio({
               aria-label="Tablet viewport (768px)"
               title="Tablet (768px)"
               className={cn(
-                "rounded px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer flex items-center gap-1",
+                "rounded-none px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer flex items-center gap-1",
                 viewport === "tablet"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -645,7 +651,7 @@ export function LoginCustomizerStudio({
               aria-label="Mobile viewport (390px)"
               title="Mobile (390px)"
               className={cn(
-                "rounded px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer flex items-center gap-1",
+                "rounded-none px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer flex items-center gap-1",
                 viewport === "mobile"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -680,7 +686,7 @@ export function LoginCustomizerStudio({
           </Button>
 
           {/* Simulate Auth Methods Toggle */}
-          <div className="flex items-center gap-2 rounded-md border border-border/60 bg-background px-2.5 py-1">
+          <div className="flex items-center gap-2 rounded-none border border-border/60 bg-background px-2.5 py-1">
             <span className="font-mono text-[11px] text-muted-foreground">
               Simulate Auth
             </span>
@@ -696,7 +702,7 @@ export function LoginCustomizerStudio({
             href={`/login?template=${editingTemplate}&preview=1`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-border/60 bg-background px-2.5 font-mono text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+            className="inline-flex h-8 items-center gap-1 rounded-none border border-border/60 bg-background px-2.5 font-mono text-[11px] text-muted-foreground hover:text-foreground transition-colors"
           >
             <span>Open Tab</span>
             <RiExternalLinkLine className="size-3" />
@@ -796,24 +802,24 @@ export function LoginCustomizerStudio({
             className="flex flex-1 flex-col min-h-0"
           >
             <div className="px-4 pt-3">
-              <TabsList className="w-full grid grid-cols-3 rounded-lg">
+              <TabsList className="w-full grid grid-cols-3 rounded-none">
                 <TabsTrigger
                   value="blocks"
-                  className="font-mono text-[11px] rounded-md gap-1.5"
+                  className="font-mono text-[11px] rounded-none gap-1.5"
                 >
                   <RiDraggable className="size-3.5" />
                   <span>Blocks</span>
                 </TabsTrigger>
                 <TabsTrigger
                   value="style"
-                  className="font-mono text-[11px] rounded-md gap-1.5"
+                  className="font-mono text-[11px] rounded-none gap-1.5"
                 >
                   <RiPaletteLine className="size-3.5" />
                   <span>Style</span>
                 </TabsTrigger>
                 <TabsTrigger
                   value="copy"
-                  className="font-mono text-[11px] rounded-md gap-1.5"
+                  className="font-mono text-[11px] rounded-none gap-1.5"
                 >
                   <RiText className="size-3.5" />
                   <span>Text &amp; Copy</span>
@@ -874,7 +880,7 @@ export function LoginCustomizerStudio({
         <main className="flex-1 overflow-auto bg-muted/30 p-4 sm:p-6 flex flex-col items-center">
           <div
             className={cn(
-              "w-full transition-all duration-200 rounded-xl border border-border/70 shadow-lg overflow-hidden flex flex-col",
+              "w-full transition-all duration-200 rounded-none border border-border/80 shadow-none overflow-hidden flex flex-col",
               viewport === "desktop" && "max-w-full",
               viewport === "tablet" && "max-w-[768px]",
               viewport === "mobile" && "max-w-[390px]"
@@ -883,11 +889,11 @@ export function LoginCustomizerStudio({
             {/* Browser Mockup Chrome */}
             <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-card px-3 py-2">
               <div className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-rose-500/70" />
-                <span className="size-2.5 rounded-full bg-amber-500/70" />
-                <span className="size-2.5 rounded-full bg-emerald-500/70" />
+                <span className="size-2.5 rounded-none bg-rose-500/70" />
+                <span className="size-2.5 rounded-none bg-amber-500/70" />
+                <span className="size-2.5 rounded-none bg-emerald-500/70" />
               </div>
-              <div className="flex-1 max-w-md truncate rounded bg-muted/60 px-2.5 py-0.5 text-center font-mono text-[10px] text-muted-foreground">
+              <div className="flex-1 max-w-md truncate rounded-none bg-muted/60 px-2.5 py-0.5 text-center font-mono text-[10px] text-muted-foreground">
                 /login?template={editingTemplate}
               </div>
               <Badge

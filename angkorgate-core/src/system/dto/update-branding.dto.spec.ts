@@ -52,7 +52,9 @@ describe('UpdateBrandingDto Validation', () => {
                     style: {
                         accentColor: '#5865F2',
                         backgroundMode: 'aurora',
-                        backgroundColor: null,
+                        backgroundColor: '#0F172A',
+                        backgroundSecondaryColor: '#1E1B4B',
+                        cardBackgroundColor: '#111827',
                         cardRadius: 'rounded',
                         cardShadow: 'elevated',
                         cardWidth: 'default',
@@ -102,6 +104,17 @@ describe('UpdateBrandingDto Validation', () => {
         });
         expect(
             (await validate(badHexDto)).some((e) => e.property === 'loginCustomization'),
+        ).toBe(true);
+
+        const badSecondaryBgDto = plainToInstance(UpdateBrandingDto, {
+            loginCustomization: {
+                minimal: {
+                    style: { backgroundSecondaryColor: 'not-a-hex' },
+                },
+            },
+        });
+        expect(
+            (await validate(badSecondaryBgDto)).some((e) => e.property === 'loginCustomization'),
         ).toBe(true);
 
         const badBlockDto = plainToInstance(UpdateBrandingDto, {

@@ -25,6 +25,37 @@ const ACCENT_PRESETS = [
   { name: "Violet", hex: "#8B5CF6" },
 ] as const
 
+const BACKGROUND_PRESETS = [
+  { name: "Obsidian", hex: "#09090B" },
+  { name: "Midnight Slate", hex: "#0F172A" },
+  { name: "Deep Indigo", hex: "#13112C" },
+  { name: "Forest Night", hex: "#06281E" },
+  { name: "Abyssal Teal", hex: "#071E26" },
+  { name: "Burgundy Dusk", hex: "#260D1A" },
+  { name: "Pure White", hex: "#FFFFFF" },
+  { name: "Soft Slate", hex: "#F8FAFC" },
+  { name: "Ice Blue", hex: "#EFF6FF" },
+  { name: "Mint", hex: "#ECFDF5" },
+  { name: "Warm Cream", hex: "#FEFCE8" },
+  { name: "Lavender", hex: "#F5F3FF" },
+] as const
+
+const GRADIENT_PRESETS = [
+  { name: "Midnight Aurora", from: "#0F172A", to: "#1E1B4B" },
+  { name: "Deep Ocean", from: "#082F49", to: "#0F172A" },
+  { name: "Emerald Night", from: "#064E3B", to: "#0F172A" },
+  { name: "Soft Sky", from: "#EFF6FF", to: "#E0E7FF" },
+] as const
+
+const CARD_BG_PRESETS = [
+  { name: "White", hex: "#FFFFFF" },
+  { name: "Porcelain", hex: "#F8FAFC" },
+  { name: "Slate 900", hex: "#0F172A" },
+  { name: "Zinc 900", hex: "#18181B" },
+  { name: "Gray 900", hex: "#111827" },
+  { name: "Indigo Ink", hex: "#17153B" },
+] as const
+
 const BACKGROUND_MODES: Array<{ value: LoginBackgroundMode; label: string }> = [
   { value: "default", label: "Default" },
   { value: "aurora", label: "Aurora" },
@@ -79,6 +110,142 @@ const POSITION_SNAP_POINTS = [
 
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
 
+function isBrightSwatch(hex: string): boolean {
+  const r = parseInt(hex.slice(1, 3), 16)
+  const g = parseInt(hex.slice(3, 5), 16)
+  const b = parseInt(hex.slice(5, 7), 16)
+  return (r * 299 + g * 587 + b * 114) / 1000 > 155
+}
+
+function HexColorControl({
+  label,
+  value,
+  defaultPickerHex,
+  placeholder,
+  pickerAriaLabel,
+  presets,
+  resetLabel = "Clear",
+  onChange,
+}: {
+  label: string
+  value: string | null | undefined
+  defaultPickerHex: string
+  placeholder: string
+  pickerAriaLabel: string
+  presets?: ReadonlyArray<{ name: string; hex: string }>
+  resetLabel?: string
+  onChange: (nextHex: string | null) => void
+}) {
+  const [draft, setDraft] = React.useState<string | null>(null)
+  const displayed = draft ?? value ?? ""
+
+  const handleTextChange = (raw: string) => {
+    const trimmed = raw.trim()
+    if (!trimmed) {
+      setDraft(null)
+      onChange(null)
+    } else if (HEX_COLOR_PATTERN.test(trimmed)) {
+      setDraft(null)
+      onChange(trimmed.toUpperCase())
+    } else {
+      setDraft(raw)
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <Label className="font-mono text-[11px] font-medium text-muted-foreground">
+          {label}
+        </Label>
+        {value && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-5 px-1.5 font-mono text-[10px] text-muted-foreground"
+            onClick={() => {
+              setDraft(null)
+              onChange(null)
+            }}
+          >
+            <RiCloseLine className="size-3 mr-0.5" />
+            {resetLabel}
+          </Button>
+        )}
+      </div>
+
+      {presets && presets.length > 0 && (
+        <div className="grid grid-cols-6 gap-1.5">
+          {presets.map((preset) => {
+            const active = value?.toUpperCase() === preset.hex.toUpperCase()
+            const light = isBrightSwatch(preset.hex)
+            return (
+              <button
+                key={preset.hex}
+                type="button"
+                title={`${preset.name} (${preset.hex})`}
+                aria-label={`${label}: ${preset.name}`}
+                aria-pressed={active}
+                onClick={() => {
+                  setDraft(null)
+                  onChange(preset.hex)
+                }}
+                className={cn(
+                  "flex h-7 items-center justify-center rounded-none border transition-transform cursor-pointer hover:scale-105",
+                  active
+                    ? "border-primary ring-2 ring-ring/40"
+                    : "border-border/70"
+                )}
+                style={{ backgroundColor: preset.hex }}
+              >
+                {active && (
+                  <RiCheckLine
+                    className={cn(
+                      "size-3.5",
+                      light ? "text-slate-900" : "text-white"
+                    )}
+                  />
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          aria-label={pickerAriaLabel}
+          value={
+            value && HEX_COLOR_PATTERN.test(value) ? value : defaultPickerHex
+          }
+          onChange={(e) => {
+            setDraft(null)
+            onChange(e.target.value.toUpperCase())
+          }}
+          className="h-9 w-11 shrink-0 cursor-pointer rounded-none border border-border/60 bg-transparent p-1"
+        />
+        <Input
+          type="text"
+          value={displayed}
+          onChange={(e) => handleTextChange(e.target.value)}
+          placeholder={placeholder}
+          maxLength={7}
+          className="font-mono text-xs uppercase"
+        />
+      </div>
+
+      {displayed.trim() !== "" &&
+        !HEX_COLOR_PATTERN.test(displayed.trim()) && (
+          <p className="font-mono text-[10px] text-destructive">
+            Enter a 6-digit hex color like {defaultPickerHex}.
+          </p>
+        )}
+    </div>
+  )
+}
+
 function OptionSegmentedGroup<T extends string>({
   label,
   value,
@@ -113,7 +280,7 @@ function OptionSegmentedGroup<T extends string>({
               type="button"
               onClick={() => onChange(opt.value)}
               className={cn(
-                "rounded-md border px-2 py-1.5 font-mono text-[11px] transition-colors cursor-pointer",
+                "rounded-none border px-2 py-1.5 font-mono text-[11px] transition-colors cursor-pointer",
                 active
                   ? "border-primary bg-primary/12 text-primary font-semibold"
                   : "border-border/60 bg-card text-muted-foreground hover:text-foreground hover:border-border"
@@ -137,11 +304,6 @@ export function CustomizerStyleTab({
   style,
   onChange,
 }: CustomizerStyleTabProps) {
-  const [accentDraft, setAccentDraft] = React.useState<string | null>(null)
-  const [bgDraft, setBgDraft] = React.useState<string | null>(null)
-
-  const displayedAccent = accentDraft ?? style.accentColor ?? ""
-  const displayedBg = bgDraft ?? style.backgroundColor ?? ""
   const cardX =
     typeof style.cardX === "number" && Number.isFinite(style.cardX)
       ? Math.min(100, Math.max(0, Math.round(style.cardX)))
@@ -152,118 +314,22 @@ export function CustomizerStyleTab({
       : 50
   const isCentered = cardX === 50 && cardY === 50
 
-  const handleAccentInput = (raw: string) => {
-    const trimmed = raw.trim()
-    if (!trimmed) {
-      setAccentDraft(null)
-      onChange({ accentColor: null })
-    } else if (HEX_COLOR_PATTERN.test(trimmed)) {
-      setAccentDraft(null)
-      onChange({ accentColor: trimmed.toUpperCase() })
-    } else {
-      setAccentDraft(raw)
-    }
-  }
-
-  const handleBgInput = (raw: string) => {
-    const trimmed = raw.trim()
-    if (!trimmed) {
-      setBgDraft(null)
-      onChange({ backgroundColor: null })
-    } else if (HEX_COLOR_PATTERN.test(trimmed)) {
-      setBgDraft(null)
-      onChange({ backgroundColor: trimmed.toUpperCase() })
-    } else {
-      setBgDraft(raw)
-    }
-  }
-
   return (
     <div className="space-y-5">
       {/* Accent Color */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label className="font-mono text-xs font-semibold text-foreground">
-            Accent Color
-          </Label>
-          {style.accentColor && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-6 px-1.5 font-mono text-[10px] text-muted-foreground"
-              onClick={() => {
-                setAccentDraft(null)
-                onChange({ accentColor: null })
-              }}
-            >
-              <RiCloseLine className="size-3 mr-0.5" />
-              Reset
-            </Button>
-          )}
-        </div>
+      <HexColorControl
+        label="Accent Color"
+        value={style.accentColor}
+        defaultPickerHex="#5865F2"
+        placeholder="Theme default (#5865F2)"
+        pickerAriaLabel="Custom accent color picker"
+        presets={ACCENT_PRESETS}
+        resetLabel="Reset"
+        onChange={(accentColor) => onChange({ accentColor })}
+      />
 
-        <div className="grid grid-cols-6 gap-1.5">
-          {ACCENT_PRESETS.map((preset) => {
-            const active =
-              style.accentColor?.toUpperCase() === preset.hex.toUpperCase()
-            return (
-              <button
-                key={preset.hex}
-                type="button"
-                title={preset.name}
-                aria-label={`Accent color ${preset.name}`}
-                onClick={() => {
-                  setAccentDraft(null)
-                  onChange({ accentColor: preset.hex })
-                }}
-                className={cn(
-                  "flex h-8 items-center justify-center rounded-md border transition-transform cursor-pointer hover:scale-105",
-                  active
-                    ? "border-foreground ring-2 ring-ring/40"
-                    : "border-border/60"
-                )}
-                style={{ backgroundColor: preset.hex }}
-              >
-                {active && <RiCheckLine className="size-4 text-white" />}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <input
-            type="color"
-            aria-label="Custom accent color picker"
-            value={
-              style.accentColor && HEX_COLOR_PATTERN.test(style.accentColor)
-                ? style.accentColor
-                : "#5865F2"
-            }
-            onChange={(e) => {
-              setAccentDraft(null)
-              onChange({ accentColor: e.target.value.toUpperCase() })
-            }}
-            className="h-9 w-11 shrink-0 cursor-pointer rounded-md border border-border/60 bg-transparent p-1"
-          />
-          <Input
-            type="text"
-            value={displayedAccent}
-            onChange={(e) => handleAccentInput(e.target.value)}
-            placeholder="Theme default (#5865F2)"
-            maxLength={7}
-            className="font-mono text-xs uppercase"
-          />
-        </div>
-        {displayedAccent.trim() !== "" && !HEX_COLOR_PATTERN.test(displayedAccent.trim()) && (
-          <p className="font-mono text-[10px] text-destructive">
-            Enter a 6-digit hex color like #5865F2.
-          </p>
-        )}
-      </div>
-
-      {/* Background Mode & Color */}
-      <div className="space-y-3 border-t border-border/50 pt-4">
+      {/* Background Mode, Colors & Gradients */}
+      <div className="space-y-3.5 border-t border-border/50 pt-4">
         <OptionSegmentedGroup
           label="Background Mode"
           value={style.backgroundMode}
@@ -272,56 +338,117 @@ export function CustomizerStyleTab({
           columns={3}
         />
 
-        <div className="space-y-1.5">
+        <HexColorControl
+          label="Page Background Color"
+          value={style.backgroundColor}
+          defaultPickerHex="#0F172A"
+          placeholder="Auto surface (#0F172A)"
+          pickerAriaLabel="Custom background color picker"
+          presets={BACKGROUND_PRESETS}
+          onChange={(backgroundColor) => onChange({ backgroundColor })}
+        />
+
+        <div className="space-y-2 rounded-none border border-border/50 bg-muted/20 p-2.5">
           <div className="flex items-center justify-between">
-            <Label className="font-mono text-[11px] text-muted-foreground">
-              Custom Background Color
-            </Label>
-            {style.backgroundColor && (
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Gradient Blend (Optional)
+            </span>
+            {(style.backgroundColor || style.backgroundSecondaryColor) && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="h-5 px-1.5 font-mono text-[10px] text-muted-foreground"
-                onClick={() => {
-                  setBgDraft(null)
-                  onChange({ backgroundColor: null })
-                }}
+                onClick={() =>
+                  onChange({
+                    backgroundColor: null,
+                    backgroundSecondaryColor: null,
+                  })
+                }
               >
-                Clear
+                Reset BG
               </Button>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="color"
-              aria-label="Custom background color picker"
-              value={
-                style.backgroundColor &&
-                HEX_COLOR_PATTERN.test(style.backgroundColor)
-                  ? style.backgroundColor
-                  : "#0F172A"
-              }
-              onChange={(e) => {
-                setBgDraft(null)
-                onChange({ backgroundColor: e.target.value.toUpperCase() })
-              }}
-              className="h-9 w-11 shrink-0 cursor-pointer rounded-md border border-border/60 bg-transparent p-1"
-            />
-            <Input
-              type="text"
-              value={displayedBg}
-              onChange={(e) => handleBgInput(e.target.value)}
-              placeholder="Auto surface (#0F172A)"
-              maxLength={7}
-              className="font-mono text-xs uppercase"
-            />
+
+          <div className="grid grid-cols-4 gap-1.5">
+            {GRADIENT_PRESETS.map((preset) => {
+              const active =
+                style.backgroundColor?.toUpperCase() ===
+                  preset.from.toUpperCase() &&
+                style.backgroundSecondaryColor?.toUpperCase() ===
+                  preset.to.toUpperCase()
+              return (
+                <button
+                  key={preset.name}
+                  type="button"
+                  title={`${preset.name} (${preset.from} -> ${preset.to})`}
+                  aria-label={`Gradient preset ${preset.name}`}
+                  aria-pressed={active}
+                  onClick={() =>
+                    onChange({
+                      backgroundMode:
+                        style.backgroundMode === "solid"
+                          ? "gradient"
+                          : style.backgroundMode,
+                      backgroundColor: preset.from,
+                      backgroundSecondaryColor: preset.to,
+                    })
+                  }
+                  className={cn(
+                    "flex h-7 items-center justify-center rounded-none border transition-transform cursor-pointer hover:scale-105",
+                    active
+                      ? "border-primary ring-2 ring-ring/40"
+                      : "border-border/70"
+                  )}
+                  style={{
+                    backgroundImage: `linear-gradient(135deg, ${preset.from}, ${preset.to})`,
+                  }}
+                >
+                  {active && (
+                    <RiCheckLine
+                      className={cn(
+                        "size-3.5",
+                        isBrightSwatch(preset.from)
+                          ? "text-slate-900"
+                          : "text-white"
+                      )}
+                    />
+                  )}
+                </button>
+              )
+            })}
           </div>
+
+          <HexColorControl
+            label="Gradient End Color"
+            value={style.backgroundSecondaryColor}
+            defaultPickerHex="#1E1B4B"
+            placeholder="Optional 2nd color (#1E1B4B)"
+            pickerAriaLabel="Gradient secondary background color picker"
+            onChange={(backgroundSecondaryColor) =>
+              onChange({
+                backgroundSecondaryColor,
+                ...(backgroundSecondaryColor && style.backgroundMode === "solid"
+                  ? { backgroundMode: "gradient" as const }
+                  : {}),
+              })
+            }
+          />
         </div>
       </div>
 
       {/* Card Surface & Button Controls */}
       <div className="space-y-3 border-t border-border/50 pt-4">
+        <HexColorControl
+          label="Card Surface Color"
+          value={style.cardBackgroundColor}
+          defaultPickerHex="#111827"
+          placeholder="Auto contrast surface"
+          pickerAriaLabel="Card background color picker"
+          presets={CARD_BG_PRESETS}
+          onChange={(cardBackgroundColor) => onChange({ cardBackgroundColor })}
+        />
         <OptionSegmentedGroup
           label="Card Radius"
           value={style.cardRadius}
@@ -382,7 +509,7 @@ export function CustomizerStyleTab({
           <div
             role="group"
             aria-label="Card position snap presets"
-            className="grid shrink-0 grid-cols-3 gap-1 rounded-lg border border-border/60 bg-background/60 p-1.5"
+            className="grid shrink-0 grid-cols-3 gap-1 rounded-none border border-border/60 bg-background/60 p-1.5"
           >
             {POSITION_SNAP_POINTS.map((point) => {
               const active = cardX === point.x && cardY === point.y
@@ -395,7 +522,7 @@ export function CustomizerStyleTab({
                   aria-pressed={active}
                   onClick={() => onChange({ cardX: point.x, cardY: point.y })}
                   className={cn(
-                    "group flex size-6 items-center justify-center rounded border transition-colors cursor-pointer",
+                    "group flex size-6 items-center justify-center rounded-none border transition-colors cursor-pointer",
                     active
                       ? "border-primary bg-primary/15"
                       : "border-border/50 bg-card hover:border-border"

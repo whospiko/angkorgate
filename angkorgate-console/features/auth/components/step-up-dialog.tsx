@@ -249,7 +249,7 @@ export function StepUpVerificationDialog({
             {status &&
               !status.availableMethods.password &&
               status.oauthProviders.length > 0 && (
-                <div className="rounded-md border border-primary/30 bg-primary/5 p-3 font-mono text-[11px] text-foreground/90">
+                <div className="rounded-none border border-primary/30 bg-primary/5 p-3 font-mono text-[11px] text-foreground/90">
                   Signed in via{" "}
                   <span className="font-semibold uppercase">
                     {status.oauthProviders.join(", ")}
@@ -282,13 +282,13 @@ export function StepUpVerificationDialog({
             )}
 
             {error && (
-              <div className="rounded-md border border-destructive/30 bg-destructive/10 p-2.5 font-mono text-xs text-destructive">
+              <div className="rounded-none border border-destructive/30 bg-destructive/10 p-2.5 font-mono text-xs text-destructive">
                 {error}
               </div>
             )}
 
             {activeMethod === "passkey" && (
-              <div className="space-y-3 rounded-lg border border-border/60 bg-muted/20 p-4 text-center">
+              <div className="space-y-3 rounded-none border border-border/60 bg-muted/20 p-4 text-center">
                 <RiFingerprintLine className="mx-auto size-8 text-primary" />
                 <p className="font-mono text-xs text-muted-foreground">
                   Use Touch ID, Face ID, Windows Hello, or your security key to
@@ -401,7 +401,7 @@ export function StepUpVerificationDialog({
                 onSubmit={(e) => void handleVerifyCode(e, "email_otp")}
                 className="space-y-3"
               >
-                <div className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-muted/20 p-2.5">
+                <div className="flex items-center justify-between gap-2 rounded-none border border-border/50 bg-muted/20 p-2.5">
                   <div className="min-w-0">
                     <div className="font-mono text-[11px] text-foreground truncate">
                       {status?.email || "Account Email"}
@@ -424,7 +424,7 @@ export function StepUpVerificationDialog({
                 </div>
 
                 {otpSentMessage && (
-                  <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-2 font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                  <div className="rounded-none border border-emerald-500/30 bg-emerald-500/10 p-2 font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
                     {otpSentMessage}
                   </div>
                 )}

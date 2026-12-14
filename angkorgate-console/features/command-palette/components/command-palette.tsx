@@ -409,7 +409,7 @@ export function CommandPalette({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="sm:max-w-2xl p-0 gap-0 overflow-hidden border border-border bg-popover shadow-2xl"
+        className="sm:max-w-2xl p-0 gap-0 overflow-hidden border border-border bg-popover shadow-none"
       >
         <DialogTitle className="sr-only">Global Command Palette</DialogTitle>
 
@@ -430,7 +430,7 @@ export function CommandPalette({
           {loading ? (
             <RiLoader4Line className="size-4 shrink-0 animate-spin text-primary" />
           ) : (
-            <kbd className="hidden sm:inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+            <kbd className="hidden sm:inline-flex items-center rounded-none border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
               ESC
             </kbd>
           )}
@@ -485,13 +485,13 @@ export function CommandPalette({
                       onMouseEnter={() => setActiveIndex(item.flatIndex)}
                       onClick={() => void item.onSelect()}
                       disabled={isBusy}
-                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
+                      className={`flex w-full items-center gap-3 rounded-none px-3 py-2 text-left transition-colors ${
                         isActive
                           ? "bg-primary/15 text-foreground"
                           : "text-foreground/90 hover:bg-muted/60"
                       }`}
                     >
-                      <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-none border border-border/60 bg-background">
                         {isBusy ? (
                           <RiLoader4Line className="size-4 animate-spin text-primary" />
                         ) : (

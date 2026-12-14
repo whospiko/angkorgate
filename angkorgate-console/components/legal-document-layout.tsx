@@ -51,7 +51,7 @@ export function LegalDocumentLayout({
       <header className="sticky top-0 z-40 border-b border-border/60 bg-card/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
           <Link href="/login" className="flex items-center gap-2.5 group">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs overflow-hidden">
+            <div className="flex size-8 items-center justify-center rounded-none bg-primary text-primary-foreground shadow-none overflow-hidden">
               <BrandLogo
                 logoUrl={logoUrl}
                 alt={appName}
@@ -72,7 +72,7 @@ export function LegalDocumentLayout({
             </Link>
             <Link
               href="/login"
-              className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-3 py-1.5 font-mono text-xs font-medium text-foreground hover:bg-muted/60 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-none border border-border/60 bg-background px-3 py-1.5 font-mono text-xs font-medium text-foreground hover:bg-muted/60 transition-colors"
             >
               <RiArrowLeftLine className="size-3.5" />
               Back to Sign In
@@ -85,7 +85,7 @@ export function LegalDocumentLayout({
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
         <div className="space-y-8">
           {/* Document Hero */}
-          <div className="rounded-xl border border-border/60 bg-card p-6 sm:p-8 shadow-sm space-y-4">
+          <div className="rounded-none border border-border/60 bg-card p-6 sm:p-8 shadow-none space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <Badge
                 variant="outline"
@@ -137,7 +137,7 @@ export function LegalDocumentLayout({
           {/* Quick Section Navigation */}
           <nav
             aria-label="Table of contents"
-            className="rounded-xl border border-border/50 bg-muted/20 p-4 sm:p-5"
+            className="rounded-none border border-border/50 bg-muted/20 p-4 sm:p-5"
           >
             <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">
               Contents
@@ -162,10 +162,10 @@ export function LegalDocumentLayout({
               <section
                 key={section.id}
                 id={section.id}
-                className="scroll-mt-24 rounded-xl border border-border/60 bg-card p-6 sm:p-7 space-y-3"
+                className="scroll-mt-24 rounded-none border border-border/60 bg-card p-6 sm:p-7 space-y-3"
               >
                 <h2 className="font-heading text-lg font-semibold text-foreground flex items-center gap-2">
-                  <span className="inline-flex size-6 items-center justify-center rounded-md bg-primary/15 font-mono text-xs font-bold text-primary">
+                  <span className="inline-flex size-6 items-center justify-center rounded-none bg-primary/15 font-mono text-xs font-bold text-primary">
                     {idx + 1}
                   </span>
                   {section.title}

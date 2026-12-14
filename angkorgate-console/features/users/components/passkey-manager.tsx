@@ -254,11 +254,11 @@ export function PasskeyManager({
   }
 
   return (
-    <Card className="border-border/60 shadow-xs">
+    <Card className="border-border/60 shadow-none">
       <CardHeader className="pb-3">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-primary/10 text-primary">
+            <div className="p-2 rounded-none bg-primary/10 text-primary">
               <RiFingerprintLine className="size-5" />
             </div>
             <div>
@@ -295,7 +295,7 @@ export function PasskeyManager({
       <CardContent className="space-y-4">
         {feedback && (
           <div
-            className={`p-3 rounded-md font-mono text-xs flex items-center justify-between gap-2 ${
+            className={`p-3 rounded-none font-mono text-xs flex items-center justify-between gap-2 ${
               feedback.type === "success"
                 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                 : "bg-destructive/10 text-destructive border border-destructive/30"
@@ -320,7 +320,7 @@ export function PasskeyManager({
         )}
 
         {!supported && (
-          <div className="p-3 rounded-md font-mono text-xs bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-2">
+          <div className="p-3 rounded-none font-mono text-xs bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-2">
             <RiKeyLine className="size-4 shrink-0" />
             <span>WebAuthn is not supported in this browser environment. Use a modern browser supporting FIDO2.</span>
           </div>
@@ -332,8 +332,8 @@ export function PasskeyManager({
             <span>Querying registered credentials...</span>
           </div>
         ) : passkeys.length === 0 ? (
-          <div className="p-6 text-center rounded-lg border border-dashed border-border/60 bg-muted/20">
-            <div className="mx-auto size-10 rounded-full bg-muted/60 flex items-center justify-center text-muted-foreground mb-3">
+          <div className="p-6 text-center rounded-none border border-dashed border-border/60 bg-muted/20">
+            <div className="mx-auto size-10 rounded-none bg-muted/60 flex items-center justify-center text-muted-foreground mb-3">
               <RiFingerprintLine className="size-5" />
             </div>
             <h4 className="font-heading text-sm font-semibold text-foreground mb-1">
@@ -354,14 +354,14 @@ export function PasskeyManager({
             </Button>
           </div>
         ) : (
-          <div className="divide-y divide-border/40 rounded-md border border-border/50 overflow-hidden bg-card/40">
+          <div className="divide-y divide-border/40 rounded-none border border-border/50 overflow-hidden bg-card/40">
             {passkeys.map((passkey) => (
               <div
                 key={passkey.id}
                 className="p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-muted/30 transition-colors"
               >
                 <div className="flex items-start sm:items-center gap-3">
-                  <div className="p-2 rounded-md bg-muted/60 shrink-0">
+                  <div className="p-2 rounded-none bg-muted/60 shrink-0">
                     {getDeviceIcon(passkey.deviceType, passkey.friendlyName)}
                   </div>
                   <div className="space-y-1">

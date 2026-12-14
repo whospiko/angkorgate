@@ -103,9 +103,9 @@ export function PermissionsTable({ permissions, roles }: PermissionsTableProps) 
               key={res}
               type="button"
               onClick={() => setSelectedResource(res)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-mono whitespace-nowrap transition-colors ${
+              className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors ${
                 selectedResource === res
-                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                  ? "bg-primary text-primary-foreground font-semibold shadow-none"
                   : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
@@ -117,7 +117,7 @@ export function PermissionsTable({ permissions, roles }: PermissionsTableProps) 
 
       {/* Permissions Table */}
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/60 p-12 text-center bg-card">
+        <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-12 text-center bg-card">
           <RiKey2Line className="size-10 text-muted-foreground/60 mb-3" />
           <h3 className="font-heading text-base font-semibold">No Permissions Found</h3>
           <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
@@ -138,7 +138,7 @@ export function PermissionsTable({ permissions, roles }: PermissionsTableProps) 
           )}
         </div>
       ) : (
-        <div className="rounded-lg border border-border/50 bg-card overflow-hidden">
+        <div className="rounded-none border border-border/50 bg-card overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">

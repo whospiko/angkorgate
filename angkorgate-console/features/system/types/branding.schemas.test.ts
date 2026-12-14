@@ -394,6 +394,8 @@ describe("UpdateBrandingSchema validation", () => {
           accentColor: "#5865F2",
           backgroundMode: "aurora",
           backgroundColor: "#0F172A",
+          backgroundSecondaryColor: "#1E1B4B",
+          cardBackgroundColor: "#111827",
           cardRadius: "rounded",
           cardShadow: "glow",
           cardWidth: "default",
@@ -475,6 +477,16 @@ describe("UpdateBrandingSchema validation", () => {
       minimal: { style: { backgroundColor: "#123" } },
     })
     assert.equal(shortHex.success, false)
+
+    const invalidSecondaryBg = LoginCustomizationMapSchema.safeParse({
+      minimal: { style: { backgroundSecondaryColor: "rgb(0,0,0)" } },
+    })
+    assert.equal(invalidSecondaryBg.success, false)
+
+    const invalidCardBg = LoginCustomizationMapSchema.safeParse({
+      minimal: { style: { cardBackgroundColor: "#zzzzzz" } },
+    })
+    assert.equal(invalidCardBg.success, false)
   })
 
   it("validates cardX and cardY bounds and nullability in LoginTemplateStyleSchema", () => {

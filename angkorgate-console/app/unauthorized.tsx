@@ -10,9 +10,9 @@ export const metadata = {
 export default function Unauthorized() {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center p-6 bg-background">
-      <div className="w-full max-w-md rounded-lg border border-border/60 bg-card p-8 shadow-sm">
+      <div className="w-full max-w-md rounded-none border border-border/80 bg-card p-8 shadow-none">
         <div className="flex flex-col items-center text-center space-y-4">
-          <div className="flex size-14 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shadow-xs">
+          <div className="flex size-14 items-center justify-center rounded-none bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shadow-none">
             <RiShieldKeyholeLine className="size-7" />
           </div>
 

@@ -290,7 +290,7 @@ export function AppSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs overflow-hidden">
+              <div className="flex aspect-square size-8 items-center justify-center rounded-none bg-primary text-primary-foreground shadow-none overflow-hidden">
                 <BrandLogo
                   logoUrl={logoUrl}
                   alt={appName}
@@ -307,11 +307,11 @@ export function AppSidebar({
           </SidebarMenuItem>
         </SidebarMenu>
         {activePortal !== "all" && (
-          <div className="mt-1 space-y-1.5 rounded-lg border bg-muted/40 p-2">
+          <div className="mt-1 space-y-1.5 rounded-none border bg-muted/40 p-2">
             <div className="flex items-center gap-2">
               <span
                 className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded border",
+                  "flex size-6 shrink-0 items-center justify-center rounded-none border",
                   portalMeta.accentClass
                 )}
               >
@@ -322,7 +322,7 @@ export function AppSidebar({
             <button
               type="button"
               onClick={() => switchPortal("all", true)}
-              className="flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+              className="flex w-full cursor-pointer items-center gap-1.5 rounded-none px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
             >
               <RiArrowLeftLine className="size-3.5" />
               All Admin Centers

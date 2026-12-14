@@ -106,7 +106,7 @@ export function AccountWorkspaceTab({
     return (
       <Card className="border border-border bg-card">
         <CardContent className="py-10 px-6 flex flex-col items-center text-center space-y-4">
-          <div className="flex size-12 items-center justify-center rounded-xl border border-border bg-muted/40 text-muted-foreground">
+          <div className="flex size-12 items-center justify-center rounded-none border border-border bg-muted/40 text-muted-foreground">
             <RiBriefcase4Line className="size-6" />
           </div>
           <div className="space-y-1.5 max-w-md">
@@ -122,7 +122,7 @@ export function AccountWorkspaceTab({
             <div className="flex flex-col items-center gap-2 pt-1">
               <Link
                 href="/employees"
-                className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-xs font-mono font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-none bg-primary px-4 py-2 text-xs font-mono font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
               >
                 Open Staff Directory
                 <RiExternalLinkLine className="size-3.5" />
@@ -353,7 +353,7 @@ export function AccountWorkspaceTab({
       <Card className="border border-border bg-card overflow-hidden">
         <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 border border-primary/30 font-heading text-sm font-bold text-primary">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-none bg-primary/15 border border-primary/30 font-heading text-sm font-bold text-primary">
               {empInitials}
             </div>
             <div className="space-y-1">
@@ -381,7 +381,7 @@ export function AccountWorkspaceTab({
           <div className="flex flex-wrap items-center gap-2.5">
             {openShift ? (
               <>
-                <span className="font-mono text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-md px-2.5 py-1">
+                <span className="font-mono text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-none px-2.5 py-1">
                   Active since {formatTimeOnly(openShift.clockInAt)}
                 </span>
                 <Button
@@ -416,7 +416,7 @@ export function AccountWorkspaceTab({
       {/* Dedicated Workspace Alert Banner */}
       {feedback && (
         <div
-          className={`flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 font-mono text-xs ${
+          className={`flex items-center justify-between gap-3 rounded-none border px-3.5 py-2.5 font-mono text-xs ${
             feedback.type === "success"
               ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
               : "bg-destructive/10 text-destructive border-destructive/30"
@@ -435,7 +435,7 @@ export function AccountWorkspaceTab({
       )}
 
       {/* Sub-Navigation Pills */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/40 p-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-none border border-border bg-muted/40 p-1.5">
         {navItems.map((item) => {
           const active = activeSection === item.id
           return (
@@ -443,9 +443,9 @@ export function AccountWorkspaceTab({
               key={item.id}
               type="button"
               onClick={() => setActiveSection(item.id)}
-              className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-none px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
                 active
-                  ? "bg-card text-foreground shadow-sm border border-border/80"
+                  ? "bg-card text-foreground shadow-none border border-border/80"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
               }`}
             >
@@ -453,7 +453,7 @@ export function AccountWorkspaceTab({
               <span>{item.label}</span>
               {typeof item.badge === "number" && item.badge > 0 && (
                 <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+                  className={`rounded-none px-1.5 py-0.5 font-mono text-[10px] leading-none ${
                     active
                       ? "bg-primary/20 text-primary"
                       : "bg-muted text-muted-foreground"
@@ -494,9 +494,9 @@ export function AccountWorkspaceTab({
                           / {bal.allowanceDays} days left
                         </span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div className="h-1.5 w-full overflow-hidden rounded-none bg-muted">
                         <div
-                          className="h-full rounded-full bg-primary transition-all"
+                          className="h-full rounded-none bg-primary transition-all"
                           style={{ width: `${usedPct}%` }}
                         />
                       </div>
@@ -530,7 +530,7 @@ export function AccountWorkspaceTab({
                   workspace.schedules.map((s) => (
                     <div
                       key={s.id}
-                      className="flex items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 font-mono text-xs"
+                      className="flex items-center justify-between rounded-none border border-border/50 bg-muted/20 px-3 py-2 font-mono text-xs"
                     >
                       <div className="flex items-center gap-2">
                         <Badge variant="secondary" className="text-[10px]">
@@ -575,7 +575,7 @@ export function AccountWorkspaceTab({
                   workspace.overrides.map((ov) => (
                     <div
                       key={ov.id}
-                      className="flex items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 font-mono text-xs"
+                      className="flex items-center justify-between rounded-none border border-border/50 bg-muted/20 px-3 py-2 font-mono text-xs"
                     >
                       <div className="space-y-0.5">
                         <div className="font-semibold">{ov.date}</div>
@@ -661,7 +661,7 @@ export function AccountWorkspaceTab({
                   No attendance logs recorded yet.
                 </p>
               ) : (
-                <div className="w-full overflow-x-auto rounded-lg border border-border/60">
+                <div className="w-full overflow-x-auto rounded-none border border-border/60">
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/40">
@@ -743,7 +743,7 @@ export function AccountWorkspaceTab({
                     id="my-leave-type"
                     value={leaveType}
                     onChange={(e) => setLeaveType(e.target.value as LeaveType)}
-                    className="flex h-9 w-full rounded-md border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground outline-none"
+                    className="flex h-9 w-full rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground outline-none"
                   >
                     <option value="ANNUAL">ANNUAL</option>
                     <option value="SICK">SICK</option>
@@ -791,7 +791,7 @@ export function AccountWorkspaceTab({
                     type="file"
                     accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
                     onChange={handleFileChange}
-                    className="text-[11px] text-muted-foreground file:mr-2 file:rounded file:border file:border-border file:bg-muted file:px-2.5 file:py-1 file:font-mono file:text-[11px] file:text-foreground"
+                    className="text-[11px] text-muted-foreground file:mr-2 file:rounded-none file:border file:border-border file:bg-muted file:px-2.5 file:py-1 file:font-mono file:text-[11px] file:text-foreground"
                   />
                   {attachment && (
                     <span className="text-[11px] text-primary truncate">
@@ -835,7 +835,7 @@ export function AccountWorkspaceTab({
                 workspace.leaveRequests.map((lv) => (
                   <div
                     key={lv.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md border border-border/50 bg-muted/15 px-3 py-2.5 font-mono text-xs"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-none border border-border/50 bg-muted/15 px-3 py-2.5 font-mono text-xs"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -913,7 +913,7 @@ export function AccountWorkspaceTab({
             {workspace.teamApprovals.map((lv) => (
               <div
                 key={lv.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md border border-border/50 bg-muted/15 px-3 py-2.5 font-mono text-xs"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-none border border-border/50 bg-muted/15 px-3 py-2.5 font-mono text-xs"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">

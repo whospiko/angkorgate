@@ -160,13 +160,13 @@ export function BulkImportEmployeesDialog() {
         </DialogHeader>
 
         {error && (
-          <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md border border-destructive/20">
+          <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
             {error}
           </div>
         )}
 
         {result && (
-          <div className="font-mono text-xs bg-emerald-500/10 text-emerald-500 p-3 rounded-md border border-emerald-500/20 space-y-1">
+          <div className="font-mono text-xs bg-emerald-500/10 text-emerald-500 p-3 rounded-none border border-emerald-500/20 space-y-1">
             <div className="flex items-center gap-1.5 font-semibold">
               <RiCheckLine className="size-4" />
               Import Complete
@@ -185,7 +185,7 @@ export function BulkImportEmployeesDialog() {
               type="file"
               accept=".csv,text/csv"
               onChange={handleFileChange}
-              className="text-xs text-muted-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-muted file:px-3 file:py-1.5 file:font-mono file:text-xs file:text-foreground"
+              className="text-xs text-muted-foreground file:mr-3 file:rounded-none file:border file:border-border file:bg-muted file:px-3 file:py-1.5 file:font-mono file:text-xs file:text-foreground"
             />
           </div>
 
@@ -200,7 +200,7 @@ export function BulkImportEmployeesDialog() {
                 setResult(null)
               }}
               placeholder={"fullName,employeeCode,employmentType,phone,hireDate\nSovannarith Lim,,FULL_TIME,+85512444555,2026-12-01"}
-              className="w-full rounded-md border border-input bg-background/90 dark:bg-black/25 p-2.5 font-mono text-xs text-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 outline-none"
+              className="w-full rounded-none border border-input bg-background/90 dark:bg-black/25 p-2.5 font-mono text-xs text-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 outline-none"
             />
           </div>
 
@@ -209,7 +209,7 @@ export function BulkImportEmployeesDialog() {
               type="checkbox"
               checked={skipDuplicates}
               onChange={(e) => setSkipDuplicates(e.target.checked)}
-              className="rounded border-input"
+              className="rounded-none border-input"
             />
             Skip rows matching existing employeeCode or phone
           </label>

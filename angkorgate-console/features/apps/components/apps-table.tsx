@@ -95,7 +95,7 @@ export function AppsTable({ apps, availableScopes = [] }: AppsTableProps) {
 
   if (apps.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/60 p-12 text-center bg-card">
+      <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-12 text-center bg-card">
         <RiKey2Line className="size-10 text-muted-foreground/60 mb-3" />
         <h3 className="font-heading text-base font-semibold">No Registered Applications</h3>
         <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
@@ -107,7 +107,7 @@ export function AppsTable({ apps, availableScopes = [] }: AppsTableProps) {
 
   return (
     <>
-      <div className="rounded-lg border border-border/50 bg-card overflow-x-auto">
+      <div className="rounded-none border border-border/50 bg-card overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30">
@@ -133,7 +133,7 @@ export function AppsTable({ apps, availableScopes = [] }: AppsTableProps) {
                 >
                   <TableCell className="font-semibold text-foreground">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono px-2 py-0.5 rounded bg-muted text-xs border border-border/40">
+                      <span className="font-mono px-2 py-0.5 rounded-none bg-muted text-xs border border-border/40">
                         {app.appCode}
                       </span>
                     </div>

@@ -5,6 +5,7 @@ import { LoginAuthSurface } from "../login-auth-surface"
 import { DraggableCardFrame } from "./draggable-card-frame"
 import {
   LoginBackgroundBackdrop,
+  buildCardSurfaceStyle,
   buildLoginThemeStyle,
   getCardBlurClass,
   getCardRadiusClass,
@@ -27,7 +28,10 @@ export function GlassAuroraTemplate({
 }: LoginTemplateComponentProps) {
   const { style } = customization
   const themeStyle = buildLoginThemeStyle(style)
-  const hasCustomBgColor = Boolean(style.backgroundColor)
+  const cardSurfaceStyle = buildCardSurfaceStyle(style)
+  const hasCustomBgColor = Boolean(
+    style.backgroundColor || style.backgroundSecondaryColor
+  )
   const useNativeAurora =
     style.backgroundMode === "default" || style.backgroundMode === "aurora"
 
@@ -65,6 +69,7 @@ export function GlassAuroraTemplate({
           cardClassName={getCardWidthClass(style.cardWidth)}
         >
           <div
+            style={cardSurfaceStyle}
             className={cn(
               "relative w-full overflow-hidden border border-white/65 bg-white/75 p-6 sm:p-8 dark:border-white/15 dark:bg-card/65",
               getCardRadiusClass(style.cardRadius),

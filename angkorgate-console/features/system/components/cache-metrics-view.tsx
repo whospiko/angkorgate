@@ -104,7 +104,7 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
 
       {feedback && (
         <div
-          className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 font-mono text-xs ${
+          className={`flex items-center gap-2 rounded-none border px-4 py-2.5 font-mono text-xs ${
             feedback.type === "success"
               ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
               : "border-destructive/40 bg-destructive/10 text-destructive"
@@ -121,7 +121,7 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
 
       {/* Metrics Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs">
               Active Provider
@@ -145,7 +145,7 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
           </CardContent>
         </Card>
 
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs">
               Cache Engine
@@ -163,7 +163,7 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
           </CardContent>
         </Card>
 
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs">
               Key Prefix
@@ -179,7 +179,7 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
           </CardContent>
         </Card>
 
-        <Card className="border border-border/50 bg-card">
+        <Card className="rounded-none border border-border/80 bg-card shadow-none">
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs">
               Cached Entries
@@ -200,7 +200,7 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
       </div>
 
       {/* Operational Info */}
-      <Card className="border border-border/50 bg-card">
+      <Card className="rounded-none border border-border/80 bg-card shadow-none">
         <CardHeader>
           <CardTitle className="font-heading text-base">
             What Gets Flushed on Purge
@@ -213,19 +213,19 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-2 sm:grid-cols-3 font-mono text-xs">
-          <div className="rounded-lg border border-border/50 bg-muted/30 p-3">
+          <div className="rounded-none border border-border/60 bg-muted/30 p-3">
             <div className="font-semibold text-foreground">RBAC & Roles</div>
             <p className="text-muted-foreground mt-1">
               Cached role-permission lookups and overrides
             </p>
           </div>
-          <div className="rounded-lg border border-border/50 bg-muted/30 p-3">
+          <div className="rounded-none border border-border/60 bg-muted/30 p-3">
             <div className="font-semibold text-foreground">App & OAuth Config</div>
             <p className="text-muted-foreground mt-1">
               Client application settings and provider metadata
             </p>
           </div>
-          <div className="rounded-lg border border-border/50 bg-muted/30 p-3">
+          <div className="rounded-none border border-border/60 bg-muted/30 p-3">
             <div className="font-semibold text-foreground">Session Lookups</div>
             <p className="text-muted-foreground mt-1">
               Short-lived token introspection and user cache entries
@@ -235,7 +235,7 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
       </Card>
 
       {/* Collapsible Raw JSON Telemetry */}
-      <Card className="border border-border/50 bg-card">
+      <Card className="rounded-none border border-border/80 bg-card shadow-none">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -261,7 +261,7 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
         </CardHeader>
         {showRaw && (
           <CardContent>
-            <pre className="overflow-x-auto rounded-lg border border-border/60 bg-muted/40 p-4 font-mono text-xs text-foreground">
+            <pre className="overflow-x-auto rounded-none border border-border/60 bg-muted/40 p-4 font-mono text-xs text-foreground">
               {JSON.stringify(cache, null, 2)}
             </pre>
           </CardContent>

@@ -41,15 +41,15 @@ export function OidcDiscoveryCard({ discovery, jwks }: OidcDiscoveryCardProps) {
         </CardHeader>
         <CardContent>
           <div className="space-y-3 font-mono text-xs">
-            <div className="p-2.5 rounded-md bg-muted/40 border border-border/40">
+            <div className="p-2.5 rounded-none bg-muted/40 border border-border/40">
               <div className="text-muted-foreground text-[10px] uppercase">Token Endpoint</div>
               <div className="font-semibold text-foreground truncate">{discovery.token_endpoint}</div>
             </div>
-            <div className="p-2.5 rounded-md bg-muted/40 border border-border/40">
+            <div className="p-2.5 rounded-none bg-muted/40 border border-border/40">
               <div className="text-muted-foreground text-[10px] uppercase">Authorization Endpoint</div>
               <div className="font-semibold text-foreground truncate">{discovery.authorization_endpoint}</div>
             </div>
-            <div className="p-2.5 rounded-md bg-muted/40 border border-border/40">
+            <div className="p-2.5 rounded-none bg-muted/40 border border-border/40">
               <div className="text-muted-foreground text-[10px] uppercase">UserInfo Endpoint</div>
               <div className="font-semibold text-foreground truncate">{discovery.userinfo_endpoint}</div>
             </div>
@@ -81,7 +81,7 @@ export function OidcDiscoveryCard({ discovery, jwks }: OidcDiscoveryCardProps) {
           {jwks && jwks.keys && jwks.keys.length > 0 ? (
             <div className="space-y-3 font-mono text-xs">
               {jwks.keys.map((k, i) => (
-                <div key={k.kid || i} className="p-3 rounded-md bg-muted/30 border border-border/40">
+                <div key={k.kid || i} className="p-3 rounded-none bg-muted/30 border border-border/40">
                   <div className="flex justify-between items-center mb-1">
                     <span className="font-semibold">Key ID: {k.kid || "default"}</span>
                     <Badge variant="outline" className="text-[10px]">

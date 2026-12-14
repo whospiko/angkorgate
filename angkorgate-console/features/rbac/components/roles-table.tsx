@@ -44,7 +44,7 @@ export function RolesTable({ roles, permissions }: RolesTableProps) {
 
   if (roles.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/60 p-12 text-center bg-card">
+      <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-12 text-center bg-card">
         <RiShieldKeyholeLine className="size-10 text-muted-foreground/60 mb-3" />
         <h3 className="font-heading text-base font-semibold">No Roles Defined</h3>
         <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
@@ -55,7 +55,7 @@ export function RolesTable({ roles, permissions }: RolesTableProps) {
   }
 
   return (
-    <div className="rounded-lg border border-border/50 bg-card overflow-hidden">
+    <div className="rounded-none border border-border/50 bg-card overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/30">
@@ -78,7 +78,7 @@ export function RolesTable({ roles, permissions }: RolesTableProps) {
                     {r.isSystem && (
                       <span
                         title="System-protected role cannot be deleted"
-                        className="flex items-center gap-1 text-[10px] text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded"
+                        className="flex items-center gap-1 text-[10px] text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded-none"
                       >
                         <RiLockLine className="size-3 text-muted-foreground" />
                         System
@@ -99,7 +99,7 @@ export function RolesTable({ roles, permissions }: RolesTableProps) {
                     trigger={
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1.5 font-mono text-xs px-2.5 py-1 rounded-md bg-muted/60 hover:bg-muted hover:text-foreground text-muted-foreground transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 font-mono text-xs px-2.5 py-1 rounded-none bg-muted/60 hover:bg-muted hover:text-foreground text-muted-foreground transition-colors cursor-pointer"
                       >
                         <RiKey2Line className="size-3.5 text-primary" />
                         <span>

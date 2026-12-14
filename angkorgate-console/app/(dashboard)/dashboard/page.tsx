@@ -152,7 +152,7 @@ export default async function DashboardPage() {
             {pendingLeaves.length > 0 && (
               <Link
                 href="/employees?tab=leaves"
-                className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs transition-colors hover:bg-amber-500/15"
+                className="flex items-center justify-between rounded-none border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs transition-colors hover:bg-amber-500/15"
               >
                 <div className="flex items-center gap-2.5">
                   <RiCalendarCheckLine className="size-4 text-amber-600" />
@@ -171,9 +171,9 @@ export default async function DashboardPage() {
               {canHr && (
                 <Link
                   href="/employees"
-                  className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+                  className="flex items-center gap-3 rounded-none border p-3 text-xs transition-colors hover:bg-accent"
                 >
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-none bg-emerald-500/10 text-emerald-600">
                     <RiBriefcase4Line className="size-4" />
                   </div>
                   <div>
@@ -186,9 +186,9 @@ export default async function DashboardPage() {
               {canUsers && (
                 <Link
                   href="/users"
-                  className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+                  className="flex items-center gap-3 rounded-none border p-3 text-xs transition-colors hover:bg-accent"
                 >
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-blue-500/10 text-blue-600">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-none bg-blue-500/10 text-blue-600">
                     <RiUserAddLine className="size-4" />
                   </div>
                   <div>
@@ -201,9 +201,9 @@ export default async function DashboardPage() {
               {canApiKeys && (
                 <Link
                   href="/api-keys"
-                  className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+                  className="flex items-center gap-3 rounded-none border p-3 text-xs transition-colors hover:bg-accent"
                 >
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-violet-500/10 text-violet-600">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-none bg-violet-500/10 text-violet-600">
                     <RiKey2Line className="size-4" />
                   </div>
                   <div>
@@ -216,9 +216,9 @@ export default async function DashboardPage() {
               {canApps && (
                 <Link
                   href="/system/health"
-                  className="flex items-center gap-3 rounded-lg border p-3 text-xs transition-colors hover:bg-accent"
+                  className="flex items-center gap-3 rounded-none border p-3 text-xs transition-colors hover:bg-accent"
                 >
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-none bg-muted text-muted-foreground">
                     <RiServerLine className="size-4" />
                   </div>
                   <div>

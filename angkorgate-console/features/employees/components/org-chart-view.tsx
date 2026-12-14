@@ -13,9 +13,9 @@ interface OrgChartViewProps {
 function OrgNodeItem({ node, depth = 0 }: { node: OrgChartNode; depth?: number }) {
   return (
     <div className={depth > 0 ? "ml-6 pl-4 border-l border-border/60 mt-2" : "mt-2"}>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 bg-card p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border border-border/50 bg-card p-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+          <div className="flex size-8 items-center justify-center rounded-none bg-primary/10 text-primary">
             <RiUserLine className="size-4" />
           </div>
           <div>
@@ -65,7 +65,7 @@ function OrgNodeItem({ node, depth = 0 }: { node: OrgChartNode; depth?: number }
 function DeptNodeItem({ node, depth = 0 }: { node: DepartmentTreeNode; depth?: number }) {
   return (
     <div className={depth > 0 ? "ml-5 pl-3 border-l border-border/60 mt-2" : "mt-2"}>
-      <div className="flex items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 font-mono text-xs">
+      <div className="flex items-center justify-between rounded-none border border-border/50 bg-muted/20 px-3 py-2 font-mono text-xs">
         <div className="flex items-center gap-2">
           <RiCommunityLine className="size-3.5 text-primary" />
           <span className="font-sans text-sm font-medium text-foreground">{node.name}</span>

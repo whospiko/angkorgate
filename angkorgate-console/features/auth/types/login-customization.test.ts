@@ -1,6 +1,7 @@
 import test, { describe } from "node:test"
 import assert from "node:assert/strict"
 import {
+  DEFAULT_STYLE,
   LOGIN_BLOCK_CATALOG,
   LOGIN_BLOCK_IDS,
   SHOWCASE_BLOCK_CATALOG,
@@ -8,11 +9,16 @@ import {
   getContrastingHexForeground,
   getDefaultTemplateCustomization,
   hasCustomTemplateOverrides,
+  isLightHexColor,
   isLoginBlockId,
   isShowcaseBlockId,
   resolveEffectiveCustomization,
   sanitizeHexColor,
 } from "./login-customization"
+import {
+  buildCardSurfaceStyle,
+  buildLoginThemeStyle,
+} from "../components/login-templates/style-utils"
 import { LOGIN_TEMPLATE_IDS } from "./login-templates"
 
 describe("features/auth: login-customization catalog & resolution", () => {
@@ -41,20 +47,25 @@ describe("features/auth: login-customization catalog & resolution", () => {
       "announcement",
       "security-badges",
     ])
-    assert.strictEqual(minimal.style.cardRadius, "rounded")
+    assert.strictEqual(minimal.style.cardRadius, "sharp")
+    assert.strictEqual(minimal.style.cardShadow, "flat")
+    assert.strictEqual(minimal.style.cardBlur, "none")
     assert.strictEqual(minimal.style.cardX, 50)
     assert.strictEqual(minimal.style.cardY, 50)
     assert.strictEqual(minimal.copy.showForgotPassword, true)
 
     for (const templateId of LOGIN_TEMPLATE_IDS) {
       const resolved = getDefaultTemplateCustomization(templateId)
+      assert.strictEqual(resolved.style.cardRadius, "sharp")
+      assert.strictEqual(resolved.style.cardShadow, "flat")
+      assert.strictEqual(resolved.style.cardBlur, "none")
       assert.strictEqual(resolved.style.cardX, 50)
       assert.strictEqual(resolved.style.cardY, 50)
     }
 
     const glass = getDefaultTemplateCustomization("glass-aurora")
     assert.strictEqual(glass.style.backgroundMode, "aurora")
-    assert.strictEqual(glass.style.cardBlur, "frosted")
+    assert.strictEqual(glass.style.cardBlur, "none")
 
     const cyber = getDefaultTemplateCustomization("terminal-cyber")
     assert.strictEqual(cyber.style.cardRadius, "sharp")
@@ -131,7 +142,7 @@ describe("features/auth: login-customization catalog & resolution", () => {
       false
     )
     assert.strictEqual(resolved.style.accentColor, null)
-    assert.strictEqual(resolved.style.cardRadius, "rounded")
+    assert.strictEqual(resolved.style.cardRadius, "sharp")
   })
 
   test("hasCustomTemplateOverrides detects configured templates accurately", () => {
@@ -198,5 +209,49 @@ describe("features/auth: login-customization catalog & resolution", () => {
     })
     assert.strictEqual(nonFinite.style.cardX, 50)
     assert.strictEqual(nonFinite.style.cardY, 50)
+  })
+
+  test("resolves gradient & card surface colors and adapts contrast CSS variables", () => {
+    const resolved = resolveEffectiveCustomization("minimal", {
+      minimal: {
+        style: {
+          backgroundMode: "gradient",
+          backgroundColor: "#EFF6FF",
+          backgroundSecondaryColor: "#E0E7FF",
+          cardBackgroundColor: "#111827",
+          cardBlur: "frosted",
+        },
+      },
+    })
+
+    assert.strictEqual(resolved.style.backgroundColor, "#EFF6FF")
+    assert.strictEqual(resolved.style.backgroundSecondaryColor, "#E0E7FF")
+    assert.strictEqual(resolved.style.cardBackgroundColor, "#111827")
+
+    assert.strictEqual(isLightHexColor("#EFF6FF"), true)
+    assert.strictEqual(isLightHexColor("#111827"), false)
+
+    const themeVars = buildLoginThemeStyle(resolved.style) as Record<
+      string,
+      string
+    >
+    assert.strictEqual(themeVars.backgroundColor, "#EFF6FF")
+    assert.strictEqual(
+      themeVars.backgroundImage,
+      "linear-gradient(135deg, #EFF6FF 0%, #E0E7FF 100%)"
+    )
+    assert.strictEqual(themeVars["--foreground"], "#0f172a")
+    assert.strictEqual(themeVars["--card"], "#111827")
+    assert.strictEqual(themeVars["--card-foreground"], "#ffffff")
+
+    const cardVars = buildCardSurfaceStyle(resolved.style) as Record<
+      string,
+      string
+    >
+    assert.strictEqual(cardVars.backgroundColor, "rgba(17, 24, 39, 0.84)")
+    assert.strictEqual(cardVars["--foreground"], "#f8fafc")
+
+    assert.strictEqual(buildLoginThemeStyle(DEFAULT_STYLE), undefined)
+    assert.strictEqual(buildCardSurfaceStyle(DEFAULT_STYLE), undefined)
   })
 })

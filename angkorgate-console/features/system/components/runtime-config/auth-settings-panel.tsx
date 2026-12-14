@@ -43,7 +43,7 @@ export function AuthSettingsPanel({
 
   return (
     <div className="space-y-4">
-      <Card className="border border-border/50 bg-card">
+      <Card className="rounded-none border border-border/80 bg-card shadow-none">
         <CardHeader className="pb-3">
           <CardTitle className="font-heading text-base font-semibold">
             App JWT
@@ -66,7 +66,7 @@ export function AuthSettingsPanel({
         </CardContent>
       </Card>
 
-      <Card className="border border-border/50 bg-card">
+      <Card className="rounded-none border border-border/80 bg-card shadow-none">
         <CardHeader className="pb-3">
           <CardTitle className="font-heading text-base font-semibold">
             OIDC Tokens

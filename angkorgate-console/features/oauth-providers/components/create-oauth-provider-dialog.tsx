@@ -138,7 +138,7 @@ export function CreateOAuthProviderDialog({
           </DialogHeader>
 
           {error && (
-            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md my-2 border border-destructive/20">
+            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none my-2 border border-destructive/20">
               {error}
             </div>
           )}
@@ -155,7 +155,7 @@ export function CreateOAuthProviderDialog({
                       key={pCode}
                       type="button"
                       onClick={() => handleSelectProvider(pCode)}
-                      className={`flex items-center gap-2 rounded-md border px-3 py-2 text-left transition-colors ${
+                      className={`flex items-center gap-2 rounded-none border px-3 py-2 text-left transition-colors ${
                         selected
                           ? "border-primary bg-primary/10 text-foreground"
                           : "border-border/60 bg-card hover:bg-muted/50 text-muted-foreground"
@@ -262,7 +262,7 @@ export function CreateOAuthProviderDialog({
               </div>
             )}
 
-            <div className="flex items-center justify-between rounded-md border border-border/50 p-3">
+            <div className="flex items-center justify-between rounded-none border border-border/50 p-3">
               <div>
                 <Label htmlFor="provider-active" className="text-xs font-medium">
                   Enable Provider Immediately

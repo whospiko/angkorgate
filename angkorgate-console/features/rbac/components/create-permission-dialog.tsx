@@ -80,7 +80,7 @@ export function CreatePermissionDialog() {
           </DialogHeader>
 
           {error && (
-            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-md my-2 border border-destructive/20">
+            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none my-2 border border-destructive/20">
               {error}
             </div>
           )}
@@ -118,7 +118,7 @@ export function CreatePermissionDialog() {
 
             <div className="grid gap-2">
               <Label>Permission Code Preview</Label>
-              <div className="p-2.5 rounded-md border border-border/60 bg-muted/30 flex items-center justify-between">
+              <div className="p-2.5 rounded-none border border-border/60 bg-muted/30 flex items-center justify-between">
                 <span className="text-muted-foreground">Generated Code:</span>
                 <Badge
                   variant={computedCode ? "default" : "outline"}
