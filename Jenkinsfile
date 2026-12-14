@@ -138,6 +138,8 @@ pipeline {
                     } else if (rawTag ==~ /^v[A-Za-z0-9_.-]+$/) {
                         tags << rawTag.substring(1)
                     }
+                    semverMatch = null
+                    sdkTagMatch = null
 
                     if (customTag) {
                         tags << customTag
@@ -157,14 +159,13 @@ pipeline {
                     echo "Commit: ${fullSha} (${env.GIT_REF_CLEAN})"
                     echo "Package Version: ${pkgVersion} | Release Tag: ${env.IS_RELEASE_TAG} (${env.RELEASE_TYPE})"
                     echo "Computed Docker tags: ${env.IMAGE_TAGS}"
-
-                    sh '''
-                        set +e
-                        docker container prune -f >/dev/null 2>&1 || true
-                        docker image prune -f >/dev/null 2>&1 || true
-                        docker builder prune -f --keep-storage=2GB >/dev/null 2>&1 || true
-                    '''
                 }
+                sh '''
+                    set +e
+                    docker container prune -f >/dev/null 2>&1 || true
+                    docker image prune -f >/dev/null 2>&1 || true
+                    docker builder prune -f --keep-storage=2GB >/dev/null 2>&1 || true
+                '''
             }
         }
 
