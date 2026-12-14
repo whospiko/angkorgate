@@ -24,4 +24,7 @@
 examples
 packages
 docs
+reports
+.gitleaks.toml
+.trivyignore
 docker-compose.example.yaml

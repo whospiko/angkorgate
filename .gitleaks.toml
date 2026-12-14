@@ -1,0 +1,27 @@
+title = "AngkorGate DevSecOps Secret Scanning Policy"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow safe synthetic test fixtures, examples, and documentation placeholders"
+paths = [
+  '''^angkorgate-core/src/.*\.spec\.ts$''',
+  '''^angkorgate-core/test/.*\.ts$''',
+  '''^angkorgate-console/.*\.test\.ts$''',
+  '''^packages/.*/.*\.test\.ts$''',
+  '''\.example$''',
+  '''(^|/)README\.md$''',
+  '''^docs/''',
+  '''^examples/''',
+  '''^reports/''',
+]
+
+regexes = [
+  # Synthetic CI SQLite smoke test hex keys in Jenkinsfile / GitHub workflows
+  '''0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef''',
+  '''fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210''',
+  '''00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff''',
+  # Synthetic fallback cookie secret for local dev without env
+  '''angkorgate-cookie-secret-min-32-chars''',
+]

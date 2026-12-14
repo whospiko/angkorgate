@@ -38,6 +38,26 @@ pipeline {
             description: 'Boot start-dev single-container stack and verify /system/setup-status, OIDC, Swagger & /login'
         )
         booleanParam(
+            name: 'RUN_DEVSECOPS',
+            defaultValue: true,
+            description: 'Run lean open-source DevSecOps gates (Gitleaks, Semgrep, Trivy FS/Image + SBOM, DAST)'
+        )
+        booleanParam(
+            name: 'DEVSECOPS_STRICT',
+            defaultValue: false,
+            description: 'Fail build on High/Critical SAST, CVE, or DAST findings (Secrets via Gitleaks always fail)'
+        )
+        choice(
+            name: 'DAST_TOOL',
+            choices: ['nuclei', 'zap', 'both', 'skip'],
+            description: 'Live DAST scanner against running single-container stack (nuclei is lightweight for 4GB RAM)'
+        )
+        booleanParam(
+            name: 'SIGN_IMAGE_COSIGN',
+            defaultValue: false,
+            description: 'Sign pushed GHCR image digest with Cosign (requires Jenkins Secret file credential cosign-private-key)'
+        )
+        booleanParam(
             name: 'SYNC_SITE_TO_GITHUB',
             defaultValue: false,
             description: 'Sync release version manifests & docs directly to whospiko/angkorgate-site on GitHub (also auto-runs on v*.*.* / sdk-v*.*.* tag builds)'
@@ -165,6 +185,99 @@ pipeline {
                     docker container prune -f >/dev/null 2>&1 || true
                     docker image prune -f >/dev/null 2>&1 || true
                     docker builder prune -f --keep-storage=2GB >/dev/null 2>&1 || true
+                    rm -rf reports && mkdir -p reports
+                '''
+            }
+        }
+
+        stage('DevSecOps — Secrets, SAST & FS/IaC') {
+            when {
+                expression { return params.RUN_DEVSECOPS }
+            }
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p reports
+
+                    echo "=== [1/3] Gitleaks: Secret Scanning ==="
+                    GITLEAKS_CID="angkorgate-gitleaks-${BUILD_NUMBER}"
+                    docker rm -f "$GITLEAKS_CID" >/dev/null 2>&1 || true
+                    docker create --name "$GITLEAKS_CID" --entrypoint sh zricethezav/gitleaks:latest -c '
+                        mkdir -p /reports
+                        gitleaks detect --source /src --no-git --config /src/.gitleaks.toml --redact \
+                          --report-format sarif --report-path /reports/gitleaks.sarif --exit-code 1
+                    ' >/dev/null
+                    docker cp . "$GITLEAKS_CID":/src
+                    GITLEAKS_RC=0
+                    docker start -a "$GITLEAKS_CID" || GITLEAKS_RC=$?
+                    docker cp "$GITLEAKS_CID":/reports/gitleaks.sarif reports/gitleaks.sarif 2>/dev/null || true
+                    docker rm -f "$GITLEAKS_CID" >/dev/null 2>&1 || true
+                    if [ "$GITLEAKS_RC" -ne 0 ]; then
+                        echo "ERROR: Gitleaks detected potential hardcoded secrets. Inspect reports/gitleaks.sarif."
+                        exit 1
+                    fi
+
+                    echo "=== [2/3] Semgrep: SAST Code Analysis ==="
+                    SEMGREP_CID="angkorgate-semgrep-${BUILD_NUMBER}"
+                    docker rm -f "$SEMGREP_CID" >/dev/null 2>&1 || true
+                    STRICT_FLAG=""
+                    if [ "${DEVSECOPS_STRICT:-false}" = "true" ]; then
+                        STRICT_FLAG="--error"
+                    fi
+                    docker create --name "$SEMGREP_CID" \
+                      -e SEMGREP_SEND_METRICS=off \
+                      --entrypoint sh semgrep/semgrep:latest -c "
+                        mkdir -p /reports
+                        semgrep scan \
+                          --config p/owasp-top-ten \
+                          --config p/typescript \
+                          --config p/nodejs \
+                          --config p/react \
+                          --jobs 2 \
+                          --metrics=off \
+                          --exclude='*.spec.ts' \
+                          --exclude='*.test.ts' \
+                          --exclude='reports' \
+                          --sarif --output /reports/semgrep.sarif \
+                          ${STRICT_FLAG} /src
+                      " >/dev/null
+                    docker cp . "$SEMGREP_CID":/src
+                    SEMGREP_RC=0
+                    docker start -a "$SEMGREP_CID" || SEMGREP_RC=$?
+                    docker cp "$SEMGREP_CID":/reports/semgrep.sarif reports/semgrep.sarif 2>/dev/null || true
+                    docker rm -f "$SEMGREP_CID" >/dev/null 2>&1 || true
+                    if [ "$SEMGREP_RC" -ne 0 ] && [ "${DEVSECOPS_STRICT:-false}" = "true" ]; then
+                        echo "ERROR: Semgrep SAST failed in DEVSECOPS_STRICT=true mode. Inspect reports/semgrep.sarif."
+                        exit 1
+                    fi
+
+                    echo "=== [3/3] Trivy: Dependencies & Dockerfile/Config ==="
+                    TRIVY_FS_CID="angkorgate-trivy-fs-${BUILD_NUMBER}"
+                    docker rm -f "$TRIVY_FS_CID" >/dev/null 2>&1 || true
+                    TRIVY_EXIT=0
+                    if [ "${DEVSECOPS_STRICT:-false}" = "true" ]; then
+                        TRIVY_EXIT=1
+                    fi
+                    docker create --name "$TRIVY_FS_CID" \
+                      -v trivy-cache:/root/.cache \
+                      --entrypoint sh aquasec/trivy:latest -c "
+                        mkdir -p /reports
+                        trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
+                          --skip-dirs node_modules --skip-dirs dist --skip-dirs reports --skip-dirs .git --ignorefile /src/.trivyignore \
+                          --format sarif --output /reports/trivy-fs.sarif --exit-code 0 /src
+                        trivy fs --skip-db-update --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
+                          --skip-dirs node_modules --skip-dirs dist --skip-dirs reports --skip-dirs .git --ignorefile /src/.trivyignore \
+                          --format table --exit-code ${TRIVY_EXIT} /src
+                      " >/dev/null
+                    docker cp . "$TRIVY_FS_CID":/src
+                    TRIVY_RC=0
+                    docker start -a "$TRIVY_FS_CID" || TRIVY_RC=$?
+                    docker cp "$TRIVY_FS_CID":/reports/trivy-fs.sarif reports/trivy-fs.sarif 2>/dev/null || true
+                    docker rm -f "$TRIVY_FS_CID" >/dev/null 2>&1 || true
+                    if [ "$TRIVY_RC" -ne 0 ] && [ "${DEVSECOPS_STRICT:-false}" = "true" ]; then
+                        echo "ERROR: Trivy FS/Config found fixable HIGH/CRITICAL issues in DEVSECOPS_STRICT=true mode."
+                        exit 1
+                    fi
                 '''
             }
         }
@@ -276,6 +389,47 @@ EOF
             }
         }
 
+        stage('DevSecOps — Image CVEs & SBOM (Trivy)') {
+            when {
+                expression { return params.RUN_DEVSECOPS && env.IS_SDK_ONLY_TAG != 'true' }
+            }
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p reports
+                    TRIVY_IMG_CID="angkorgate-trivy-img-${BUILD_NUMBER}"
+                    docker rm -f "$TRIVY_IMG_CID" >/dev/null 2>&1 || true
+                    TRIVY_EXIT=0
+                    if [ "${DEVSECOPS_STRICT:-false}" = "true" ]; then
+                        TRIVY_EXIT=1
+                    fi
+                    docker create --name "$TRIVY_IMG_CID" \
+                      -v trivy-cache:/root/.cache \
+                      -v /var/run/docker.sock:/var/run/docker.sock \
+                      --entrypoint sh aquasec/trivy:latest -c "
+                        mkdir -p /reports
+                        trivy image --format cyclonedx --output /reports/sbom-angkorgate.cdx.json --exit-code 0 '${CI_IMAGE_SMOKE}'
+                        trivy image --skip-db-update --severity HIGH,CRITICAL --ignore-unfixed \
+                          --ignorefile /tmp/.trivyignore \
+                          --format sarif --output /reports/trivy-image.sarif --exit-code 0 '${CI_IMAGE_SMOKE}'
+                        trivy image --skip-db-update --severity HIGH,CRITICAL --ignore-unfixed \
+                          --ignorefile /tmp/.trivyignore \
+                          --format table --exit-code ${TRIVY_EXIT} '${CI_IMAGE_SMOKE}'
+                      " >/dev/null
+                    docker cp .trivyignore "$TRIVY_IMG_CID":/tmp/.trivyignore 2>/dev/null || true
+                    TRIVY_RC=0
+                    docker start -a "$TRIVY_IMG_CID" || TRIVY_RC=$?
+                    docker cp "$TRIVY_IMG_CID":/reports/sbom-angkorgate.cdx.json reports/sbom-angkorgate.cdx.json 2>/dev/null || true
+                    docker cp "$TRIVY_IMG_CID":/reports/trivy-image.sarif reports/trivy-image.sarif 2>/dev/null || true
+                    docker rm -f "$TRIVY_IMG_CID" >/dev/null 2>&1 || true
+                    if [ "$TRIVY_RC" -ne 0 ] && [ "${DEVSECOPS_STRICT:-false}" = "true" ]; then
+                        echo "ERROR: Trivy Image found fixable HIGH/CRITICAL CVEs in DEVSECOPS_STRICT=true mode."
+                        exit 1
+                    fi
+                '''
+            }
+        }
+
         stage('Smoke Test (Single Container)') {
             when {
                 expression { return params.RUN_SMOKE_TEST && env.IS_SDK_ONLY_TAG != 'true' }
@@ -315,6 +469,61 @@ SMOKE_EOF
                         exit 1
                     fi
                     echo "Smoke checks passed: /system/setup-status, OIDC discovery & JWKS, Swagger /api-json, and Console /login (200)."
+                '''
+            }
+        }
+
+        stage('DevSecOps — Live DAST (Nuclei / OWASP ZAP)') {
+            when {
+                expression { return params.RUN_DEVSECOPS && params.RUN_SMOKE_TEST && params.DAST_TOOL != 'skip' && env.IS_SDK_ONLY_TAG != 'true' }
+            }
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p reports
+                    TARGET_URL="http://${CI_CONTAINER}:8080"
+
+                    if [ "$DAST_TOOL" = "nuclei" ] || [ "$DAST_TOOL" = "both" ]; then
+                        echo "=== DAST: Nuclei (${TARGET_URL}) ==="
+                        NUCLEI_RC=0
+                        docker run --rm --network "$CI_NET" \
+                          -v nuclei-templates:/root/nuclei-templates \
+                          projectdiscovery/nuclei:latest \
+                          -u "$TARGET_URL" \
+                          -tags misconfig,exposure,headers,cve \
+                          -severity medium,high,critical \
+                          -silent -nc -jsonl > reports/nuclei-dast.jsonl || NUCLEI_RC=$?
+                        if [ -s reports/nuclei-dast.jsonl ]; then
+                            echo "Nuclei findings summary:"
+                            cat reports/nuclei-dast.jsonl
+                            if [ "${DEVSECOPS_STRICT:-false}" = "true" ] && grep -Eq '"severity":"(high|critical)"' reports/nuclei-dast.jsonl; then
+                                echo "ERROR: Nuclei found high/critical DAST findings in DEVSECOPS_STRICT=true mode."
+                                exit 1
+                            fi
+                        else
+                            echo "Nuclei DAST passed with 0 medium/high/critical findings."
+                        fi
+                    fi
+
+                    if [ "$DAST_TOOL" = "zap" ] || [ "$DAST_TOOL" = "both" ]; then
+                        echo "=== DAST: OWASP ZAP Baseline (${TARGET_URL}) ==="
+                        ZAP_CID="angkorgate-zap-${BUILD_NUMBER}"
+                        docker rm -f "$ZAP_CID" >/dev/null 2>&1 || true
+                        docker create --name "$ZAP_CID" --user root --network "$CI_NET" \
+                          --entrypoint sh ghcr.io/zaproxy/zaproxy:stable -c "
+                            mkdir -p /zap/wrk
+                            zap-baseline.py -t '${TARGET_URL}' -m 2 -J zap-baseline.json -r zap-baseline.html
+                          " >/dev/null
+                        ZAP_RC=0
+                        docker start -a "$ZAP_CID" || ZAP_RC=$?
+                        docker cp "$ZAP_CID":/zap/wrk/zap-baseline.json reports/zap-baseline.json 2>/dev/null || true
+                        docker cp "$ZAP_CID":/zap/wrk/zap-baseline.html reports/zap-baseline.html 2>/dev/null || true
+                        docker rm -f "$ZAP_CID" >/dev/null 2>&1 || true
+                        if [ "$ZAP_RC" -ne 0 ] && [ "$ZAP_RC" -ne 2 ] && [ "${DEVSECOPS_STRICT:-false}" = "true" ]; then
+                            echo "ERROR: OWASP ZAP Baseline failed (exit ${ZAP_RC}) in DEVSECOPS_STRICT=true mode."
+                            exit 1
+                        fi
+                    fi
                 '''
             }
         }
@@ -359,6 +568,53 @@ SMOKE_EOF
                             fi
                         '''
                     }
+                }
+            }
+        }
+
+        stage('DevSecOps — Cosign Sign Image') {
+            when {
+                expression { return params.PUSH_TO_GHCR && params.RUN_DEVSECOPS && params.SIGN_IMAGE_COSIGN && env.IS_SDK_ONLY_TAG != 'true' }
+            }
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'ghcr-credentials',
+                        usernameVariable: 'GHCR_USER',
+                        passwordVariable: 'GHCR_TOKEN'
+                    ),
+                    file(
+                        credentialsId: 'cosign-private-key',
+                        variable: 'COSIGN_KEY_FILE'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
+                        PRIMARY_TAG="$(printf '%s' "$IMAGE_TAGS" | awk '{print $1}')"
+                        SIGN_TARGET=$(docker inspect --format='{{index .RepoDigests 0}}' "${APP_IMAGE}:${PRIMARY_TAG}" 2>/dev/null || true)
+                        if [ -z "$SIGN_TARGET" ]; then
+                            SIGN_TARGET="${APP_IMAGE}:${PRIMARY_TAG}"
+                        fi
+
+                        COSIGN_CID="angkorgate-cosign-${BUILD_NUMBER}"
+                        docker rm -f "$COSIGN_CID" >/dev/null 2>&1 || true
+                        docker create --name "$COSIGN_CID" \
+                          -e COSIGN_YES=true \
+                          -e COSIGN_PASSWORD="" \
+                          -e REGISTRY="$REGISTRY" \
+                          -e GHCR_USER="$GHCR_USER" \
+                          -e GHCR_TOKEN="$GHCR_TOKEN" \
+                          -e SIGN_TARGET="$SIGN_TARGET" \
+                          --entrypoint sh ghcr.io/sigstore/cosign/cosign:v2.4.1 -c '
+                            set -eu
+                            cosign login "$REGISTRY" -u "$GHCR_USER" -p "$GHCR_TOKEN"
+                            cosign sign --key /tmp/cosign.key "$SIGN_TARGET"
+                            echo "Signed image reference: $SIGN_TARGET"
+                          ' >/dev/null
+                        docker cp "$COSIGN_KEY_FILE" "$COSIGN_CID":/tmp/cosign.key
+                        docker start -a "$COSIGN_CID"
+                        docker rm -f "$COSIGN_CID" >/dev/null 2>&1 || true
+                    '''
                 }
             }
         }
@@ -444,11 +700,19 @@ NPM_EOF
 
     post {
         always {
+            archiveArtifacts artifacts: 'reports/**', allowEmptyArchive: true, fingerprint: true
             sh '''
                 set +e
                 rm -rf "/tmp/angkorgate-sdk-ctx-${BUILD_NUMBER}" >/dev/null 2>&1 || true
+                docker rm -f \
+                  "angkorgate-gitleaks-${BUILD_NUMBER}" \
+                  "angkorgate-semgrep-${BUILD_NUMBER}" \
+                  "angkorgate-trivy-fs-${BUILD_NUMBER}" \
+                  "angkorgate-trivy-img-${BUILD_NUMBER}" \
+                  "angkorgate-zap-${BUILD_NUMBER}" \
+                  "angkorgate-cosign-${BUILD_NUMBER}" \
+                  "$CI_CONTAINER" >/dev/null 2>&1 || true
                 docker logout "$REGISTRY" >/dev/null 2>&1 || true
-                docker rm -f "$CI_CONTAINER" >/dev/null 2>&1 || true
                 docker network rm "$CI_NET" >/dev/null 2>&1 || true
                 docker buildx rm "$CI_BUILDX" >/dev/null 2>&1 || true
                 docker rmi -f "$CI_CORE_TEST" "$CI_CONSOLE_BUILDER" "$CI_SDK_TEST" "$CI_IMAGE_SMOKE" >/dev/null 2>&1 || true

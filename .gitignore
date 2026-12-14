@@ -1,0 +1,3 @@
+reports/
+*.sarif
+*.cdx.json

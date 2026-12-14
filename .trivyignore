@@ -1,0 +1,5 @@
+# Temporary Trivy CVE / misconfiguration exceptions.
+# Senior DevSecOps Policy:
+# Every entry MUST include the CVE ID, reason, owner, and review expiry date.
+# Example:
+# CVE-2026-XXXXX  # expires:2027-01-15 reason: upstream base image fix pending
