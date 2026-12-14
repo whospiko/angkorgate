@@ -131,7 +131,9 @@ export function decryptRuntimeSecret(payload: string): string {
     }
 
     const key = getEncryptionKeyBuffer();
-    const decipher = createDecipheriv(ALGORITHM, key, iv);
+    const decipher = createDecipheriv(ALGORITHM, key, iv, {
+        authTagLength: TAG_LENGTH,
+    });
     decipher.setAuthTag(tag);
     const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
     return decrypted.toString('utf8');

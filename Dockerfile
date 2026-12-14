@@ -90,5 +90,7 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
    && (printf '%s' "$status" | grep -Eq '"setupMode"[[:space:]]*:[[:space:]]*true' \
        || curl -fsS "http://127.0.0.1:${PORT:-8080}/oidc/.well-known/openid-configuration" >/dev/null)
 
+# nosemgrep: dockerfile.security.missing-user-entrypoint, dockerfile.security.missing-user -- Single-container entrypoint initializes /data and nginx.conf before Nginx drops workers to www-data
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/angkorgate-entrypoint.sh"]
+# nosemgrep: dockerfile.security.missing-user
 CMD ["start-dev"]

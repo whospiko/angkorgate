@@ -58,7 +58,9 @@ export class EncryptionService {
             throw new Error('Invalid IV or tag length');
         }
 
-        const decipher = createDecipheriv(ALGORITHM, this.key, iv);
+        const decipher = createDecipheriv(ALGORITHM, this.key, iv, {
+            authTagLength: TAG_LENGTH,
+        });
         decipher.setAuthTag(tag);
         const decrypted = Buffer.concat([
             decipher.update(data),

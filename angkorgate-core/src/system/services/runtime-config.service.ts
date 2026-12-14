@@ -242,7 +242,9 @@ export class RuntimeConfigService implements OnModuleInit {
         if (iv.length !== IV_LENGTH || tag.length !== TAG_LENGTH) {
             throw new Error('Invalid IV or tag length');
         }
-        const decipher = createDecipheriv(ALGORITHM, this.encryptionKey, iv);
+        const decipher = createDecipheriv(ALGORITHM, this.encryptionKey, iv, {
+            authTagLength: TAG_LENGTH,
+        });
         decipher.setAuthTag(tag);
         return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
     }

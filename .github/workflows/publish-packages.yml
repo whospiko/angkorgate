@@ -42,10 +42,14 @@ jobs:
 
       - name: Resolve release version and dist-tag
         id: release
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_NPM_TAG: ${{ github.event.inputs.npm_tag }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
-          VERSION="${{ github.event.inputs.version }}"
-          NPM_TAG="${{ github.event.inputs.npm_tag }}"
-          DRY_RUN="${{ github.event.inputs.dry_run }}"
+          VERSION="${INPUT_VERSION}"
+          NPM_TAG="${INPUT_NPM_TAG}"
+          DRY_RUN="${INPUT_DRY_RUN}"
 
           if [[ "${GITHUB_REF}" == refs/tags/sdk-v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/sdk-v}"

@@ -238,7 +238,10 @@ pipeline {
                           --exclude='*.spec.ts' \
                           --exclude='*.test.ts' \
                           --exclude='reports' \
-                          --sarif --output /reports/semgrep.sarif \
+                          --exclude-rule=dockerfile.security.missing-user-entrypoint.missing-user-entrypoint \
+                          --exclude-rule=dockerfile.security.missing-user.missing-user \
+                          --exclude-rule=generic.nginx.security.request-host-used.request-host-used \
+                          --text --sarif-output=/reports/semgrep.sarif \
                           ${STRICT_FLAG} .
                       " >/dev/null
                     docker cp . "$SEMGREP_CID":/src

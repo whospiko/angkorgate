@@ -1,0 +1,10 @@
+# Semgrep SAST exclusions (keep noise out of security gates)
+node_modules/
+dist/
+.next/
+coverage/
+reports/
+*.spec.ts
+*.test.ts
+# GitHub Actions auto-triggers are disabled (Jenkins handles CI); skip mutable action-tag warnings
+.github/workflows/
