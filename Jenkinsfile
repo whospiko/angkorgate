@@ -42,6 +42,16 @@ pipeline {
             defaultValue: false,
             description: 'Sync release version manifests & docs directly to whospiko/angkorgate-site on GitHub (also auto-runs on v*.*.* / sdk-v*.*.* tag builds)'
         )
+        booleanParam(
+            name: 'PUBLISH_TO_NPM',
+            defaultValue: false,
+            description: 'Publish @angkorgate/* SDK packages to npm using Jenkins credential npm-token (also auto-runs on v*.*.* / sdk-v*.*.* tag builds)'
+        )
+        string(
+            name: 'NPM_DIST_TAG',
+            defaultValue: '',
+            description: 'Optional npm dist-tag override (defaults to latest, or next for prereleases)'
+        )
     }
 
     environment {
@@ -79,6 +89,11 @@ pipeline {
                     def customTag = (params.IMAGE_TAG ?: '').trim()
                     if (customTag && !(customTag ==~ /^[A-Za-z0-9_.-]+$/)) {
                         error("Invalid IMAGE_TAG '${customTag}'. Allowed characters: [A-Za-z0-9_.-]")
+                    }
+
+                    def customNpmTag = (params.NPM_DIST_TAG ?: '').trim()
+                    if (customNpmTag && !(customNpmTag ==~ /^[A-Za-z0-9_.-]+$/)) {
+                        error("Invalid NPM_DIST_TAG '${customNpmTag}'. Allowed characters: [A-Za-z0-9_.-]")
                     }
 
                     def pkgVersion = sh(
@@ -136,6 +151,7 @@ pipeline {
                     env.RELEASE_TYPE       = releaseType
                     env.SYNC_VERSION       = syncVersion
                     env.SYNC_TAG           = rawTag ?: (releaseType == 'sdk' ? "sdk-v${syncVersion}" : "v${syncVersion}")
+                    env.EFFECTIVE_NPM_TAG  = customNpmTag ?: (syncVersion.contains('-') ? 'next' : 'latest')
                     env.IMAGE_TAGS         = tags.unique().join(' ')
 
                     echo "Commit: ${fullSha} (${env.GIT_REF_CLEAN})"
@@ -188,7 +204,7 @@ EOF
 
                 stage('SDK Packages (Typecheck, Test, Build)') {
                     when {
-                        expression { return params.RUN_SDK_TESTS }
+                        expression { return params.RUN_SDK_TESTS || params.PUBLISH_TO_NPM || env.IS_RELEASE_TAG == 'true' }
                     }
                     steps {
                         sh '''
@@ -198,17 +214,15 @@ FROM node:24-trixie-slim
 WORKDIR /repo
 COPY packages ./packages
 COPY scripts/publish-packages.mjs ./scripts/publish-packages.mjs
+RUN set -eu; \
+    for dir in packages/sdk packages/react packages/next packages/express packages/nestjs; do \
+        npm --prefix "$dir" ci --no-audit --no-fund; \
+        npm --prefix "$dir" run typecheck; \
+        npm --prefix "$dir" test; \
+        npm --prefix "$dir" run build; \
+    done
 EOF
-                            docker run --rm "$CI_SDK_TEST" sh -c '
-                                set -eu
-                                for dir in packages/sdk packages/react packages/next packages/express packages/nestjs; do
-                                    npm --prefix "$dir" ci
-                                    npm --prefix "$dir" run typecheck
-                                    npm --prefix "$dir" test
-                                    npm --prefix "$dir" run build
-                                done
-                                node scripts/publish-packages.mjs --dry-run
-                            '
+                            docker run --rm "$CI_SDK_TEST" node scripts/publish-packages.mjs --dry-run
                         '''
                     }
                 }
@@ -330,30 +344,67 @@ EOF
                 )]) {
                     sh '''
                         set -eu
-                        docker run --rm \
+                        docker run --rm -i \
                           -e GH_USER="$GH_USER" \
                           -e GH_TOKEN="$GH_TOKEN" \
                           -e SITE_REPO="$SITE_REPO" \
                           -e SYNC_VERSION="$SYNC_VERSION" \
                           -e SYNC_TAG="$SYNC_TAG" \
                           -e RELEASE_TYPE="$RELEASE_TYPE" \
-                          node:24-trixie-slim sh -c '
-                            set -eu
-                            apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
-                            git config --global credential.helper "!f() { printf \"username=%s\\npassword=%s\\n\" \"\$GH_USER\" \"\$GH_TOKEN\"; }; f"
-                            git clone --depth 1 --branch main "$SITE_REPO" /tmp/angkorgate-site
-                            cd /tmp/angkorgate-site
-                            node scripts/sync-version.mjs --version "$SYNC_VERSION" --tag "$SYNC_TAG" --release-type "$RELEASE_TYPE"
-                            if git diff --quiet; then
-                                echo "angkorgate-site is already synced to ${SYNC_TAG}."
-                                exit 0
-                            fi
-                            git config user.name "${GH_USER}"
-                            git config user.email "${GH_USER}@users.noreply.github.com"
-                            git add -A
-                            git commit -m "chore(version): sync AngkorGate v${SYNC_VERSION}"
-                            git push origin main
-                          '
+                          node:24-trixie-slim sh <<'SYNC_EOF'
+set -eu
+apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+cat <<'ASKPASS' > /tmp/git-askpass.sh
+#!/bin/sh
+case "$1" in
+  *Username*) echo "$GH_USER" ;;
+  *) echo "$GH_TOKEN" ;;
+esac
+ASKPASS
+chmod 700 /tmp/git-askpass.sh
+export GIT_TERMINAL_PROMPT=0
+export GIT_ASKPASS=/tmp/git-askpass.sh
+
+git clone --depth 1 --branch main "$SITE_REPO" /tmp/angkorgate-site
+cd /tmp/angkorgate-site
+node scripts/sync-version.mjs --version "$SYNC_VERSION" --tag "$SYNC_TAG" --release-type "$RELEASE_TYPE"
+if git diff --quiet; then
+    echo "angkorgate-site is already synced to ${SYNC_TAG}."
+    exit 0
+fi
+git config user.name "${GH_USER}"
+git config user.email "${GH_USER}@users.noreply.github.com"
+git add -A
+git commit -m "chore(version): sync AngkorGate v${SYNC_VERSION}"
+git push origin main
+SYNC_EOF
+                    '''
+                }
+            }
+        }
+
+        stage('Publish SDK Packages to npm') {
+            when {
+                expression { return params.PUBLISH_TO_NPM || env.IS_RELEASE_TAG == 'true' }
+            }
+            steps {
+                withCredentials([string(
+                    credentialsId: 'npm-token',
+                    variable: 'NPM_TOKEN'
+                )]) {
+                    sh '''
+                        set -eu
+                        docker run --rm -i \
+                          -e NPM_TOKEN="$NPM_TOKEN" \
+                          -e SYNC_VERSION="$SYNC_VERSION" \
+                          -e EFFECTIVE_NPM_TAG="$EFFECTIVE_NPM_TAG" \
+                          "$CI_SDK_TEST" sh <<'NPM_EOF'
+set -eu
+echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > /root/.npmrc
+chmod 600 /root/.npmrc
+npm whoami >/dev/null
+node scripts/publish-packages.mjs --version "$SYNC_VERSION" --tag "$EFFECTIVE_NPM_TAG"
+NPM_EOF
                     '''
                 }
             }
