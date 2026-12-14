@@ -610,7 +610,7 @@ SMOKE_EOF
                         PRIMARY_TAG="$(printf '%s' "$IMAGE_TAGS" | awk '{print $1}')"
                         SIGN_DIGEST=""
                         if [ -f reports/buildx-metadata.json ]; then
-                            SIGN_DIGEST=$(sed -nE 's/.*"containerimage\.digest"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' reports/buildx-metadata.json | head -n1)
+                            SIGN_DIGEST=$(grep -oE '"containerimage[.]digest"[[:space:]]*:[[:space:]]*"sha256:[^"]+"' reports/buildx-metadata.json | head -n1 | cut -d'"' -f4 || true)
                         fi
                         if [ -n "$SIGN_DIGEST" ]; then
                             SIGN_TARGET="${APP_IMAGE}@${SIGN_DIGEST}"
