@@ -6,15 +6,16 @@ useDefault = true
 [allowlist]
 description = "Allow safe synthetic test fixtures, examples, and documentation placeholders"
 paths = [
-  '''^angkorgate-core/src/.*\.spec\.ts$''',
-  '''^angkorgate-core/test/.*\.ts$''',
-  '''^angkorgate-console/.*\.test\.ts$''',
-  '''^packages/.*/.*\.test\.ts$''',
+  '''(?:^|/)angkorgate-core/src/.*\.spec\.ts$''',
+  '''(?:^|/)angkorgate-core/test/.*\.ts$''',
+  '''(?:^|/)angkorgate-console/.*\.test\.ts$''',
+  '''(?:^|/)packages/.*/.*\.test\.ts$''',
   '''\.example$''',
-  '''(^|/)README\.md$''',
-  '''^docs/''',
-  '''^examples/''',
-  '''^reports/''',
+  '''(?:^|/)README\.md$''',
+  '''(?:^|/)docs/''',
+  '''(?:^|/)examples/''',
+  '''(?:^|/)reports/''',
+  '''(?:^|/)\.git/''',
 ]
 
 regexes = [

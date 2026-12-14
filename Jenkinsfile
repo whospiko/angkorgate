@@ -203,8 +203,8 @@ pipeline {
                     GITLEAKS_CID="angkorgate-gitleaks-${BUILD_NUMBER}"
                     docker rm -f "$GITLEAKS_CID" >/dev/null 2>&1 || true
                     docker create --name "$GITLEAKS_CID" --entrypoint sh zricethezav/gitleaks:latest -c '
-                        mkdir -p /reports
-                        gitleaks detect --source /src --no-git --config /src/.gitleaks.toml --redact \
+                        mkdir -p /reports && cd /src
+                        gitleaks detect --source . --no-git --config /src/.gitleaks.toml --redact \
                           --report-format sarif --report-path /reports/gitleaks.sarif --exit-code 1
                     ' >/dev/null
                     docker cp . "$GITLEAKS_CID":/src
@@ -227,7 +227,7 @@ pipeline {
                     docker create --name "$SEMGREP_CID" \
                       -e SEMGREP_SEND_METRICS=off \
                       --entrypoint sh semgrep/semgrep:latest -c "
-                        mkdir -p /reports
+                        mkdir -p /reports && cd /src
                         semgrep scan \
                           --config p/owasp-top-ten \
                           --config p/typescript \
@@ -239,7 +239,7 @@ pipeline {
                           --exclude='*.test.ts' \
                           --exclude='reports' \
                           --sarif --output /reports/semgrep.sarif \
-                          ${STRICT_FLAG} /src
+                          ${STRICT_FLAG} .
                       " >/dev/null
                     docker cp . "$SEMGREP_CID":/src
                     SEMGREP_RC=0
@@ -261,13 +261,13 @@ pipeline {
                     docker create --name "$TRIVY_FS_CID" \
                       -v trivy-cache:/root/.cache \
                       --entrypoint sh aquasec/trivy:latest -c "
-                        mkdir -p /reports
+                        mkdir -p /reports && cd /src
                         trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
                           --skip-dirs node_modules --skip-dirs dist --skip-dirs reports --skip-dirs .git --ignorefile /src/.trivyignore \
-                          --format sarif --output /reports/trivy-fs.sarif --exit-code 0 /src
+                          --format sarif --output /reports/trivy-fs.sarif --exit-code 0 .
                         trivy fs --skip-db-update --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
                           --skip-dirs node_modules --skip-dirs dist --skip-dirs reports --skip-dirs .git --ignorefile /src/.trivyignore \
-                          --format table --exit-code ${TRIVY_EXIT} /src
+                          --format table --exit-code ${TRIVY_EXIT} .
                       " >/dev/null
                     docker cp . "$TRIVY_FS_CID":/src
                     TRIVY_RC=0

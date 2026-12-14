@@ -1,5 +1,7 @@
 # Temporary Trivy CVE / misconfiguration exceptions.
 # Senior DevSecOps Policy:
-# Every entry MUST include the CVE ID, reason, owner, and review expiry date.
-# Example:
-# CVE-2026-XXXXX  # expires:2027-01-15 reason: upstream base image fix pending
+# Every entry MUST include the CVE/rule ID, reason, owner, and review expiry date.
+
+# Nginx + single-container /data persistence entrypoint requires root init before
+# nginx master drops worker privileges to www-data (review when switching to rootless nginx).
+DS-0002  # expires:2027-06-01 owner:platform-team reason:single-container entrypoint initializes /data and nginx.conf before dropping worker user
