@@ -1,9 +1,18 @@
+import type { Metadata } from "next"
 import { Google_Sans, JetBrains_Mono } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+
+export const metadata: Metadata = {
+  title: {
+    default: "AngkorGate",
+    template: "%s",
+  },
+  description: "Open-source Identity & Access Management (IAM) gateway.",
+}
 
 const googleSans = Google_Sans({
   subsets: ["latin"],

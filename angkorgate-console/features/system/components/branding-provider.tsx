@@ -45,6 +45,23 @@ export function BrandingProvider({
     []
   )
 
+  React.useEffect(() => {
+    const customFavicon = branding.faviconUrl?.trim()
+    const existing = document.querySelector<HTMLLinkElement>('link[data-angkorgate-favicon="true"]')
+    if (!customFavicon) {
+      existing?.remove()
+      return
+    }
+
+    const link = existing ?? document.createElement("link")
+    link.rel = "icon"
+    link.setAttribute("data-angkorgate-favicon", "true")
+    link.href = customFavicon
+    if (!existing) {
+      document.head.appendChild(link)
+    }
+  }, [branding.faviconUrl])
+
   return (
     <BrandingContext.Provider value={{ branding, updateBranding }}>
       {children}
