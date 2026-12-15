@@ -27,7 +27,10 @@ import {
 import type { InitialSetupDto } from '../system/dto/initial-setup.dto';
 import type { SetupStatusResponseDto } from '../system/dto/setup-status-response.dto';
 import type { BrandingResponseDto } from '../system/dto/branding-response.dto';
-import { DEFAULT_LOGIN_TEMPLATE } from '../system/branding.constants';
+import {
+    DEFAULT_LOGIN_TEMPLATE,
+    DEFAULT_LOGO_SIZE,
+} from '../system/branding.constants';
 import type {
     SetupConnectionTestDto,
     SetupConnectionTestResult,
@@ -285,6 +288,7 @@ export class SetupModeService {
             requiresAdmin: true,
             appName: 'AngkorGate',
             logoUrl: null,
+            logoSize: DEFAULT_LOGO_SIZE,
             setupMode: true,
             defaults: {
                 serverUrl: defaultServerUrl.replace(/\/+$/, ''),
@@ -302,6 +306,7 @@ export class SetupModeService {
             appName: 'AngkorGate',
             appDescription: 'Open-source Identity & Access Management (IAM)',
             logoUrl: null,
+            logoSize: DEFAULT_LOGO_SIZE,
             faviconUrl: null,
             organizationName: 'AngkorGate Team',
             supportEmail: null,

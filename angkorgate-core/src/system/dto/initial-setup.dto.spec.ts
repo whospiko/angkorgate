@@ -81,4 +81,27 @@ describe('InitialSetupDto Validation', () => {
         const errors = await validate(dto);
         expect(errors.some((e) => e.property === 'serverUrl')).toBe(true);
     });
+
+    it('accepts optional logoSize within 20..160 or null, and rejects out-of-range values', async () => {
+        for (const logoSize of [null, 20, 64, 160]) {
+            const validDto = plainToInstance(InitialSetupDto, {
+                adminEmail: 'piko@angkorgate.com',
+                adminPassword: 'SuperPassword123!',
+                appName: 'AngkorGate',
+                logoSize,
+            });
+            expect(await validate(validDto)).toHaveLength(0);
+        }
+
+        for (const badSize of [19, 161, 32.5, '48']) {
+            const invalidDto = plainToInstance(InitialSetupDto, {
+                adminEmail: 'piko@angkorgate.com',
+                adminPassword: 'SuperPassword123!',
+                appName: 'AngkorGate',
+                logoSize: badSize,
+            });
+            const errors = await validate(invalidDto);
+            expect(errors.some((e) => e.property === 'logoSize')).toBe(true);
+        }
+    });
 });

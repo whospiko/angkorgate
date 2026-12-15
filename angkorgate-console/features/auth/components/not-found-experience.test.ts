@@ -77,4 +77,30 @@ describe("features/auth: NotFoundExperience across all 5 login templates", () =>
     assert.ok(html.includes("--primary:#10b981"))
     assert.ok(html.includes("/settings/unknown"))
   })
+
+  test("renders custom logo on transparent background with configured logoSize and no bg-primary wrapper", () => {
+    const customization = resolveEffectiveCustomization("minimal", null)
+    const html = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(NotFoundExperienceShell, {
+        activeTemplate: "minimal",
+        customization,
+        pathname: "/missing",
+        branding: {
+          appName: "AngkorGate",
+          logoUrl: "https://cdn.example.com/animal.png",
+          logoSize: 72,
+        },
+      })
+    )
+
+    assert.ok(html.includes('data-custom-logo="true"'))
+    assert.ok(html.includes('data-logo-size="72"'))
+    assert.ok(html.includes("height:72px"))
+    assert.ok(html.includes("bg-transparent object-contain"))
+
+    const brandMarkMatch = html.match(/<a[^>]*href="\/"[^>]*>[\s\S]*?<\/a>/)
+    assert.ok(brandMarkMatch, "expected NotFoundBrandMark anchor")
+    assert.ok(brandMarkMatch[0].includes("bg-transparent"))
+    assert.equal(brandMarkMatch[0].includes("bg-primary"), false)
+  })
 })

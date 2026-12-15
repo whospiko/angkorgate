@@ -32,7 +32,7 @@ export function TerminalCyberTemplate({
   existingOidcSession,
   className,
 }: LoginTemplateComponentProps) {
-  const { appName, logoUrl, organizationName, supportEmail, footerText } =
+  const { appName, logoUrl, logoSize, organizationName, supportEmail, footerText } =
     resolveLoginCopy(branding)
   const { style, copy } = customization
   const themeStyle = buildLoginThemeStyle(style)
@@ -148,7 +148,12 @@ export function TerminalCyberTemplate({
               {/* Console Title Strip */}
               <div className="flex items-center justify-between border-b border-border/80 bg-muted/40 px-5 py-3 font-mono text-[11px]">
                 <div className="flex items-center gap-2">
-                  <LoginBrandMark logoUrl={logoUrl} appName={appName} size="sm" />
+                  <LoginBrandMark
+                    logoUrl={logoUrl}
+                    logoSize={logoSize}
+                    appName={appName}
+                    size="sm"
+                  />
                   <span className="font-medium text-foreground">
                     auth.session.init
                   </span>

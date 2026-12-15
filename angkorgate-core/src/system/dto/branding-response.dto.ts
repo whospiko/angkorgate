@@ -4,6 +4,9 @@ import {
     DEFAULT_LOGIN_TEMPLATE,
     isValidLoginTemplate,
     LOGIN_TEMPLATE_IDS,
+    LOGO_SIZE_MAX,
+    LOGO_SIZE_MIN,
+    normalizeLogoSize,
     type LoginTemplateId,
 } from '../branding.constants';
 import type { LoginCustomizationMap } from '../login-customization';
@@ -17,6 +20,15 @@ export class BrandingResponseDto {
 
     @ApiPropertyOptional({ description: 'Application logo image URL or data URI' })
     logoUrl?: string | null;
+
+    @ApiPropertyOptional({
+        description: `Custom logo size in pixels (${LOGO_SIZE_MIN}..${LOGO_SIZE_MAX}) or null when unset`,
+        minimum: LOGO_SIZE_MIN,
+        maximum: LOGO_SIZE_MAX,
+        nullable: true,
+        example: null,
+    })
+    logoSize?: number | null;
 
     @ApiPropertyOptional({ description: 'Application favicon URL or data URI' })
     faviconUrl?: string | null;
@@ -59,6 +71,7 @@ export class BrandingResponseDto {
             appName: config.appName,
             appDescription: config.appDescription ?? null,
             logoUrl: config.logoUrl ?? null,
+            logoSize: normalizeLogoSize(config.logoSize),
             faviconUrl: config.faviconUrl ?? null,
             organizationName: config.organizationName ?? null,
             supportEmail: config.supportEmail ?? null,

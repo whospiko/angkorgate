@@ -26,6 +26,7 @@ describe('SystemService', () => {
         appName: 'AngkorGate',
         appDescription: 'Identity & Access Management',
         logoUrl: null,
+        logoSize: null,
         faviconUrl: null,
         organizationName: null,
         supportEmail: null,
@@ -134,6 +135,7 @@ describe('SystemService', () => {
             expect(status.isInitialized).toBe(false);
             expect(status.requiresAdmin).toBe(true);
             expect(status.appName).toBe('AngkorGate');
+            expect(status.logoSize).toBeNull();
         });
 
         it('returns isInitialized: true if config has isInitialized: true', async () => {
@@ -162,6 +164,7 @@ describe('SystemService', () => {
                 adminPassword: 'SuperSecretPassword123!',
                 appName: 'Acme IAM',
                 logoUrl: 'https://example.com/logo.png',
+                logoSize: 64,
             });
 
             expect(result.success).toBe(true);
@@ -170,6 +173,7 @@ describe('SystemService', () => {
             expect(result.tokens.accessToken).toBe('test-access-token');
             expect(result.branding.appName).toBe('Acme IAM');
             expect(result.branding.logoUrl).toBe('https://example.com/logo.png');
+            expect(result.branding.logoSize).toBe(64);
             expect(auditService.log).toHaveBeenCalledWith(
                 expect.objectContaining({ action: 'system.setup.completed' }),
             );
@@ -181,6 +185,7 @@ describe('SystemService', () => {
             const branding = await service.getBranding();
             expect(branding.appName).toBe('AngkorGate');
             expect(branding.appDescription).toBe('Identity & Access Management');
+            expect(branding.logoSize).toBeNull();
             expect(branding.loginTemplate).toBe('minimal');
             expect(branding.loginCustomization).toBeNull();
         });
@@ -315,6 +320,27 @@ describe('SystemService', () => {
                 'admin-1',
             );
             expect(cleared.loginCustomization).toBeNull();
+        });
+
+        it('updates and resets logoSize while normalizing out-of-range persisted values to null', async () => {
+            const updated = await service.updateBranding(
+                { logoSize: 72 },
+                'admin-1',
+            );
+            expect(updated.logoSize).toBe(72);
+
+            const reset = await service.updateBranding(
+                { logoSize: null },
+                'admin-1',
+            );
+            expect(reset.logoSize).toBeNull();
+
+            configRepo.findOne = jest.fn().mockResolvedValue({
+                ...mockConfig,
+                logoSize: 999,
+            });
+            const branding = await service.getBranding();
+            expect(branding.logoSize).toBeNull();
         });
     });
 });

@@ -33,7 +33,7 @@ export function SplitEditorialTemplate({
   existingOidcSession,
   className,
 }: LoginTemplateComponentProps) {
-  const { appName, logoUrl, organizationName, supportEmail, footerText } =
+  const { appName, logoUrl, logoSize, organizationName, supportEmail, footerText } =
     resolveLoginCopy(branding)
   const { style, copy, splitDirection } = customization
   const themeStyle = buildLoginThemeStyle(style)
@@ -89,7 +89,12 @@ export function SplitEditorialTemplate({
         {/* Top Identity Header */}
         <div className="relative z-10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <LoginBrandMark logoUrl={logoUrl} appName={appName} size="md" />
+            <LoginBrandMark
+              logoUrl={logoUrl}
+              logoSize={logoSize}
+              appName={appName}
+              size="md"
+            />
             <div>
               <div className="font-heading text-base font-semibold tracking-tight text-white">
                 {appName}
@@ -150,7 +155,12 @@ export function SplitEditorialTemplate({
         {/* Compact Mobile Brand Header */}
         <div className="flex items-center justify-between border-b border-border/70 pb-4 lg:hidden">
           <div className="flex items-center gap-2.5">
-            <LoginBrandMark logoUrl={logoUrl} appName={appName} size="sm" />
+            <LoginBrandMark
+              logoUrl={logoUrl}
+              logoSize={logoSize}
+              appName={appName}
+              size="sm"
+            />
             <div className="font-heading text-sm font-semibold text-foreground">
               {appName}
             </div>

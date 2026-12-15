@@ -5,6 +5,7 @@ import {
   InitialSetupSchema,
   LoginCustomizationMapSchema,
   LoginTemplateSchema,
+  LogoSizeSchema,
   SetupCacheSchema,
   SetupConnectionTestSchema,
   SetupDatabaseSchema,
@@ -525,6 +526,51 @@ describe("UpdateBrandingSchema validation", () => {
         result.success,
         false,
         `Expected ${JSON.stringify(invalidStyle)} to fail`
+      )
+    }
+  })
+
+  it("validates logoSize integer bounds (20..160) and nullability across branding schemas", () => {
+    for (const validSize of [20, 40, 96, 160, null, undefined]) {
+      assert.equal(
+        LogoSizeSchema.safeParse(validSize).success,
+        true,
+        `Expected logoSize=${String(validSize)} to pass LogoSizeSchema`
+      )
+      assert.equal(
+        UpdateBrandingSchema.safeParse({
+          appName: "Acme Identity",
+          logoSize: validSize,
+        }).success,
+        true
+      )
+      const brandingRes = BrandingSchema.safeParse({
+        appName: "Acme Identity",
+        logoSize: validSize,
+      })
+      assert.equal(brandingRes.success, true)
+    }
+
+    const defaultBranding = BrandingSchema.safeParse({
+      appName: "Acme Identity",
+    })
+    assert.equal(defaultBranding.success, true)
+    if (defaultBranding.success) {
+      assert.equal(defaultBranding.data.logoSize, null)
+    }
+
+    for (const invalidSize of [19, 0, -10, 161, 42.5, "64", Number.NaN, Number.POSITIVE_INFINITY]) {
+      assert.equal(
+        LogoSizeSchema.safeParse(invalidSize).success,
+        false,
+        `Expected logoSize=${String(invalidSize)} to fail LogoSizeSchema`
+      )
+      assert.equal(
+        UpdateBrandingSchema.safeParse({
+          appName: "Acme Identity",
+          logoSize: invalidSize,
+        }).success,
+        false
       )
     }
   })

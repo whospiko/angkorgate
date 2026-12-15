@@ -1,6 +1,10 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { LOGIN_TEMPLATE_IDS } from '../branding.constants';
+import {
+    LOGIN_TEMPLATE_IDS,
+    LOGO_SIZE_MAX,
+    LOGO_SIZE_MIN,
+} from '../branding.constants';
 import { sanitizeLoginCustomizationMap } from '../login-customization';
 import { UpdateBrandingDto } from './update-branding.dto';
 
@@ -205,5 +209,28 @@ describe('UpdateBrandingDto Validation', () => {
                 },
             },
         });
+    });
+
+    it('accepts valid logoSize integers (20..160) and null', async () => {
+        for (const logoSize of [null, LOGO_SIZE_MIN, 48, LOGO_SIZE_MAX]) {
+            const dto = plainToInstance(UpdateBrandingDto, { logoSize });
+            expect(await validate(dto)).toHaveLength(0);
+        }
+    });
+
+    it.each([
+        LOGO_SIZE_MIN - 1,
+        LOGO_SIZE_MAX + 1,
+        0,
+        -10,
+        48.5,
+        '48',
+        '',
+        true,
+        Number.NaN,
+    ])('rejects invalid logoSize value (%p)', async (badLogoSize) => {
+        const dto = plainToInstance(UpdateBrandingDto, { logoSize: badLogoSize });
+        const errors = await validate(dto);
+        expect(errors.some((e) => e.property === 'logoSize')).toBe(true);
     });
 });

@@ -3,7 +3,17 @@ import {
   LOGIN_CUSTOMIZATION_BLOCK_IDS,
   LOGIN_SHOWCASE_BLOCK_IDS,
   LOGIN_TEMPLATE_IDS,
+  LOGO_SIZE_MAX,
+  LOGO_SIZE_MIN,
 } from "./branding.types"
+
+export const LogoSizeSchema = z
+  .number()
+  .int("Logo size must be a whole number in pixels")
+  .min(LOGO_SIZE_MIN, `Logo size must be at least ${LOGO_SIZE_MIN}px`)
+  .max(LOGO_SIZE_MAX, `Logo size must not exceed ${LOGO_SIZE_MAX}px`)
+  .nullable()
+  .optional()
 
 export const LoginTemplateSchema = z.enum(LOGIN_TEMPLATE_IDS)
 
@@ -198,6 +208,7 @@ export const InitialSetupSchema = z
       .max(100, "Application name must not exceed 100 characters"),
     appDescription: z.string().trim().max(255).optional(),
     logoUrl: z.string().trim().optional(),
+    logoSize: LogoSizeSchema,
     faviconUrl: z.string().trim().optional(),
     organizationName: z.string().trim().max(150).optional(),
     supportEmail: z
@@ -225,6 +236,7 @@ export const BrandingSchema = z.object({
     .max(100, "Application name must not exceed 100 characters"),
   appDescription: z.string().trim().max(255).nullable().optional(),
   logoUrl: z.string().trim().nullable().optional(),
+  logoSize: LogoSizeSchema.default(null),
   faviconUrl: z.string().trim().nullable().optional(),
   organizationName: z.string().trim().max(150).nullable().optional(),
   supportEmail: z
@@ -250,6 +262,7 @@ export const UpdateBrandingSchema = z.object({
     .max(100, "Application name must not exceed 100 characters"),
   appDescription: z.string().trim().max(255).optional(),
   logoUrl: z.string().trim().optional(),
+  logoSize: LogoSizeSchema,
   faviconUrl: z.string().trim().optional(),
   organizationName: z.string().trim().max(150).optional(),
   supportEmail: z

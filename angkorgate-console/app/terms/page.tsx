@@ -181,6 +181,7 @@ export default async function TermsOfServicePage() {
       effectiveDate="November 26, 2026"
       appName={appName}
       logoUrl={branding.logoUrl}
+      logoSize={branding.logoSize}
       organizationName={branding.organizationName}
       supportEmail={branding.supportEmail}
       footerText={branding.footerText}

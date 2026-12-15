@@ -122,8 +122,11 @@ describe('DevBootstrapService', () => {
         delete process.env.SEED_DEMO_APPS;
         process.env.CREATE_DEV_ADMIN = 'false';
 
-        const { service, apps, users, scopes, permissions } = buildService('sqlite');
+        const { service, apps, users, scopes, permissions, systemConfigs } = buildService('sqlite');
         await service.bootstrap();
+
+        expect(systemConfigs._rows).toHaveLength(1);
+        expect(systemConfigs._rows[0].logoSize).toBeNull();
 
         const appCodes = apps._rows.map((a) => a.appCode);
         expect(appCodes).toEqual(['angkorgate-console']);

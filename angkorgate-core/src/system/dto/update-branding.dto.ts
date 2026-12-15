@@ -3,10 +3,13 @@ import {
     IsBoolean,
     IsEmail,
     IsIn,
+    IsInt,
     IsObject,
     IsOptional,
     IsString,
+    Max,
     MaxLength,
+    Min,
     MinLength,
     Validate,
     ValidateIf,
@@ -17,6 +20,8 @@ import {
 import {
     DEFAULT_LOGIN_TEMPLATE,
     LOGIN_TEMPLATE_IDS,
+    LOGO_SIZE_MAX,
+    LOGO_SIZE_MIN,
     type LoginTemplateId,
 } from '../branding.constants';
 import {
@@ -61,6 +66,19 @@ export class UpdateBrandingDto {
     @ValidateIf((o) => Boolean(o.logoUrl))
     @IsString()
     logoUrl?: string;
+
+    @ApiPropertyOptional({
+        description: `Custom logo size in pixels (${LOGO_SIZE_MIN}..${LOGO_SIZE_MAX}), or null to reset to default`,
+        minimum: LOGO_SIZE_MIN,
+        maximum: LOGO_SIZE_MAX,
+        nullable: true,
+        example: 48,
+    })
+    @IsOptional()
+    @IsInt({ message: 'logoSize must be an integer number of pixels' })
+    @Min(LOGO_SIZE_MIN, { message: `logoSize must be at least ${LOGO_SIZE_MIN}px` })
+    @Max(LOGO_SIZE_MAX, { message: `logoSize must be at most ${LOGO_SIZE_MAX}px` })
+    logoSize?: number | null;
 
     @ApiPropertyOptional({ description: 'Application favicon URL or base64 data URI' })
     @IsOptional()

@@ -14,6 +14,7 @@ export interface SetupStatus {
   requiresAdmin: boolean
   appName: string
   logoUrl?: string | null
+  logoSize?: number | null
   setupMode?: boolean
   defaults?: SetupDefaults
 }
@@ -49,6 +50,7 @@ export interface InitialSetupInput {
   appName: string
   appDescription?: string
   logoUrl?: string
+  logoSize?: number | null
   faviconUrl?: string
   organizationName?: string
   supportEmail?: string
@@ -226,10 +228,16 @@ export type LoginCustomizationMap = Partial<
   Record<LoginTemplateId, LoginTemplateCustomization>
 >
 
+export const LOGO_SIZE_MIN = 20
+export const LOGO_SIZE_MAX = 160
+export const DEFAULT_LOGO_SIZE = 40
+export const LOGO_SIZE_PRESETS = [24, 32, 40, 64, 96, 128] as const
+
 export interface BrandingConfig {
   appName: string
   appDescription?: string | null
   logoUrl?: string | null
+  logoSize?: number | null
   faviconUrl?: string | null
   organizationName?: string | null
   supportEmail?: string | null

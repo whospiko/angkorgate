@@ -20,10 +20,15 @@ import {
   RiShieldUserLine,
   RiExternalLinkLine,
   RiDragMove2Line,
+  RiRestartLine,
 } from "@remixicon/react"
 import { updateBrandingAction } from "../server/system-actions"
 import {
+  DEFAULT_LOGO_SIZE,
   LOGIN_TEMPLATE_OPTIONS,
+  LOGO_SIZE_MAX,
+  LOGO_SIZE_MIN,
+  LOGO_SIZE_PRESETS,
   resolveLoginTemplateId,
   type BrandingConfig,
   type BrandingActionResult,
@@ -50,6 +55,11 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
   const [appName, setAppName] = React.useState(branding.appName || initialBranding.appName || "AngkorGate")
   const [appDescription, setAppDescription] = React.useState(branding.appDescription || initialBranding.appDescription || "")
   const [logoUrl, setLogoUrl] = React.useState(branding.logoUrl || initialBranding.logoUrl || "")
+  const initialLogoSize = branding.logoSize ?? initialBranding.logoSize ?? null
+  const [logoSize, setLogoSize] = React.useState<number | null>(initialLogoSize)
+  const [logoSizeInput, setLogoSizeInput] = React.useState<string>(
+    initialLogoSize !== null ? String(initialLogoSize) : ""
+  )
   const [faviconUrl, setFaviconUrl] = React.useState(branding.faviconUrl || initialBranding.faviconUrl || "")
   const [organizationName, setOrganizationName] = React.useState(branding.organizationName || initialBranding.organizationName || "")
   const [supportEmail, setSupportEmail] = React.useState(branding.supportEmail || initialBranding.supportEmail || "")
@@ -143,6 +153,9 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
       const res = await updateBrandingAction(prev, formData)
       if (res.success && res.data) {
         updateBranding(res.data)
+        const savedSize = res.data.logoSize ?? null
+        setLogoSize(savedSize)
+        setLogoSizeInput(savedSize !== null ? String(savedSize) : "")
         if (res.data.loginTemplate) {
           setLoginTemplate(resolveLoginTemplateId(res.data.loginTemplate))
         }
@@ -151,6 +164,48 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
     },
     null
   )
+
+  const applyLogoSize = (nextSize: number | null) => {
+    setLogoSize(nextSize)
+    setLogoSizeInput(nextSize !== null ? String(nextSize) : "")
+  }
+
+  const handleLogoSizeInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value
+    setLogoSizeInput(raw)
+    if (raw.trim() === "") {
+      setLogoSize(null)
+      return
+    }
+    const parsed = Number(raw)
+    if (
+      Number.isInteger(parsed) &&
+      parsed >= LOGO_SIZE_MIN &&
+      parsed <= LOGO_SIZE_MAX
+    ) {
+      setLogoSize(parsed)
+    }
+  }
+
+  const handleLogoSizeInputBlur = () => {
+    const trimmed = logoSizeInput.trim()
+    if (trimmed === "") {
+      applyLogoSize(null)
+      return
+    }
+    const parsed = Number(trimmed)
+    if (!Number.isFinite(parsed)) {
+      applyLogoSize(logoSize)
+      return
+    }
+    const clamped = Math.min(
+      LOGO_SIZE_MAX,
+      Math.max(LOGO_SIZE_MIN, Math.round(parsed))
+    )
+    applyLogoSize(clamped)
+  }
+
+  const sliderLogoSize = logoSize ?? DEFAULT_LOGO_SIZE
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -206,6 +261,11 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
             <CardContent>
               <form action={formAction} className="space-y-4">
                 <input type="hidden" name="logoUrl" value={logoUrl} />
+                <input
+                  type="hidden"
+                  name="logoSize"
+                  value={logoSize !== null ? String(logoSize) : ""}
+                />
                 <input type="hidden" name="faviconUrl" value={faviconUrl} />
                 <input type="hidden" name="loginTemplate" value={loginTemplate} />
 
@@ -297,6 +357,92 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                         </button>
                       )}
                     </div>
+                  </div>
+
+                  {/* Interactive Logo Size Controls */}
+                  <div className="pt-3 border-t border-border/50 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Label htmlFor="logo-size-input" className="font-mono text-xs font-semibold">
+                          Logo Size
+                        </Label>
+                        <Badge variant="outline" className="rounded-none font-mono text-[10px] tabular-nums">
+                          {logoSize !== null ? `${logoSize}px` : `Auto (${DEFAULT_LOGO_SIZE}px)`}
+                        </Badge>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={logoSize === null}
+                        onClick={() => applyLogoSize(null)}
+                        className="h-6 rounded-none px-2 font-mono text-[11px] gap-1"
+                      >
+                        <RiRestartLine className="size-3" />
+                        Reset
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <input
+                        id="logo-size-slider"
+                        type="range"
+                        aria-label="Logo size slider"
+                        min={LOGO_SIZE_MIN}
+                        max={LOGO_SIZE_MAX}
+                        step={1}
+                        value={sliderLogoSize}
+                        onChange={(e) => applyLogoSize(Number(e.target.value))}
+                        className="h-1.5 flex-1 cursor-pointer appearance-none rounded-none border border-border/60 bg-muted accent-primary"
+                      />
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Input
+                          id="logo-size-input"
+                          type="number"
+                          aria-label="Logo size in pixels"
+                          min={LOGO_SIZE_MIN}
+                          max={LOGO_SIZE_MAX}
+                          step={1}
+                          placeholder={String(DEFAULT_LOGO_SIZE)}
+                          value={logoSizeInput}
+                          onChange={handleLogoSizeInputChange}
+                          onBlur={handleLogoSizeInputBlur}
+                          className="h-8 w-20 rounded-none font-mono text-xs tabular-nums"
+                        />
+                        <span className="font-mono text-xs text-muted-foreground">px</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] text-muted-foreground mr-1">
+                        Presets:
+                      </span>
+                      {LOGO_SIZE_PRESETS.map((preset) => {
+                        const isActive = logoSize === preset
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => applyLogoSize(preset)}
+                            className={cn(
+                              "cursor-pointer rounded-none border px-2 py-0.5 font-mono text-[11px] tabular-nums transition-colors",
+                              isActive
+                                ? "border-primary bg-primary/15 text-primary font-semibold"
+                                : "border-border/60 bg-background text-muted-foreground hover:border-border hover:text-foreground"
+                            )}
+                          >
+                            {preset}px
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    <p className="font-mono text-[11px] text-muted-foreground">
+                      Transparent background, proportional scaling ({LOGO_SIZE_MIN}–{LOGO_SIZE_MAX}px) across Sidebar, Login, and Account Portal.
+                    </p>
+                    {state?.errors?.logoSize && (
+                      <p className="font-mono text-xs text-destructive">{state.errors.logoSize[0]}</p>
+                    )}
                   </div>
                 </div>
 
@@ -606,11 +752,13 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                   Sidebar Brand Header
                 </span>
                 <div className="flex items-center gap-3 rounded-none border border-border/40 bg-card p-2">
-                  <div className="flex aspect-square size-8 items-center justify-center rounded-none bg-primary text-primary-foreground shadow-none overflow-hidden">
+                  <div className="flex shrink-0 items-center justify-center rounded-none bg-transparent shadow-none">
                     <BrandLogo
                       logoUrl={logoUrl}
+                      logoSize={logoSize}
+                      surface="sidebar"
+                      maxWidth={140}
                       alt="Logo"
-                      customClassName="size-5 object-contain"
                     />
                   </div>
                   <div className="grid flex-1 text-left text-sm leading-tight">
@@ -636,11 +784,13 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                 </div>
                 <LoginTemplateWireframe templateId={loginTemplate} active />
                 <div className="flex flex-col items-center gap-2 pt-1">
-                  <div className="flex size-10 items-center justify-center rounded-none bg-primary text-primary-foreground shadow-none overflow-hidden">
+                  <div className="flex max-w-full items-center justify-center rounded-none bg-transparent shadow-none">
                     <BrandLogo
                       logoUrl={logoUrl}
+                      logoSize={logoSize}
+                      surface="login"
+                      maxWidth="100%"
                       alt="Logo"
-                      customClassName="size-6 object-contain"
                     />
                   </div>
                   <h3 className="font-heading text-base font-bold text-foreground">

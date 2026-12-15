@@ -31,7 +31,7 @@ export function EnterpriseBentoTemplate({
   existingOidcSession,
   className,
 }: LoginTemplateComponentProps) {
-  const { appName, logoUrl, organizationName } = resolveLoginCopy(branding)
+  const { appName, logoUrl, logoSize, organizationName } = resolveLoginCopy(branding)
   const { style, splitDirection } = customization
   const themeStyle = buildLoginThemeStyle(style)
   const cardSurfaceStyle = buildCardSurfaceStyle(style)
@@ -76,7 +76,12 @@ export function EnterpriseBentoTemplate({
           )}
         >
           <div className="flex items-center gap-3">
-            <LoginBrandMark logoUrl={logoUrl} appName={appName} size="sm" />
+            <LoginBrandMark
+              logoUrl={logoUrl}
+              logoSize={logoSize}
+              appName={appName}
+              size="sm"
+            />
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-heading text-sm font-bold text-foreground">
                 {appName}

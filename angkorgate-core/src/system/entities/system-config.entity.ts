@@ -26,6 +26,9 @@ export class SystemConfig {
     @Column({ name: 'logo_url', type: 'text', nullable: true })
     logoUrl?: string | null;
 
+    @Column({ name: 'logo_size', type: 'int', nullable: true })
+    logoSize?: number | null;
+
     @Column({ name: 'favicon_url', type: 'text', nullable: true })
     faviconUrl?: string | null;
 

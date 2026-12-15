@@ -52,6 +52,7 @@ export interface LoginBrandingData {
   appName: string
   appDescription?: string | null
   logoUrl?: string | null
+  logoSize?: number | null
   faviconUrl?: string | null
   organizationName?: string | null
   supportEmail?: string | null
@@ -86,6 +87,7 @@ export function resolveLoginCopy(branding?: LoginBrandingData) {
   return {
     appName: branding?.appName || "AngkorGate",
     logoUrl: branding?.logoUrl,
+    logoSize: branding?.logoSize ?? null,
     appDescription:
       branding?.appDescription ||
       "Sign in to manage API routes, gateway policies, and OIDC identity.",
@@ -97,43 +99,36 @@ export function resolveLoginCopy(branding?: LoginBrandingData) {
 
 export function LoginBrandMark({
   logoUrl,
+  logoSize,
   appName,
   size = "md",
   className,
 }: {
   logoUrl?: string | null
+  logoSize?: number | null
   appName: string
   size?: "sm" | "md" | "lg"
   className?: string
 }) {
-  const boxSize =
-    size === "sm"
-      ? "size-8 rounded-none"
-      : size === "lg"
-        ? "size-11 rounded-none"
-        : "size-10 rounded-none"
-  const imgSize =
-    size === "sm"
-      ? "size-5 object-contain"
-      : size === "lg"
-        ? "size-7 object-contain"
-        : "size-6 object-contain"
+  const surface =
+    size === "sm" ? "compact" : size === "lg" ? "login-lg" : "login"
+  const maxWidth = size === "sm" ? 120 : "100%"
 
   return (
     <Link
       href="/"
-      className={cn("inline-flex items-center gap-2 font-medium", className)}
+      className={cn(
+        "inline-flex max-w-full items-center gap-2 font-medium",
+        className
+      )}
     >
-      <div
-        className={cn(
-          "flex shrink-0 items-center justify-center overflow-hidden bg-primary text-primary-foreground shadow-none",
-          boxSize
-        )}
-      >
+      <div className="flex max-w-full shrink-0 items-center justify-center rounded-none bg-transparent shadow-none">
         <BrandLogo
           logoUrl={logoUrl}
+          logoSize={logoSize}
+          surface={surface}
+          maxWidth={maxWidth}
           alt={appName}
-          customClassName={imgSize}
         />
       </div>
       <span className="sr-only">{appName}</span>
@@ -224,6 +219,7 @@ export function LoginAuthSurface({
   const {
     appName,
     logoUrl,
+    logoSize,
     appDescription,
     organizationName,
     footerText,
@@ -257,7 +253,7 @@ export function LoginAuthSurface({
   if (!isEditor && controller.isResumingSsoView && existingOidcSession) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-none border border-border/80 bg-muted/20 p-6 text-center">
-        <LoginBrandMark logoUrl={logoUrl} appName={appName} />
+        <LoginBrandMark logoUrl={logoUrl} logoSize={logoSize} appName={appName} />
         <div className="space-y-1">
           <h1 className="font-heading text-lg font-semibold text-foreground">
             Completing Single Sign-On
@@ -302,7 +298,9 @@ export function LoginAuthSurface({
               : "items-start text-left"
           )}
         >
-          {!hideLogo && <LoginBrandMark logoUrl={logoUrl} appName={appName} />}
+          {!hideLogo && (
+            <LoginBrandMark logoUrl={logoUrl} logoSize={logoSize} appName={appName} />
+          )}
           <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
             Passwordless Sign In
           </h1>
@@ -449,7 +447,9 @@ export function LoginAuthSurface({
                 : "items-start text-left"
             )}
           >
-            {!hideLogo && <LoginBrandMark logoUrl={logoUrl} appName={appName} />}
+            {!hideLogo && (
+              <LoginBrandMark logoUrl={logoUrl} logoSize={logoSize} appName={appName} />
+            )}
             <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
               {copy.customHeading || headingTitle || `Welcome to ${appName}`}
             </h1>

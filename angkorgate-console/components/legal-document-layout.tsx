@@ -22,6 +22,7 @@ export interface LegalDocumentLayoutProps {
   effectiveDate: string
   appName: string
   logoUrl?: string | null
+  logoSize?: number | null
   organizationName?: string | null
   supportEmail?: string | null
   footerText?: string | null
@@ -35,6 +36,7 @@ export function LegalDocumentLayout({
   effectiveDate,
   appName,
   logoUrl,
+  logoSize,
   organizationName,
   supportEmail,
   footerText,
@@ -49,13 +51,15 @@ export function LegalDocumentLayout({
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Sticky Header */}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-card/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex min-h-16 max-w-4xl items-center justify-between px-4 py-2 sm:px-6">
           <Link href="/login" className="flex items-center gap-2.5 group">
-            <div className="flex size-8 items-center justify-center rounded-none bg-primary text-primary-foreground shadow-none overflow-hidden">
+            <div className="flex shrink-0 items-center justify-center rounded-none bg-transparent shadow-none">
               <BrandLogo
                 logoUrl={logoUrl}
+                logoSize={logoSize}
+                surface="header"
+                maxWidth={160}
                 alt={appName}
-                customClassName="size-5 object-contain"
               />
             </div>
             <span className="font-heading text-sm font-bold tracking-wide">

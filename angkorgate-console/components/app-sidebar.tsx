@@ -234,6 +234,7 @@ export function AppSidebar({
     usePortal()
   const appName = branding?.appName || "AngkorGate"
   const logoUrl = branding?.logoUrl
+  const logoSize = branding?.logoSize ?? null
   const userRoles = React.useMemo(
     () => currentUser?.roles ?? [],
     [currentUser?.roles]
@@ -295,12 +296,19 @@ export function AppSidebar({
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-none bg-primary text-primary-foreground shadow-none overflow-hidden">
+            <SidebarMenuButton
+              size="lg"
+              className="h-auto min-h-14 py-2 group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:min-h-0! group-data-[collapsible=icon]:p-1!"
+              render={<Link href="/dashboard" />}
+            >
+              <div className="flex shrink-0 items-center justify-center rounded-none bg-transparent shadow-none group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:overflow-hidden">
                 <BrandLogo
                   logoUrl={logoUrl}
+                  logoSize={logoSize}
+                  surface="sidebar"
+                  maxWidth={140}
                   alt={appName}
-                  customClassName="size-5 object-contain"
+                  className="group-data-[collapsible=icon]:!h-6 group-data-[collapsible=icon]:!w-auto group-data-[collapsible=icon]:!max-w-6"
                 />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">

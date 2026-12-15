@@ -12,6 +12,7 @@ const defaultBranding: BrandingConfig = {
   appName: "AngkorGate",
   appDescription: "Open-source Identity & Access Management (IAM)",
   logoUrl: null,
+  logoSize: null,
   faviconUrl: null,
   organizationName: "AngkorGate Team",
   supportEmail: null,

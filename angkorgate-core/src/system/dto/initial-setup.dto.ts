@@ -16,6 +16,7 @@ import {
     ValidateIf,
     ValidateNested,
 } from 'class-validator';
+import { LOGO_SIZE_MAX, LOGO_SIZE_MIN } from '../branding.constants';
 
 export class SetupDatabaseConfigDto {
     @ApiProperty({ description: 'Database engine type', enum: ['postgres', 'sqlite'] })
@@ -162,6 +163,19 @@ export class InitialSetupDto {
     @ValidateIf((o) => Boolean(o.logoUrl))
     @IsString()
     logoUrl?: string;
+
+    @ApiPropertyOptional({
+        description: `Custom logo size in pixels (${LOGO_SIZE_MIN}..${LOGO_SIZE_MAX}), or null for default`,
+        minimum: LOGO_SIZE_MIN,
+        maximum: LOGO_SIZE_MAX,
+        nullable: true,
+        example: null,
+    })
+    @IsOptional()
+    @IsInt({ message: 'logoSize must be an integer number of pixels' })
+    @Min(LOGO_SIZE_MIN, { message: `logoSize must be at least ${LOGO_SIZE_MIN}px` })
+    @Max(LOGO_SIZE_MAX, { message: `logoSize must be at most ${LOGO_SIZE_MAX}px` })
+    logoSize?: number | null;
 
     @ApiPropertyOptional({ description: 'Application Favicon image URL or data URI' })
     @IsOptional()

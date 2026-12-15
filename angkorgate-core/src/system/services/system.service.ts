@@ -12,7 +12,11 @@ import { SetupStatusResponseDto } from '../dto/setup-status-response.dto';
 import { InitialSetupDto } from '../dto/initial-setup.dto';
 import { UpdateBrandingDto } from '../dto/update-branding.dto';
 import { BrandingResponseDto } from '../dto/branding-response.dto';
-import { DEFAULT_LOGIN_TEMPLATE } from '../branding.constants';
+import {
+    DEFAULT_LOGIN_TEMPLATE,
+    DEFAULT_LOGO_SIZE,
+    normalizeLogoSize,
+} from '../branding.constants';
 import { sanitizeLoginCustomizationMap } from '../login-customization';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
@@ -69,6 +73,7 @@ export class SystemService {
                 allowedDashboardRoles: DEFAULT_ALLOWED_DASHBOARD_ROLES,
                 enableErpHrModules: true,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
+                logoSize: DEFAULT_LOGO_SIZE,
                 loginTemplate: DEFAULT_LOGIN_TEMPLATE,
                 loginCustomization: null,
             });
@@ -101,6 +106,7 @@ export class SystemService {
             requiresAdmin: adminCount === 0,
             appName: config.appName,
             logoUrl: config.logoUrl ?? null,
+            logoSize: normalizeLogoSize(config.logoSize),
             setupMode: false,
         };
     }
@@ -179,6 +185,7 @@ export class SystemService {
             config.appName = dto.appName.trim();
             if (dto.appDescription !== undefined) config.appDescription = dto.appDescription;
             if (dto.logoUrl !== undefined) config.logoUrl = dto.logoUrl;
+            if (dto.logoSize !== undefined) config.logoSize = dto.logoSize;
             if (dto.faviconUrl !== undefined) config.faviconUrl = dto.faviconUrl;
             if (dto.organizationName !== undefined) config.organizationName = dto.organizationName;
             if (dto.supportEmail !== undefined) config.supportEmail = dto.supportEmail;
@@ -250,6 +257,7 @@ export class SystemService {
         if (dto.appName !== undefined) config.appName = dto.appName.trim();
         if (dto.appDescription !== undefined) config.appDescription = dto.appDescription;
         if (dto.logoUrl !== undefined) config.logoUrl = dto.logoUrl;
+        if (dto.logoSize !== undefined) config.logoSize = dto.logoSize;
         if (dto.faviconUrl !== undefined) config.faviconUrl = dto.faviconUrl;
         if (dto.organizationName !== undefined) config.organizationName = dto.organizationName;
         if (dto.supportEmail !== undefined) config.supportEmail = dto.supportEmail;

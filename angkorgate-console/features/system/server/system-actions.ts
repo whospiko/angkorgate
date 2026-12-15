@@ -84,6 +84,7 @@ export async function getSetupStatus(): Promise<SetupStatus> {
       requiresAdmin: false,
       appName: "AngkorGate",
       logoUrl: null,
+      logoSize: null,
     }
   }
 }
@@ -103,6 +104,7 @@ export async function getBranding(): Promise<BrandingConfig> {
     const branding = await apiClient.get<BrandingConfig>("/system/branding")
     return {
       ...branding,
+      logoSize: branding.logoSize ?? null,
       loginTemplate: isLoginTemplateId(branding.loginTemplate)
         ? branding.loginTemplate
         : getConfiguredDefaultLoginTemplate(),
@@ -117,6 +119,7 @@ export async function getBranding(): Promise<BrandingConfig> {
       appName: "AngkorGate",
       appDescription: "Open-source Identity & Access Management (IAM)",
       logoUrl: null,
+      logoSize: null,
       faviconUrl: null,
       organizationName: "AngkorGate Team",
       supportEmail: null,
@@ -136,6 +139,14 @@ function compactRecord<T extends Record<string, unknown>>(obj: T): Partial<T> {
       typeof value === "string" && key !== "password" ? value.trim() : value
   }
   return result as Partial<T>
+}
+
+function parseOptionalLogoSize(raw: FormDataEntryValue | null): number | null | undefined {
+  if (raw === null) return undefined
+  if (typeof raw !== "string") return Number.NaN
+  const trimmed = raw.trim()
+  if (trimmed === "" || trimmed === "null") return null
+  return Number(trimmed)
 }
 
 function getOptionalFormString(formData: FormData, key: string): string | undefined {
@@ -272,6 +283,7 @@ export async function executeSetupAction(
     appName: formData.get("appName"),
     appDescription: getOptionalFormString(formData, "appDescription"),
     logoUrl: getOptionalFormString(formData, "logoUrl"),
+    logoSize: parseOptionalLogoSize(formData.get("logoSize")),
     faviconUrl: getOptionalFormString(formData, "faviconUrl"),
     organizationName: getOptionalFormString(formData, "organizationName"),
     supportEmail: getOptionalFormString(formData, "supportEmail"),
@@ -429,6 +441,7 @@ export async function updateBrandingAction(
   }
 
   const logoUrlRaw = formData.get("logoUrl")
+  const logoSizeRaw = formData.get("logoSize")
   const faviconUrlRaw = formData.get("faviconUrl")
   const loginTemplateRaw = getOptionalFormString(formData, "loginTemplate")
   const loginCustomizationRaw = formData.get("loginCustomization")
@@ -455,6 +468,7 @@ export async function updateBrandingAction(
     appName: formData.get("appName"),
     appDescription: formData.get("appDescription") || undefined,
     logoUrl: logoUrlRaw !== null ? String(logoUrlRaw) : undefined,
+    logoSize: parseOptionalLogoSize(logoSizeRaw),
     faviconUrl: faviconUrlRaw !== null ? String(faviconUrlRaw) : undefined,
     organizationName: formData.get("organizationName") || undefined,
     supportEmail: formData.get("supportEmail") || undefined,

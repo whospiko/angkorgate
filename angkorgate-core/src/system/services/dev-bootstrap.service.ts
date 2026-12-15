@@ -20,7 +20,10 @@ import {
     DEFAULT_ALLOWED_DASHBOARD_ROLES,
     DEFAULT_SIDEBAR_GROUP_ROLES,
 } from './system.service';
-import { DEFAULT_LOGIN_TEMPLATE } from '../branding.constants';
+import {
+    DEFAULT_LOGIN_TEMPLATE,
+    DEFAULT_LOGO_SIZE,
+} from '../branding.constants';
 
 const DEFAULT_SCOPES = [
     { name: 'openid', displayName: 'OpenID', description: 'OpenID Connect subject identifier', claims: ['sub'], isDefault: true },
@@ -307,6 +310,7 @@ export class DevBootstrapService {
                 allowedDashboardRoles: DEFAULT_ALLOWED_DASHBOARD_ROLES,
                 enableErpHrModules: true,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
+                logoSize: DEFAULT_LOGO_SIZE,
                 loginTemplate: DEFAULT_LOGIN_TEMPLATE,
                 loginCustomization: null,
                 isInitialized,

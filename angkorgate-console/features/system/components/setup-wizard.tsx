@@ -379,11 +379,12 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
       <div className="mx-auto w-full max-w-3xl space-y-6">
         {/* Top Header */}
         <header className="space-y-3 text-center">
-          <div className="mx-auto flex size-12 items-center justify-center rounded-none border border-primary/20 bg-primary/10 shadow-none">
+          <div className="mx-auto flex items-center justify-center rounded-none bg-transparent shadow-none">
             <BrandLogo
               logoUrl={logoUrl || setupStatus?.logoUrl}
+              logoSize={setupStatus?.logoSize}
+              surface="setup"
               alt={appName || "AngkorGate"}
-              customClassName="size-8 object-contain"
             />
           </div>
           <div className="inline-flex items-center gap-2 rounded-none border border-primary/20 bg-primary/10 px-3 py-1 font-mono text-xs text-primary">
@@ -1248,11 +1249,12 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                         <span className="mb-1 font-mono text-[10px] text-muted-foreground">
                           Live Preview
                         </span>
-                        <div className="flex size-12 items-center justify-center overflow-hidden rounded-none border border-primary/20 bg-primary/10">
+                        <div className="flex items-center justify-center rounded-none bg-transparent">
                           <BrandLogo
                             logoUrl={logoUrl}
+                            logoSize={setupStatus?.logoSize}
+                            surface="setup"
                             alt="Logo Preview"
-                            customClassName="size-8 object-contain"
                             onError={() =>
                               setClientErrors((p) => ({
                                 ...p,

@@ -40,6 +40,7 @@ interface AccountPortalShellProps {
   initialWorkspace?: MyWorkspaceData
   appName?: string
   logoUrl?: string
+  logoSize?: number | null
   canAccessDashboard?: boolean
 }
 
@@ -48,6 +49,7 @@ export function AccountPortalShell({
   initialWorkspace,
   appName = "AngkorGate Identity",
   logoUrl,
+  logoSize,
   canAccessDashboard = false,
 }: AccountPortalShellProps) {
   const searchParams = useSearchParams()
@@ -71,15 +73,17 @@ export function AccountPortalShell({
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-50 border-b border-border bg-card px-4 sm:px-8 h-16 flex items-center justify-between">
+      <header className="sticky top-0 z-50 border-b border-border bg-card px-4 py-2 sm:px-8 min-h-16 flex items-center justify-between">
         {/* Brand & Return Link */}
         <div className="flex items-center gap-4">
           <Link href="/account" className="flex items-center gap-2.5 font-bold text-lg font-sans">
-            <div className="flex aspect-square size-8 items-center justify-center rounded-none bg-primary text-primary-foreground border border-primary/40 shadow-none overflow-hidden">
+            <div className="flex shrink-0 items-center justify-center rounded-none bg-transparent shadow-none">
               <BrandLogo
                 logoUrl={logoUrl}
+                logoSize={logoSize}
+                surface="header"
+                maxWidth={160}
                 alt={appName}
-                customClassName="size-5 object-contain"
               />
             </div>
             <span>{appName}</span>

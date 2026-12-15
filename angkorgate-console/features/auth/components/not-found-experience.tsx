@@ -27,6 +27,7 @@ import {
   resolveLoginTemplate,
   type LoginTemplateId,
 } from "../types/login-templates"
+import { BrandLogo } from "@/features/system/components/brand-logo"
 import type { LoginBrandingData } from "./login-auth-surface"
 import { DraggableCardFrame } from "./login-templates/draggable-card-frame"
 import {
@@ -103,6 +104,7 @@ function resolveBrandingCopy(branding?: LoginBrandingData | null) {
   return {
     appName: branding?.appName || "AngkorGate",
     logoUrl: branding?.logoUrl ?? null,
+    logoSize: branding?.logoSize ?? null,
     organizationName: branding?.organizationName || null,
     supportEmail: branding?.supportEmail || null,
     footerText: branding?.footerText || null,
@@ -111,32 +113,28 @@ function resolveBrandingCopy(branding?: LoginBrandingData | null) {
 
 function NotFoundBrandMark({
   logoUrl,
+  logoSize,
   appName,
   size = "md",
 }: {
   logoUrl?: string | null
+  logoSize?: number | null
   appName: string
   size?: "sm" | "md"
 }) {
-  const hasCustomLogo = Boolean(logoUrl && logoUrl.trim().length > 0)
-  const src = hasCustomLogo ? logoUrl! : "/logo.jpeg"
-  const boxSize = size === "sm" ? "size-8 rounded-none" : "size-10 rounded-none"
-  const imgClass = hasCustomLogo
-    ? size === "sm"
-      ? "size-5 object-contain"
-      : "size-6 object-contain"
-    : "size-full object-cover"
+  const surface = size === "sm" ? "compact" : "login"
+  const maxWidth = size === "sm" ? 120 : "100%"
 
   return (
-    <Link href="/" className="inline-flex items-center gap-2 font-medium">
-      <div
-        className={cn(
-          "flex shrink-0 items-center justify-center overflow-hidden bg-primary text-primary-foreground shadow-none",
-          boxSize
-        )}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={appName} className={imgClass} />
+    <Link href="/" className="inline-flex max-w-full items-center gap-2 font-medium">
+      <div className="flex max-w-full shrink-0 items-center justify-center rounded-none bg-transparent shadow-none">
+        <BrandLogo
+          logoUrl={logoUrl}
+          logoSize={logoSize}
+          surface={surface}
+          maxWidth={maxWidth}
+          alt={appName}
+        />
       </div>
       <span className="sr-only">{appName}</span>
     </Link>
@@ -329,6 +327,7 @@ function NotFoundQuickLinks({
 function NotFoundCardContent({
   appName,
   logoUrl,
+  logoSize,
   organizationName,
   supportEmail,
   footerText,
@@ -342,6 +341,7 @@ function NotFoundCardContent({
 }: {
   appName: string
   logoUrl?: string | null
+  logoSize?: number | null
   organizationName: string | null
   supportEmail: string | null
   footerText: string | null
@@ -373,7 +373,12 @@ function NotFoundCardContent({
             <span className="size-1.5 rounded-full bg-primary" />
             {(organizationName || appName)} &bull; Gateway 404
           </span>
-          <NotFoundBrandMark logoUrl={logoUrl} appName={appName} size="md" />
+          <NotFoundBrandMark
+            logoUrl={logoUrl}
+            logoSize={logoSize}
+            appName={appName}
+            size="md"
+          />
         </div>
       )}
 
@@ -435,7 +440,7 @@ export function NotFoundExperienceShell({
   className,
   onGoBack,
 }: NotFoundExperienceShellProps) {
-  const { appName, logoUrl, organizationName, supportEmail, footerText } =
+  const { appName, logoUrl, logoSize, organizationName, supportEmail, footerText } =
     resolveBrandingCopy(branding)
   const { style, copy, splitDirection } = customization
   const themeStyle = buildLoginThemeStyle(style)
@@ -487,6 +492,7 @@ export function NotFoundExperienceShell({
           <NotFoundCardContent
             appName={appName}
             logoUrl={logoUrl}
+            logoSize={logoSize}
             organizationName={organizationName}
             supportEmail={supportEmail}
             footerText={resolvedFooterText}
@@ -553,6 +559,7 @@ export function NotFoundExperienceShell({
                 <NotFoundCardContent
                   appName={appName}
                   logoUrl={logoUrl}
+                  logoSize={logoSize}
                   organizationName={organizationName}
                   supportEmail={supportEmail}
                   footerText={resolvedFooterText}
@@ -667,6 +674,7 @@ export function NotFoundExperienceShell({
                     <div className="flex items-center gap-2">
                       <NotFoundBrandMark
                         logoUrl={logoUrl}
+                        logoSize={logoSize}
                         appName={appName}
                         size="sm"
                       />
@@ -781,6 +789,7 @@ export function NotFoundExperienceShell({
               <div className="flex items-center gap-3">
                 <NotFoundBrandMark
                   logoUrl={logoUrl}
+                  logoSize={logoSize}
                   appName={appName}
                   size="md"
                 />
@@ -865,6 +874,7 @@ export function NotFoundExperienceShell({
               <div className="flex items-center gap-2.5">
                 <NotFoundBrandMark
                   logoUrl={logoUrl}
+                  logoSize={logoSize}
                   appName={appName}
                   size="sm"
                 />
@@ -960,6 +970,7 @@ export function NotFoundExperienceShell({
               <div className="flex items-center gap-3">
                 <NotFoundBrandMark
                   logoUrl={logoUrl}
+                  logoSize={logoSize}
                   appName={appName}
                   size="sm"
                 />
@@ -1179,6 +1190,7 @@ export function NotFoundExperienceShell({
                 <NotFoundCardContent
                   appName={appName}
                   logoUrl={logoUrl}
+                  logoSize={logoSize}
                   organizationName={organizationName}
                   supportEmail={supportEmail}
                   footerText={resolvedFooterText}
