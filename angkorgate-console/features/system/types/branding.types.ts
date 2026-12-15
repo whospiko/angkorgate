@@ -15,6 +15,7 @@ export interface SetupStatus {
   appName: string
   logoUrl?: string | null
   logoSize?: number | null
+  sidebarLogoSize?: number | null
   setupMode?: boolean
   defaults?: SetupDefaults
 }
@@ -51,6 +52,7 @@ export interface InitialSetupInput {
   appDescription?: string
   logoUrl?: string
   logoSize?: number | null
+  sidebarLogoSize?: number | null
   faviconUrl?: string
   organizationName?: string
   supportEmail?: string
@@ -233,11 +235,17 @@ export const LOGO_SIZE_MAX = 160
 export const DEFAULT_LOGO_SIZE = 40
 export const LOGO_SIZE_PRESETS = [24, 32, 40, 64, 96, 128] as const
 
+export const SIDEBAR_LOGO_SIZE_MIN = 16
+export const SIDEBAR_LOGO_SIZE_MAX = 80
+export const DEFAULT_SIDEBAR_LOGO_SIZE = 32
+export const SIDEBAR_LOGO_SIZE_PRESETS = [20, 24, 32, 40, 48, 64] as const
+
 export interface BrandingConfig {
   appName: string
   appDescription?: string | null
   logoUrl?: string | null
   logoSize?: number | null
+  sidebarLogoSize?: number | null
   faviconUrl?: string | null
   organizationName?: string | null
   supportEmail?: string | null

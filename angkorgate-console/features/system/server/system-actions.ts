@@ -85,6 +85,7 @@ export async function getSetupStatus(): Promise<SetupStatus> {
       appName: "AngkorGate",
       logoUrl: null,
       logoSize: null,
+      sidebarLogoSize: null,
     }
   }
 }
@@ -105,6 +106,7 @@ export async function getBranding(): Promise<BrandingConfig> {
     return {
       ...branding,
       logoSize: branding.logoSize ?? null,
+      sidebarLogoSize: branding.sidebarLogoSize ?? null,
       loginTemplate: isLoginTemplateId(branding.loginTemplate)
         ? branding.loginTemplate
         : getConfiguredDefaultLoginTemplate(),
@@ -120,6 +122,7 @@ export async function getBranding(): Promise<BrandingConfig> {
       appDescription: "Open-source Identity & Access Management (IAM)",
       logoUrl: null,
       logoSize: null,
+      sidebarLogoSize: null,
       faviconUrl: null,
       organizationName: "AngkorGate Team",
       supportEmail: null,
@@ -284,6 +287,7 @@ export async function executeSetupAction(
     appDescription: getOptionalFormString(formData, "appDescription"),
     logoUrl: getOptionalFormString(formData, "logoUrl"),
     logoSize: parseOptionalLogoSize(formData.get("logoSize")),
+    sidebarLogoSize: parseOptionalLogoSize(formData.get("sidebarLogoSize")),
     faviconUrl: getOptionalFormString(formData, "faviconUrl"),
     organizationName: getOptionalFormString(formData, "organizationName"),
     supportEmail: getOptionalFormString(formData, "supportEmail"),
@@ -469,6 +473,7 @@ export async function updateBrandingAction(
     appDescription: formData.get("appDescription") || undefined,
     logoUrl: logoUrlRaw !== null ? String(logoUrlRaw) : undefined,
     logoSize: parseOptionalLogoSize(logoSizeRaw),
+    sidebarLogoSize: parseOptionalLogoSize(formData.get("sidebarLogoSize")),
     faviconUrl: faviconUrlRaw !== null ? String(faviconUrlRaw) : undefined,
     organizationName: formData.get("organizationName") || undefined,
     supportEmail: formData.get("supportEmail") || undefined,

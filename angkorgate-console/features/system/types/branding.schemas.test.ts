@@ -6,6 +6,7 @@ import {
   LoginCustomizationMapSchema,
   LoginTemplateSchema,
   LogoSizeSchema,
+  SidebarLogoSizeSchema,
   SetupCacheSchema,
   SetupConnectionTestSchema,
   SetupDatabaseSchema,
@@ -569,6 +570,46 @@ describe("UpdateBrandingSchema validation", () => {
         UpdateBrandingSchema.safeParse({
           appName: "Acme Identity",
           logoSize: invalidSize,
+        }).success,
+        false
+      )
+    }
+  })
+
+  it("validates sidebarLogoSize integer bounds (16..80) and nullability independently", () => {
+    for (const validSize of [16, 32, 48, 80, null, undefined]) {
+      assert.equal(
+        SidebarLogoSizeSchema.safeParse(validSize).success,
+        true,
+        `Expected sidebarLogoSize=${String(validSize)} to pass SidebarLogoSizeSchema`
+      )
+      assert.equal(
+        UpdateBrandingSchema.safeParse({
+          appName: "Acme Identity",
+          sidebarLogoSize: validSize,
+        }).success,
+        true
+      )
+    }
+
+    const defaultBranding = BrandingSchema.safeParse({
+      appName: "Acme Identity",
+    })
+    assert.equal(defaultBranding.success, true)
+    if (defaultBranding.success) {
+      assert.equal(defaultBranding.data.sidebarLogoSize, null)
+    }
+
+    for (const invalidSize of [15, 0, -4, 81, 24.5, "32", Number.NaN]) {
+      assert.equal(
+        SidebarLogoSizeSchema.safeParse(invalidSize).success,
+        false,
+        `Expected sidebarLogoSize=${String(invalidSize)} to fail SidebarLogoSizeSchema`
+      )
+      assert.equal(
+        UpdateBrandingSchema.safeParse({
+          appName: "Acme Identity",
+          sidebarLogoSize: invalidSize,
         }).success,
         false
       )

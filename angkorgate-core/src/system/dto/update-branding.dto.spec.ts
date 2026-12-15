@@ -4,6 +4,8 @@ import {
     LOGIN_TEMPLATE_IDS,
     LOGO_SIZE_MAX,
     LOGO_SIZE_MIN,
+    SIDEBAR_LOGO_SIZE_MAX,
+    SIDEBAR_LOGO_SIZE_MIN,
 } from '../branding.constants';
 import { sanitizeLoginCustomizationMap } from '../login-customization';
 import { UpdateBrandingDto } from './update-branding.dto';
@@ -232,5 +234,35 @@ describe('UpdateBrandingDto Validation', () => {
         const dto = plainToInstance(UpdateBrandingDto, { logoSize: badLogoSize });
         const errors = await validate(dto);
         expect(errors.some((e) => e.property === 'logoSize')).toBe(true);
+    });
+
+    it('accepts valid sidebarLogoSize integers (16..80) and null', async () => {
+        for (const sidebarLogoSize of [
+            null,
+            SIDEBAR_LOGO_SIZE_MIN,
+            32,
+            SIDEBAR_LOGO_SIZE_MAX,
+        ]) {
+            const dto = plainToInstance(UpdateBrandingDto, { sidebarLogoSize });
+            expect(await validate(dto)).toHaveLength(0);
+        }
+    });
+
+    it.each([
+        SIDEBAR_LOGO_SIZE_MIN - 1,
+        SIDEBAR_LOGO_SIZE_MAX + 1,
+        0,
+        -8,
+        32.5,
+        '32',
+        '',
+        true,
+        Number.NaN,
+    ])('rejects invalid sidebarLogoSize value (%p)', async (badSidebarSize) => {
+        const dto = plainToInstance(UpdateBrandingDto, {
+            sidebarLogoSize: badSidebarSize,
+        });
+        const errors = await validate(dto);
+        expect(errors.some((e) => e.property === 'sidebarLogoSize')).toBe(true);
     });
 });

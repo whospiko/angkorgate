@@ -5,6 +5,8 @@ import {
   LOGIN_TEMPLATE_IDS,
   LOGO_SIZE_MAX,
   LOGO_SIZE_MIN,
+  SIDEBAR_LOGO_SIZE_MAX,
+  SIDEBAR_LOGO_SIZE_MIN,
 } from "./branding.types"
 
 export const LogoSizeSchema = z
@@ -12,6 +14,20 @@ export const LogoSizeSchema = z
   .int("Logo size must be a whole number in pixels")
   .min(LOGO_SIZE_MIN, `Logo size must be at least ${LOGO_SIZE_MIN}px`)
   .max(LOGO_SIZE_MAX, `Logo size must not exceed ${LOGO_SIZE_MAX}px`)
+  .nullable()
+  .optional()
+
+export const SidebarLogoSizeSchema = z
+  .number()
+  .int("Sidebar logo size must be a whole number in pixels")
+  .min(
+    SIDEBAR_LOGO_SIZE_MIN,
+    `Sidebar logo size must be at least ${SIDEBAR_LOGO_SIZE_MIN}px`
+  )
+  .max(
+    SIDEBAR_LOGO_SIZE_MAX,
+    `Sidebar logo size must not exceed ${SIDEBAR_LOGO_SIZE_MAX}px`
+  )
   .nullable()
   .optional()
 
@@ -209,6 +225,7 @@ export const InitialSetupSchema = z
     appDescription: z.string().trim().max(255).optional(),
     logoUrl: z.string().trim().optional(),
     logoSize: LogoSizeSchema,
+    sidebarLogoSize: SidebarLogoSizeSchema,
     faviconUrl: z.string().trim().optional(),
     organizationName: z.string().trim().max(150).optional(),
     supportEmail: z
@@ -237,6 +254,7 @@ export const BrandingSchema = z.object({
   appDescription: z.string().trim().max(255).nullable().optional(),
   logoUrl: z.string().trim().nullable().optional(),
   logoSize: LogoSizeSchema.default(null),
+  sidebarLogoSize: SidebarLogoSizeSchema.default(null),
   faviconUrl: z.string().trim().nullable().optional(),
   organizationName: z.string().trim().max(150).nullable().optional(),
   supportEmail: z
@@ -263,6 +281,7 @@ export const UpdateBrandingSchema = z.object({
   appDescription: z.string().trim().max(255).optional(),
   logoUrl: z.string().trim().optional(),
   logoSize: LogoSizeSchema,
+  sidebarLogoSize: SidebarLogoSizeSchema,
   faviconUrl: z.string().trim().optional(),
   organizationName: z.string().trim().max(150).optional(),
   supportEmail: z

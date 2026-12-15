@@ -15,7 +15,9 @@ import { BrandingResponseDto } from '../dto/branding-response.dto';
 import {
     DEFAULT_LOGIN_TEMPLATE,
     DEFAULT_LOGO_SIZE,
+    DEFAULT_SIDEBAR_LOGO_SIZE,
     normalizeLogoSize,
+    normalizeSidebarLogoSize,
 } from '../branding.constants';
 import { sanitizeLoginCustomizationMap } from '../login-customization';
 import { UsersService } from '../../users/services/users.service';
@@ -74,6 +76,7 @@ export class SystemService {
                 enableErpHrModules: true,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
                 logoSize: DEFAULT_LOGO_SIZE,
+                sidebarLogoSize: DEFAULT_SIDEBAR_LOGO_SIZE,
                 loginTemplate: DEFAULT_LOGIN_TEMPLATE,
                 loginCustomization: null,
             });
@@ -107,6 +110,7 @@ export class SystemService {
             appName: config.appName,
             logoUrl: config.logoUrl ?? null,
             logoSize: normalizeLogoSize(config.logoSize),
+            sidebarLogoSize: normalizeSidebarLogoSize(config.sidebarLogoSize),
             setupMode: false,
         };
     }
@@ -186,6 +190,7 @@ export class SystemService {
             if (dto.appDescription !== undefined) config.appDescription = dto.appDescription;
             if (dto.logoUrl !== undefined) config.logoUrl = dto.logoUrl;
             if (dto.logoSize !== undefined) config.logoSize = dto.logoSize;
+            if (dto.sidebarLogoSize !== undefined) config.sidebarLogoSize = dto.sidebarLogoSize;
             if (dto.faviconUrl !== undefined) config.faviconUrl = dto.faviconUrl;
             if (dto.organizationName !== undefined) config.organizationName = dto.organizationName;
             if (dto.supportEmail !== undefined) config.supportEmail = dto.supportEmail;
@@ -258,6 +263,7 @@ export class SystemService {
         if (dto.appDescription !== undefined) config.appDescription = dto.appDescription;
         if (dto.logoUrl !== undefined) config.logoUrl = dto.logoUrl;
         if (dto.logoSize !== undefined) config.logoSize = dto.logoSize;
+        if (dto.sidebarLogoSize !== undefined) config.sidebarLogoSize = dto.sidebarLogoSize;
         if (dto.faviconUrl !== undefined) config.faviconUrl = dto.faviconUrl;
         if (dto.organizationName !== undefined) config.organizationName = dto.organizationName;
         if (dto.supportEmail !== undefined) config.supportEmail = dto.supportEmail;

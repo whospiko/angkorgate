@@ -40,7 +40,7 @@ interface AccountPortalShellProps {
   initialWorkspace?: MyWorkspaceData
   appName?: string
   logoUrl?: string
-  logoSize?: number | null
+  sidebarLogoSize?: number | null
   canAccessDashboard?: boolean
 }
 
@@ -49,7 +49,7 @@ export function AccountPortalShell({
   initialWorkspace,
   appName = "AngkorGate Identity",
   logoUrl,
-  logoSize,
+  sidebarLogoSize,
   canAccessDashboard = false,
 }: AccountPortalShellProps) {
   const searchParams = useSearchParams()
@@ -80,7 +80,7 @@ export function AccountPortalShell({
             <div className="flex shrink-0 items-center justify-center rounded-none bg-transparent shadow-none">
               <BrandLogo
                 logoUrl={logoUrl}
-                logoSize={logoSize}
+                sidebarLogoSize={sidebarLogoSize}
                 surface="header"
                 maxWidth={160}
                 alt={appName}

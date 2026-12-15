@@ -165,6 +165,7 @@ describe('SystemService', () => {
                 appName: 'Acme IAM',
                 logoUrl: 'https://example.com/logo.png',
                 logoSize: 64,
+                sidebarLogoSize: 28,
             });
 
             expect(result.success).toBe(true);
@@ -174,6 +175,7 @@ describe('SystemService', () => {
             expect(result.branding.appName).toBe('Acme IAM');
             expect(result.branding.logoUrl).toBe('https://example.com/logo.png');
             expect(result.branding.logoSize).toBe(64);
+            expect(result.branding.sidebarLogoSize).toBe(28);
             expect(auditService.log).toHaveBeenCalledWith(
                 expect.objectContaining({ action: 'system.setup.completed' }),
             );
@@ -186,6 +188,7 @@ describe('SystemService', () => {
             expect(branding.appName).toBe('AngkorGate');
             expect(branding.appDescription).toBe('Identity & Access Management');
             expect(branding.logoSize).toBeNull();
+            expect(branding.sidebarLogoSize).toBeNull();
             expect(branding.loginTemplate).toBe('minimal');
             expect(branding.loginCustomization).toBeNull();
         });
@@ -322,25 +325,29 @@ describe('SystemService', () => {
             expect(cleared.loginCustomization).toBeNull();
         });
 
-        it('updates and resets logoSize while normalizing out-of-range persisted values to null', async () => {
+        it('updates and resets logoSize and sidebarLogoSize independently while normalizing out-of-range values to null', async () => {
             const updated = await service.updateBranding(
-                { logoSize: 72 },
+                { logoSize: 96, sidebarLogoSize: 28 },
                 'admin-1',
             );
-            expect(updated.logoSize).toBe(72);
+            expect(updated.logoSize).toBe(96);
+            expect(updated.sidebarLogoSize).toBe(28);
 
             const reset = await service.updateBranding(
-                { logoSize: null },
+                { logoSize: null, sidebarLogoSize: null },
                 'admin-1',
             );
             expect(reset.logoSize).toBeNull();
+            expect(reset.sidebarLogoSize).toBeNull();
 
             configRepo.findOne = jest.fn().mockResolvedValue({
                 ...mockConfig,
                 logoSize: 999,
+                sidebarLogoSize: 999,
             });
             const branding = await service.getBranding();
             expect(branding.logoSize).toBeNull();
+            expect(branding.sidebarLogoSize).toBeNull();
         });
     });
 });

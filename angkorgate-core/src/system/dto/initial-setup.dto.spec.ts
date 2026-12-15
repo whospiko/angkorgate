@@ -104,4 +104,27 @@ describe('InitialSetupDto Validation', () => {
             expect(errors.some((e) => e.property === 'logoSize')).toBe(true);
         }
     });
+
+    it('accepts optional sidebarLogoSize within 16..80 or null, and rejects out-of-range values', async () => {
+        for (const sidebarLogoSize of [null, 16, 32, 80]) {
+            const validDto = plainToInstance(InitialSetupDto, {
+                adminEmail: 'piko@angkorgate.com',
+                adminPassword: 'SuperPassword123!',
+                appName: 'AngkorGate',
+                sidebarLogoSize,
+            });
+            expect(await validate(validDto)).toHaveLength(0);
+        }
+
+        for (const badSize of [15, 81, 24.5, '32']) {
+            const invalidDto = plainToInstance(InitialSetupDto, {
+                adminEmail: 'piko@angkorgate.com',
+                adminPassword: 'SuperPassword123!',
+                appName: 'AngkorGate',
+                sidebarLogoSize: badSize,
+            });
+            const errors = await validate(invalidDto);
+            expect(errors.some((e) => e.property === 'sidebarLogoSize')).toBe(true);
+        }
+    });
 });

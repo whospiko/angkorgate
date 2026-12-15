@@ -31,7 +31,7 @@ export default async function AccountPage() {
       initialWorkspace={workspace}
       appName={branding?.appName || "AngkorGate Identity"}
       logoUrl={branding?.logoUrl ?? undefined}
-      logoSize={branding?.logoSize ?? null}
+      sidebarLogoSize={branding?.sidebarLogoSize ?? null}
       canAccessDashboard={canAccessDashboard}
     />
   )

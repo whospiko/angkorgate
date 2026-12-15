@@ -23,6 +23,7 @@ import {
 import {
     DEFAULT_LOGIN_TEMPLATE,
     DEFAULT_LOGO_SIZE,
+    DEFAULT_SIDEBAR_LOGO_SIZE,
 } from '../branding.constants';
 
 const DEFAULT_SCOPES = [
@@ -311,6 +312,7 @@ export class DevBootstrapService {
                 enableErpHrModules: true,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
                 logoSize: DEFAULT_LOGO_SIZE,
+                sidebarLogoSize: DEFAULT_SIDEBAR_LOGO_SIZE,
                 loginTemplate: DEFAULT_LOGIN_TEMPLATE,
                 loginCustomization: null,
                 isInitialized,

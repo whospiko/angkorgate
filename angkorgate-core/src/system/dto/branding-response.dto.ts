@@ -7,6 +7,9 @@ import {
     LOGO_SIZE_MAX,
     LOGO_SIZE_MIN,
     normalizeLogoSize,
+    normalizeSidebarLogoSize,
+    SIDEBAR_LOGO_SIZE_MAX,
+    SIDEBAR_LOGO_SIZE_MIN,
     type LoginTemplateId,
 } from '../branding.constants';
 import type { LoginCustomizationMap } from '../login-customization';
@@ -22,13 +25,22 @@ export class BrandingResponseDto {
     logoUrl?: string | null;
 
     @ApiPropertyOptional({
-        description: `Custom logo size in pixels (${LOGO_SIZE_MIN}..${LOGO_SIZE_MAX}) or null when unset`,
+        description: `Custom login logo size in pixels (${LOGO_SIZE_MIN}..${LOGO_SIZE_MAX}) or null when unset`,
         minimum: LOGO_SIZE_MIN,
         maximum: LOGO_SIZE_MAX,
         nullable: true,
         example: null,
     })
     logoSize?: number | null;
+
+    @ApiPropertyOptional({
+        description: `Custom sidebar & header logo size in pixels (${SIDEBAR_LOGO_SIZE_MIN}..${SIDEBAR_LOGO_SIZE_MAX}) or null when unset`,
+        minimum: SIDEBAR_LOGO_SIZE_MIN,
+        maximum: SIDEBAR_LOGO_SIZE_MAX,
+        nullable: true,
+        example: null,
+    })
+    sidebarLogoSize?: number | null;
 
     @ApiPropertyOptional({ description: 'Application favicon URL or data URI' })
     faviconUrl?: string | null;
@@ -72,6 +84,7 @@ export class BrandingResponseDto {
             appDescription: config.appDescription ?? null,
             logoUrl: config.logoUrl ?? null,
             logoSize: normalizeLogoSize(config.logoSize),
+            sidebarLogoSize: normalizeSidebarLogoSize(config.sidebarLogoSize),
             faviconUrl: config.faviconUrl ?? null,
             organizationName: config.organizationName ?? null,
             supportEmail: config.supportEmail ?? null,

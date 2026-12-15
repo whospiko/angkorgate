@@ -234,7 +234,7 @@ export function AppSidebar({
     usePortal()
   const appName = branding?.appName || "AngkorGate"
   const logoUrl = branding?.logoUrl
-  const logoSize = branding?.logoSize ?? null
+  const sidebarLogoSize = branding?.sidebarLogoSize ?? null
   const userRoles = React.useMemo(
     () => currentUser?.roles ?? [],
     [currentUser?.roles]
@@ -304,7 +304,7 @@ export function AppSidebar({
               <div className="flex shrink-0 items-center justify-center rounded-none bg-transparent shadow-none group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:overflow-hidden">
                 <BrandLogo
                   logoUrl={logoUrl}
-                  logoSize={logoSize}
+                  sidebarLogoSize={sidebarLogoSize}
                   surface="sidebar"
                   maxWidth={140}
                   alt={appName}

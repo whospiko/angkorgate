@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { LOGO_SIZE_MAX, LOGO_SIZE_MIN } from '../branding.constants';
+import {
+    LOGO_SIZE_MAX,
+    LOGO_SIZE_MIN,
+    SIDEBAR_LOGO_SIZE_MAX,
+    SIDEBAR_LOGO_SIZE_MIN,
+} from '../branding.constants';
 
 export class SetupStatusDefaultsDto {
     @ApiPropertyOptional({ description: 'Default public Server Base URL', example: 'http://localhost:8080' })
@@ -29,13 +34,22 @@ export class SetupStatusResponseDto {
     logoUrl?: string | null;
 
     @ApiPropertyOptional({
-        description: `Configured application logo size in pixels (${LOGO_SIZE_MIN}..${LOGO_SIZE_MAX}) or null when unset`,
+        description: `Configured login logo size in pixels (${LOGO_SIZE_MIN}..${LOGO_SIZE_MAX}) or null when unset`,
         minimum: LOGO_SIZE_MIN,
         maximum: LOGO_SIZE_MAX,
         nullable: true,
         example: null,
     })
     logoSize?: number | null;
+
+    @ApiPropertyOptional({
+        description: `Configured sidebar logo size in pixels (${SIDEBAR_LOGO_SIZE_MIN}..${SIDEBAR_LOGO_SIZE_MAX}) or null when unset`,
+        minimum: SIDEBAR_LOGO_SIZE_MIN,
+        maximum: SIDEBAR_LOGO_SIZE_MAX,
+        nullable: true,
+        example: null,
+    })
+    sidebarLogoSize?: number | null;
 
     @ApiPropertyOptional({ description: 'True when Core is running in zero-env Setup Mode awaiting DB/Cache/Admin setup' })
     setupMode?: boolean;

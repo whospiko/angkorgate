@@ -212,6 +212,7 @@ describe('runtime-env and SetupModeService', () => {
             expect(status.requiresAdmin).toBe(true);
             expect(status.setupMode).toBe(true);
             expect(status.logoSize).toBeNull();
+            expect(status.sidebarLogoSize).toBeNull();
             expect(status.defaults?.sqlitePath).toBe(path.join(tempDir, 'angkorgate.sqlite'));
         });
 
@@ -220,6 +221,7 @@ describe('runtime-env and SetupModeService', () => {
             const branding = service.getDefaultBranding();
             expect(branding.appName).toBe('AngkorGate');
             expect(branding.logoSize).toBeNull();
+            expect(branding.sidebarLogoSize).toBeNull();
             expect(branding.loginTemplate).toBe('minimal');
             expect(branding.loginCustomization).toBeNull();
         });
@@ -302,6 +304,7 @@ describe('runtime-env and SetupModeService', () => {
                 branding: {
                     appName: 'Acme IAM',
                     logoSize: null,
+                    sidebarLogoSize: null,
                     allowedDashboardRoles: ['ADMIN'],
                     enableErpHrModules: true,
                     sidebarGroupRoles: {},

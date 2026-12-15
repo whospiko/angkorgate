@@ -7,13 +7,17 @@ import {
   DEFAULT_LOGO_URL,
   hasCustomLogoUrl,
   normalizeLogoSize,
+  normalizeSidebarLogoSize,
   resolveBrandLogoHeight,
   resolveLogoUrl,
 } from "./brand-logo"
 import {
   DEFAULT_LOGO_SIZE,
+  DEFAULT_SIDEBAR_LOGO_SIZE,
   LOGO_SIZE_MAX,
   LOGO_SIZE_MIN,
+  SIDEBAR_LOGO_SIZE_MAX,
+  SIDEBAR_LOGO_SIZE_MIN,
 } from "../types/branding.types"
 
 describe("resolveLogoUrl", () => {
@@ -56,43 +60,66 @@ describe("normalizeLogoSize & resolveBrandLogoHeight", () => {
     assert.equal(normalizeLogoSize(250), LOGO_SIZE_MAX)
   })
 
-  it("resolves defaults seamlessly and scales proportionally across surfaces", () => {
-    assert.equal(resolveBrandLogoHeight(null, "login"), DEFAULT_LOGO_SIZE)
-    assert.equal(resolveBrandLogoHeight(DEFAULT_LOGO_SIZE, "login"), DEFAULT_LOGO_SIZE)
-    assert.equal(resolveBrandLogoHeight(null, "sidebar"), 32)
-    assert.equal(resolveBrandLogoHeight(DEFAULT_LOGO_SIZE, "sidebar"), 32)
-    assert.equal(resolveBrandLogoHeight(null, "header"), 32)
-    assert.equal(resolveBrandLogoHeight(DEFAULT_LOGO_SIZE, "header"), 32)
-    assert.equal(resolveBrandLogoHeight(null, "compact"), 28)
-    assert.equal(resolveBrandLogoHeight(DEFAULT_LOGO_SIZE, "compact"), 28)
+  it("normalizes sidebarLogoSize within 16..80 and returns null when unset", () => {
+    assert.equal(normalizeSidebarLogoSize(null), null)
+    assert.equal(normalizeSidebarLogoSize(undefined), null)
+    assert.equal(normalizeSidebarLogoSize(Number.NaN), null)
+    assert.equal(normalizeSidebarLogoSize(8), SIDEBAR_LOGO_SIZE_MIN)
+    assert.equal(normalizeSidebarLogoSize(16), 16)
+    assert.equal(normalizeSidebarLogoSize(35.6), 36)
+    assert.equal(normalizeSidebarLogoSize(80), 80)
+    assert.equal(normalizeSidebarLogoSize(120), SIDEBAR_LOGO_SIZE_MAX)
+  })
 
-    // Scaling up keeps login exact while clamping sidebar/header/compact safely
-    assert.equal(resolveBrandLogoHeight(120, "login"), 120)
-    assert.equal(resolveBrandLogoHeight(160, "login"), 160)
-    assert.equal(resolveBrandLogoHeight(160, "sidebar"), 72)
-    assert.equal(resolveBrandLogoHeight(160, "header"), 56)
-    assert.equal(resolveBrandLogoHeight(160, "compact"), 48)
-    assert.equal(resolveBrandLogoHeight(20, "login"), 20)
-    assert.equal(resolveBrandLogoHeight(20, "sidebar"), 20)
+  it("resolves login and sidebar sizes independently without coupling", () => {
+    assert.equal(resolveBrandLogoHeight(null, "login", null), DEFAULT_LOGO_SIZE)
+    assert.equal(resolveBrandLogoHeight(null, "sidebar", null), DEFAULT_SIDEBAR_LOGO_SIZE)
+    assert.equal(resolveBrandLogoHeight(null, "header", null), DEFAULT_SIDEBAR_LOGO_SIZE)
+    assert.equal(resolveBrandLogoHeight(null, "compact", null), 28)
+
+    // Changing login size (140px) leaves sidebar at its own explicit size (24px) or default
+    assert.equal(resolveBrandLogoHeight(140, "login", 24), 140)
+    assert.equal(resolveBrandLogoHeight(140, "sidebar", 24), 24)
+    assert.equal(resolveBrandLogoHeight(140, "sidebar", null), DEFAULT_SIDEBAR_LOGO_SIZE)
+    assert.equal(resolveBrandLogoHeight(24, "sidebar", 64), 64)
+    assert.equal(resolveBrandLogoHeight(24, "header", 80), 56)
+    assert.equal(resolveBrandLogoHeight(24, "compact", 60), 48)
+    assert.equal(resolveBrandLogoHeight(160, "login", 20), 160)
   })
 })
 
 describe("BrandLogo SSR rendering", () => {
-  it("renders custom logo with transparent background, object-contain, and chosen height", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+  it("renders custom logo on login and sidebar surfaces with independent heights and transparent bg", () => {
+    const loginHtml = ReactDOMServer.renderToStaticMarkup(
       React.createElement(BrandLogo, {
         logoUrl: "data:image/png;base64,iVBORw0KGgo=",
-        logoSize: 88,
+        logoSize: 120,
+        sidebarLogoSize: 28,
         surface: "login",
         alt: "Custom Brand",
       })
     )
 
-    assert.ok(html.includes('data-custom-logo="true"'))
-    assert.ok(html.includes('data-logo-size="88"'))
-    assert.ok(html.includes("bg-transparent"))
-    assert.ok(html.includes("object-contain"))
-    assert.ok(html.includes("height:88px"))
-    assert.equal(html.includes("bg-primary"), false)
+    assert.ok(loginHtml.includes('data-custom-logo="true"'))
+    assert.ok(loginHtml.includes('data-logo-size="120"'))
+    assert.ok(loginHtml.includes("bg-transparent"))
+    assert.ok(loginHtml.includes("object-contain"))
+    assert.ok(loginHtml.includes("height:120px"))
+    assert.equal(loginHtml.includes("bg-primary"), false)
+
+    const sidebarHtml = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(BrandLogo, {
+        logoUrl: "data:image/png;base64,iVBORw0KGgo=",
+        logoSize: 120,
+        sidebarLogoSize: 28,
+        surface: "sidebar",
+        alt: "Custom Brand",
+      })
+    )
+
+    assert.ok(sidebarHtml.includes('data-custom-logo="true"'))
+    assert.ok(sidebarHtml.includes('data-logo-size="28"'))
+    assert.ok(sidebarHtml.includes("height:28px"))
+    assert.ok(sidebarHtml.includes("bg-transparent"))
   })
 })

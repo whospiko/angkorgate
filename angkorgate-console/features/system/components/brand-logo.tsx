@@ -2,8 +2,11 @@ import * as React from "react"
 import { cn } from "cn"
 import {
   DEFAULT_LOGO_SIZE,
+  DEFAULT_SIDEBAR_LOGO_SIZE,
   LOGO_SIZE_MAX,
   LOGO_SIZE_MIN,
+  SIDEBAR_LOGO_SIZE_MAX,
+  SIDEBAR_LOGO_SIZE_MIN,
 } from "../types/branding.types"
 
 export const DEFAULT_LOGO_URL = "/logo.jpeg"
@@ -24,15 +27,37 @@ export function resolveLogoUrl(logoUrl?: string | null): string {
   return hasCustomLogoUrl(logoUrl) ? logoUrl!.trim() : DEFAULT_LOGO_URL
 }
 
+function clampBoundedLogoSize(
+  value: number | null | undefined,
+  min: number,
+  max: number
+): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return null
+  }
+  return Math.min(max, Math.max(min, Math.round(value)))
+}
+
 /**
- * Clamps and rounds a custom logo size into the persisted `20..160` px range,
+ * Clamps and rounds the login logo size into the persisted `20..160` px range,
  * returning `null` when unset or non-finite.
  */
 export function normalizeLogoSize(logoSize?: number | null): number | null {
-  if (typeof logoSize !== "number" || !Number.isFinite(logoSize)) {
-    return null
-  }
-  return Math.min(LOGO_SIZE_MAX, Math.max(LOGO_SIZE_MIN, Math.round(logoSize)))
+  return clampBoundedLogoSize(logoSize, LOGO_SIZE_MIN, LOGO_SIZE_MAX)
+}
+
+/**
+ * Clamps and rounds the sidebar & header logo size into `16..80` px, returning
+ * `null` when unset or non-finite.
+ */
+export function normalizeSidebarLogoSize(
+  sidebarLogoSize?: number | null
+): number | null {
+  return clampBoundedLogoSize(
+    sidebarLogoSize,
+    SIDEBAR_LOGO_SIZE_MIN,
+    SIDEBAR_LOGO_SIZE_MAX
+  )
 }
 
 function interpolateRange(
@@ -47,43 +72,43 @@ function interpolateRange(
 }
 
 /**
- * Computes the rendered height in pixels for a given UI surface so that the
- * user's chosen `logoSize` (`20..160` px) scales proportionally without
- * clipping compact headers or sidebars.
+ * Computes rendered height in pixels for each UI surface:
+ * - `"sidebar"`, `"header"`, `"compact"` follow `sidebarLogoSize` (`16..80` px, default `32px`) independently of login size
+ * - `"login"`, `"login-lg"`, `"setup"` follow `logoSize` (`20..160` px, default `40px`)
  */
 export function resolveBrandLogoHeight(
   logoSize?: number | null,
-  surface: BrandLogoSurface = "login"
+  surface: BrandLogoSurface = "login",
+  sidebarLogoSize?: number | null
 ): number {
-  const size = normalizeLogoSize(logoSize) ?? DEFAULT_LOGO_SIZE
+  const loginPx = normalizeLogoSize(logoSize) ?? DEFAULT_LOGO_SIZE
+  const sidebarPx =
+    normalizeSidebarLogoSize(sidebarLogoSize) ?? DEFAULT_SIDEBAR_LOGO_SIZE
 
   switch (surface) {
     case "login":
-      return size
+      return loginPx
     case "login-lg":
-      return Math.min(LOGO_SIZE_MAX, Math.round(size * 1.1))
+      return Math.min(LOGO_SIZE_MAX, Math.round(loginPx * 1.1))
     case "sidebar":
-      return size <= DEFAULT_LOGO_SIZE
-        ? interpolateRange(size, LOGO_SIZE_MIN, DEFAULT_LOGO_SIZE, 20, 32)
-        : interpolateRange(size, DEFAULT_LOGO_SIZE, LOGO_SIZE_MAX, 32, 72)
+      return sidebarPx
     case "header":
-      return size <= DEFAULT_LOGO_SIZE
-        ? interpolateRange(size, LOGO_SIZE_MIN, DEFAULT_LOGO_SIZE, 20, 32)
-        : interpolateRange(size, DEFAULT_LOGO_SIZE, LOGO_SIZE_MAX, 32, 56)
+      return Math.min(56, Math.max(16, sidebarPx))
     case "compact":
-      return size <= DEFAULT_LOGO_SIZE
-        ? interpolateRange(size, LOGO_SIZE_MIN, DEFAULT_LOGO_SIZE, 20, 28)
-        : interpolateRange(size, DEFAULT_LOGO_SIZE, LOGO_SIZE_MAX, 28, 48)
+      return normalizeSidebarLogoSize(sidebarLogoSize) !== null
+        ? Math.min(48, Math.max(16, sidebarPx))
+        : 28
     case "setup":
-      return size <= DEFAULT_LOGO_SIZE
-        ? interpolateRange(size, LOGO_SIZE_MIN, DEFAULT_LOGO_SIZE, 24, 48)
-        : interpolateRange(size, DEFAULT_LOGO_SIZE, LOGO_SIZE_MAX, 48, 96)
+      return loginPx <= DEFAULT_LOGO_SIZE
+        ? interpolateRange(loginPx, LOGO_SIZE_MIN, DEFAULT_LOGO_SIZE, 24, 48)
+        : interpolateRange(loginPx, DEFAULT_LOGO_SIZE, LOGO_SIZE_MAX, 48, 96)
   }
 }
 
 export interface BrandLogoProps {
   logoUrl?: string | null
   logoSize?: number | null
+  sidebarLogoSize?: number | null
   surface?: BrandLogoSurface
   sizePx?: number
   maxWidth?: number | string
@@ -97,11 +122,12 @@ export interface BrandLogoProps {
 
 /**
  * Renders the CMS-configured logo on a transparent background if present, or
- * falls back to `/logo.jpeg` on fresh installs, scaled cleanly to `logoSize`.
+ * falls back to `/logo.jpeg` on fresh installs, sized per surface.
  */
 export function BrandLogo({
   logoUrl,
   logoSize,
+  sidebarLogoSize,
   surface = "login",
   sizePx,
   maxWidth = "100%",
@@ -114,7 +140,8 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const hasCustomLogo = hasCustomLogoUrl(logoUrl)
   const src = resolveLogoUrl(logoUrl)
-  const heightPx = sizePx ?? resolveBrandLogoHeight(logoSize, surface)
+  const heightPx =
+    sizePx ?? resolveBrandLogoHeight(logoSize, surface, sidebarLogoSize)
 
   const resolvedStyle: React.CSSProperties = {
     height: `${heightPx}px`,

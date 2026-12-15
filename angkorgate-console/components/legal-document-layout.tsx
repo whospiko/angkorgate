@@ -22,7 +22,7 @@ export interface LegalDocumentLayoutProps {
   effectiveDate: string
   appName: string
   logoUrl?: string | null
-  logoSize?: number | null
+  sidebarLogoSize?: number | null
   organizationName?: string | null
   supportEmail?: string | null
   footerText?: string | null
@@ -36,7 +36,7 @@ export function LegalDocumentLayout({
   effectiveDate,
   appName,
   logoUrl,
-  logoSize,
+  sidebarLogoSize,
   organizationName,
   supportEmail,
   footerText,
@@ -56,7 +56,7 @@ export function LegalDocumentLayout({
             <div className="flex shrink-0 items-center justify-center rounded-none bg-transparent shadow-none">
               <BrandLogo
                 logoUrl={logoUrl}
-                logoSize={logoSize}
+                sidebarLogoSize={sidebarLogoSize}
                 surface="header"
                 maxWidth={160}
                 alt={appName}

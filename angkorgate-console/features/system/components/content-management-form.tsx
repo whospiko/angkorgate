@@ -25,10 +25,14 @@ import {
 import { updateBrandingAction } from "../server/system-actions"
 import {
   DEFAULT_LOGO_SIZE,
+  DEFAULT_SIDEBAR_LOGO_SIZE,
   LOGIN_TEMPLATE_OPTIONS,
   LOGO_SIZE_MAX,
   LOGO_SIZE_MIN,
   LOGO_SIZE_PRESETS,
+  SIDEBAR_LOGO_SIZE_MAX,
+  SIDEBAR_LOGO_SIZE_MIN,
+  SIDEBAR_LOGO_SIZE_PRESETS,
   resolveLoginTemplateId,
   type BrandingConfig,
   type BrandingActionResult,
@@ -49,6 +53,165 @@ export interface ContentManagementFormProps {
   allRoles?: Role[]
 }
 
+interface LogoSizeControlProps {
+  idPrefix: string
+  label: string
+  description: string
+  value: number | null
+  inputValue: string
+  min: number
+  max: number
+  defaultSize: number
+  presets: readonly number[]
+  errorMessage?: string
+  onChangeValue: (next: number | null) => void
+  onChangeInput: (raw: string) => void
+}
+
+function LogoSizeControl({
+  idPrefix,
+  label,
+  description,
+  value,
+  inputValue,
+  min,
+  max,
+  defaultSize,
+  presets,
+  errorMessage,
+  onChangeValue,
+  onChangeInput,
+}: LogoSizeControlProps) {
+  const sliderValue = value ?? defaultSize
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value
+    onChangeInput(raw)
+    if (raw.trim() === "") {
+      onChangeValue(null)
+      return
+    }
+    const parsed = Number(raw)
+    if (Number.isInteger(parsed) && parsed >= min && parsed <= max) {
+      onChangeValue(parsed)
+    }
+  }
+
+  const handleInputBlur = () => {
+    const trimmed = inputValue.trim()
+    if (trimmed === "") {
+      onChangeValue(null)
+      onChangeInput("")
+      return
+    }
+    const parsed = Number(trimmed)
+    if (!Number.isFinite(parsed)) {
+      onChangeInput(value !== null ? String(value) : "")
+      return
+    }
+    const clamped = Math.min(max, Math.max(min, Math.round(parsed)))
+    onChangeValue(clamped)
+    onChangeInput(String(clamped))
+  }
+
+  return (
+    <div className="pt-3 border-t border-border/50 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Label htmlFor={`${idPrefix}-input`} className="font-mono text-xs font-semibold">
+            {label}
+          </Label>
+          <Badge variant="outline" className="rounded-none font-mono text-[10px] tabular-nums">
+            {value !== null ? `${value}px` : `Auto (${defaultSize}px)`}
+          </Badge>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={value === null}
+          onClick={() => {
+            onChangeValue(null)
+            onChangeInput("")
+          }}
+          className="h-6 rounded-none px-2 font-mono text-[11px] gap-1"
+        >
+          <RiRestartLine className="size-3" />
+          Reset
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <input
+          id={`${idPrefix}-slider`}
+          type="range"
+          aria-label={`${label} slider`}
+          min={min}
+          max={max}
+          step={1}
+          value={sliderValue}
+          onChange={(e) => {
+            const next = Number(e.target.value)
+            onChangeValue(next)
+            onChangeInput(String(next))
+          }}
+          className="h-1.5 flex-1 cursor-pointer appearance-none rounded-none border border-border/60 bg-muted accent-primary"
+        />
+        <div className="flex items-center gap-1 shrink-0">
+          <Input
+            id={`${idPrefix}-input`}
+            type="number"
+            aria-label={`${label} in pixels`}
+            min={min}
+            max={max}
+            step={1}
+            placeholder={String(defaultSize)}
+            value={inputValue}
+            onChange={handleInputChange}
+            onBlur={handleInputBlur}
+            className="h-8 w-20 rounded-none font-mono text-xs tabular-nums"
+          />
+          <span className="font-mono text-xs text-muted-foreground">px</span>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="font-mono text-[10px] text-muted-foreground mr-1">
+          Presets:
+        </span>
+        {presets.map((preset) => {
+          const isActive = value === preset
+          return (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => {
+                onChangeValue(preset)
+                onChangeInput(String(preset))
+              }}
+              className={cn(
+                "cursor-pointer rounded-none border px-2 py-0.5 font-mono text-[11px] tabular-nums transition-colors",
+                isActive
+                  ? "border-primary bg-primary/15 text-primary font-semibold"
+                  : "border-border/60 bg-background text-muted-foreground hover:border-border hover:text-foreground"
+              )}
+            >
+              {preset}px
+            </button>
+          )
+        })}
+      </div>
+
+      <p className="font-mono text-[11px] text-muted-foreground">
+        {description}
+      </p>
+      {errorMessage && (
+        <p className="font-mono text-xs text-destructive">{errorMessage}</p>
+      )}
+    </div>
+  )
+}
+
 export function ContentManagementForm({ initialBranding, allRoles }: ContentManagementFormProps) {
   const { branding, updateBranding } = useBranding()
 
@@ -59,6 +222,14 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
   const [logoSize, setLogoSize] = React.useState<number | null>(initialLogoSize)
   const [logoSizeInput, setLogoSizeInput] = React.useState<string>(
     initialLogoSize !== null ? String(initialLogoSize) : ""
+  )
+  const initialSidebarLogoSize =
+    branding.sidebarLogoSize ?? initialBranding.sidebarLogoSize ?? null
+  const [sidebarLogoSize, setSidebarLogoSize] = React.useState<number | null>(
+    initialSidebarLogoSize
+  )
+  const [sidebarLogoSizeInput, setSidebarLogoSizeInput] = React.useState<string>(
+    initialSidebarLogoSize !== null ? String(initialSidebarLogoSize) : ""
   )
   const [faviconUrl, setFaviconUrl] = React.useState(branding.faviconUrl || initialBranding.faviconUrl || "")
   const [organizationName, setOrganizationName] = React.useState(branding.organizationName || initialBranding.organizationName || "")
@@ -156,6 +327,11 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
         const savedSize = res.data.logoSize ?? null
         setLogoSize(savedSize)
         setLogoSizeInput(savedSize !== null ? String(savedSize) : "")
+        const savedSidebarSize = res.data.sidebarLogoSize ?? null
+        setSidebarLogoSize(savedSidebarSize)
+        setSidebarLogoSizeInput(
+          savedSidebarSize !== null ? String(savedSidebarSize) : ""
+        )
         if (res.data.loginTemplate) {
           setLoginTemplate(resolveLoginTemplateId(res.data.loginTemplate))
         }
@@ -164,48 +340,6 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
     },
     null
   )
-
-  const applyLogoSize = (nextSize: number | null) => {
-    setLogoSize(nextSize)
-    setLogoSizeInput(nextSize !== null ? String(nextSize) : "")
-  }
-
-  const handleLogoSizeInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value
-    setLogoSizeInput(raw)
-    if (raw.trim() === "") {
-      setLogoSize(null)
-      return
-    }
-    const parsed = Number(raw)
-    if (
-      Number.isInteger(parsed) &&
-      parsed >= LOGO_SIZE_MIN &&
-      parsed <= LOGO_SIZE_MAX
-    ) {
-      setLogoSize(parsed)
-    }
-  }
-
-  const handleLogoSizeInputBlur = () => {
-    const trimmed = logoSizeInput.trim()
-    if (trimmed === "") {
-      applyLogoSize(null)
-      return
-    }
-    const parsed = Number(trimmed)
-    if (!Number.isFinite(parsed)) {
-      applyLogoSize(logoSize)
-      return
-    }
-    const clamped = Math.min(
-      LOGO_SIZE_MAX,
-      Math.max(LOGO_SIZE_MIN, Math.round(parsed))
-    )
-    applyLogoSize(clamped)
-  }
-
-  const sliderLogoSize = logoSize ?? DEFAULT_LOGO_SIZE
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -265,6 +399,11 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                   type="hidden"
                   name="logoSize"
                   value={logoSize !== null ? String(logoSize) : ""}
+                />
+                <input
+                  type="hidden"
+                  name="sidebarLogoSize"
+                  value={sidebarLogoSize !== null ? String(sidebarLogoSize) : ""}
                 />
                 <input type="hidden" name="faviconUrl" value={faviconUrl} />
                 <input type="hidden" name="loginTemplate" value={loginTemplate} />
@@ -359,91 +498,36 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                     </div>
                   </div>
 
-                  {/* Interactive Logo Size Controls */}
-                  <div className="pt-3 border-t border-border/50 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Label htmlFor="logo-size-input" className="font-mono text-xs font-semibold">
-                          Logo Size
-                        </Label>
-                        <Badge variant="outline" className="rounded-none font-mono text-[10px] tabular-nums">
-                          {logoSize !== null ? `${logoSize}px` : `Auto (${DEFAULT_LOGO_SIZE}px)`}
-                        </Badge>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={logoSize === null}
-                        onClick={() => applyLogoSize(null)}
-                        className="h-6 rounded-none px-2 font-mono text-[11px] gap-1"
-                      >
-                        <RiRestartLine className="size-3" />
-                        Reset
-                      </Button>
-                    </div>
+                  {/* Independent Sidebar & Login Logo Size Controls */}
+                  <LogoSizeControl
+                    idPrefix="sidebar-logo-size"
+                    label="Sidebar & Header Logo Size"
+                    description={`Controls Sidebar Brand Header, navigation bar, and Account Portal (${SIDEBAR_LOGO_SIZE_MIN}–${SIDEBAR_LOGO_SIZE_MAX}px).`}
+                    value={sidebarLogoSize}
+                    inputValue={sidebarLogoSizeInput}
+                    min={SIDEBAR_LOGO_SIZE_MIN}
+                    max={SIDEBAR_LOGO_SIZE_MAX}
+                    defaultSize={DEFAULT_SIDEBAR_LOGO_SIZE}
+                    presets={SIDEBAR_LOGO_SIZE_PRESETS}
+                    errorMessage={state?.errors?.sidebarLogoSize?.[0]}
+                    onChangeValue={setSidebarLogoSize}
+                    onChangeInput={setSidebarLogoSizeInput}
+                  />
 
-                    <div className="flex items-center gap-3">
-                      <input
-                        id="logo-size-slider"
-                        type="range"
-                        aria-label="Logo size slider"
-                        min={LOGO_SIZE_MIN}
-                        max={LOGO_SIZE_MAX}
-                        step={1}
-                        value={sliderLogoSize}
-                        onChange={(e) => applyLogoSize(Number(e.target.value))}
-                        className="h-1.5 flex-1 cursor-pointer appearance-none rounded-none border border-border/60 bg-muted accent-primary"
-                      />
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Input
-                          id="logo-size-input"
-                          type="number"
-                          aria-label="Logo size in pixels"
-                          min={LOGO_SIZE_MIN}
-                          max={LOGO_SIZE_MAX}
-                          step={1}
-                          placeholder={String(DEFAULT_LOGO_SIZE)}
-                          value={logoSizeInput}
-                          onChange={handleLogoSizeInputChange}
-                          onBlur={handleLogoSizeInputBlur}
-                          className="h-8 w-20 rounded-none font-mono text-xs tabular-nums"
-                        />
-                        <span className="font-mono text-xs text-muted-foreground">px</span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10px] text-muted-foreground mr-1">
-                        Presets:
-                      </span>
-                      {LOGO_SIZE_PRESETS.map((preset) => {
-                        const isActive = logoSize === preset
-                        return (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => applyLogoSize(preset)}
-                            className={cn(
-                              "cursor-pointer rounded-none border px-2 py-0.5 font-mono text-[11px] tabular-nums transition-colors",
-                              isActive
-                                ? "border-primary bg-primary/15 text-primary font-semibold"
-                                : "border-border/60 bg-background text-muted-foreground hover:border-border hover:text-foreground"
-                            )}
-                          >
-                            {preset}px
-                          </button>
-                        )
-                      })}
-                    </div>
-
-                    <p className="font-mono text-[11px] text-muted-foreground">
-                      Transparent background, proportional scaling ({LOGO_SIZE_MIN}–{LOGO_SIZE_MAX}px) across Sidebar, Login, and Account Portal.
-                    </p>
-                    {state?.errors?.logoSize && (
-                      <p className="font-mono text-xs text-destructive">{state.errors.logoSize[0]}</p>
-                    )}
-                  </div>
+                  <LogoSizeControl
+                    idPrefix="logo-size"
+                    label="Login Screen Logo Size"
+                    description={`Controls Login Screen Preview, auth templates, and Setup wizard (${LOGO_SIZE_MIN}–${LOGO_SIZE_MAX}px).`}
+                    value={logoSize}
+                    inputValue={logoSizeInput}
+                    min={LOGO_SIZE_MIN}
+                    max={LOGO_SIZE_MAX}
+                    defaultSize={DEFAULT_LOGO_SIZE}
+                    presets={LOGO_SIZE_PRESETS}
+                    errorMessage={state?.errors?.logoSize?.[0]}
+                    onChangeValue={setLogoSize}
+                    onChangeInput={setLogoSizeInput}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -755,7 +839,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                   <div className="flex shrink-0 items-center justify-center rounded-none bg-transparent shadow-none">
                     <BrandLogo
                       logoUrl={logoUrl}
-                      logoSize={logoSize}
+                      sidebarLogoSize={sidebarLogoSize}
                       surface="sidebar"
                       maxWidth={140}
                       alt="Logo"

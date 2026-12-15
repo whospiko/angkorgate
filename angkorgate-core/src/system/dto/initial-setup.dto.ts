@@ -16,7 +16,12 @@ import {
     ValidateIf,
     ValidateNested,
 } from 'class-validator';
-import { LOGO_SIZE_MAX, LOGO_SIZE_MIN } from '../branding.constants';
+import {
+    LOGO_SIZE_MAX,
+    LOGO_SIZE_MIN,
+    SIDEBAR_LOGO_SIZE_MAX,
+    SIDEBAR_LOGO_SIZE_MIN,
+} from '../branding.constants';
 
 export class SetupDatabaseConfigDto {
     @ApiProperty({ description: 'Database engine type', enum: ['postgres', 'sqlite'] })
@@ -165,7 +170,7 @@ export class InitialSetupDto {
     logoUrl?: string;
 
     @ApiPropertyOptional({
-        description: `Custom logo size in pixels (${LOGO_SIZE_MIN}..${LOGO_SIZE_MAX}), or null for default`,
+        description: `Custom login logo size in pixels (${LOGO_SIZE_MIN}..${LOGO_SIZE_MAX}), or null for default`,
         minimum: LOGO_SIZE_MIN,
         maximum: LOGO_SIZE_MAX,
         nullable: true,
@@ -176,6 +181,19 @@ export class InitialSetupDto {
     @Min(LOGO_SIZE_MIN, { message: `logoSize must be at least ${LOGO_SIZE_MIN}px` })
     @Max(LOGO_SIZE_MAX, { message: `logoSize must be at most ${LOGO_SIZE_MAX}px` })
     logoSize?: number | null;
+
+    @ApiPropertyOptional({
+        description: `Custom sidebar & header logo size in pixels (${SIDEBAR_LOGO_SIZE_MIN}..${SIDEBAR_LOGO_SIZE_MAX}), or null for default`,
+        minimum: SIDEBAR_LOGO_SIZE_MIN,
+        maximum: SIDEBAR_LOGO_SIZE_MAX,
+        nullable: true,
+        example: null,
+    })
+    @IsOptional()
+    @IsInt({ message: 'sidebarLogoSize must be an integer number of pixels' })
+    @Min(SIDEBAR_LOGO_SIZE_MIN, { message: `sidebarLogoSize must be at least ${SIDEBAR_LOGO_SIZE_MIN}px` })
+    @Max(SIDEBAR_LOGO_SIZE_MAX, { message: `sidebarLogoSize must be at most ${SIDEBAR_LOGO_SIZE_MAX}px` })
+    sidebarLogoSize?: number | null;
 
     @ApiPropertyOptional({ description: 'Application Favicon image URL or data URI' })
     @IsOptional()

@@ -127,6 +127,7 @@ describe('DevBootstrapService', () => {
 
         expect(systemConfigs._rows).toHaveLength(1);
         expect(systemConfigs._rows[0].logoSize).toBeNull();
+        expect(systemConfigs._rows[0].sidebarLogoSize).toBeNull();
 
         const appCodes = apps._rows.map((a) => a.appCode);
         expect(appCodes).toEqual(['angkorgate-console']);
