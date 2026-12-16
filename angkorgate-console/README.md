@@ -7,7 +7,9 @@ Admin Console and Self-Service Account Portal for **AngkorGate IAM**, built with
 ## ✨ Key Capabilities
 
 - **Admin Dashboard (`/dashboard`)**: Live IAM overview, user/app telemetry, and `Cmd + K` global Command Palette.
-- **OIDC Client Apps (`/apps`)**: Confidential & public PKCE client wizard, scope assignment, redirect URI simulator, rotating grace-period secrets, and SDK quickstart snippets.
+- **Users Directory (`/users` & `/users/[id]`)**: Filter users by **Global / Unassigned** or target application (`?app=`), inspect clickable **App Access** badges, manage roles, assign apps, reset passwords, and inspect/revoke active sessions.
+- **RBAC & Permission Catalog (`/rbac`)**: Isolate Roles & `app:resource:action` permissions by Platform Global vs target app, build bulk permission matrices (**Batch Matrix Builder**), seed Clinic/ShortCourse presets, apply per-user `GRANT`/`REVOKE` overrides, and import/export portable RBAC JSON bundles.
+- **OIDC Client Apps (`/apps`)**: Confidential & public PKCE client wizard, **Require User Assignment** (`user_app_access`), **APP_LOCAL vs CENTRALIZED** RBAC strategy, scope assignment, redirect URI simulator, rotating grace-period secrets, and SDK quickstart snippets.
 - **OAuth Providers (`/oauth-providers`)**: Configure Google, GitHub, Discord, Microsoft Entra ID, Telegram, and Apple social logins.
 - **API Keys (`/api-keys`)**: Scoped machine API keys with method/resource matrices and field-level PII projections.
 - **Runtime Environment (`/settings/environment`)**: Live-edit SMTP, SMS, Passkey, Passwordless, and **Session & JWT / OIDC Token TTLs** (Google-aligned defaults: `3600s` access, `15552000s` / 180d refresh) without restarting `angkorgate-core`.

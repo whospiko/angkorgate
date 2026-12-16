@@ -29,7 +29,8 @@
   - 5-minute `auth:step_up:<userId>` verification window supporting **Passkey**, **Password**, **TOTP**, and **Email OTP** (for OAuth-only accounts)
   - Server-side masking (`••••••••`) on client secrets, OAuth provider secrets, and AES-256-GCM runtime secrets, with step-up-gated reveal endpoints
 - **Role-Based Access Control (RBAC)**:
-  - Roles, permissions, and user permission overrides
+  - Roles (Platform Global vs per-app `appCode` isolation via `GET /rbac/roles?appCode=...`), `resource:action` & `app:resource:action` permissions (`GET /rbac/permissions?appCode=...`, `POST /rbac/permissions/bulk`), and per-user `GRANT`/`REVOKE` overrides
+  - Dual-Mode Per-App RBAC (`APP_LOCAL` vs `CENTRALIZED`) per client app and portable JSON export/import (`GET /rbac/export`, `POST /rbac/import`)
 - **Identity Federation**:
   - Inbound social logins (Google, GitHub, Discord, Microsoft Entra ID, Telegram, Apple)
 
