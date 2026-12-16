@@ -106,6 +106,7 @@ export class RbacService {
 
         const role = this.roleRepo.create({
             code: dto.code,
+            appCode: dto.appCode?.trim() || null,
             name: dto.name,
             description: dto.description ?? null,
             isSystem: dto.isSystem ?? false,
@@ -118,7 +119,21 @@ export class RbacService {
         return this.findRoleByIdOrFail(saved.id);
     }
 
-    async findAllRoles(): Promise<Role[]> {
+    async findAllRoles(appCode?: string): Promise<Role[]> {
+        if (appCode === '_global' || appCode === 'global') {
+            return this.roleRepo.find({
+                where: { appCode: IsNull() },
+                relations: { rolePermissions: { permission: true } },
+                order: { code: 'ASC' },
+            });
+        }
+        if (appCode && appCode.trim()) {
+            return this.roleRepo.find({
+                where: { appCode: appCode.trim() },
+                relations: { rolePermissions: { permission: true } },
+                order: { code: 'ASC' },
+            });
+        }
         return this.roleRepo.find({
             relations: { rolePermissions: { permission: true } },
             order: { code: 'ASC' },
@@ -142,7 +157,10 @@ export class RbacService {
 
     async updateRole(id: string, dto: UpdateRoleDto): Promise<Role> {
         const role = await this.findRoleByIdOrFail(id);
-        Object.assign(role, dto);
+        Object.assign(role, {
+            ...dto,
+            ...(dto.appCode !== undefined ? { appCode: dto.appCode?.trim() || null } : {}),
+        });
         await this.roleRepo.save(role);
         await this.cache?.delByPattern('rbac:*');
         return this.findRoleByIdOrFail(id);

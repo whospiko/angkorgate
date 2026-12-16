@@ -63,6 +63,7 @@ export default async function RbacPage({ searchParams }: RbacPageProps) {
       />
 
       <RbacTabsView
+        key={`${defaultTab}:${initialAppFilter}`}
         roles={roles}
         permissions={permissions}
         users={usersData.items}

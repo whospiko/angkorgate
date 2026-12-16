@@ -239,4 +239,35 @@ describe('RbacService', () => {
             ]);
         });
     });
+
+    describe('app-scoped roles', () => {
+        it('creates app-scoped role and filters roles by appCode', async () => {
+            roleRepo.create.mockImplementation((d) => d);
+            roleRepo.save.mockImplementation(async (d) => ({ id: 'r-app-1', ...d }));
+            roleRepo.findOne
+                .mockResolvedValueOnce(null)
+                .mockResolvedValueOnce({
+                    id: 'r-app-1',
+                    code: 'CLINIC_DOCTOR',
+                    name: 'Clinic Doctor',
+                    appCode: 'clinic-app',
+                });
+
+            const role = await service.createRole({
+                code: 'CLINIC_DOCTOR',
+                name: 'Clinic Doctor',
+                appCode: 'clinic-app',
+            });
+
+            expect(role.appCode).toBe('clinic-app');
+            roleRepo.find.mockResolvedValue([role]);
+            const scoped = await service.findAllRoles('clinic-app');
+            expect(roleRepo.find).toHaveBeenCalledWith({
+                where: { appCode: 'clinic-app' },
+                relations: { rolePermissions: { permission: true } },
+                order: { code: 'ASC' },
+            });
+            expect(scoped).toHaveLength(1);
+        });
+    });
 });

@@ -15,21 +15,24 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { RiEditLine, RiLoader4Line } from "@remixicon/react"
+import type { AppSetting } from "@/features/apps/types/apps.types"
 import type { Role } from "../types/rbac.types"
 import { updateRoleAction } from "../server/rbac-actions"
 
 interface EditRoleDialogProps {
   role: Role
+  apps?: AppSetting[]
   trigger?: React.ReactElement
 }
 
-export function EditRoleDialog({ role, trigger }: EditRoleDialogProps) {
+export function EditRoleDialog({ role, apps = [], trigger }: EditRoleDialogProps) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const [name, setName] = useState(role.name)
   const [description, setDescription] = useState(role.description || "")
+  const [appCode, setAppCode] = useState(role.appCode || "")
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -39,6 +42,7 @@ export function EditRoleDialog({ role, trigger }: EditRoleDialogProps) {
     const res = await updateRoleAction(role.id, {
       name,
       description,
+      appCode: role.isSystem ? null : appCode.trim() ? appCode.trim() : null,
     })
 
     setLoading(false)
@@ -54,6 +58,7 @@ export function EditRoleDialog({ role, trigger }: EditRoleDialogProps) {
     if (isOpen) {
       setName(role.name)
       setDescription(role.description || "")
+      setAppCode(role.appCode || "")
       setError(null)
     }
   }
@@ -103,6 +108,24 @@ export function EditRoleDialog({ role, trigger }: EditRoleDialogProps) {
                   </Badge>
                 )}
               </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="edit-role-app">Application Scope</Label>
+              <select
+                id="edit-role-app"
+                value={role.isSystem ? "" : appCode}
+                disabled={Boolean(role.isSystem)}
+                onChange={(e) => setAppCode(e.target.value)}
+                className="flex h-9 w-full rounded-none border border-input bg-background px-3 py-1 font-mono text-xs text-foreground shadow-none disabled:opacity-60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="">Platform Global (Console / Shared)</option>
+                {apps.map((app) => (
+                  <option key={app.appCode} value={app.appCode}>
+                    {app.appCode} ({app.name})
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="grid gap-2">

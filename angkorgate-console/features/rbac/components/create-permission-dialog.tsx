@@ -151,7 +151,15 @@ export function CreatePermissionDialog({
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (!next) {
+        if (next) {
+          setSelectedAppCode(defaultAppCode)
+          setPrefix(suggestPrefix(defaultAppCode))
+          if (defaultAppCode.includes("short")) {
+            setPresetKey("shortcourse")
+          } else if (defaultAppCode.includes("clinic") || defaultAppCode.includes("angkorsmile")) {
+            setPresetKey("clinic")
+          }
+        } else {
           setError(null)
           setPresetMessage(null)
         }

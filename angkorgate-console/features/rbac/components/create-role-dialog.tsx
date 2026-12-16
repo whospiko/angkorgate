@@ -21,19 +21,27 @@ import {
   RiShieldKeyholeLine,
   RiSearchLine,
 } from "@remixicon/react"
+import type { AppSetting } from "@/features/apps/types/apps.types"
 import type { Permission } from "../types/rbac.types"
 import { createRoleAction } from "../server/rbac-actions"
 
 interface CreateRoleDialogProps {
   permissions?: Permission[]
+  apps?: AppSetting[]
+  defaultAppCode?: string
 }
 
-export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
+export function CreateRoleDialog({
+  permissions = [],
+  apps = [],
+  defaultAppCode = "",
+}: CreateRoleDialogProps) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const [code, setCode] = useState("")
+  const [appCode, setAppCode] = useState(defaultAppCode)
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [selectedCodes, setSelectedCodes] = useState<Set<string>>(new Set())
@@ -41,14 +49,26 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
 
   const filteredPermissions = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return permissions
-    return permissions.filter(
-      (p) =>
-        p.code.toLowerCase().includes(q) ||
-        p.resource.toLowerCase().includes(q) ||
-        p.action.toLowerCase().includes(q)
-    )
-  }, [permissions, search])
+    const list = permissions.filter((p) => {
+      if (q) {
+        return (
+          p.code.toLowerCase().includes(q) ||
+          p.resource.toLowerCase().includes(q) ||
+          p.action.toLowerCase().includes(q) ||
+          (p.appCode && p.appCode.toLowerCase().includes(q))
+        )
+      }
+      return true
+    })
+
+    if (!appCode) return list
+    return [...list].sort((a, b) => {
+      const aMatch = a.appCode === appCode ? 0 : 1
+      const bMatch = b.appCode === appCode ? 0 : 1
+      if (aMatch !== bMatch) return aMatch - bMatch
+      return a.code.localeCompare(b.code)
+    })
+  }, [permissions, search, appCode])
 
   const handleToggle = (permCode: string) => {
     setSelectedCodes((prev) => {
@@ -66,6 +86,7 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
 
     const res = await createRoleAction({
       code: code.toUpperCase().trim(),
+      appCode: appCode.trim() ? appCode.trim() : null,
       name: name.trim(),
       description: description.trim() || undefined,
       permissionCodes: Array.from(selectedCodes),
@@ -79,13 +100,23 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
       setDescription("")
       setSelectedCodes(new Set())
       setSearch("")
+      setAppCode(defaultAppCode)
     } else {
       setError(res.message || "Failed to create role")
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) {
+          setAppCode(defaultAppCode)
+          setError(null)
+        }
+      }}
+    >
       <DialogTrigger
         render={
           <Button size="sm" className="font-mono text-xs">
@@ -101,7 +132,7 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
               Define RBAC Role
             </DialogTitle>
             <DialogDescription className="font-mono text-xs">
-              Create a new security role with assignable permissions.
+              Create a Platform Global or application-specific security role.
             </DialogDescription>
           </DialogHeader>
 
@@ -113,16 +144,36 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
             )}
 
             <div className="grid gap-2">
+              <Label htmlFor="create-role-app">Application Scope</Label>
+              <select
+                id="create-role-app"
+                value={appCode}
+                onChange={(e) => setAppCode(e.target.value)}
+                className="flex h-9 w-full rounded-none border border-input bg-background px-3 py-1 font-mono text-xs text-foreground shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="">Platform Global (Console / Shared)</option>
+                {apps.map((app) => (
+                  <option key={app.appCode} value={app.appCode}>
+                    {app.appCode} ({app.name})
+                  </option>
+                ))}
+              </select>
+              <span className="text-[10px] text-muted-foreground">
+                Scope this role to a specific client app (e.g. clinic-app) so administrators know which app uses it.
+              </span>
+            </div>
+
+            <div className="grid gap-2">
               <Label htmlFor="create-role-code">Role Code (UPPER_SNAKE_CASE)</Label>
               <Input
                 id="create-role-code"
-                placeholder="OPERATOR"
+                placeholder="CLINIC_DOCTOR"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 required
               />
               <span className="text-[10px] text-muted-foreground">
-                Example: AUDITOR, SUPPORT_TIER_2, COMPLIANCE_OFFICER
+                Example: CLINIC_ADMIN, DOCTOR, SHORT_COURSE_STAFF
               </span>
             </div>
 
@@ -130,7 +181,7 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
               <Label htmlFor="create-role-name">Role Name</Label>
               <Input
                 id="create-role-name"
-                placeholder="Operations Specialist"
+                placeholder="Clinic Doctor"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -141,13 +192,12 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
               <Label htmlFor="create-role-desc">Description</Label>
               <Input
                 id="create-role-desc"
-                placeholder="Full operational access to users and employee records"
+                placeholder="Clinical access to patients and encounters"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
 
-            {/* Initial Permissions Selector with Checkboxes */}
             {permissions.length > 0 && (
               <div className="pt-2 border-t border-border/40 space-y-2">
                 <div className="flex items-center justify-between">
@@ -185,13 +235,21 @@ export function CreateRoleDialog({ permissions = [] }: CreateRoleDialogProps) {
                           onClick={(e) => e.stopPropagation()}
                         />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <Badge
                               variant={checked ? "default" : "outline"}
                               className="font-mono text-[11px] py-0"
                             >
                               {p.code}
                             </Badge>
+                            {p.appCode && (
+                              <Badge
+                                variant="secondary"
+                                className="font-mono text-[10px] py-0 text-sky-700 dark:text-sky-300"
+                              >
+                                {p.appCode}
+                              </Badge>
+                            )}
                             <span className="text-[10px] text-muted-foreground uppercase">
                               {p.action}
                             </span>

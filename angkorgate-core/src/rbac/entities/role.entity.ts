@@ -1,15 +1,19 @@
 import { colTimestamptz } from '../../common/utils/db-types.util';
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import { Column, CreateDateColumn, Entity, Index, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 import { RolePermission } from "./role-permission.entity";
 import { UserRole } from "./user-role.entity";
 
 @Entity("roles")
+@Index('idx_roles_app_code', ['appCode'])
 export class Role {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
     @Column({ type: 'varchar', length: 50, unique: true })
     code: string
+
+    @Column({ name: 'app_code', type: 'varchar', length: 50, nullable: true })
+    appCode: string | null;
 
     @Column({
         type: "varchar",

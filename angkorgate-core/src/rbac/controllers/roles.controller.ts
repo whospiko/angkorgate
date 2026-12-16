@@ -11,12 +11,14 @@ import {
     Patch,
     Post,
     Put,
+    Query,
     Req,
 } from '@nestjs/common';
 import {
     ApiBearerAuth,
     ApiOperation,
     ApiParam,
+    ApiQuery,
     ApiResponse,
     ApiTags,
 } from '@nestjs/swagger';
@@ -58,17 +60,18 @@ export class RolesController {
             action: 'role.created',
             entity: 'role',
             entityId: (role as { id?: string } | undefined)?.id ?? dto.code,
-            newValue: { code: dto.code, name: dto.name },
+            newValue: { code: dto.code, name: dto.name, appCode: dto.appCode ?? null },
             ipAddress,
         });
         return role;
     }
 
     @Get()
-    @ApiOperation({ summary: 'List all roles' })
-    @ApiResponse({ status: 200, description: 'List of all roles' })
-    findAll() {
-        return this.rbac.findAllRoles();
+    @ApiOperation({ summary: 'List all roles (optionally filtered by appCode)' })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by appCode (use _global for platform-level roles)' })
+    @ApiResponse({ status: 200, description: 'List of roles' })
+    findAll(@Query('appCode') appCode?: string) {
+        return this.rbac.findAllRoles(appCode);
     }
 
     @Get(':id')
@@ -97,7 +100,7 @@ export class RolesController {
             action: 'role.updated',
             entity: 'role',
             entityId: id,
-            newValue: { name: dto.name },
+            newValue: { name: dto.name, appCode: dto.appCode },
             ipAddress,
         });
         return role;

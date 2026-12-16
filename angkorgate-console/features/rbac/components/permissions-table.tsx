@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   Table,
@@ -28,18 +28,34 @@ interface PermissionsTableProps {
   permissions: Permission[]
   roles: Role[]
   initialAppFilter?: string
+  selectedApp?: string
+  onSelectedAppChange?: (app: string) => void
 }
 
 export function PermissionsTable({
   permissions,
   roles,
   initialAppFilter = "all",
+  selectedApp: controlledSelectedApp,
+  onSelectedAppChange,
 }: PermissionsTableProps) {
   const router = useRouter()
   const [search, setSearch] = useState("")
   const [selectedResource, setSelectedResource] = useState<string>("all")
-  const [selectedApp, setSelectedApp] = useState<string>(initialAppFilter || "all")
+  const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
   const [deletingCode, setDeletingCode] = useState<string | null>(null)
+
+  const isControlledApp = controlledSelectedApp !== undefined
+  const selectedApp = isControlledApp ? controlledSelectedApp : internalSelectedApp
+
+  const handleAppChange = (appCode: string) => {
+    if (onSelectedAppChange) {
+      onSelectedAppChange(appCode)
+    } else {
+      setInternalSelectedApp(appCode)
+    }
+    setSelectedResource("all")
+  }
 
   const appFilters = useMemo(() => {
     const appCodes = Array.from(
@@ -124,8 +140,8 @@ export function PermissionsTable({
 
   return (
     <div className="space-y-4">
-      {/* App Scope Filter Pills */}
-      {appFilters.length > 2 && (
+      {/* App Scope Filter Pills (shown only when used standalone) */}
+      {!isControlledApp && appFilters.length > 2 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <RiAppsLine className="size-4 text-muted-foreground shrink-0 mr-1" />
           <span className="font-mono text-[11px] text-muted-foreground mr-1">App Scope:</span>
@@ -133,10 +149,7 @@ export function PermissionsTable({
             <button
               key={appCode}
               type="button"
-              onClick={() => {
-                setSelectedApp(appCode)
-                setSelectedResource("all")
-              }}
+              onClick={() => handleAppChange(appCode)}
               className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors ${
                 selectedApp === appCode
                   ? "bg-primary text-primary-foreground font-semibold"
@@ -199,7 +212,7 @@ export function PermissionsTable({
               onClick={() => {
                 setSearch("")
                 setSelectedResource("all")
-                setSelectedApp("all")
+                handleAppChange("all")
               }}
               className="mt-4 font-mono text-xs"
             >

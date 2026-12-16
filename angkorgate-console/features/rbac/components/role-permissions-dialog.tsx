@@ -21,6 +21,8 @@ import {
   RiCheckDoubleLine,
   RiCloseCircleLine,
   RiShieldCheckLine,
+  RiAppsLine,
+  RiGlobalLine,
 } from "@remixicon/react"
 import type { Role, Permission } from "../types/rbac.types"
 import { updateRolePermissionsAction } from "../server/rbac-actions"
@@ -41,11 +43,19 @@ export function RolePermissionsDialog({
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [selectedResource, setSelectedResource] = useState<string>("all")
+  const [selectedAppFilter, setSelectedAppFilter] = useState<string>("all")
 
   // Local state initialized with current role's assigned permissions
   const [selectedCodes, setSelectedCodes] = useState<Set<string>>(
     () => new Set(role.permissions || [])
   )
+
+  const defaultScopeForRole = useMemo(() => {
+    if (role.appCode && allPermissions.some((p) => p.appCode === role.appCode)) {
+      return role.appCode
+    }
+    return "all"
+  }, [role.appCode, allPermissions])
 
   // Reset selection when dialog opens or role updates
   const handleOpenChange = (isOpen: boolean) => {
@@ -55,19 +65,43 @@ export function RolePermissionsDialog({
       setSearch("")
       setError(null)
       setSelectedResource("all")
+      setSelectedAppFilter(defaultScopeForRole)
     }
   }
 
-  // Extract distinct resource categories
-  const resources = useMemo(() => {
-    const list = Array.from(new Set(allPermissions.map((p) => p.resource))).sort()
-    return ["all", ...list]
+  const appFilters = useMemo(() => {
+    const appCodes = Array.from(
+      new Set(
+        allPermissions
+          .map((p) => p.appCode)
+          .filter((c): c is string => typeof c === "string" && c.trim().length > 0)
+      )
+    ).sort()
+    return ["all", "_global", ...appCodes]
   }, [allPermissions])
 
-  // Filter permissions by search query and resource
+  // Extract distinct resource categories within the active app filter
+  const resources = useMemo(() => {
+    const base = allPermissions.filter((p) => {
+      if (selectedAppFilter === "all") return true
+      if (selectedAppFilter === "_global") return !p.appCode
+      return p.appCode === selectedAppFilter
+    })
+    const list = Array.from(new Set(base.map((p) => p.resource))).sort()
+    return ["all", ...list]
+  }, [allPermissions, selectedAppFilter])
+
+  // Filter permissions by app scope, search query, and resource
   const filteredPermissions = useMemo(() => {
     const q = search.trim().toLowerCase()
     return allPermissions.filter((p) => {
+      const matchApp =
+        selectedAppFilter === "all"
+          ? true
+          : selectedAppFilter === "_global"
+            ? !p.appCode
+            : p.appCode === selectedAppFilter
+      if (!matchApp) return false
       const matchResource = selectedResource === "all" || p.resource === selectedResource
       if (!matchResource) return false
       if (!q) return true
@@ -75,10 +109,11 @@ export function RolePermissionsDialog({
         p.code.toLowerCase().includes(q) ||
         p.resource.toLowerCase().includes(q) ||
         p.action.toLowerCase().includes(q) ||
+        (p.appCode && p.appCode.toLowerCase().includes(q)) ||
         (p.description && p.description.toLowerCase().includes(q))
       )
     })
-  }, [allPermissions, search, selectedResource])
+  }, [allPermissions, search, selectedResource, selectedAppFilter])
 
   // Group filtered permissions by resource
   const groupedPermissions = useMemo(() => {
@@ -179,9 +214,23 @@ export function RolePermissionsDialog({
         <DialogHeader className="p-6 pb-4 border-b border-border/50">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <DialogTitle className="font-heading text-lg flex items-center gap-2">
+              <DialogTitle className="font-heading text-lg flex flex-wrap items-center gap-2">
                 <RiShieldCheckLine className="size-5 text-primary" />
                 Manage Permissions: {role.name}
+                {role.appCode ? (
+                  <Badge
+                    variant="outline"
+                    className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                  >
+                    <RiAppsLine className="mr-1 size-3" />
+                    {role.appCode}
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary" className="font-mono text-[10px] text-muted-foreground">
+                    <RiGlobalLine className="mr-1 size-3" />
+                    Platform Global
+                  </Badge>
+                )}
               </DialogTitle>
               <DialogDescription className="font-mono text-xs text-muted-foreground mt-1">
                 Configure assigned security permission codes for role{" "}
@@ -235,6 +284,36 @@ export function RolePermissionsDialog({
               </Button>
             </div>
           </div>
+
+          {/* App Scope Filter Pills */}
+          {appFilters.length > 2 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground mr-1">
+                Scope:
+              </span>
+              {appFilters.map((appCode) => (
+                <button
+                  key={appCode}
+                  type="button"
+                  onClick={() => {
+                    setSelectedAppFilter(appCode)
+                    setSelectedResource("all")
+                  }}
+                  className={`px-2 py-0.5 rounded-none text-[11px] font-mono transition-colors ${
+                    selectedAppFilter === appCode
+                      ? "bg-primary text-primary-foreground font-semibold"
+                      : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  {appCode === "all"
+                    ? "All Scopes"
+                    : appCode === "_global"
+                      ? "Platform Global"
+                      : appCode}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Resource Filter Pills */}
           <div className="flex flex-wrap items-center gap-1.5 max-h-20 overflow-y-auto">
@@ -332,6 +411,14 @@ export function RolePermissionsDialog({
                               >
                                 {p.action}
                               </Badge>
+                              {p.appCode && (
+                                <Badge
+                                  variant="outline"
+                                  className="font-mono text-[10px] border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                                >
+                                  {p.appCode}
+                                </Badge>
+                              )}
                             </div>
                             {p.description && (
                               <p className="font-sans text-xs text-muted-foreground mt-1">

@@ -1178,15 +1178,26 @@ curl -X POST "${issuer}/oidc/token" \\
                       Select whether permissions for <code className="font-mono text-foreground">{app.appCode}</code> are mapped inside the app or managed centrally in AngkorGate.
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 rounded-none font-mono text-[11px]"
-                    render={<Link href={`/rbac?tab=permissions&app=${encodeURIComponent(app.appCode)}`} />}
-                  >
-                    Manage Permissions
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 rounded-none font-mono text-[11px]"
+                      render={<Link href={`/rbac?tab=roles&app=${encodeURIComponent(app.appCode)}`} />}
+                    >
+                      Manage App Roles
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 rounded-none font-mono text-[11px]"
+                      render={<Link href={`/rbac?tab=permissions&app=${encodeURIComponent(app.appCode)}`} />}
+                    >
+                      Manage Permissions
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">

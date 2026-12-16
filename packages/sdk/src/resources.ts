@@ -1858,8 +1858,9 @@ export class UsersResource {
 export class RbacResource {
   constructor(private readonly transport: SdkTransport) {}
 
-  listRoles(accessToken: string): Promise<RoleRecord[]> {
-    return this.transport.request<RoleRecord[]>("/rbac/roles", {
+  listRoles(accessToken: string, appCode?: string): Promise<RoleRecord[]> {
+    const qs = appCode ? `?appCode=${encodeURIComponent(appCode)}` : "";
+    return this.transport.request<RoleRecord[]>(`/rbac/roles${qs}`, {
       token: accessToken,
     });
   }

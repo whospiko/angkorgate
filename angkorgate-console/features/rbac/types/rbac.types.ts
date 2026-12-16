@@ -19,6 +19,7 @@ export interface RolePermissionRelation {
 export interface Role {
   id: string
   code: string
+  appCode?: string | null
   name: string
   description?: string | null
   isSystem?: boolean
@@ -38,6 +39,11 @@ export const CreateRoleSchema = z.object({
     .min(2, "Code must be at least 2 characters")
     .max(50, "Code cannot exceed 50 characters")
     .regex(/^[A-Z][A-Z0-9_]{1,49}$/, "Code must be UPPER_SNAKE_CASE (e.g. AUDITOR, BILLING_ADMIN)"),
+  appCode: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{1,49}$/, "App code must be lowercase kebab-case")
+    .nullable()
+    .optional(),
   name: z.string().min(2, "Name must be at least 2 characters").max(100, "Name cannot exceed 100 characters"),
   description: z.string().max(255).optional(),
   isSystem: z.boolean().optional(),
@@ -49,6 +55,11 @@ export type CreateRoleInput = z.infer<typeof CreateRoleSchema>
 export const UpdateRoleSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").max(100, "Name cannot exceed 100 characters").optional(),
   description: z.string().max(255).optional(),
+  appCode: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{1,49}$/, "App code must be lowercase kebab-case")
+    .nullable()
+    .optional(),
 })
 
 export type UpdateRoleInput = z.infer<typeof UpdateRoleSchema>

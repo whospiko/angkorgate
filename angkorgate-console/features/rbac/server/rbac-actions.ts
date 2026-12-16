@@ -25,9 +25,10 @@ import {
 
 // ─────────── Roles Server Actions ───────────
 
-export async function getRoles(): Promise<Role[]> {
+export async function getRoles(appCode?: string): Promise<Role[]> {
   try {
-    const rawRoles = await apiClient.get<Role[]>("/rbac/roles")
+    const qs = appCode ? `?appCode=${encodeURIComponent(appCode)}` : ""
+    const rawRoles = await apiClient.get<Role[]>(`/rbac/roles${qs}`)
     if (!Array.isArray(rawRoles)) return []
 
     return rawRoles.map((r) => {

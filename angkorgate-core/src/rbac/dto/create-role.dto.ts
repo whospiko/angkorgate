@@ -1,5 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import {
+    IsArray,
+    IsBoolean,
+    IsOptional,
+    IsString,
+    Matches,
+    MaxLength,
+    ValidateIf,
+} from 'class-validator';
 
 export class CreateRoleDto {
     @ApiProperty({
@@ -12,6 +20,19 @@ export class CreateRoleDto {
         message: 'code must be UPPER_SNAKE_CASE, e.g. ADMIN',
     })
     code: string;
+
+    @ApiPropertyOptional({
+        description: 'Optional application code this role belongs to (null for global platform/system roles)',
+        example: 'clinic-app',
+        nullable: true,
+    })
+    @IsOptional()
+    @ValidateIf((_, v) => v !== null && v !== undefined && v !== '')
+    @IsString()
+    @Matches(/^[a-z][a-z0-9-]{1,49}$/, {
+        message: 'appCode must be lowercase kebab-case (e.g. clinic-app)',
+    })
+    appCode?: string | null;
 
     @ApiProperty({
         description: 'Human-readable name of the role',

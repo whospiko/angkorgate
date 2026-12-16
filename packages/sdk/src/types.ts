@@ -929,6 +929,7 @@ export interface AdminResetPasswordInput {
 export interface RoleRecord {
   id: string;
   code: string;
+  appCode?: string | null;
   name: string;
   description?: string | null;
   isSystem: boolean;
@@ -937,6 +938,7 @@ export interface RoleRecord {
 
 export interface CreateRoleInput {
   code: string;
+  appCode?: string | null;
   name: string;
   description?: string;
 }
