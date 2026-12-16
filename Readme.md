@@ -29,7 +29,7 @@ AngkorGate gives developers and organizations a clean, self-hosted alternative t
 
 | Category | Capabilities |
 | :--- | :--- |
-| **Authentication & SSO** | Email/password auth, RS256 JWT access & refresh tokens, **Refresh Token Rotation & Reuse Detection** (family revocation), first-time Setup Wizard, and OAuth 2.0 / OpenID Connect (OIDC Discovery & JWKS). |
+| **Authentication & SSO** | Email/password auth, RS256 JWT access & refresh tokens, **Refresh Token Rotation & Reuse Detection** (family revocation), first-time Setup Wizard, OAuth 2.0 / OpenID Connect (OIDC Discovery & JWKS), and **Per-App User Access Assignment** (`requireAppAssignment` + `user_app_access`) enforcing client-level login & silent SSO isolation (`403 APP_ACCESS_DENIED`). |
 | **Passkeys, Passwordless & MFA** | Passwordless WebAuthn / FIDO2 Passkeys (Touch ID, Face ID, Security Keys), Magic Links, Email/SMS OTP, and Time-based One-Time Passwords (MFA / TOTP). |
 | **Step-Up Auth & Masked Secrets** | All client secrets, API keys, OAuth secrets, and runtime credentials are masked (`••••••••`) by default and gated behind a **5-minute Step-Up ("Sudo") window** supporting **Passkey**, **Password**, **TOTP**, or **Email OTP** (for OAuth-only accounts). |
 | **Google-Aligned Token Lifetimes** | Live-configurable JWT & OIDC token TTLs in **Settings → Environment** (`/settings/environment`), defaulting to **1 hour (`3600s`)** access/ID tokens and **180 days (`15552000s`)** refresh tokens. |
