@@ -3,6 +3,7 @@ import { z } from "zod"
 export interface Permission {
   id: string
   code: string
+  appCode?: string | null
   resource: string
   action: string
   description?: string | null
@@ -55,7 +56,14 @@ export type UpdateRoleInput = z.infer<typeof UpdateRoleSchema>
 export const CreatePermissionSchema = z.object({
   code: z
     .string()
-    .regex(/^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$/, "Code must be resource:action format (e.g. patient:read, billing:export)"),
+    .regex(
+      /^[a-z][a-z0-9_-]*:[a-z][a-z0-9_]*(:[a-z][a-z0-9_]*)?$/,
+      "Code must be resource:action or app:resource:action (e.g. clinic:patients:read)"
+    ),
+  appCode: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{1,49}$/, "App code must be lowercase kebab-case")
+    .optional(),
   resource: z
     .string()
     .min(1, "Resource is required")

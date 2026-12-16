@@ -139,9 +139,10 @@ export async function updateRolePermissionsAction(
 
 // ─────────── Permissions Server Actions ───────────
 
-export async function getPermissions(): Promise<Permission[]> {
+export async function getPermissions(appCode?: string): Promise<Permission[]> {
   try {
-    const permissions = await apiClient.get<Permission[]>("/rbac/permissions")
+    const qs = appCode ? `?appCode=${encodeURIComponent(appCode)}` : ""
+    const permissions = await apiClient.get<Permission[]>(`/rbac/permissions${qs}`)
     return Array.isArray(permissions) ? permissions : []
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 401) {
@@ -172,6 +173,44 @@ export async function createPermissionAction(
     return { success: true, data: created }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to create permission" }
+  }
+}
+
+export async function createPermissionsBulkAction(
+  permissions: CreatePermissionInput[]
+): Promise<{ success: boolean; message?: string; created?: number; skipped?: number }> {
+  try {
+    const validated = permissions.map((item) => CreatePermissionSchema.parse(item))
+    const res = await apiClient.post<{ created: number; skipped: number }>(
+      "/rbac/permissions/bulk",
+      { permissions: validated }
+    )
+    revalidatePath("/rbac")
+    return {
+      success: true,
+      created: res?.created ?? validated.length,
+      skipped: res?.skipped ?? 0,
+    }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to seed permissions",
+    }
+  }
+}
+
+export async function deletePermissionAction(
+  code: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    await apiClient.delete(`/rbac/permissions/${encodeURIComponent(code)}`)
+    revalidatePath("/rbac")
+    return { success: true }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to delete permission",
+    }
   }
 }
 

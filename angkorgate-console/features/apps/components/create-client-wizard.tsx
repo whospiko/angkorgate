@@ -57,6 +57,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
   const [serviceAccountsEnabled, setServiceAccountsEnabled] = useState(false) // M2M client_credentials
   const [requirePkce, setRequirePkce] = useState(true)
   const [requireAppAssignment, setRequireAppAssignment] = useState(false)
+  const [rbacMode, setRbacMode] = useState<"APP_LOCAL" | "CENTRALIZED">("APP_LOCAL")
 
   // Step 3: Login Settings
   const [rootUrl, setRootUrl] = useState("")
@@ -174,6 +175,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
         serviceAccountsEnabled,
         requirePkce,
         requireAppAssignment,
+        rbacMode,
         scopeIds: selectedScopeIds,
         oauthEnabled: true,
         enabledProviders: ["google", "github", "discord", "microsoft", "telegram", "apple"],
@@ -492,6 +494,45 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                         checked={requireAppAssignment}
                         onCheckedChange={setRequireAppAssignment}
                       />
+                    </div>
+
+                    <div className="space-y-2 border-t border-border/60 pt-3">
+                      <div className="space-y-0.5">
+                        <Label className="text-xs font-semibold">RBAC Permission Mode</Label>
+                        <p className="text-[11px] text-muted-foreground font-sans">
+                          Choose whether this app maps AngkorGate roles locally or uses centralized AngkorGate permissions.
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setRbacMode("APP_LOCAL")}
+                          className={`rounded-none border p-2.5 text-left transition-colors ${
+                            rbacMode === "APP_LOCAL"
+                              ? "border-primary bg-primary/10 text-foreground"
+                              : "border-border bg-background hover:bg-muted/40 text-muted-foreground"
+                          }`}
+                        >
+                          <div className="font-mono text-xs font-semibold">App-Local Roles (Option A)</div>
+                          <div className="mt-0.5 font-sans text-[11px] text-muted-foreground">
+                            AngkorGate sends roles; app maps permissions locally.
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRbacMode("CENTRALIZED")}
+                          className={`rounded-none border p-2.5 text-left transition-colors ${
+                            rbacMode === "CENTRALIZED"
+                              ? "border-primary bg-primary/10 text-foreground"
+                              : "border-border bg-background hover:bg-muted/40 text-muted-foreground"
+                          }`}
+                        >
+                          <div className="font-mono text-xs font-semibold">Centralized RBAC (Option B)</div>
+                          <div className="mt-0.5 font-sans text-[11px] text-muted-foreground">
+                            Manage app permissions centrally in AngkorGate Console.
+                          </div>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

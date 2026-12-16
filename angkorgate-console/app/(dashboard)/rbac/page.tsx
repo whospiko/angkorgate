@@ -3,6 +3,7 @@ import { EntraPageHeader } from "@/components/entra-page-header"
 import { Button } from "@/components/ui/button"
 import { RiGroupLine, RiShieldUserLine } from "@remixicon/react"
 import { getRoles, getPermissions, RbacTabsView } from "@/features/rbac"
+import { getApps } from "@/features/apps"
 import { getUsers } from "@/features/users"
 
 export const metadata = {
@@ -12,6 +13,7 @@ export const metadata = {
 interface RbacPageProps {
   searchParams?: Promise<{
     tab?: "roles" | "permissions"
+    app?: string
   }>
 }
 
@@ -19,11 +21,13 @@ export default async function RbacPage({ searchParams }: RbacPageProps) {
   const resolvedParams = searchParams ? await searchParams : undefined
   const defaultTab =
     resolvedParams?.tab === "permissions" ? "permissions" : "roles"
+  const initialAppFilter = resolvedParams?.app?.trim() || "all"
 
-  const [roles, permissions, usersData] = await Promise.all([
+  const [roles, permissions, usersData, apps] = await Promise.all([
     getRoles(),
     getPermissions(),
     getUsers({ page: 1, limit: 100 }),
+    getApps(),
   ])
 
   return (
@@ -62,7 +66,9 @@ export default async function RbacPage({ searchParams }: RbacPageProps) {
         roles={roles}
         permissions={permissions}
         users={usersData.items}
+        apps={apps}
         defaultTab={defaultTab}
+        initialAppFilter={initialAppFilter}
       />
     </div>
   )

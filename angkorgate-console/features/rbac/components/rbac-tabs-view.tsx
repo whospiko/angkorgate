@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { RiShieldUserLine, RiKey2Line } from "@remixicon/react"
 import type { Role, Permission } from "../types/rbac.types"
 import type { User } from "@/features/users/types/users.types"
+import type { AppSetting } from "@/features/apps/types/apps.types"
 import { RolesTable } from "./roles-table"
 import { PermissionsTable } from "./permissions-table"
 import { CreateRoleDialog } from "./create-role-dialog"
@@ -16,14 +17,18 @@ interface RbacTabsViewProps {
   roles: Role[]
   permissions: Permission[]
   users?: User[]
+  apps?: AppSetting[]
   defaultTab?: "roles" | "permissions"
+  initialAppFilter?: string
 }
 
 export function RbacTabsView({
   roles,
   permissions,
   users = [],
+  apps = [],
   defaultTab = "roles",
+  initialAppFilter = "all",
 }: RbacTabsViewProps) {
   const [activeTab, setActiveTab] = useState<string>(defaultTab)
 
@@ -47,7 +52,10 @@ export function RbacTabsView({
           ) : (
             <>
               <UserOverridesDialog allPermissions={permissions} users={users} />
-              <CreatePermissionDialog />
+              <CreatePermissionDialog
+                apps={apps}
+                defaultAppCode={initialAppFilter !== "all" && initialAppFilter !== "_global" ? initialAppFilter : ""}
+              />
             </>
           )}
         </div>
@@ -104,7 +112,11 @@ export function RbacTabsView({
 
         {/* Permissions Tab Content */}
         <TabsContent value="permissions" className="mt-0 space-y-4 focus-visible:outline-none">
-          <PermissionsTable permissions={permissions} roles={roles} />
+          <PermissionsTable
+            permissions={permissions}
+            roles={roles}
+            initialAppFilter={initialAppFilter}
+          />
         </TabsContent>
       </Tabs>
     </div>

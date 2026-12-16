@@ -38,7 +38,7 @@ import {
   RiSparklingLine,
   RiTimeLine,
 } from "@remixicon/react"
-import type { AppAssignedUser, AppSetting } from "../types/apps.types"
+import type { AppAssignedUser, AppRbacMode, AppSetting } from "../types/apps.types"
 import type { Scope } from "@/features/scopes"
 import {
   deleteAppAction,
@@ -303,6 +303,9 @@ export function ClientDetailView({
   const [requireAppAssignment, setRequireAppAssignment] = useState(
     Boolean(app.requireAppAssignment)
   )
+  const [rbacMode, setRbacMode] = useState<AppRbacMode>(
+    app.rbacMode === "CENTRALIZED" ? "CENTRALIZED" : "APP_LOCAL"
+  )
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsSuccess, setSettingsSuccess] = useState(false)
   const [deletingApp, setDeletingApp] = useState(false)
@@ -394,7 +397,8 @@ export function ClientDetailView({
       serviceAccountsEnabled !== app.serviceAccountsEnabled ||
       requirePkce !== app.requirePkce ||
       isPublicClient !== app.isPublicClient ||
-      requireAppAssignment !== Boolean(app.requireAppAssignment)
+      requireAppAssignment !== Boolean(app.requireAppAssignment) ||
+      rbacMode !== (app.rbacMode === "CENTRALIZED" ? "CENTRALIZED" : "APP_LOCAL")
     )
   }, [
     app,
@@ -411,6 +415,7 @@ export function ClientDetailView({
     requirePkce,
     isPublicClient,
     requireAppAssignment,
+    rbacMode,
   ])
 
   const handleResetSettings = () => {
@@ -427,6 +432,7 @@ export function ClientDetailView({
     setRequirePkce(app.requirePkce)
     setIsPublicClient(app.isPublicClient)
     setRequireAppAssignment(Boolean(app.requireAppAssignment))
+    setRbacMode(app.rbacMode === "CENTRALIZED" ? "CENTRALIZED" : "APP_LOCAL")
     setActionError(null)
   }
 
@@ -474,6 +480,7 @@ export function ClientDetailView({
       requirePkce,
       isPublicClient,
       requireAppAssignment,
+      rbacMode,
     })
 
     setSavingSettings(false)
@@ -751,6 +758,18 @@ curl -X POST "${issuer}/oidc/token" \\
           ) : (
             <Badge variant="secondary" className="font-mono text-[10px] text-muted-foreground">
               All Active Users
+            </Badge>
+          )}
+          {rbacMode === "CENTRALIZED" ? (
+            <Badge
+              variant="outline"
+              className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+            >
+              Centralized RBAC
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="font-mono text-[10px] border-border/60 text-muted-foreground">
+              App-Local RBAC
             </Badge>
           )}
         </div>
@@ -1146,6 +1165,77 @@ curl -X POST "${issuer}/oidc/token" \\
                   onCheckedChange={setRequireAppAssignment}
                   aria-label="Require User Assignment"
                 />
+              </div>
+
+              <div className="sm:col-span-2 space-y-3 rounded-none border border-border/60 bg-background/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                      <RiKey2Line className="size-3.5 text-primary" />
+                      <span>RBAC & Permission Strategy</span>
+                    </div>
+                    <p className="font-sans text-[11px] text-muted-foreground">
+                      Select whether permissions for <code className="font-mono text-foreground">{app.appCode}</code> are mapped inside the app or managed centrally in AngkorGate.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 rounded-none font-mono text-[11px]"
+                    render={<Link href={`/rbac?tab=permissions&app=${encodeURIComponent(app.appCode)}`} />}
+                  >
+                    Manage Permissions
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setRbacMode("APP_LOCAL")}
+                    aria-pressed={rbacMode === "APP_LOCAL"}
+                    className={`rounded-none border p-3 text-left transition-colors ${
+                      rbacMode === "APP_LOCAL"
+                        ? "border-primary bg-primary/10"
+                        : "border-border/60 bg-card hover:bg-muted/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-semibold text-foreground">
+                        Option A — App-Local Roles
+                      </span>
+                      {rbacMode === "APP_LOCAL" && (
+                        <Badge className="h-4 px-1.5 font-mono text-[10px]">Active</Badge>
+                      )}
+                    </div>
+                    <p className="mt-1 font-sans text-[11px] text-muted-foreground leading-relaxed">
+                      AngkorGate issues user roles (e.g. <code className="font-mono">CLINIC_ADMIN</code>, <code className="font-mono">DOCTOR</code>, <code className="font-mono">SHORT_COURSE_STAFF</code>). The app enforces its own local permission matrix.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRbacMode("CENTRALIZED")}
+                    aria-pressed={rbacMode === "CENTRALIZED"}
+                    className={`rounded-none border p-3 text-left transition-colors ${
+                      rbacMode === "CENTRALIZED"
+                        ? "border-primary bg-primary/10"
+                        : "border-border/60 bg-card hover:bg-muted/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-semibold text-foreground">
+                        Option B — Centralized Permissions
+                      </span>
+                      {rbacMode === "CENTRALIZED" && (
+                        <Badge className="h-4 px-1.5 font-mono text-[10px]">Active</Badge>
+                      )}
+                    </div>
+                    <p className="mt-1 font-sans text-[11px] text-muted-foreground leading-relaxed">
+                      AngkorGate manages granular <code className="font-mono">app:resource:action</code> permissions & per-user overrides and injects <code className="font-mono">rbac_mode=&quot;CENTRALIZED&quot;</code> + <code className="font-mono">permissions</code> in OIDC tokens automatically.
+                    </p>
+                  </button>
+                </div>
               </div>
             </CardContent>
           </Card>

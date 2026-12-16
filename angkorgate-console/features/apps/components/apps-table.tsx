@@ -201,6 +201,14 @@ export function AppsTable({ apps }: AppsTableProps) {
                         Assigned Only
                       </Badge>
                     )}
+                    {app.rbacMode === "CENTRALIZED" && (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] py-0 border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                      >
+                        Centralized RBAC
+                      </Badge>
+                    )}
                   </div>
                 </TableCell>
 

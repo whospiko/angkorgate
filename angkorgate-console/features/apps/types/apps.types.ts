@@ -1,6 +1,9 @@
 import { z } from "zod"
 import type { Scope } from "@/features/scopes"
 
+export const APP_RBAC_MODES = ["APP_LOCAL", "CENTRALIZED"] as const
+export type AppRbacMode = (typeof APP_RBAC_MODES)[number]
+
 export interface AppSetting {
   id?: string
   appCode: string
@@ -23,6 +26,7 @@ export interface AppSetting {
   requirePkce: boolean
   isPublicClient: boolean
   requireAppAssignment?: boolean
+  rbacMode?: AppRbacMode
   realmId?: string
   allowedScopes?: Scope[]
   // Legacy fields
@@ -57,6 +61,7 @@ export const CreateAppSchema = z.object({
   requirePkce: z.boolean().optional().default(true),
   isPublicClient: z.boolean().optional().default(false),
   requireAppAssignment: z.boolean().optional().default(false),
+  rbacMode: z.enum(APP_RBAC_MODES).optional().default("APP_LOCAL"),
   scopeIds: z.array(z.string()).optional().default([]),
   // Legacy settings
   oauthEnabled: z.boolean().optional().default(false),

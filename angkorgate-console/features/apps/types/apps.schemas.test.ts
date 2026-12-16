@@ -34,6 +34,19 @@ describe("features/apps: Apps Schemas & Redirect URI Simulation", () => {
         requireAppAssignment: true,
       })
       assert.strictEqual(parsed.requireAppAssignment, true)
+      assert.strictEqual(parsed.rbacMode, "APP_LOCAL")
+    })
+
+    test("accepts rbacMode=CENTRALIZED in CreateAppSchema and UpdateAppSchema", () => {
+      const created = CreateAppSchema.parse({
+        appCode: "angkorsmile-web",
+        name: "AngkorSmile",
+        rbacMode: "CENTRALIZED",
+      })
+      assert.strictEqual(created.rbacMode, "CENTRALIZED")
+
+      const updated = UpdateAppSchema.parse({ rbacMode: "CENTRALIZED" })
+      assert.strictEqual(updated.rbacMode, "CENTRALIZED")
     })
 
     test("accepts public SPA client input", () => {
