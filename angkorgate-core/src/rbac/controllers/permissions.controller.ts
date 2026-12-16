@@ -23,7 +23,7 @@ import type { Request } from 'express';
 import { AuditService } from '../../audit/services/audit.service';
 import { extractClientContext } from '../../auth/utils/client-context.util';
 import { RbacService } from '../services/rbac.service';
-import { CreatePermissionDto } from '../dto/create-permission.dto';
+import { BulkCreatePermissionsDto, CreatePermissionDto } from '../dto/create-permission.dto';
 import { OverridePermissionDto } from '../dto/override-permission.dto';
 
 @ApiTags('RBAC - Permissions')
@@ -55,17 +55,59 @@ export class PermissionsController {
             action: 'permission.created',
             entity: 'permission',
             entityId: dto.code,
-            newValue: { code: dto.code, resource: dto.resource, action: dto.action },
+            newValue: {
+                code: dto.code,
+                appCode: dto.appCode ?? null,
+                resource: dto.resource,
+                action: dto.action,
+            },
             ipAddress,
         });
         return created;
     }
 
+    @Post('permissions/bulk')
+    @HttpCode(HttpStatus.CREATED)
+    @ApiOperation({ summary: 'Bulk create permissions idempotently (skips already-existing codes)' })
+    @ApiResponse({ status: 201, description: 'Bulk permission creation summary returned' })
+    async createBulk(@Body() dto: BulkCreatePermissionsDto, @Req() req?: Request) {
+        const result = await this.rbac.createPermissionsBulk(dto.permissions);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'permission.bulk_created',
+            entity: 'permission',
+            entityId: `bulk:${dto.permissions.length}`,
+            newValue: { created: result.created, skipped: result.skipped },
+            ipAddress,
+        });
+        return result;
+    }
+
     @Get('permissions')
-    @ApiOperation({ summary: 'List all permissions' })
-    @ApiResponse({ status: 200, description: 'List of all system permissions' })
-    findAll() {
-        return this.rbac.findAllPermissions();
+    @ApiOperation({ summary: 'List all permissions (optionally filtered by appCode)' })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by appCode (use _global for platform-level permissions)' })
+    @ApiResponse({ status: 200, description: 'List of permissions' })
+    findAll(@Query('appCode') appCode?: string) {
+        return this.rbac.findAllPermissions(appCode);
+    }
+
+    @Delete('permissions/:code')
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiOperation({ summary: 'Delete a permission by code' })
+    @ApiParam({ name: 'code', description: 'Permission code (e.g. clinic:patients:read)' })
+    @ApiResponse({ status: 204, description: 'Permission deleted' })
+    @ApiResponse({ status: 404, description: 'Permission not found' })
+    async removePermission(@Param('code') code: string, @Req() req?: Request) {
+        await this.rbac.deletePermission(code);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'permission.deleted',
+            entity: 'permission',
+            entityId: code,
+            ipAddress,
+        });
     }
 
     @Get('permissions/:code')

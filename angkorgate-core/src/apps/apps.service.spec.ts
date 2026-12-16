@@ -10,7 +10,11 @@ import { UserAppAccessService } from './user-app-access.service';
 describe('AppsService', () => {
     let service: AppsService;
     let repo: ReturnType<typeof createMockRepository>;
-    let scopesService: { findByIds: jest.Mock; findDefaultScopes: jest.Mock };
+    let scopesService: {
+        findByIds: jest.Mock;
+        findDefaultScopes: jest.Mock;
+        findByName: jest.Mock;
+    };
     let cache: { wrap: jest.Mock; del: jest.Mock };
     let appAccess: {
         hasAccess: jest.Mock;
@@ -25,6 +29,7 @@ describe('AppsService', () => {
         scopesService = {
             findByIds: jest.fn().mockResolvedValue([]),
             findDefaultScopes: jest.fn().mockResolvedValue([]),
+            findByName: jest.fn().mockResolvedValue(null),
         };
         cache = {
             wrap: jest.fn((_k: string, fn: () => Promise<unknown>) => fn()),
@@ -162,6 +167,36 @@ describe('AppsService', () => {
 
             expect(await service.canUserAccessApp('clinic-app', '')).toBe(false);
             expect(appAccess.hasAccess).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('rbacMode configuration', () => {
+        it('defaults rbacMode to APP_LOCAL and attaches permissions scope when CENTRALIZED', async () => {
+            const permScope = { id: 'scope-perm', name: 'permissions' };
+            scopesService.findByName.mockResolvedValue(permScope);
+            repo.create.mockImplementation((d) => d);
+            repo.save.mockImplementation((d) => Promise.resolve({ id: 'app-c1', ...d }));
+            repo.findOne.mockResolvedValue({
+                id: 'app-c1',
+                appCode: 'angkorsmile-web',
+                rbacMode: 'CENTRALIZED',
+                allowedScopes: [permScope],
+            });
+
+            const created = await service.create({
+                appCode: 'angkorsmile-web',
+                name: 'AngkorSmile Clinic',
+                rbacMode: 'CENTRALIZED',
+            });
+
+            expect(repo.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    rbacMode: 'CENTRALIZED',
+                    allowedScopes: [permScope],
+                }),
+            );
+            expect(created.rbacMode).toBe('CENTRALIZED');
+            expect(await service.getRbacMode('angkorsmile-web')).toBe('CENTRALIZED');
         });
     });
 });

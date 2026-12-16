@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AppSetting } from './entities/app-setting.entity';
+import { AppSetting, type AppRbacMode } from './entities/app-setting.entity';
 import { CreateAppDto } from './dto/create-app.dto';
 import { UpdateAppSettingsDto } from './dto/update-app-settings.dto';
 import { CacheService } from '../cache/cache.service';
@@ -50,6 +50,24 @@ export class AppsService {
         return a;
     }
 
+    async getRbacMode(code: string): Promise<AppRbacMode> {
+        const app = await this.findByCode(code);
+        return app?.rbacMode === 'CENTRALIZED' ? 'CENTRALIZED' : 'APP_LOCAL';
+    }
+
+    private async ensurePermissionsScopeForCentralized(
+        scopes: AppSetting['allowedScopes'],
+        rbacMode: AppRbacMode,
+    ): Promise<AppSetting['allowedScopes']> {
+        if (rbacMode !== 'CENTRALIZED' || typeof this.scopesService.findByName !== 'function') {
+            return scopes;
+        }
+        const alreadyHas = scopes.some((s) => s.name === 'permissions');
+        if (alreadyHas) return scopes;
+        const permScope = await this.scopesService.findByName('permissions');
+        return permScope ? [...scopes, permScope] : scopes;
+    }
+
     async create(dto: CreateAppDto): Promise<AppSetting> {
         const isPublic = dto.isPublicClient ?? false;
         let clientSecret: string | null = null;
@@ -63,6 +81,8 @@ export class AppsService {
                 ? dto.validRedirectUris
                 : dto.allowedRedirectUrls || ['http://localhost:5173/callback'];
 
+        const rbacMode: AppRbacMode = dto.rbacMode ?? 'APP_LOCAL';
+
         // Resolve scopes: use explicitly provided scopeIds or default system scopes
         let scopes = [];
         if (dto.scopeIds && dto.scopeIds.length > 0) {
@@ -70,6 +90,7 @@ export class AppsService {
         } else {
             scopes = await this.scopesService.findDefaultScopes();
         }
+        scopes = await this.ensurePermissionsScopeForCentralized(scopes, rbacMode);
 
         const app = this.repo.create({
             appCode: dto.appCode,
@@ -89,6 +110,7 @@ export class AppsService {
             requirePkce: dto.requirePkce ?? true,
             isPublicClient: isPublic,
             requireAppAssignment: dto.requireAppAssignment ?? false,
+            rbacMode,
             oauthEnabled: dto.oauthEnabled ?? false,
             enabledProviders: dto.enabledProviders ?? [],
             passwordLoginEnabled: dto.passwordLoginEnabled ?? true,
@@ -145,6 +167,7 @@ export class AppsService {
         if (dto.serviceAccountsEnabled !== undefined) app.serviceAccountsEnabled = dto.serviceAccountsEnabled;
         if (dto.requirePkce !== undefined) app.requirePkce = dto.requirePkce;
         if (dto.requireAppAssignment !== undefined) app.requireAppAssignment = dto.requireAppAssignment;
+        if (dto.rbacMode !== undefined) app.rbacMode = dto.rbacMode;
 
         // Legacy auth flags
         if (dto.oauthEnabled !== undefined) app.oauthEnabled = dto.oauthEnabled;
@@ -156,6 +179,12 @@ export class AppsService {
         // Scopes update
         if (dto.scopeIds !== undefined) {
             app.allowedScopes = await this.scopesService.findByIds(dto.scopeIds);
+        }
+        if (app.rbacMode === 'CENTRALIZED') {
+            app.allowedScopes = await this.ensurePermissionsScopeForCentralized(
+                app.allowedScopes ?? [],
+                app.rbacMode,
+            );
         }
 
         await this.repo.save(app);

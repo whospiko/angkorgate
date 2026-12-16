@@ -11,6 +11,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { SUPPORTED_PROVIDER_CODES } from '../../oauth/oauth-providers.constants';
+import { APP_RBAC_MODES, type AppRbacMode } from '../entities/app-setting.entity';
 
 export const KNOWN_OAUTH_PROVIDERS = SUPPORTED_PROVIDER_CODES;
 
@@ -153,6 +154,15 @@ export class CreateAppDto {
     @IsOptional()
     @IsBoolean()
     requireAppAssignment?: boolean;
+
+    @ApiPropertyOptional({
+        description: 'Permission resolution strategy: APP_LOCAL (downstream app maps roles) or CENTRALIZED (AngkorGate manages granular permissions)',
+        enum: APP_RBAC_MODES,
+        default: 'APP_LOCAL',
+    })
+    @IsOptional()
+    @IsIn(APP_RBAC_MODES)
+    rbacMode?: AppRbacMode;
 
     @ApiPropertyOptional({
         description: 'List of Scope IDs assigned to this client application',

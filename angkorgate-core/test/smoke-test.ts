@@ -1462,6 +1462,135 @@ async function runSmokeTest() {
                 !silentSsoBlocked.header.location?.includes('code='),
         );
 
+        // ══════════════════════════════════════════════════════════════════
+        logSection('15. Per-App RBAC Mode (APP_LOCAL vs CENTRALIZED) & App Permissions');
+        // ══════════════════════════════════════════════════════════════════
+        const switchModeRes = await request(http)
+            .patch('/admin/apps/smoke-clinic')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ rbacMode: 'CENTRALIZED' });
+        const switchModeData = dataOf(switchModeRes);
+        assert(
+            'PATCH /admin/apps/:code sets rbacMode=CENTRALIZED',
+            switchModeRes.status === 200 && switchModeData?.rbacMode === 'CENTRALIZED',
+        );
+
+        const rbacModePublicRes = await request(http).get('/oidc/clients/smoke-clinic/rbac-mode');
+        assert(
+            'GET /oidc/clients/:code/rbac-mode returns active mode',
+            rbacModePublicRes.status === 200 && rbacModePublicRes.body?.rbacMode === 'CENTRALIZED',
+        );
+
+        const bulkPermsRes = await request(http)
+            .post('/rbac/permissions/bulk')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                permissions: [
+                    {
+                        code: 'clinic:patients:read',
+                        appCode: 'smoke-clinic',
+                        resource: 'patients',
+                        action: 'read',
+                        description: 'View patients in clinic',
+                    },
+                    {
+                        code: 'clinic:patients:write',
+                        appCode: 'smoke-clinic',
+                        resource: 'patients',
+                        action: 'write',
+                        description: 'Create/edit patients in clinic',
+                    },
+                ],
+            });
+        assert(
+            'POST /rbac/permissions/bulk creates 3-segment app permissions',
+            bulkPermsRes.status === 201 && dataOf(bulkPermsRes)?.created === 2,
+        );
+
+        const filteredPermsRes = await request(http)
+            .get('/rbac/permissions?appCode=smoke-clinic')
+            .set('Authorization', `Bearer ${adminToken}`);
+        const filteredPerms = dataOf(filteredPermsRes);
+        assert(
+            'GET /rbac/permissions?appCode=smoke-clinic filters app permissions',
+            filteredPermsRes.status === 200 &&
+                Array.isArray(filteredPerms) &&
+                filteredPerms.length === 2 &&
+                filteredPerms.every((p: any) => p.appCode === 'smoke-clinic'),
+        );
+
+        const overridePermRes = await request(http)
+            .post('/rbac/overrides')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                userId: unassignedUserData.id,
+                permissionCode: 'clinic:patients:read',
+                effect: 'GRANT',
+            });
+        assert(
+            'POST /rbac/overrides grants app-scoped permission to user',
+            overridePermRes.status === 204,
+        );
+
+        await request(http)
+            .post(`/admin/apps/smoke-clinic/users/${unassignedUserData.id}`)
+            .set('Authorization', `Bearer ${adminToken}`);
+
+        const cenAuth = await request(http)
+            .get('/oidc/auth')
+            .set('Cookie', jarHeader())
+            .query({
+                client_id: 'smoke-clinic',
+                response_type: 'code',
+                scope: 'openid email profile roles',
+                redirect_uri: 'http://localhost:5173/callback',
+                state: 'smoke-cen-1',
+            });
+        trackJar(cenAuth);
+        let cenLoc = cenAuth.header.location;
+        if (cenLoc?.includes('/oidc/interaction/')) {
+            const cenConsent = await request(http).get(toRel(cenLoc)).set('Cookie', jarHeader());
+            trackJar(cenConsent);
+            const cenResume = await request(http)
+                .get(toRel(cenConsent.header.location))
+                .set('Cookie', jarHeader());
+            trackJar(cenResume);
+            cenLoc = cenResume.header.location;
+        }
+        const cenCode = cenLoc ? new URL(cenLoc).searchParams.get('code') : null;
+        const cenTokenRes = await request(http)
+            .post('/oidc/token')
+            .type('form')
+            .send({
+                grant_type: 'authorization_code',
+                code: cenCode,
+                redirect_uri: 'http://localhost:5173/callback',
+                client_id: 'smoke-clinic',
+                client_secret: dataOf(restrictedAppRes)?.clientSecret,
+            });
+        const cenAccessToken = cenTokenRes.body?.access_token;
+        const cenIdPayload = cenTokenRes.body?.id_token
+            ? JSON.parse(Buffer.from(cenTokenRes.body.id_token.split('.')[1], 'base64url').toString('utf8'))
+            : null;
+        const cenMeRes = await request(http)
+            .get('/oidc/me')
+            .set('Authorization', `Bearer ${cenAccessToken}`);
+
+        assert(
+            'CENTRALIZED OIDC ID token includes rbac_mode=CENTRALIZED and permissions automatically',
+            cenTokenRes.status === 200 &&
+                cenIdPayload?.rbac_mode === 'CENTRALIZED' &&
+                Array.isArray(cenIdPayload?.permissions) &&
+                cenIdPayload.permissions.includes('clinic:patients:read'),
+        );
+        assert(
+            'CENTRALIZED OIDC /oidc/me UserInfo returns rbac_mode=CENTRALIZED and app permissions',
+            cenMeRes.status === 200 &&
+                cenMeRes.body?.rbac_mode === 'CENTRALIZED' &&
+                Array.isArray(cenMeRes.body?.permissions) &&
+                cenMeRes.body.permissions.includes('clinic:patients:read'),
+        );
+
     } catch (err) {
         console.error(`\n${c.red}💥 Smoke test crashed unexpectedly:${c.reset}`, err);
         hasErrors = true;

@@ -102,6 +102,18 @@ export class OidcController {
         return this.oidcService.callback()(req, res);
     }
 
+    @Get('clients/:code/rbac-mode')
+    @ApiOperation({ summary: 'Get active RBAC permission mode configured for a registered client app' })
+    @ApiParam({ name: 'code', description: 'Application / OIDC client code' })
+    @ApiResponse({ status: 200, description: 'Returns { appCode, rbacMode }' })
+    async getClientRbacMode(@Param('code') code: string) {
+        const app = await this.appsService.findByCodeOrFail(code);
+        return {
+            appCode: app.appCode,
+            rbacMode: app.rbacMode ?? 'APP_LOCAL',
+        };
+    }
+
     /** Session & Token Management */
     @All('session/end')
     @ApiOperation({ summary: 'OpenID Connect End Session / Logout Endpoint' })

@@ -10,6 +10,9 @@ import {
 } from 'typeorm';
 import { Scope } from '../../scopes/entities/scope.entity';
 
+export const APP_RBAC_MODES = ['APP_LOCAL', 'CENTRALIZED'] as const;
+export type AppRbacMode = (typeof APP_RBAC_MODES)[number];
+
 @Entity('app_settings')
 export class AppSetting {
     @PrimaryGeneratedColumn('uuid')
@@ -90,6 +93,9 @@ export class AppSetting {
 
     @Column({ name: 'require_app_assignment', type: 'boolean', default: false })
     requireAppAssignment: boolean;
+
+    @Column({ name: 'rbac_mode', type: 'varchar', length: 20, default: 'APP_LOCAL' })
+    rbacMode: AppRbacMode;
 
     // Multi-tenancy foundation (Keycloak Realm equivalent)
     @Column({ name: 'realm_id', type: 'uuid', default: '00000000-0000-0000-0000-000000000000' })

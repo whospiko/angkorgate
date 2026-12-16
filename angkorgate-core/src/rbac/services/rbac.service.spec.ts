@@ -173,4 +173,70 @@ describe('RbacService', () => {
             ).rejects.toThrow('already exists');
         });
     });
+
+    describe('app-scoped permissions', () => {
+        it('creates app-scoped permission and filters by appCode', async () => {
+            permRepo.findOne.mockResolvedValue(null);
+            permRepo.create.mockImplementation((d) => d);
+            permRepo.save.mockImplementation(async (d) => ({ id: 'p-1', ...d }));
+
+            const created = await service.createPermission({
+                code: 'clinic:patients:read',
+                appCode: 'angkorsmile-web',
+                resource: 'patients',
+                action: 'read',
+                description: 'Read clinic patients',
+            });
+
+            expect(created).toMatchObject({
+                code: 'clinic:patients:read',
+                appCode: 'angkorsmile-web',
+                resource: 'patients',
+                action: 'read',
+            });
+
+            permRepo.find.mockResolvedValue([created]);
+            const filtered = await service.findAllPermissions('angkorsmile-web');
+            expect(permRepo.find).toHaveBeenCalledWith({
+                where: { appCode: 'angkorsmile-web' },
+                order: { code: 'ASC' },
+            });
+            expect(filtered).toHaveLength(1);
+        });
+
+        it('bulk creates missing permissions idempotently', async () => {
+            const existingPerm = {
+                id: 'p-1',
+                code: 'clinic:patients:read',
+                appCode: 'angkorsmile-web',
+                resource: 'patients',
+                action: 'read',
+            };
+            permRepo.find.mockResolvedValue([existingPerm]);
+            permRepo.create.mockImplementation((d) => ({ id: 'p-2', ...d }));
+            permRepo.save.mockImplementation(async (items) => items);
+
+            const res = await service.createPermissionsBulk([
+                {
+                    code: 'clinic:patients:read',
+                    appCode: 'angkorsmile-web',
+                    resource: 'patients',
+                    action: 'read',
+                },
+                {
+                    code: 'clinic:patients:write',
+                    appCode: 'angkorsmile-web',
+                    resource: 'patients',
+                    action: 'write',
+                },
+            ]);
+
+            expect(res.created).toBe(1);
+            expect(res.skipped).toBe(1);
+            expect(res.permissions.map((p) => p.code)).toEqual([
+                'clinic:patients:read',
+                'clinic:patients:write',
+            ]);
+        });
+    });
 });

@@ -69,7 +69,9 @@ export class TypeOrmOidcAdapter implements Adapter {
             const allowedScopes =
                 app.allowedScopes && app.allowedScopes.length > 0
                     ? app.allowedScopes.map((s) => s.name).join(' ')
-                    : 'openid profile email roles offline_access';
+                    : app.rbacMode === 'CENTRALIZED'
+                      ? 'openid profile email roles permissions offline_access'
+                      : 'openid profile email roles offline_access';
 
             return {
                 client_id: app.appCode,

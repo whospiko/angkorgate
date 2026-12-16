@@ -11,6 +11,7 @@ import { OidcAdapterService } from '../adapters/oidc.adapter';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { AppsService } from '../../apps/apps.service';
+import type { AppRbacMode } from '../../apps/entities/app-setting.entity';
 import { OauthProvider } from '../../oauth/entities/oauth-provider.entity';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import { Employee } from '../../employees/entities/employee.entity';
@@ -91,11 +92,13 @@ export class OidcService implements OnModuleInit {
 
             clients: staticClients,
 
-            findAccount: async (ctx: KoaContextWithOIDC, id: string) => {
+            findAccount: async (ctx: KoaContextWithOIDC, id: string, token?: any) => {
                 const user = await this.usersService.findById(id);
                 if (!user) return undefined;
                 const roles = await this.rbacService.getUserRoleCodes(id);
                 const permissions = await this.rbacService.getUserPermissions(id);
+                const clientId = token?.clientId || ctx?.oidc?.client?.clientId;
+                const rbacMode = await this.resolveClientRbacMode(clientId);
                 const dataSource = this.dataSource;
 
                 return {
@@ -128,7 +131,21 @@ export class OidcService implements OnModuleInit {
                             claimsObj['https://angkorgate.com/roles'] = roles;
                         }
 
-                        if (shouldIncludeAll || scopeList.includes('permissions')) {
+                        if (
+                            shouldIncludeAll ||
+                            scopeList.includes('roles') ||
+                            scopeList.includes('permissions') ||
+                            scopeList.includes('profile')
+                        ) {
+                            claimsObj.rbac_mode = rbacMode;
+                            claimsObj['https://angkorgate.com/rbac_mode'] = rbacMode;
+                        }
+
+                        if (
+                            shouldIncludeAll ||
+                            scopeList.includes('permissions') ||
+                            rbacMode === 'CENTRALIZED'
+                        ) {
                             claimsObj.permissions = permissions;
                             claimsObj['https://angkorgate.com/permissions'] = permissions;
                         }
@@ -172,9 +189,29 @@ export class OidcService implements OnModuleInit {
                 openid: ['sub'],
                 email: ['email', 'email_verified'],
                 phone: ['phone', 'phone_verified'],
-                profile: ['name', 'preferred_username', 'roles', 'permissions'],
-                roles: ['roles', 'https://angkorgate.com/roles'],
-                permissions: ['permissions', 'https://angkorgate.com/permissions'],
+                profile: [
+                    'name',
+                    'preferred_username',
+                    'roles',
+                    'permissions',
+                    'https://angkorgate.com/permissions',
+                    'rbac_mode',
+                    'https://angkorgate.com/rbac_mode',
+                ],
+                roles: [
+                    'roles',
+                    'https://angkorgate.com/roles',
+                    'rbac_mode',
+                    'https://angkorgate.com/rbac_mode',
+                    'permissions',
+                    'https://angkorgate.com/permissions',
+                ],
+                permissions: [
+                    'permissions',
+                    'https://angkorgate.com/permissions',
+                    'rbac_mode',
+                    'https://angkorgate.com/rbac_mode',
+                ],
                 'hr:employee': ['employee', 'https://angkorgate.com/employee'],
             },
 
@@ -265,6 +302,8 @@ export class OidcService implements OnModuleInit {
                         if (token.accountId) {
                             const tokenScope = token.scope ? String(token.scope).split(' ') : [];
                             const shouldIncludeAll = tokenScope.length === 0;
+                            const clientId = token?.clientId || ctx?.oidc?.client?.clientId;
+                            const rbacMode = await this.resolveClientRbacMode(clientId);
 
                             if (shouldIncludeAll || tokenScope.includes('roles')) {
                                 const roles = await this.rbacService.getUserRoleCodes(token.accountId);
@@ -272,7 +311,16 @@ export class OidcService implements OnModuleInit {
                                 jwt.payload['https://angkorgate.com/roles'] = roles;
                             }
 
-                            if (shouldIncludeAll || tokenScope.includes('permissions')) {
+                            if (shouldIncludeAll || tokenScope.includes('roles') || tokenScope.includes('permissions')) {
+                                jwt.payload.rbac_mode = rbacMode;
+                                jwt.payload['https://angkorgate.com/rbac_mode'] = rbacMode;
+                            }
+
+                            if (
+                                shouldIncludeAll ||
+                                tokenScope.includes('permissions') ||
+                                rbacMode === 'CENTRALIZED'
+                            ) {
                                 const permissions = await this.rbacService.getUserPermissions(token.accountId);
                                 jwt.payload.permissions = permissions;
                                 jwt.payload['https://angkorgate.com/permissions'] = permissions;
@@ -356,6 +404,18 @@ export class OidcService implements OnModuleInit {
             );
         }
         return policy;
+    }
+
+    async resolveClientRbacMode(clientId?: string): Promise<AppRbacMode> {
+        if (!clientId || typeof this.appsService?.findByCode !== 'function') {
+            return 'APP_LOCAL';
+        }
+        try {
+            const app = await this.appsService.findByCode(clientId);
+            return app?.rbacMode === 'CENTRALIZED' ? 'CENTRALIZED' : 'APP_LOCAL';
+        } catch {
+            return 'APP_LOCAL';
+        }
     }
 
     async checkUserAccessForInteraction(

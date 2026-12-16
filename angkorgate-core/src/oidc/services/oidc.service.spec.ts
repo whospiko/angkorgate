@@ -12,7 +12,7 @@ describe('OidcService', () => {
     let adapterService: { createAdapter: jest.Mock };
     let usersService: { findById: jest.Mock };
     let rbacService: { getUserRoleCodes: jest.Mock; getUserPermissions: jest.Mock };
-    let appsService: { canUserAccessApp: jest.Mock };
+    let appsService: { canUserAccessApp: jest.Mock; findByCode: jest.Mock };
 
     beforeEach(async () => {
         config = {
@@ -40,6 +40,7 @@ describe('OidcService', () => {
 
         appsService = {
             canUserAccessApp: jest.fn().mockResolvedValue(true),
+            findByCode: jest.fn().mockResolvedValue({ appCode: 'test-client', rbacMode: 'APP_LOCAL' }),
         };
 
         const module = await Test.createTestingModule({
@@ -138,5 +139,68 @@ describe('OidcService', () => {
 
         const res = await service.checkUserAccessForInteraction('uid-1', 'user-1');
         expect(res).toEqual({ allowed: false, clientId: 'clinic-prod' });
+    });
+
+    it('emits rbac_mode and auto-includes permissions in CENTRALIZED mode even when only roles scope is requested', async () => {
+        await service.onModuleInit();
+        usersService.findById.mockResolvedValue({
+            id: 'user-1',
+            email: 'doctor@clinic.test',
+            isEmailVerified: true,
+            phone: null,
+            isPhoneVerified: false,
+        });
+        rbacService.getUserRoleCodes.mockResolvedValue(['DOCTOR']);
+        rbacService.getUserPermissions.mockResolvedValue(['clinic:patients:read', 'clinic:patients:write']);
+        appsService.findByCode.mockResolvedValue({ appCode: 'angkorsmile-web', rbacMode: 'CENTRALIZED' });
+
+        const findAccount = (service as any).savedConfiguration.findAccount;
+        const account = await findAccount(
+            { oidc: { client: { clientId: 'angkorsmile-web' } } },
+            'user-1',
+        );
+        const claims = await account.claims('id_token', 'openid profile roles');
+        expect(claims.rbac_mode).toBe('CENTRALIZED');
+        expect(claims['https://angkorgate.com/rbac_mode']).toBe('CENTRALIZED');
+        expect(claims.roles).toEqual(['DOCTOR']);
+        expect(claims.permissions).toEqual(['clinic:patients:read', 'clinic:patients:write']);
+        expect(claims['https://angkorgate.com/permissions']).toEqual([
+            'clinic:patients:read',
+            'clinic:patients:write',
+        ]);
+
+        const customizer = (service as any).savedConfiguration.formats.customizers.jwt;
+        const jwtPayload: Record<string, unknown> = {};
+        await customizer(
+            { oidc: { client: { clientId: 'angkorsmile-web' } } },
+            { accountId: 'user-1', scope: 'openid roles', clientId: 'angkorsmile-web' },
+            { payload: jwtPayload },
+        );
+        expect(jwtPayload.rbac_mode).toBe('CENTRALIZED');
+        expect(jwtPayload.permissions).toEqual(['clinic:patients:read', 'clinic:patients:write']);
+    });
+
+    it('keeps permissions omitted in APP_LOCAL mode when permissions scope is not requested', async () => {
+        await service.onModuleInit();
+        usersService.findById.mockResolvedValue({
+            id: 'user-1',
+            email: 'staff@sc.test',
+            isEmailVerified: true,
+            phone: null,
+            isPhoneVerified: false,
+        });
+        rbacService.getUserRoleCodes.mockResolvedValue(['SHORT_COURSE_STAFF']);
+        rbacService.getUserPermissions.mockResolvedValue(['sc:courses:read']);
+        appsService.findByCode.mockResolvedValue({ appCode: 'cs-short-course', rbacMode: 'APP_LOCAL' });
+
+        const findAccount = (service as any).savedConfiguration.findAccount;
+        const account = await findAccount(
+            { oidc: { client: { clientId: 'cs-short-course' } } },
+            'user-1',
+        );
+        const claims = await account.claims('id_token', 'openid roles');
+        expect(claims.rbac_mode).toBe('APP_LOCAL');
+        expect(claims.roles).toEqual(['SHORT_COURSE_STAFF']);
+        expect(claims.permissions).toBeUndefined();
     });
 });

@@ -6,7 +6,7 @@ import {
     Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import { Role } from '../entities/role.entity';
 import { Permission } from '../entities/permission.entity';
 import { RolePermission } from '../entities/role-permission.entity';
@@ -188,6 +188,7 @@ export class RbacService {
 
         const p = this.permRepo.create({
             code: dto.code,
+            appCode: dto.appCode ?? null,
             resource: dto.resource,
             action: dto.action,
             description: dto.description ?? null,
@@ -195,8 +196,56 @@ export class RbacService {
         return this.permRepo.save(p);
     }
 
-    async findAllPermissions(): Promise<Permission[]> {
+    async createPermissionsBulk(items: CreatePermissionDto[]): Promise<{
+        created: number;
+        skipped: number;
+        permissions: Permission[];
+    }> {
+        const codes = items.map((i) => i.code);
+        const existing = await this.permRepo.find({ where: { code: In(codes) } });
+        const existingMap = new Map(existing.map((p) => [p.code, p]));
+        const toCreate: Permission[] = [];
+        for (const item of items) {
+            if (!existingMap.has(item.code)) {
+                const entity = this.permRepo.create({
+                    code: item.code,
+                    appCode: item.appCode ?? null,
+                    resource: item.resource,
+                    action: item.action,
+                    description: item.description ?? null,
+                });
+                toCreate.push(entity);
+                existingMap.set(item.code, entity);
+            }
+        }
+        const saved = toCreate.length > 0 ? await this.permRepo.save(toCreate) : [];
+        return {
+            created: saved.length,
+            skipped: items.length - saved.length,
+            permissions: [...existing, ...saved].sort((a, b) => a.code.localeCompare(b.code)),
+        };
+    }
+
+    async findAllPermissions(appCode?: string): Promise<Permission[]> {
+        if (appCode === '_global' || appCode === 'global') {
+            return this.permRepo.find({
+                where: { appCode: IsNull() },
+                order: { code: 'ASC' },
+            });
+        }
+        if (appCode && appCode.trim()) {
+            return this.permRepo.find({
+                where: { appCode: appCode.trim() },
+                order: { code: 'ASC' },
+            });
+        }
         return this.permRepo.find({ order: { code: 'ASC' } });
+    }
+
+    async deletePermission(code: string): Promise<void> {
+        const p = await this.findPermissionByCodeOrFail(code);
+        await this.permRepo.delete(p.id);
+        await this.cache?.delByPattern('rbac:perms:*');
     }
 
     async findPermissionByCodeOrFail(code: string): Promise<Permission> {
