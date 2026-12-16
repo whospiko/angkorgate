@@ -29,7 +29,7 @@ AngkorGate gives developers and organizations a clean, self-hosted alternative t
 
 | Category | Capabilities |
 | :--- | :--- |
-| **Authentication & SSO** | Email/password auth, RS256 JWT access & refresh tokens, **Refresh Token Rotation & Reuse Detection** (family revocation), first-time Setup Wizard, OAuth 2.0 / OpenID Connect (OIDC Discovery & JWKS), and **Per-App User Access Assignment** (`requireAppAssignment` + `user_app_access`) enforcing client-level login & silent SSO isolation (`403 APP_ACCESS_DENIED`). |
+| **Authentication & SSO** | Email/password auth, RS256 JWT access & refresh tokens, **Refresh Token Rotation & Reuse Detection** (family revocation), first-time Setup Wizard (`/setup`) with optional **Kubernetes Secret Link** (`k8s_api`, `/etc/secrets`, `envFrom`), OAuth 2.0 / OpenID Connect (OIDC Discovery & JWKS), and **Per-App User Access Assignment** (`requireAppAssignment` + `user_app_access`) enforcing client-level login & silent SSO isolation (`403 APP_ACCESS_DENIED`). |
 | **Passkeys, Passwordless & MFA** | Passwordless WebAuthn / FIDO2 Passkeys (Touch ID, Face ID, Security Keys), Magic Links, Email/SMS OTP, and Time-based One-Time Passwords (MFA / TOTP). |
 | **Step-Up Auth & Masked Secrets** | All client secrets, API keys, OAuth secrets, and runtime credentials are masked (`••••••••`) by default and gated behind a **5-minute Step-Up ("Sudo") window** supporting **Passkey**, **Password**, **TOTP**, or **Email OTP** (for OAuth-only accounts). |
 | **Google-Aligned Token Lifetimes** | Live-configurable JWT & OIDC token TTLs in **Settings → Environment** (`/settings/environment`), defaulting to **1 hour (`3600s`)** access/ID tokens and **180 days (`15552000s`)** refresh tokens. |
@@ -103,7 +103,7 @@ All endpoints are served cleanly from `http://127.0.0.1:8080`:
 - **OIDC Discovery:** `http://127.0.0.1:8080/.well-known/openid-configuration` (and `/oidc/.well-known/openid-configuration`)
 - **Swagger API:** `http://127.0.0.1:8080/api`
 
-For production (`start`), you can now launch AngkorGate with **zero environment variables** and complete setup in the browser at `http://127.0.0.1:8080/setup` (Database: PostgreSQL or SQLite with connection testing, Cache: In-Memory or Redis, Server URL, and Admin account). Secrets and encrypted configuration are automatically persisted in `/data`:
+For production (`start`), you can launch AngkorGate with **zero environment variables** and complete setup in the browser at `http://127.0.0.1:8080/setup` (Database: PostgreSQL or SQLite with connection testing, Cache: In-Memory or Redis, Server URL, Admin account, and optional **Kubernetes Secret Link** for `k8s_api`, mounted volume `/etc/secrets`, or Pod `envFrom` — manageable & re-syncable anytime under **Settings → Environment → System**). Secrets and encrypted configuration are automatically persisted in `/data`:
 
 ```bash
 docker run -d --name angkorgate \

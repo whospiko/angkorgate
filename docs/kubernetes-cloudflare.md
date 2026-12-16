@@ -510,7 +510,35 @@ Then open `https://auth.yourdomain.com/setup`, enter PostgreSQL (`postgres.angko
 
 In **0. Kubernetes Secret Link** on `/setup` (and **Settings → Environment → System** after setup), you can link a Kubernetes `Secret` (e.g. `angkorgate-uat-secrets`) so database passwords, Redis passwords, JWT/MFA keys, and SMTP/Telegram credentials resolve straight from Kubernetes instead of being stored inside `config.json`:
 
-- **Kubernetes API (`k8s_api`)**: Fetch directly via Pod ServiceAccount (`Role` granting `get` on `secrets` with `resourceNames: ["angkorgate-uat-secrets"]`).
+- **Kubernetes API (`k8s_api`)**: Fetch directly via Pod ServiceAccount (`Role` granting `get` on `secrets` with `resourceNames: ["angkorgate-uat-secrets"]`):
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: angkorgate-uat-secrets-reader
+  namespace: angkorgate-uat
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["angkorgate-uat-secrets"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: angkorgate-uat-secrets-reader-binding
+  namespace: angkorgate-uat
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: angkorgate-uat
+roleRef:
+  kind: Role
+  name: angkorgate-uat-secrets-reader
+  apiGroup: rbac.authorization.k8s.io
+```
+
 - **Mounted Volume (`mounted_dir`)**: Read from `/etc/secrets` (`volumeMounts[].readOnly: true`) with zero RBAC required.
 - **Pod `envFrom` (`pod_env`)**: Inspect keys already injected via `envFrom: [{ secretRef: { name: angkorgate-uat-secrets } }]` and click **Sync Now** after rotating secrets with `kubectl`.
 
