@@ -26,7 +26,10 @@ export async function getApps(): Promise<AppSetting[]> {
 export async function getAppByCode(code: string): Promise<AppSetting | null> {
   try {
     return await apiClient.get<AppSetting>(`/admin/apps/${encodeURIComponent(code)}`)
-  } catch {
+  } catch (error) {
+    if (error instanceof ApiError && error.statusCode === 401) {
+      redirect(`/login?unauthorized=1&redirect=/apps/${encodeURIComponent(code)}`)
+    }
     return null
   }
 }
@@ -51,6 +54,7 @@ export async function updateAppAction(
   try {
     const updated = await apiClient.patch<AppSetting>(`/admin/apps/${encodeURIComponent(code)}`, input)
     revalidatePath("/apps")
+    revalidatePath(`/apps/${encodeURIComponent(code)}`)
     return { success: true, data: updated }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to update application" }
@@ -63,6 +67,7 @@ export async function deleteAppAction(
   try {
     await apiClient.delete(`/admin/apps/${encodeURIComponent(code)}`)
     revalidatePath("/apps")
+    revalidatePath(`/apps/${encodeURIComponent(code)}`)
     return { success: true }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to delete application" }
@@ -80,6 +85,7 @@ export async function toggleAppFeatureAction(
       value,
     })
     revalidatePath("/apps")
+    revalidatePath(`/apps/${encodeURIComponent(code)}`)
     return { success: true }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to toggle feature" }
@@ -103,6 +109,7 @@ export async function regenerateSecretAction(
       secondarySecretExpiresAt?: string | null
     }>(`/admin/apps/${encodeURIComponent(code)}/regenerate-secret?gracePeriodHours=${gracePeriodHours}`)
     revalidatePath("/apps")
+    revalidatePath(`/apps/${encodeURIComponent(code)}`)
     return {
       success: true,
       clientSecret: res.clientSecret,
@@ -121,6 +128,7 @@ export async function updateAppScopesAction(
   try {
     await apiClient.put(`/admin/apps/${encodeURIComponent(code)}/scopes`, { scopeIds })
     revalidatePath("/apps")
+    revalidatePath(`/apps/${encodeURIComponent(code)}`)
     return { success: true }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to update scopes" }
@@ -203,6 +211,7 @@ export async function setAppUsersAction(
       { userIds }
     )
     revalidatePath("/apps")
+    revalidatePath(`/apps/${encodeURIComponent(appCode)}`)
     revalidatePath("/users")
     return {
       success: true,
@@ -236,6 +245,7 @@ export async function assignAppUserAction(
       `/admin/apps/${encodeURIComponent(appCode)}/users/${encodeURIComponent(userId)}`
     )
     revalidatePath("/apps")
+    revalidatePath(`/apps/${encodeURIComponent(appCode)}`)
     revalidatePath("/users")
     revalidatePath(`/users/${encodeURIComponent(userId)}`)
     return { success: true, data }
@@ -259,6 +269,7 @@ export async function removeAppUserAction(
       `/admin/apps/${encodeURIComponent(appCode)}/users/${encodeURIComponent(userId)}`
     )
     revalidatePath("/apps")
+    revalidatePath(`/apps/${encodeURIComponent(appCode)}`)
     revalidatePath("/users")
     revalidatePath(`/users/${encodeURIComponent(userId)}`)
     return { success: true }

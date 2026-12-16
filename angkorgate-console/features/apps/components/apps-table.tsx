@@ -1,6 +1,8 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   Table,
   TableBody,
@@ -30,31 +32,24 @@ import {
   RiShieldKeyholeLine,
   RiGlobalLine,
   RiEyeLine,
+  RiGroupLine,
 } from "@remixicon/react"
 import type { AppSetting } from "../types/apps.types"
-import type { Scope } from "@/features/scopes"
 import { deleteAppAction, regenerateSecretAction, toggleAppFeatureAction } from "../server/apps-actions"
-import { ClientDetailSheet } from "./client-detail-sheet"
+import { getAppDetailHref } from "../lib/client-detail.helpers"
 import { SecretDisplayField } from "@/components/secret-field"
 
 interface AppsTableProps {
   apps: AppSetting[]
-  availableScopes?: Scope[]
 }
 
-export function AppsTable({ apps, availableScopes = [] }: AppsTableProps) {
-  const [selectedAppCode, setSelectedAppCode] = useState<string | null>(null)
-  const [sheetOpen, setSheetOpen] = useState(false)
+export function AppsTable({ apps }: AppsTableProps) {
+  const router = useRouter()
   const [loadingCode, setLoadingCode] = useState<string | null>(null)
   const [revealedSecret, setRevealedSecret] = useState<{ [code: string]: string }>({})
 
-  const selectedApp = selectedAppCode
-    ? apps.find((a) => a.appCode === selectedAppCode) ?? null
-    : null
-
-  const handleOpenDetails = (app: AppSetting) => {
-    setSelectedAppCode(app.appCode)
-    setSheetOpen(true)
+  const handleOpenDetails = (appCode: string) => {
+    router.push(getAppDetailHref(appCode))
   }
 
   const handleDelete = async (code: string) => {
@@ -106,173 +101,179 @@ export function AppsTable({ apps, availableScopes = [] }: AppsTableProps) {
   }
 
   return (
-    <>
-      <div className="rounded-none border border-border/50 bg-card overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/30">
-              <TableHead className="font-mono text-xs">Client ID</TableHead>
-              <TableHead className="font-mono text-xs">Name</TableHead>
-              <TableHead className="font-mono text-xs">Client Type</TableHead>
-              <TableHead className="font-mono text-xs">Flows & Capabilities</TableHead>
-              <TableHead className="font-mono text-xs">Scopes</TableHead>
-              <TableHead className="font-mono text-xs">Redirect URIs</TableHead>
-              <TableHead className="font-mono text-xs text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {apps.map((app) => {
-              const redirectCount = (app.validRedirectUris || app.allowedRedirectUrls || []).length
-              const scopesCount = app.allowedScopes ? app.allowedScopes.length : 0
+    <div className="rounded-none border border-border/50 bg-card overflow-hidden">
+      <Table>
+        <TableHeader>
+          <TableRow className="bg-muted/30">
+            <TableHead className="font-mono text-xs">Client ID</TableHead>
+            <TableHead className="font-mono text-xs">Name</TableHead>
+            <TableHead className="font-mono text-xs">Client Type</TableHead>
+            <TableHead className="font-mono text-xs">Flows & Capabilities</TableHead>
+            <TableHead className="font-mono text-xs">Scopes</TableHead>
+            <TableHead className="font-mono text-xs">Redirect URIs</TableHead>
+            <TableHead className="font-mono text-xs text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {apps.map((app) => {
+            const redirectCount = (app.validRedirectUris || app.allowedRedirectUrls || []).length
+            const scopesCount = app.allowedScopes ? app.allowedScopes.length : 0
+            const detailHref = getAppDetailHref(app.appCode)
+            const usersHref = getAppDetailHref(app.appCode, "users")
 
-              return (
-                <TableRow
-                  key={app.appCode}
-                  className="font-mono text-xs hover:bg-muted/40 cursor-pointer"
-                  onClick={() => handleOpenDetails(app)}
-                >
-                  <TableCell className="font-semibold text-foreground">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono px-2 py-0.5 rounded-none bg-muted text-xs border border-border/40">
-                        {app.appCode}
-                      </span>
-                    </div>
-                  </TableCell>
+            return (
+              <TableRow
+                key={app.appCode}
+                className="font-mono text-xs hover:bg-muted/40 cursor-pointer"
+                onClick={() => handleOpenDetails(app.appCode)}
+              >
+                <TableCell className="font-semibold text-foreground">
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={detailHref}
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-mono px-2 py-0.5 rounded-none bg-muted text-xs border border-border/40 hover:border-primary/50 hover:text-primary transition-colors"
+                    >
+                      {app.appCode}
+                    </Link>
+                  </div>
+                </TableCell>
 
-                  <TableCell className="font-sans font-medium text-sm">
+                <TableCell className="font-sans font-medium text-sm">
+                  <Link
+                    href={detailHref}
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-foreground hover:text-primary hover:underline transition-colors"
+                  >
                     {app.name}
-                    {revealedSecret[app.appCode] && (
-                      <div className="mt-1.5 max-w-[260px]" onClick={(e) => e.stopPropagation()}>
-                        <SecretDisplayField
-                          value={revealedSecret[app.appCode]}
-                          maskedDots={20}
-                          requireStepUp={true}
-                          copyable={true}
-                        />
-                      </div>
-                    )}
-                  </TableCell>
-
-                  <TableCell>
-                    {app.isPublicClient ? (
-                      <Badge variant="secondary" className="font-mono text-[10px] gap-1">
-                        <RiGlobalLine className="size-3 text-emerald-500" /> Public SPA
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="font-mono text-[10px] gap-1">
-                        <RiShieldKeyholeLine className="size-3 text-primary" /> Confidential
-                      </Badge>
-                    )}
-                  </TableCell>
-
-                  <TableCell>
-                    <div className="flex items-center gap-1 flex-wrap">
-                      {app.standardFlowEnabled && (
-                        <Badge variant="secondary" className="text-[10px] py-0">
-                          Auth Code
-                        </Badge>
-                      )}
-                      {app.requirePkce && (
-                        <Badge variant="secondary" className="text-[10px] py-0">
-                          PKCE
-                        </Badge>
-                      )}
-                      {app.serviceAccountsEnabled && (
-                        <Badge variant="outline" className="text-[10px] py-0 text-primary border-primary/40">
-                          M2M
-                        </Badge>
-                      )}
-                      {app.directAccessGrantsEnabled && (
-                        <Badge variant="outline" className="text-[10px] py-0">
-                          Password
-                        </Badge>
-                      )}
-                      {app.requireAppAssignment && (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] py-0 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                        >
-                          Assigned Only
-                        </Badge>
-                      )}
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {scopesCount > 0 ? `${scopesCount} scopes` : "Default"}
-                    </Badge>
-                  </TableCell>
-
-                  <TableCell className="max-w-[180px] truncate text-muted-foreground text-[11px]">
-                    {(app.validRedirectUris || app.allowedRedirectUrls || [])[0] || "None"}
-                    {redirectCount > 1 && ` (+${redirectCount - 1} more)`}
-                  </TableCell>
-
-                  <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8"
-                            disabled={loadingCode === app.appCode}
-                          >
-                            <RiMoreLine className="size-4" />
-                          </Button>
-                        }
+                  </Link>
+                  {revealedSecret[app.appCode] && (
+                    <div className="mt-1.5 max-w-[260px]" onClick={(e) => e.stopPropagation()}>
+                      <SecretDisplayField
+                        value={revealedSecret[app.appCode]}
+                        maskedDots={20}
+                        requireStepUp={true}
+                        copyable={true}
                       />
-                      <DropdownMenuContent align="end" className="font-mono text-xs">
-                        <DropdownMenuGroup>
-                          <DropdownMenuLabel>Client Options</DropdownMenuLabel>
-                          <DropdownMenuItem onClick={() => handleOpenDetails(app)}>
-                            <RiEyeLine className="mr-2 size-4" /> Inspect & Edit
-                          </DropdownMenuItem>
-                          {!app.isPublicClient && (
-                            <DropdownMenuItem onClick={() => handleRegenerate(app.appCode)}>
-                              <RiRefreshLine className="mr-2 size-4" /> Rotate Secret
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem
-                            onClick={() => handleToggle(app.appCode, "oauth", app.oauthEnabled)}
-                          >
-                            {app.oauthEnabled ? (
-                              <>
-                                <RiCloseCircleLine className="mr-2 size-4 text-destructive" /> Disable OAuth
-                              </>
-                            ) : (
-                              <>
-                                <RiCheckboxCircleLine className="mr-2 size-4 text-emerald-600" /> Enable OAuth
-                              </>
-                            )}
-                          </DropdownMenuItem>
-                        </DropdownMenuGroup>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuGroup>
-                          <DropdownMenuItem
-                            onClick={() => handleDelete(app.appCode)}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            <RiDeleteBinLine className="mr-2 size-4" /> Delete Client
-                          </DropdownMenuItem>
-                        </DropdownMenuGroup>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </div>
+                    </div>
+                  )}
+                </TableCell>
 
-      <ClientDetailSheet
-        app={selectedApp}
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        availableScopes={availableScopes}
-      />
-    </>
+                <TableCell>
+                  {app.isPublicClient ? (
+                    <Badge variant="secondary" className="font-mono text-[10px] gap-1">
+                      <RiGlobalLine className="size-3 text-emerald-500" /> Public SPA
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="font-mono text-[10px] gap-1">
+                      <RiShieldKeyholeLine className="size-3 text-primary" /> Confidential
+                    </Badge>
+                  )}
+                </TableCell>
+
+                <TableCell>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {app.standardFlowEnabled && (
+                      <Badge variant="secondary" className="text-[10px] py-0">
+                        Auth Code
+                      </Badge>
+                    )}
+                    {app.requirePkce && (
+                      <Badge variant="secondary" className="text-[10px] py-0">
+                        PKCE
+                      </Badge>
+                    )}
+                    {app.serviceAccountsEnabled && (
+                      <Badge variant="outline" className="text-[10px] py-0 text-primary border-primary/40">
+                        M2M
+                      </Badge>
+                    )}
+                    {app.directAccessGrantsEnabled && (
+                      <Badge variant="outline" className="text-[10px] py-0">
+                        Password
+                      </Badge>
+                    )}
+                    {app.requireAppAssignment && (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] py-0 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                      >
+                        Assigned Only
+                      </Badge>
+                    )}
+                  </div>
+                </TableCell>
+
+                <TableCell>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {scopesCount > 0 ? `${scopesCount} scopes` : "Default"}
+                  </Badge>
+                </TableCell>
+
+                <TableCell className="max-w-[180px] truncate text-muted-foreground text-[11px]">
+                  {(app.validRedirectUris || app.allowedRedirectUrls || [])[0] || "None"}
+                  {redirectCount > 1 && ` (+${redirectCount - 1} more)`}
+                </TableCell>
+
+                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          disabled={loadingCode === app.appCode}
+                        >
+                          <RiMoreLine className="size-4" />
+                        </Button>
+                      }
+                    />
+                    <DropdownMenuContent align="end" className="font-mono text-xs">
+                      <DropdownMenuGroup>
+                        <DropdownMenuLabel>Client Options</DropdownMenuLabel>
+                        <DropdownMenuItem render={<Link href={detailHref} />}>
+                          <RiEyeLine className="mr-2 size-4" /> Inspect & Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem render={<Link href={usersHref} />}>
+                          <RiGroupLine className="mr-2 size-4" /> Manage Users
+                        </DropdownMenuItem>
+                        {!app.isPublicClient && (
+                          <DropdownMenuItem onClick={() => handleRegenerate(app.appCode)}>
+                            <RiRefreshLine className="mr-2 size-4" /> Rotate Secret
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem
+                          onClick={() => handleToggle(app.appCode, "oauth", app.oauthEnabled)}
+                        >
+                          {app.oauthEnabled ? (
+                            <>
+                              <RiCloseCircleLine className="mr-2 size-4 text-destructive" /> Disable OAuth
+                            </>
+                          ) : (
+                            <>
+                              <RiCheckboxCircleLine className="mr-2 size-4 text-emerald-600" /> Enable OAuth
+                            </>
+                          )}
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuGroup>
+                        <DropdownMenuItem
+                          onClick={() => handleDelete(app.appCode)}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <RiDeleteBinLine className="mr-2 size-4" /> Delete Client
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
+    </div>
   )
 }

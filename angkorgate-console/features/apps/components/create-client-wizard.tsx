@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import {
   Dialog,
   DialogContent,
@@ -281,9 +282,20 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                 </div>
               </div>
 
-              <DialogFooter className="pt-2">
+              <DialogFooter className="pt-2 flex flex-col sm:flex-row gap-2">
                 <Button
-                  className="w-full font-mono text-xs"
+                  variant="outline"
+                  className="w-full sm:flex-1 font-mono text-xs"
+                  render={<Link href={`/apps/${encodeURIComponent(createdData.appCode)}`} />}
+                  onClick={() => {
+                    setOpen(false)
+                    resetForm()
+                  }}
+                >
+                  Open App Page
+                </Button>
+                <Button
+                  className="w-full sm:flex-1 font-mono text-xs"
                   onClick={() => {
                     setOpen(false)
                     resetForm()

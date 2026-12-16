@@ -58,6 +58,9 @@ function resolvePageTitle(pathname: string): string {
   if (routeTitles[pathname]) {
     return routeTitles[pathname]
   }
+  if (pathname.startsWith("/apps/")) {
+    return "App details"
+  }
   if (pathname.startsWith("/users/")) {
     return "User details"
   }

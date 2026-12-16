@@ -404,8 +404,8 @@ export function AppSidebar({
                   {canManageApps && (
                     <SidebarMenuItem>
                       <SidebarMenuButton
-                        isActive={pathname === "/apps"}
-                        className={cn(pathname === "/apps" && ACTIVE_OVERVIEW_CLASS)}
+                        isActive={pathname === "/apps" || pathname.startsWith("/apps/")}
+                        className={cn((pathname === "/apps" || pathname.startsWith("/apps/")) && ACTIVE_OVERVIEW_CLASS)}
                         render={<Link href="/apps" />}
                         tooltip="Add or edit connected apps"
                       >

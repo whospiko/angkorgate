@@ -313,7 +313,7 @@ export function CommandPalette({
         onSelect: () => {
           setOpen(false)
           setQuery("")
-          router.push(`/apps?search=${encodeURIComponent(app.appCode)}`)
+          router.push(`/apps/${encodeURIComponent(app.appCode)}`)
         },
       })
     }

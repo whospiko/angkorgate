@@ -51,7 +51,7 @@ export default async function AppsPage() {
         }
       />
 
-      <AppsTable apps={apps} availableScopes={scopes} />
+      <AppsTable apps={apps} />
     </div>
   )
 }

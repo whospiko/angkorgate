@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -350,12 +351,22 @@ export function UserAppsTab({
                         />
                       </div>
                       <div className="col-span-3 font-semibold text-foreground truncate pr-2">
-                        {app.appCode}
+                        <Link
+                          href={`/apps/${encodeURIComponent(app.appCode)}?tab=users`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="hover:text-primary hover:underline transition-colors"
+                        >
+                          {app.appCode}
+                        </Link>
                       </div>
                       <div className="col-span-3 min-w-0 pr-2">
-                        <div className="font-sans text-xs font-medium text-foreground truncate">
+                        <Link
+                          href={`/apps/${encodeURIComponent(app.appCode)}?tab=users`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-sans text-xs font-medium text-foreground hover:text-primary hover:underline truncate block transition-colors"
+                        >
                           {app.name}
-                        </div>
+                        </Link>
                         {app.description && (
                           <div className="font-sans text-[11px] text-muted-foreground truncate">
                             {app.description}
