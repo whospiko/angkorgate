@@ -72,15 +72,15 @@ const angkorgate = new AngkorGateClient({
 `AngkorGateClient` exposes modular resource namespaces covering all Core modules, plus top-level convenience methods for Users Open API and HR operations:
 
 - `client.auth`: Full `/auth/*` flows (MFA setup/verify/disable/backup codes, email change, passkeys/WebAuthn, magic links & email/SMS OTP, step-up verification, OAuth federation & linked accounts).
-- `client.oidc`: `/oidc/sso-session`, `/oidc/interaction/:uid*`, `/admin/oidc/settings`.
+- `client.oidc`: `/oidc/sso-session`, `/oidc/interaction/:uid*`, `/admin/oidc/settings`, and `getClientRbacMode(appCode?)` (`GET /oidc/clients/:code/rbac-mode`).
 - `client.oauthProviders`: `/admin/oauth/providers*` CRUD, toggle, secret reveal, global OAuth settings, and user linked social account management.
 - `client.employees` (also flat helpers like `listEmployees`, `getEmployee`, `getEmployeeByUser`, `createEmployee`, `updateEmployee`, `deleteEmployee`, `linkEmployeeUser`, `setEmployeeStatus`, `getEmployeeAvailability`, `listDepartments`, `listJobTitles`, `getTeamRoster`, `listAttendanceLogs`, `getAttendanceSummary`, `clockIn`, `clockOut`, `getEmployeeLeaveBalance`, `createLeaveRequest`, `listLeaveRequests`, `reviewLeaveRequest`, `cancelLeaveRequest`, `listLeavePolicies`, `updateLeavePolicy`, `listPublicHolidays`, `createPublicHoliday`, `deletePublicHoliday`, `getExpiringDocuments`, `listEmployeeDocuments`, `uploadEmployeeDocument`, `downloadEmployeeDocument`, `deleteEmployeeDocument`, `listAttributeSchemas`, `upsertAttributeSchema`, `seedAttributeSchemas`, `deleteAttributeSchema`): Full `/employees*`, `/employees/me/*` self-service, positions, schedules, overrides, attendance logs/timesheets/policies, departments tree/seed, job titles, and position `/attribute-schemas*`.
 - `client.users` (also flat helpers `listUsers`, `getUser`, `createUser`, `inviteUser`, `updateUser`, `deleteUser`, `getUserRoles`, `unlockUser`, `resetUserPassword`, `activateUser`, `deactivateUser`, `listUserSessions`, `revokeOtherUserSessions`, `revokeAllUserSessions`, `revokeUserSession`, `listUserApps`, `setUserApps`): Full `/users*` Open API with `x-api-key` or Bearer auth, `?fields=` projection on `list`/`get`, `/users/invite`, unlock, activate/deactivate, admin password reset, `/users/:id/sessions*`, and per-app user access assignment (`/users/:id/apps`).
-- `client.rbac`: `/rbac/roles*`, `/rbac/permissions*`, role/user assignments, and `/rbac/overrides*`.
+- `client.rbac`: `/rbac/roles*`, `/rbac/permissions*` (with optional `appCode` filter, `createPermissionsBulk()`, `deletePermission()`), role/user assignments, and `/rbac/overrides*`.
 - `client.webhooks`: `/webhooks*` endpoint management, deliveries, test ping, and retry.
 - `client.audit`: `/audit-logs*` query, entity history, actions, and lookup.
 - `client.apiKeys`: `/admin/api-keys*` resources, CRUD, and revocation.
-- `client.apps`: `/admin/apps*` CRUD, secret reveal/rotation, scopes, feature toggles, and per-app user access assignment (`listUsers`, `setUsers`, `assignUser`, `removeUser`).
+- `client.apps`: `/admin/apps*` CRUD (`rbacMode`, `requireAppAssignment`), secret reveal/rotation, scopes, feature toggles, and per-app user access assignment (`listUsers`, `setUsers`, `assignUser`, `removeUser`).
 - `client.scopes`: `/admin/scopes*` CRUD.
 - `client.system`: `/` health, `/cache/status`, `/system/*` setup, branding, auth methods, runtime config, dev outbox, maintenance mode, and cache purge.
 
@@ -94,10 +94,11 @@ Case-insensitive role checks and exact permission checks for `AngkorGateUser`:
 
 | Function | Signature | Behavior |
 | :--- | :--- | :--- |
+| `resolveRbacMode(user, fallback?)` | `(user, AppRbacMode?) => AppRbacMode` | Resolves `'APP_LOCAL' \| 'CENTRALIZED'` from `user.rbacMode` or OIDC `rbac_mode` claims. |
 | `hasRole(user, role)` | `(user, string) => boolean` | Case-insensitive check against `user.roles`. |
 | `hasAnyRole(user, roles)` | `(user, string[]) => boolean` | Returns `true` if the user has at least one matching role. |
 | `hasAllRoles(user, roles)` | `(user, string[]) => boolean` | Returns `true` if the user holds every specified role. |
-| `hasPermission(user, permission)` | `(user, string) => boolean` | Exact string match against `user.permissions`. |
+| `hasPermission(user, permission)` | `(user, string) => boolean` | Matches exact permission or wildcards (`*`, `prefix:*`, e.g. `clinic:*`) against `user.permissions`. |
 | `hasAnyPermission(user, permissions)` | `(user, string[]) => boolean` | Returns `true` if the user has at least one matching permission. |
 | `hasAllPermissions(user, permissions)` | `(user, string[]) => boolean` | Returns `true` if the user holds every specified permission. |
 | `normalizeStringArray(val)` | `(unknown) => string[]` | Filters unknown values into `string[]`. |
