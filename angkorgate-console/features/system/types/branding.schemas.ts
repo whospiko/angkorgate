@@ -170,6 +170,19 @@ export const SetupCacheSchema = z
     }
   })
 
+export const SetupKubernetesSecretSchema = z.object({
+  enabled: z.boolean(),
+  source: z.enum(["k8s_api", "mounted_dir", "pod_env"]),
+  secretName: z.string().trim().max(255).optional(),
+  namespace: z.string().trim().max(255).optional(),
+  mountPath: z.string().trim().max(512).optional(),
+  apiServerUrl: z.string().trim().max(512).optional(),
+  bearerToken: z.string().max(4096).optional(),
+  keepExistingBearerToken: z.boolean().optional(),
+  insecureSkipTlsVerify: z.boolean().optional(),
+  keyMap: z.record(z.string(), z.string()).optional(),
+})
+
 export const SetupConnectionTestSchema = z
   .object({
     target: z.enum(["database", "redis"]),
@@ -182,6 +195,7 @@ export const SetupConnectionTestSchema = z
         db: optionalInt(0, 15),
       })
       .optional(),
+    kubernetesSecret: SetupKubernetesSecretSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (data.target === "database" && !data.database) {
@@ -239,6 +253,7 @@ export const InitialSetupSchema = z
     // Infrastructure Setup (Setup Mode)
     database: SetupDatabaseSchema.optional(),
     cache: SetupCacheSchema.optional(),
+    kubernetesSecret: SetupKubernetesSecretSchema.optional(),
   })
   .refine((data) => data.adminPassword === data.confirmPassword, {
     message: "Passwords do not match",

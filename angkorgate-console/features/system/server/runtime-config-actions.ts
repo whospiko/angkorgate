@@ -9,6 +9,18 @@ import {
   type PublicAuthMethods,
   type RuntimeSettingView,
 } from "../types/runtime-config.schemas"
+import type {
+  KubernetesEnvironmentHint,
+  KubernetesSecretConfigInput,
+  KubernetesSecretLinkView,
+  KubernetesSecretSafePreview,
+} from "../types/branding.types"
+
+export interface KubernetesSecretLinkResponse {
+  dataDir: string
+  environment: KubernetesEnvironmentHint
+  link: KubernetesSecretLinkView
+}
 
 export async function getPublicAuthMethods(): Promise<PublicAuthMethods> {
   try {
@@ -19,6 +31,121 @@ export async function getPublicAuthMethods(): Promise<PublicAuthMethods> {
       magicLinkEnabled: false,
       emailOtpEnabled: false,
       smsOtpEnabled: false,
+    }
+  }
+}
+
+export async function getKubernetesSecretLinkAction(): Promise<{
+  success: boolean
+  data?: KubernetesSecretLinkResponse
+  message?: string
+}> {
+  try {
+    const data = await apiClient.get<KubernetesSecretLinkResponse>(
+      "/system/kubernetes-secret"
+    )
+    return { success: true, data }
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof ApiError
+          ? error.message
+          : "Failed to load Kubernetes Secret link status.",
+    }
+  }
+}
+
+export async function testKubernetesSecretLinkAction(
+  payload: KubernetesSecretConfigInput
+): Promise<{
+  success: boolean
+  preview?: KubernetesSecretSafePreview
+  message: string
+}> {
+  try {
+    const preview = await apiClient.post<KubernetesSecretSafePreview>(
+      "/system/kubernetes-secret/test",
+      payload
+    )
+    return { success: true, preview, message: preview.message }
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof ApiError
+          ? error.message
+          : "Kubernetes Secret test failed.",
+    }
+  }
+}
+
+export async function saveKubernetesSecretLinkAction(
+  payload: KubernetesSecretConfigInput
+): Promise<{
+  success: boolean
+  data?: KubernetesSecretLinkResponse
+  preview?: KubernetesSecretSafePreview
+  message: string
+}> {
+  try {
+    const res = await apiClient.put<
+      KubernetesSecretLinkResponse & {
+        saved: boolean
+        preview?: KubernetesSecretSafePreview
+      }
+    >("/system/kubernetes-secret", payload)
+    return {
+      success: true,
+      data: {
+        dataDir: res.dataDir,
+        environment: res.environment,
+        link: res.link,
+      },
+      preview: res.preview,
+      message: res.preview?.message || "Kubernetes Secret link settings saved.",
+    }
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof ApiError
+          ? error.message
+          : "Failed to save Kubernetes Secret link.",
+    }
+  }
+}
+
+export async function syncKubernetesSecretLinkAction(): Promise<{
+  success: boolean
+  data?: KubernetesSecretLinkResponse
+  preview?: KubernetesSecretSafePreview
+  message: string
+}> {
+  try {
+    const res = await apiClient.post<
+      KubernetesSecretLinkResponse & {
+        synced: boolean
+        preview: KubernetesSecretSafePreview
+      }
+    >("/system/kubernetes-secret/sync", {})
+    return {
+      success: true,
+      data: {
+        dataDir: res.dataDir,
+        environment: res.environment,
+        link: res.link,
+      },
+      preview: res.preview,
+      message: `Synced ${res.preview.mappedTargets.length} key(s) from ${res.preview.secretName}.`,
+    }
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof ApiError
+          ? error.message
+          : "Failed to sync Kubernetes Secret.",
     }
   }
 }

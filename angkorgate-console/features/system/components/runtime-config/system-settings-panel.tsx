@@ -7,6 +7,18 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
 import { RiAlertLine, RiServerLine } from "@remixicon/react"
 import type { RuntimeSettingView } from "../../types/runtime-config.schemas"
+import type { KubernetesEnvironmentHint } from "../../types/branding.types"
+import {
+  getKubernetesSecretLinkAction,
+  saveKubernetesSecretLinkAction,
+  syncKubernetesSecretLinkAction,
+  testKubernetesSecretLinkAction,
+} from "../../server/runtime-config-actions"
+import {
+  buildAngkorGateK8sPayload,
+  KubernetesSecretLinker,
+  type KubernetesSecretFormState,
+} from "../kubernetes-secret-linker"
 import { RuntimeField, RuntimeFieldHeader } from "./runtime-field"
 
 const KNOWN_SYSTEM_KEYS = new Set(["MAINTENANCE_MODE"])
@@ -30,12 +42,93 @@ export function SystemSettingsPanel({
   const maintenanceItem = byKey.get("MAINTENANCE_MODE")
   const extraItems = items.filter((item) => !KNOWN_SYSTEM_KEYS.has(item.key))
 
+  const [k8sEnv, setK8sEnv] = React.useState<KubernetesEnvironmentHint | null>(null)
+  const [k8sState, setK8sState] = React.useState<KubernetesSecretFormState>({
+    enabled: false,
+    source: "k8s_api",
+    secretName: "angkorgate-uat-secrets",
+    namespace: "",
+    mountPath: "/etc/secrets",
+    apiServerUrl: "",
+    bearerToken: "",
+    keepExistingBearerToken: false,
+    insecureSkipTlsVerify: false,
+    keyMap: {},
+    hasBearerToken: false,
+    lastSyncedAt: null,
+    linkedKeys: [],
+  })
+
+  React.useEffect(() => {
+    let mounted = true
+    void getKubernetesSecretLinkAction().then((res) => {
+      if (!mounted || !res.success || !res.data) return
+      setK8sEnv(res.data.environment)
+      const l = res.data.link
+      setK8sState({
+        enabled: l.enabled,
+        source: l.source,
+        secretName: l.secretName || "angkorgate-uat-secrets",
+        namespace: l.namespace || res.data.environment.detectedNamespace || "",
+        mountPath: l.mountPath || "/etc/secrets",
+        apiServerUrl: l.apiServerUrl || "",
+        bearerToken: "",
+        keepExistingBearerToken: l.hasBearerToken,
+        insecureSkipTlsVerify: l.insecureSkipTlsVerify,
+        keyMap: l.keyMap || {},
+        hasBearerToken: l.hasBearerToken,
+        lastSyncedAt: l.lastSyncedAt,
+        linkedKeys: l.linkedKeys || [],
+      })
+    })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
   const maintenanceVal =
     drafts.MAINTENANCE_MODE ?? maintenanceItem?.value ?? "false"
   const isMaintenance = maintenanceVal === "true"
 
   return (
     <div className="space-y-4">
+      <KubernetesSecretLinker
+        mode="settings"
+        defaultSecretName="angkorgate-uat-secrets"
+        value={k8sState}
+        onChange={setK8sState}
+        environment={k8sEnv}
+        onTestSecret={testKubernetesSecretLinkAction}
+        onSaveLink={async () => {
+          const res = await saveKubernetesSecretLinkAction(
+            buildAngkorGateK8sPayload(k8sState)
+          )
+          if (!res.success || !res.data) {
+            throw new Error(res.message)
+          }
+          const l = res.data.link
+          setK8sState((prev) => ({
+            ...prev,
+            bearerToken: "",
+            keepExistingBearerToken: l.hasBearerToken,
+            hasBearerToken: l.hasBearerToken,
+            lastSyncedAt: l.lastSyncedAt,
+            linkedKeys: l.linkedKeys,
+          }))
+        }}
+        onSyncNow={async () => {
+          const res = await syncKubernetesSecretLinkAction()
+          if (!res.success || !res.data) {
+            throw new Error(res.message)
+          }
+          const l = res.data.link
+          setK8sState((prev) => ({
+            ...prev,
+            lastSyncedAt: l.lastSyncedAt,
+            linkedKeys: l.linkedKeys,
+          }))
+        }}
+      />
       {maintenanceItem && (
         <Card
           className={cn(

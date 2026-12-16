@@ -7,6 +7,7 @@ import { InitialSetupDto } from '../system/dto/initial-setup.dto';
 import { SetupStatusResponseDto } from '../system/dto/setup-status-response.dto';
 import { BrandingResponseDto } from '../system/dto/branding-response.dto';
 import { SetupConnectionTestDto, SetupConnectionTestResult } from './dto/setup-connection-test.dto';
+import { SetupKubernetesSecretDto } from './dto/kubernetes-secret.dto';
 import { SetupModeService } from './setup-mode.service';
 
 @ApiTags('System Setup Mode')
@@ -63,6 +64,16 @@ export class SetupController {
     @ApiResponse({ status: 200, description: 'Connection probe result' })
     async testConnection(@Body() dto: SetupConnectionTestDto): Promise<SetupConnectionTestResult> {
         return this.setupModeService.testConnection(dto);
+    }
+
+    @Post('system/setup/test-kubernetes-secret')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({
+        summary: 'Inspect & link a Kubernetes Secret (API, mounted volume, or pod env) during Setup Mode',
+    })
+    @ApiResponse({ status: 200, description: 'Safe masked Kubernetes Secret preview' })
+    async testKubernetesSecret(@Body() dto: SetupKubernetesSecretDto) {
+        return this.setupModeService.testKubernetesSecret(dto);
     }
 
     @Post('system/setup')

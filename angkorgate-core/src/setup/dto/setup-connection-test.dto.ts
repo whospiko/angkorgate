@@ -12,6 +12,7 @@ import {
     ValidateNested,
 } from 'class-validator';
 import { SetupDatabaseConfigDto } from '../../system/dto/initial-setup.dto';
+import { SetupKubernetesSecretDto } from './kubernetes-secret.dto';
 
 export class SetupRedisTestConfigDto {
     @ApiPropertyOptional({ description: 'Redis host', example: 'angkorgate-redis' })
@@ -60,6 +61,15 @@ export class SetupConnectionTestDto {
     @ValidateNested()
     @Type(() => SetupRedisTestConfigDto)
     redis?: SetupRedisTestConfigDto;
+
+    @ApiPropertyOptional({
+        description: 'Optional Kubernetes Secret link used to resolve DB/Redis credentials',
+        type: () => SetupKubernetesSecretDto,
+    })
+    @IsOptional()
+    @ValidateNested()
+    @Type(() => SetupKubernetesSecretDto)
+    kubernetesSecret?: SetupKubernetesSecretDto;
 }
 
 export interface SetupConnectionTestResult {

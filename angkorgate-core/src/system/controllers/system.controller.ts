@@ -10,6 +10,7 @@ import {
     Param,
     Patch,
     Post,
+    Put,
     Query,
     Req,
     UseGuards,
@@ -41,6 +42,7 @@ import {
     UpdateRuntimeConfigDto,
 } from '../dto/runtime-config.dto';
 import { SetupStatusResponseDto } from '../dto/setup-status-response.dto';
+import { SetupKubernetesSecretDto } from '../../setup/dto/kubernetes-secret.dto';
 import { InitialSetupDto } from '../dto/initial-setup.dto';
 import { UpdateBrandingDto } from '../dto/update-branding.dto';
 import { BrandingResponseDto } from '../dto/branding-response.dto';
@@ -231,6 +233,81 @@ export class SystemController {
     @ApiOperation({ summary: 'Send a test Telegram alert using the active live Login or System Changes bot' })
     async testTelegramConfig(@Body() dto: TestTelegramConfigDto): Promise<{ message: string }> {
         return this.telegramAlert.sendTestAlert(dto.channel);
+    }
+
+    @Get('kubernetes-secret')
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @Permissions('app:read')
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Get masked Kubernetes Secret link status and detected cluster hints' })
+    getKubernetesSecretLink() {
+        return this.runtimeConfig.getKubernetesSecretLink();
+    }
+
+    @Post('kubernetes-secret/test')
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @Permissions('app:write')
+    @HttpCode(HttpStatus.OK)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Test & inspect a Kubernetes Secret link (API, mounted dir, or pod env)' })
+    testKubernetesSecretLink(@Body() dto: SetupKubernetesSecretDto) {
+        return this.runtimeConfig.testKubernetesSecretLink(dto);
+    }
+
+    @Put('kubernetes-secret')
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @Permissions('app:write')
+    @HttpCode(HttpStatus.OK)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Persist Kubernetes Secret link and apply mapped runtime env keys' })
+    async saveKubernetesSecretLink(
+        @Body() dto: SetupKubernetesSecretDto,
+        @CurrentUser() user: JwtPayload,
+        @Req() req: Request,
+    ) {
+        const result = await this.runtimeConfig.saveKubernetesSecretLink(dto);
+        const { ip } = extractClientContext(req);
+        void this.auditService.log({
+            actorId: user.sub,
+            action: 'system.kubernetes_secret.updated',
+            entity: 'runtime_settings',
+            entityId: dto.secretName || 'kubernetes_secret',
+            newValue: {
+                enabled: dto.enabled,
+                source: dto.source,
+                secretName: dto.secretName,
+                namespace: dto.namespace,
+            },
+            ipAddress: ip ?? null,
+        });
+        return result;
+    }
+
+    @Post('kubernetes-secret/sync')
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @Permissions('app:write')
+    @HttpCode(HttpStatus.OK)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Re-fetch the linked Kubernetes Secret and apply updated env keys live' })
+    async syncKubernetesSecretLink(
+        @CurrentUser() user: JwtPayload,
+        @Req() req: Request,
+    ) {
+        const result = await this.runtimeConfig.syncKubernetesSecretLink();
+        const { ip } = extractClientContext(req);
+        void this.auditService.log({
+            actorId: user.sub,
+            action: 'system.kubernetes_secret.synced',
+            entity: 'runtime_settings',
+            entityId: result.link.secretName || 'kubernetes_secret',
+            newValue: {
+                source: result.link.source,
+                secretName: result.link.secretName,
+                linkedKeys: result.link.linkedKeys,
+            },
+            ipAddress: ip ?? null,
+        });
+        return result;
     }
 
     @Get('dev-outbox')

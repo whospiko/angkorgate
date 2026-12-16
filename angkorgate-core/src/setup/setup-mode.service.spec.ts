@@ -4,15 +4,19 @@ import {
     ForbiddenException,
 } from '@nestjs/common';
 import * as fs from 'fs';
+import * as http from 'http';
 import * as os from 'os';
 import * as path from 'path';
+import { resolveKubernetesSecret } from '../bootstrap/k8s-secret-resolver';
 import {
     applyServerUrlToEnv,
     ensureProductionSecrets,
     getConfigFilePath,
     getSecretsFilePath,
+    hydrateRuntimeConfigWithKubernetesSecret,
     isSetupModeRequired,
     loadRuntimeEnv,
+    readPersistedRuntimeConfig,
     resolveDataDir,
     saveRuntimeConfigFile,
 } from '../bootstrap/runtime-env';
@@ -469,6 +473,133 @@ describe('runtime-env and SetupModeService', () => {
                 {},
                 { ip: '203.0.113.50', userAgent: 'jest-proxy-test' },
             );
+        });
+
+        it('links a Kubernetes Secret during Setup Mode without leaking raw secrets and rehydrates on boot', async () => {
+            const k8sServer = http.createServer((req, res) => {
+                if (
+                    req.url === '/api/v1/namespaces/angkorgate-uat/secrets/angkorgate-uat-secrets' &&
+                    req.headers.authorization === 'Bearer ag-sa-token'
+                ) {
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    res.end(
+                        JSON.stringify({
+                            kind: 'Secret',
+                            data: {
+                                DB_PASSWORD: Buffer.from('k8s_pg_secret_pw').toString('base64'),
+                                REDIS_PASSWORD: Buffer.from('k8s_redis_secret_pw').toString('base64'),
+                                JWT_ACCESS_SECRET: Buffer.from('k8s_jwt_access_secret_value').toString('base64'),
+                            },
+                        }),
+                    );
+                    return;
+                }
+                res.writeHead(403, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ message: 'Forbidden' }));
+            });
+
+            await new Promise<void>((resolve) =>
+                k8sServer.listen(0, '127.0.0.1', () => resolve()),
+            );
+            const addr = k8sServer.address() as { port: number };
+            const apiUrl = `http://127.0.0.1:${addr.port}`;
+
+            try {
+                process.env.AG_DATA_DIR = tempDir;
+                process.env.MFA_ENCRYPTION_KEY = 'b'.repeat(64);
+                const liveBootMock = jest.fn(async () => ({
+                    liveHandler: (() => undefined) as never,
+                    closeLiveApp: async () => undefined,
+                    result: {
+                        success: true,
+                        message: 'Setup completed',
+                        user: { id: 'admin-1', email: 'admin@angkorgate.local', roles: ['SUPER_ADMIN'] },
+                        tokens: { accessToken: 'tok' },
+                        branding: { appName: 'AngkorGate' } as never,
+                    },
+                }));
+                const testPostgresMock = jest.fn(async () => ({ version: 'PostgreSQL 16.4' }));
+                const runMigrationsMock = jest.fn(async () => undefined);
+                const svc = new SetupModeService(undefined, {
+                    testPostgres: testPostgresMock,
+                    runPostgresMigrations: runMigrationsMock,
+                    testRedis: jest.fn(async () => ({ version: '7.2.4' })),
+                    bootLiveAndExecuteSetup: liveBootMock,
+                });
+
+                const preview = await svc.testKubernetesSecret({
+                    enabled: true,
+                    source: 'k8s_api',
+                    secretName: 'angkorgate-uat-secrets',
+                    namespace: 'angkorgate-uat',
+                    apiServerUrl: apiUrl,
+                    bearerToken: 'ag-sa-token',
+                });
+
+                expect(preview.ok).toBe(true);
+                expect(preview.safeSuggestedConfig.database.hasPassword).toBe(true);
+                expect(preview.safeSuggestedConfig.cache.hasPassword).toBe(true);
+                const serialized = JSON.stringify(preview);
+                expect(serialized).not.toContain('k8s_pg_secret_pw');
+                expect(serialized).not.toContain('k8s_redis_secret_pw');
+                expect(serialized).not.toContain('k8s_jwt_access_secret_value');
+
+                await svc.completeSetup({
+                    adminEmail: 'admin@angkorgate.local',
+                    adminPassword: 'StrongPassword123!',
+                    appName: 'AngkorGate',
+                    database: {
+                        type: 'postgres',
+                        host: 'postgres',
+                        port: 5432,
+                        username: 'angkorgate',
+                        name: 'angkorgate',
+                    },
+                    cache: {
+                        provider: 'redis',
+                        host: 'redis',
+                        port: 6379,
+                    },
+                    kubernetesSecret: {
+                        enabled: true,
+                        source: 'k8s_api',
+                        secretName: 'angkorgate-uat-secrets',
+                        namespace: 'angkorgate-uat',
+                        apiServerUrl: apiUrl,
+                        bearerToken: 'ag-sa-token',
+                    },
+                });
+
+                expect(testPostgresMock).toHaveBeenCalledWith(
+                    expect.objectContaining({ password: 'k8s_pg_secret_pw' }),
+                );
+
+                const persistedRaw = fs.readFileSync(getConfigFilePath(tempDir), 'utf8');
+                expect(persistedRaw).not.toContain('ag-sa-token');
+                expect(persistedRaw).not.toContain('k8s_pg_secret_pw');
+                expect(readPersistedRuntimeConfig(tempDir)?.kubernetesSecret?.secretName).toBe(
+                    'angkorgate-uat-secrets',
+                );
+
+                delete process.env.DB_PASSWORD;
+                delete process.env.JWT_ACCESS_SECRET;
+                const syncResult = await hydrateRuntimeConfigWithKubernetesSecret(tempDir);
+                expect(syncResult.synced).toBe(true);
+                expect(process.env.DB_PASSWORD).toBe('k8s_pg_secret_pw');
+                expect(process.env.JWT_ACCESS_SECRET).toBe('k8s_jwt_access_secret_value');
+
+                const mountDir = path.join(tempDir, 'k8s-mounted');
+                fs.mkdirSync(path.join(mountDir, '..data'), { recursive: true });
+                fs.writeFileSync(path.join(mountDir, 'REDIS_PASSWORD'), 'mounted_redis_999\n');
+                const mounted = await resolveKubernetesSecret({
+                    enabled: true,
+                    source: 'mounted_dir',
+                    mountPath: mountDir,
+                });
+                expect(mounted.mappedEnv.REDIS_PASSWORD).toBe('mounted_redis_999');
+            } finally {
+                await new Promise<void>((resolve) => k8sServer.close(() => resolve()));
+            }
         });
     });
 });

@@ -1,6 +1,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
+import {
+    applyResolvedKubernetesSecretToEnv,
+    resolveKubernetesSecret,
+    type KubernetesSecretConfigInput,
+    type PersistedKubernetesSecretConfig,
+} from './k8s-secret-resolver';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
@@ -32,10 +38,15 @@ export interface PersistedRuntimeConfig {
     serverUrl?: string;
     database: PersistedDatabaseConfig;
     cache?: PersistedCacheConfig;
+    kubernetesSecret?: PersistedKubernetesSecretConfig;
 }
 
 export interface SetupEnvInput {
     serverUrl?: string;
+    kubernetesSecret?: KubernetesSecretConfigInput & {
+        lastSyncedAt?: string;
+        linkedKeys?: string[];
+    };
     database: {
         type: 'postgres' | 'sqlite';
         host?: string;
@@ -375,12 +386,60 @@ export function saveRuntimeConfigFile(
             : { provider: 'memory' }
         : undefined;
 
+    let existing: PersistedRuntimeConfig | null = null;
+    if (fs.existsSync(configPath)) {
+        try {
+            existing = JSON.parse(fs.readFileSync(configPath, 'utf8')) as PersistedRuntimeConfig;
+        } catch {
+            existing = null;
+        }
+    }
+
+    let bearerTokenEncrypted: string | undefined;
+    if (input.kubernetesSecret?.enabled) {
+        if (
+            input.kubernetesSecret.bearerToken !== undefined &&
+            input.kubernetesSecret.bearerToken !== ''
+        ) {
+            bearerTokenEncrypted = encryptRuntimeSecret(input.kubernetesSecret.bearerToken);
+        } else if (input.kubernetesSecret.keepExistingBearerToken) {
+            bearerTokenEncrypted = existing?.kubernetesSecret?.bearerTokenEncrypted;
+        }
+    }
+
     const payload: PersistedRuntimeConfig = {
         version: 1,
-        configuredAt: new Date().toISOString(),
+        configuredAt: existing?.configuredAt || new Date().toISOString(),
         ...(input.serverUrl?.trim() ? { serverUrl: normalizeServerUrl(input.serverUrl) } : {}),
         database,
         ...(cache ? { cache } : {}),
+        ...(input.kubernetesSecret?.enabled
+            ? {
+                  kubernetesSecret: {
+                      enabled: true,
+                      source: input.kubernetesSecret.source,
+                      secretName: input.kubernetesSecret.secretName?.trim() || undefined,
+                      namespace: input.kubernetesSecret.namespace?.trim() || undefined,
+                      mountPath: input.kubernetesSecret.mountPath?.trim() || undefined,
+                      apiServerUrl:
+                          input.kubernetesSecret.apiServerUrl?.trim().replace(/\/+$/, '') ||
+                          undefined,
+                      bearerTokenEncrypted,
+                      insecureSkipTlsVerify: Boolean(
+                          input.kubernetesSecret.insecureSkipTlsVerify,
+                      ),
+                      keyMap: input.kubernetesSecret.keyMap,
+                      lastSyncedAt:
+                          input.kubernetesSecret.lastSyncedAt ||
+                          existing?.kubernetesSecret?.lastSyncedAt ||
+                          new Date().toISOString(),
+                      linkedKeys:
+                          input.kubernetesSecret.linkedKeys ||
+                          existing?.kubernetesSecret?.linkedKeys ||
+                          [],
+                  },
+              }
+            : {}),
     };
 
     writeFileAtomic(configPath, `${JSON.stringify(payload, null, 2)}\n`, 0o600);
@@ -462,4 +521,66 @@ export function isSetupModeRequired(dataDir?: string): boolean {
         return false;
     }
     return true;
+}
+
+export function readPersistedRuntimeConfig(dataDir?: string): PersistedRuntimeConfig | null {
+    const configPath = getConfigFilePath(dataDir);
+    if (!fs.existsSync(configPath)) {
+        return null;
+    }
+    try {
+        return JSON.parse(fs.readFileSync(configPath, 'utf8')) as PersistedRuntimeConfig;
+    } catch {
+        return null;
+    }
+}
+
+export function decryptPersistedKubernetesBearerToken(
+    cfg?: PersistedKubernetesSecretConfig,
+): string | undefined {
+    if (!cfg?.bearerTokenEncrypted) return undefined;
+    try {
+        return decryptRuntimeSecret(cfg.bearerTokenEncrypted) || undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+export async function hydrateRuntimeConfigWithKubernetesSecret(
+    dataDir?: string,
+): Promise<{
+    synced: boolean;
+    linkedKeys: string[];
+    error?: string;
+}> {
+    const persisted = readPersistedRuntimeConfig(dataDir);
+    const k8s = persisted?.kubernetesSecret;
+    if (!k8s?.enabled) {
+        return { synced: false, linkedKeys: [] };
+    }
+
+    try {
+        const resolved = await resolveKubernetesSecret({
+            enabled: true,
+            source: k8s.source,
+            secretName: k8s.secretName,
+            namespace: k8s.namespace,
+            mountPath: k8s.mountPath,
+            apiServerUrl: k8s.apiServerUrl,
+            bearerToken: decryptPersistedKubernetesBearerToken(k8s),
+            insecureSkipTlsVerify: k8s.insecureSkipTlsVerify,
+            keyMap: k8s.keyMap,
+        });
+        applyResolvedKubernetesSecretToEnv(resolved.mappedEnv, { overwrite: true });
+        return {
+            synced: true,
+            linkedKeys: resolved.preview.mappedTargets,
+        };
+    } catch (error: unknown) {
+        return {
+            synced: false,
+            linkedKeys: k8s.linkedKeys || [],
+            error: error instanceof Error ? error.message : String(error),
+        };
+    }
 }

@@ -2,6 +2,81 @@ export type SetupDatabaseType = "postgres" | "sqlite"
 
 export type SetupCacheProvider = "memory" | "redis"
 
+export type KubernetesSecretSource = "k8s_api" | "mounted_dir" | "pod_env"
+
+export interface KubernetesEnvironmentHint {
+  inCluster: boolean
+  detectedNamespace: string | null
+  apiServerUrl: string | null
+  defaultMountExists: boolean
+  defaultMountPath: string
+  presentEnvKeys: string[]
+}
+
+export interface KubernetesSecretConfigInput {
+  enabled: boolean
+  source: KubernetesSecretSource
+  secretName?: string
+  namespace?: string
+  mountPath?: string
+  apiServerUrl?: string
+  bearerToken?: string
+  keepExistingBearerToken?: boolean
+  insecureSkipTlsVerify?: boolean
+  keyMap?: Record<string, string>
+}
+
+export interface KubernetesSecretLinkView {
+  enabled: boolean
+  source: KubernetesSecretSource
+  secretName: string
+  namespace: string
+  mountPath: string
+  apiServerUrl: string
+  hasBearerToken: boolean
+  insecureSkipTlsVerify: boolean
+  keyMap: Record<string, string>
+  lastSyncedAt: string | null
+  linkedKeys: string[]
+}
+
+export interface KubernetesSecretSafePreview {
+  ok: true
+  source: KubernetesSecretSource
+  secretName: string
+  namespace?: string
+  mountPath?: string
+  apiServerUrl?: string
+  discoveredKeys: string[]
+  mappedTargets: string[]
+  safeSuggestedConfig: {
+    serverUrl?: string
+    database: {
+      type?: "postgres" | "sqlite"
+      host?: string
+      port?: number
+      username?: string
+      name?: string
+      ssl?: boolean
+      sqlitePath?: string
+      hasPassword: boolean
+      hasDatabaseUrl: boolean
+    }
+    cache: {
+      provider?: "memory" | "redis"
+      host?: string
+      port?: number
+      db?: number
+      keyPrefix?: string
+      hasPassword: boolean
+    }
+    adminEmail?: string
+    hasJwtSecrets: boolean
+    hasEncryptionSecrets: boolean
+  }
+  message: string
+}
+
 export interface SetupDefaults {
   serverUrl?: string
   dbType?: SetupDatabaseType
@@ -18,6 +93,7 @@ export interface SetupStatus {
   sidebarLogoSize?: number | null
   setupMode?: boolean
   defaults?: SetupDefaults
+  kubernetes?: KubernetesEnvironmentHint
 }
 
 export type SetupStatusResponse = SetupStatus
@@ -60,6 +136,7 @@ export interface InitialSetupInput {
   serverUrl?: string
   database?: SetupDatabaseConfig
   cache?: SetupCacheConfig
+  kubernetesSecret?: KubernetesSecretConfigInput
 }
 
 export interface SetupConnectionTestInput {
@@ -71,6 +148,7 @@ export interface SetupConnectionTestInput {
     password?: string
     db?: number
   }
+  kubernetesSecret?: KubernetesSecretConfigInput
 }
 
 export interface SetupConnectionTestResult {

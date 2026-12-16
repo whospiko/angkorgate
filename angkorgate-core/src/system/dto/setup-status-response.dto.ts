@@ -5,6 +5,7 @@ import {
     SIDEBAR_LOGO_SIZE_MAX,
     SIDEBAR_LOGO_SIZE_MIN,
 } from '../branding.constants';
+import type { KubernetesEnvironmentHint } from '../../bootstrap/k8s-secret-resolver';
 
 export class SetupStatusDefaultsDto {
     @ApiPropertyOptional({ description: 'Default public Server Base URL', example: 'http://localhost:8080' })
@@ -56,4 +57,7 @@ export class SetupStatusResponseDto {
 
     @ApiPropertyOptional({ description: 'Pre-filled defaults for the Setup Mode installer', type: () => SetupStatusDefaultsDto })
     defaults?: SetupStatusDefaultsDto;
+
+    @ApiPropertyOptional({ description: 'Detected in-cluster Kubernetes runtime hints during Setup Mode' })
+    kubernetes?: KubernetesEnvironmentHint;
 }

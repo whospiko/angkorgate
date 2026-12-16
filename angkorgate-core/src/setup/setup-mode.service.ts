@@ -24,6 +24,13 @@ import {
     saveRuntimeConfigFile,
     type SetupEnvInput,
 } from '../bootstrap/runtime-env';
+import {
+    applyResolvedKubernetesSecretToEnv,
+    detectKubernetesEnvironment,
+    resolveKubernetesSecret,
+    resolveOptionalKubernetesSecretPayload,
+} from '../bootstrap/k8s-secret-resolver';
+import type { SetupKubernetesSecretDto } from './dto/kubernetes-secret.dto';
 import type { InitialSetupDto } from '../system/dto/initial-setup.dto';
 import type { SetupStatusResponseDto } from '../system/dto/setup-status-response.dto';
 import type { BrandingResponseDto } from '../system/dto/branding-response.dto';
@@ -292,6 +299,7 @@ export class SetupModeService {
             logoSize: DEFAULT_LOGO_SIZE,
             sidebarLogoSize: DEFAULT_SIDEBAR_LOGO_SIZE,
             setupMode: true,
+            kubernetes: detectKubernetesEnvironment(),
             defaults: {
                 serverUrl: defaultServerUrl.replace(/\/+$/, ''),
                 dbType: process.env.DB_TYPE === 'sqlite' ? 'sqlite' : 'postgres',
@@ -336,6 +344,25 @@ export class SetupModeService {
         };
     }
 
+    async testKubernetesSecret(dto: SetupKubernetesSecretDto) {
+        if (this.completed) {
+            throw new ForbiddenException(
+                'Kubernetes Secret inspection is only available during initial setup mode.',
+            );
+        }
+        try {
+            const { preview } = await resolveKubernetesSecret({
+                ...dto,
+                enabled: true,
+            });
+            return preview;
+        } catch (err) {
+            throw new BadRequestException(
+                sanitizeConnectionError(err, [dto.bearerToken]),
+            );
+        }
+    }
+
     async testConnection(dto: SetupConnectionTestDto): Promise<SetupConnectionTestResult> {
         if (this.completed) {
             throw new ForbiddenException(
@@ -344,6 +371,22 @@ export class SetupModeService {
         }
 
         const startedAt = Date.now();
+        let k8sEnv: Record<string, string> = {};
+        if (dto.kubernetesSecret?.enabled) {
+            try {
+                const resolved = await resolveOptionalKubernetesSecretPayload(
+                    dto.kubernetesSecret,
+                );
+                k8sEnv = resolved.mappedEnv;
+            } catch (err) {
+                return {
+                    ok: false,
+                    target: dto.target,
+                    message: sanitizeConnectionError(err, [dto.kubernetesSecret.bearerToken]),
+                    latencyMs: Date.now() - startedAt,
+                };
+            }
+        }
 
         if (dto.target === 'database') {
             const db = dto.database;
@@ -353,7 +396,9 @@ export class SetupModeService {
 
             if (db.type === 'sqlite') {
                 const sqlitePath =
-                    db.sqlitePath?.trim() || path.join(resolveDataDir(), 'angkorgate.sqlite');
+                    db.sqlitePath?.trim() ||
+                    k8sEnv.DB_SQLITE_DATABASE?.trim() ||
+                    path.join(resolveDataDir(), 'angkorgate.sqlite');
                 try {
                     const info = await this.drivers.testSqlite(sqlitePath);
                     return {
@@ -373,7 +418,8 @@ export class SetupModeService {
                 }
             }
 
-            const pgConfig = this.normalizePostgresConfig(db);
+            const mergedDb = this.mergePostgresWithSecret(db, k8sEnv);
+            const pgConfig = this.normalizePostgresConfig(mergedDb);
             try {
                 const info = await this.drivers.testPostgres(pgConfig);
                 return {
@@ -394,15 +440,16 @@ export class SetupModeService {
         }
 
         const redis = dto.redis;
-        if (!redis || !redis.host?.trim()) {
+        const mergedRedisHost = redis?.host?.trim() || k8sEnv.REDIS_HOST?.trim();
+        if (!mergedRedisHost) {
             throw new BadRequestException('Redis host is required.');
         }
 
         const redisCfg = {
-            host: redis.host.trim(),
-            port: redis.port ?? 6379,
-            password: redis.password,
-            db: redis.db ?? 0,
+            host: mergedRedisHost,
+            port: redis?.port ?? (k8sEnv.REDIS_PORT ? Number(k8sEnv.REDIS_PORT) : 6379),
+            password: redis?.password || k8sEnv.REDIS_PASSWORD,
+            db: redis?.db ?? (k8sEnv.REDIS_DB !== undefined ? Number(k8sEnv.REDIS_DB) : 0),
         };
 
         try {
@@ -438,7 +485,17 @@ export class SetupModeService {
         const envSnapshot = { ...process.env };
 
         try {
-            const setupEnvInput = this.buildSetupEnvInput(dto);
+            let k8sMappedEnv: Record<string, string> = {};
+            let k8sLinkedKeys: string[] = [];
+            if (dto.kubernetesSecret?.enabled) {
+                const resolved = await resolveOptionalKubernetesSecretPayload(
+                    dto.kubernetesSecret,
+                );
+                k8sMappedEnv = resolved.mappedEnv;
+                k8sLinkedKeys = resolved.preview?.mappedTargets || [];
+            }
+
+            const setupEnvInput = this.buildSetupEnvInput(dto, k8sMappedEnv, k8sLinkedKeys);
 
             // 1. Validate & test database connectivity
             if (setupEnvInput.database.type === 'postgres') {
@@ -486,7 +543,10 @@ export class SetupModeService {
                 }
             }
 
-            // 4. Apply DB, Cache, and Server URL settings into process.env BEFORE importing AppModule
+            // 4. Apply K8s Secret, DB, Cache, and Server URL settings into process.env BEFORE importing AppModule
+            if (dto.kubernetesSecret?.enabled) {
+                applyResolvedKubernetesSecretToEnv(k8sMappedEnv, { overwrite: true });
+            }
             applySetupEnvToProcessEnv(setupEnvInput, { overwrite: true });
             // Never seed dev users during Setup Mode; the real initial admin is created below.
             process.env.CREATE_DEV_ADMIN = 'false';
@@ -494,9 +554,25 @@ export class SetupModeService {
             // 5. Boot live Nest AppModule and execute SystemService.executeInitialSetup
             const liveBoot = await this.drivers.bootLiveAndExecuteSetup(dto, ctx);
 
-            // 6. Atomically persist /data/config.json (0600, encrypted secrets)
+            // 6. Atomically persist /data/config.json (0600, encrypted secrets),
+            //    keeping DB/Redis passwords out of config.json when sourced from a K8s Secret.
+            const configToPersist: SetupEnvInput = {
+                ...setupEnvInput,
+                database:
+                    setupEnvInput.database.type === 'postgres' &&
+                    !dto.database?.password &&
+                    k8sMappedEnv.DB_PASSWORD
+                        ? { ...setupEnvInput.database, password: undefined }
+                        : setupEnvInput.database,
+                cache:
+                    setupEnvInput.cache?.provider === 'redis' &&
+                    !dto.cache?.password &&
+                    k8sMappedEnv.REDIS_PASSWORD
+                        ? { ...setupEnvInput.cache, password: undefined }
+                        : setupEnvInput.cache,
+            };
             try {
-                saveRuntimeConfigFile(setupEnvInput);
+                saveRuntimeConfigFile(configToPersist);
             } catch (err) {
                 await liveBoot.closeLiveApp().catch(() => undefined);
                 throw err;
@@ -529,6 +605,63 @@ export class SetupModeService {
         }
     }
 
+    private mergePostgresWithSecret(
+        db: {
+            host?: string;
+            port?: number;
+            username?: string;
+            password?: string;
+            name?: string;
+            ssl?: boolean;
+        },
+        k8sEnv: Record<string, string>,
+    ) {
+        let urlParsed:
+            | {
+                  host?: string;
+                  port?: number;
+                  username?: string;
+                  password?: string;
+                  name?: string;
+                  ssl?: boolean;
+              }
+            | undefined;
+        if (k8sEnv.DATABASE_URL) {
+            try {
+                const u = new URL(k8sEnv.DATABASE_URL);
+                urlParsed = {
+                    host: u.hostname || undefined,
+                    port: u.port ? Number(u.port) : undefined,
+                    username: u.username ? decodeURIComponent(u.username) : undefined,
+                    password: u.password ? decodeURIComponent(u.password) : undefined,
+                    name: u.pathname ? u.pathname.replace(/^\//, '') : undefined,
+                    ssl: u.searchParams.get('sslmode') === 'require',
+                };
+            } catch {
+                urlParsed = undefined;
+            }
+        }
+        return {
+            host: db.host?.trim() || k8sEnv.DB_HOST?.trim() || urlParsed?.host,
+            port:
+                db.port ??
+                (k8sEnv.DB_PORT ? Number(k8sEnv.DB_PORT) : urlParsed?.port ?? 5432),
+            username:
+                db.username?.trim() || k8sEnv.DB_USERNAME?.trim() || urlParsed?.username,
+            password: db.password || k8sEnv.DB_PASSWORD || urlParsed?.password,
+            name:
+                db.name?.trim() ||
+                k8sEnv.DB_DATABASE?.trim() ||
+                k8sEnv.DB_NAME?.trim() ||
+                urlParsed?.name,
+            ssl:
+                db.ssl ??
+                (k8sEnv.DB_SSL !== undefined
+                    ? k8sEnv.DB_SSL.trim().toLowerCase() === 'true'
+                    : Boolean(urlParsed?.ssl)),
+        };
+    }
+
     private normalizePostgresConfig(db: {
         host?: string;
         port?: number;
@@ -555,7 +688,11 @@ export class SetupModeService {
         };
     }
 
-    private buildSetupEnvInput(dto: InitialSetupDto): SetupEnvInput {
+    private buildSetupEnvInput(
+        dto: InitialSetupDto,
+        k8sEnv: Record<string, string> = {},
+        k8sLinkedKeys: string[] = [],
+    ): SetupEnvInput {
         let normalizedServerUrl: string | undefined;
         if (dto.serverUrl?.trim()) {
             try {
@@ -566,23 +703,22 @@ export class SetupModeService {
         }
 
         const database: SetupEnvInput['database'] = dto.database
-            ? {
-                  type: dto.database.type,
-                  host: dto.database.host?.trim(),
-                  port: dto.database.port ?? 5432,
-                  username: dto.database.username?.trim(),
-                  password: dto.database.password,
-                  name: dto.database.name?.trim(),
-                  ssl: Boolean(dto.database.ssl),
-                  sqlitePath:
-                      dto.database.type === 'sqlite'
-                          ? dto.database.sqlitePath?.trim() ||
-                            path.join(resolveDataDir(), 'angkorgate.sqlite')
-                          : undefined,
-              }
+            ? dto.database.type === 'sqlite'
+                ? {
+                      type: 'sqlite',
+                      sqlitePath:
+                          dto.database.sqlitePath?.trim() ||
+                          k8sEnv.DB_SQLITE_DATABASE?.trim() ||
+                          path.join(resolveDataDir(), 'angkorgate.sqlite'),
+                  }
+                : {
+                      type: 'postgres',
+                      ...this.mergePostgresWithSecret(dto.database, k8sEnv),
+                  }
             : {
                   type: 'sqlite',
                   sqlitePath:
+                      k8sEnv.DB_SQLITE_DATABASE?.trim() ||
                       process.env.DB_SQLITE_DATABASE?.trim() ||
                       path.join(resolveDataDir(), 'angkorgate.sqlite'),
               };
@@ -590,17 +726,24 @@ export class SetupModeService {
         let cache: SetupEnvInput['cache'];
         if (dto.cache) {
             if (dto.cache.provider === 'redis') {
-                const redisHost = dto.cache.host?.trim();
+                const redisHost = dto.cache.host?.trim() || k8sEnv.REDIS_HOST?.trim();
                 if (!redisHost) {
                     throw new BadRequestException('Redis host is required when Redis cache is selected.');
                 }
                 cache = {
                     provider: 'redis',
                     host: redisHost,
-                    port: dto.cache.port ?? 6379,
-                    password: dto.cache.password,
-                    db: dto.cache.db ?? 0,
-                    keyPrefix: dto.cache.keyPrefix?.trim() || 'angkorgate:',
+                    port:
+                        dto.cache.port ??
+                        (k8sEnv.REDIS_PORT ? Number(k8sEnv.REDIS_PORT) : 6379),
+                    password: dto.cache.password || k8sEnv.REDIS_PASSWORD,
+                    db:
+                        dto.cache.db ??
+                        (k8sEnv.REDIS_DB !== undefined ? Number(k8sEnv.REDIS_DB) : 0),
+                    keyPrefix:
+                        dto.cache.keyPrefix?.trim() ||
+                        k8sEnv.REDIS_KEY_PREFIX?.trim() ||
+                        'angkorgate:',
                 };
             } else {
                 cache = { provider: 'memory' };
@@ -609,6 +752,15 @@ export class SetupModeService {
 
         return {
             serverUrl: normalizedServerUrl,
+            ...(dto.kubernetesSecret?.enabled
+                ? {
+                      kubernetesSecret: {
+                          ...dto.kubernetesSecret,
+                          lastSyncedAt: new Date().toISOString(),
+                          linkedKeys: k8sLinkedKeys,
+                      },
+                  }
+                : {}),
             database,
             cache,
         };

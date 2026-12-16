@@ -37,8 +37,10 @@ import {
 import {
   executeSetupAction,
   testSetupConnectionAction,
+  testSetupKubernetesSecretAction,
 } from "../server/system-actions"
 import type {
+  KubernetesSecretSafePreview,
   SetupActionResult,
   SetupCacheProvider,
   SetupConnectionTestResult,
@@ -46,6 +48,11 @@ import type {
   SetupStatus,
 } from "../types/branding.types"
 import { BrandLogo } from "./brand-logo"
+import {
+  buildAngkorGateK8sPayload,
+  KubernetesSecretLinker,
+  type KubernetesSecretFormState,
+} from "./kubernetes-secret-linker"
 
 export interface SetupWizardProps {
   setupStatus?: SetupStatus
@@ -164,6 +171,27 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
   const [redisTestResult, setRedisTestResult] =
     React.useState<SetupConnectionTestResult | null>(null)
 
+  // Section 0: Optional Kubernetes Secret link
+  const [k8sSecret, setK8sSecret] = React.useState<KubernetesSecretFormState>({
+    enabled: false,
+    source: setupStatus?.kubernetes?.inCluster
+      ? "k8s_api"
+      : setupStatus?.kubernetes?.defaultMountExists
+        ? "mounted_dir"
+        : "k8s_api",
+    secretName: "angkorgate-uat-secrets",
+    namespace: setupStatus?.kubernetes?.detectedNamespace || "",
+    mountPath: setupStatus?.kubernetes?.defaultMountPath || "/etc/secrets",
+    apiServerUrl: "",
+    bearerToken: "",
+    keepExistingBearerToken: false,
+    insecureSkipTlsVerify: false,
+    keyMap: {},
+    linkedKeys: [],
+  })
+  const [linkedDbPassword, setLinkedDbPassword] = React.useState(false)
+  const [linkedRedisPassword, setLinkedRedisPassword] = React.useState(false)
+
   // Validation and submission state
   const [clientErrors, setClientErrors] = React.useState<
     Record<string, string>
@@ -221,13 +249,38 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
     reader.readAsDataURL(file)
   }
 
+  const handleApplyK8sPreview = (preview: KubernetesSecretSafePreview) => {
+    const s = preview.safeSuggestedConfig
+    if (s.database.type) setDbType(s.database.type)
+    if (s.database.host) setDbHost(s.database.host)
+    if (s.database.port) setDbPort(String(s.database.port))
+    if (s.database.username) setDbUsername(s.database.username)
+    if (s.database.name) setDbName(s.database.name)
+    if (s.database.ssl !== undefined) setDbSsl(s.database.ssl)
+    if (s.database.sqlitePath) setSqlitePath(s.database.sqlitePath)
+
+    if (s.cache.provider) setCacheProvider(s.cache.provider)
+    if (s.cache.host) setRedisHost(s.cache.host)
+    if (s.cache.port) setRedisPort(String(s.cache.port))
+    if (s.cache.db !== undefined) setRedisDb(String(s.cache.db))
+    if (s.cache.keyPrefix) setRedisKeyPrefix(s.cache.keyPrefix)
+
+    if (s.serverUrl) setServerUrl(s.serverUrl)
+    if (s.adminEmail && !adminEmail.trim()) setAdminEmail(s.adminEmail)
+
+    setLinkedDbPassword(s.database.hasPassword || s.database.hasDatabaseUrl)
+    setLinkedRedisPassword(s.cache.hasPassword)
+  }
+
   const handleTestDatabase = async () => {
     setIsTestingDb(true)
     setDbTestResult(null)
     try {
       const parsedPort = Number(dbPort)
+      const k8sPayload = buildAngkorGateK8sPayload(k8sSecret)
       const res = await testSetupConnectionAction({
         target: "database",
+        ...(k8sPayload.enabled ? { kubernetesSecret: k8sPayload } : {}),
         database:
           dbType === "postgres"
             ? {
@@ -266,8 +319,10 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
     try {
       const parsedPort = Number(redisPort)
       const parsedDb = Number(redisDb)
+      const k8sPayload = buildAngkorGateK8sPayload(k8sSecret)
       const res = await testSetupConnectionAction({
         target: "redis",
+        ...(k8sPayload.enabled ? { kubernetesSecret: k8sPayload } : {}),
         redis: {
           host: redisHost.trim(),
           port:
@@ -457,6 +512,15 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
               <input type="hidden" name="redisPassword" value={redisPassword} />
               <input type="hidden" name="redisDb" value={redisDb} />
               <input type="hidden" name="redisKeyPrefix" value={redisKeyPrefix} />
+              <input
+                type="hidden"
+                name="kubernetesSecretJson"
+                value={
+                  k8sSecret.enabled
+                    ? JSON.stringify(buildAngkorGateK8sPayload(k8sSecret))
+                    : ""
+                }
+              />
             </>
           )}
           <input type="hidden" name="appName" value={appName} />
@@ -472,6 +536,19 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
           <input type="hidden" name="adminPhone" value={adminPhone} />
           <input type="hidden" name="adminPassword" value={adminPassword} />
           <input type="hidden" name="confirmPassword" value={confirmPassword} />
+
+          {/* SECTION 0 (Setup Mode): Optional Kubernetes Secret Link */}
+          {isSetupMode && (
+            <KubernetesSecretLinker
+              mode="setup"
+              defaultSecretName="angkorgate-uat-secrets"
+              value={k8sSecret}
+              onChange={setK8sSecret}
+              environment={setupStatus?.kubernetes}
+              onTestSecret={testSetupKubernetesSecretAction}
+              onApplyPreview={handleApplyK8sPreview}
+            />
+          )}
 
           {/* SECTION 1: Database Settings */}
           {isSetupMode ? (
@@ -638,13 +715,17 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
 
                       <div className="space-y-1.5">
                         <Label htmlFor="databasePassword" className="font-mono text-xs">
-                          Password
+                          Password {linkedDbPassword ? "(Linked from K8s Secret)" : ""}
                         </Label>
                         <div className="relative">
                           <Input
                             id="databasePassword"
                             type={showDbPassword ? "text" : "password"}
-                            placeholder="••••••••••••"
+                            placeholder={
+                              linkedDbPassword
+                                ? "•••••••• (from K8s Secret)"
+                                : "••••••••••••"
+                            }
                             value={dbPassword}
                             onChange={(e) => {
                               setDbPassword(e.target.value)
@@ -940,7 +1021,11 @@ export function SetupWizard({ setupStatus }: SetupWizardProps) {
                           <Input
                             id="redisPassword"
                             type={showRedisPassword ? "text" : "password"}
-                            placeholder="••••••••"
+                            placeholder={
+                              linkedRedisPassword
+                                ? "•••••••• (from K8s Secret)"
+                                : "••••••••"
+                            }
                             value={redisPassword}
                             onChange={(e) => {
                               setRedisPassword(e.target.value)

@@ -7,7 +7,23 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
+import * as path from 'path';
 import { Repository } from 'typeorm';
+import {
+    applyResolvedKubernetesSecretToEnv,
+    detectKubernetesEnvironment,
+    resolveKubernetesSecret,
+    type KubernetesSecretConfigInput,
+} from '../../bootstrap/k8s-secret-resolver';
+import {
+    decryptPersistedKubernetesBearerToken,
+    decryptRuntimeSecret,
+    readPersistedRuntimeConfig,
+    resolveDataDir,
+    saveRuntimeConfigFile,
+    type SetupEnvInput,
+} from '../../bootstrap/runtime-env';
+import type { SetupKubernetesSecretDto } from '../../setup/dto/kubernetes-secret.dto';
 
 import { RuntimeSetting } from '../entities/runtime-setting.entity';
 import {
@@ -247,5 +263,246 @@ export class RuntimeConfigService implements OnModuleInit {
         });
         decipher.setAuthTag(tag);
         return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+    }
+
+    getKubernetesSecretLink() {
+        const dataDir = resolveDataDir();
+        const persisted = readPersistedRuntimeConfig(dataDir);
+        const env = detectKubernetesEnvironment();
+        const k8s = persisted?.kubernetesSecret;
+
+        return {
+            dataDir,
+            environment: env,
+            link: {
+                enabled: Boolean(k8s?.enabled),
+                source: k8s?.source || 'k8s_api',
+                secretName: k8s?.secretName || '',
+                namespace: k8s?.namespace || env.detectedNamespace || '',
+                mountPath: k8s?.mountPath || '/etc/secrets',
+                apiServerUrl: k8s?.apiServerUrl || '',
+                hasBearerToken: Boolean(k8s?.bearerTokenEncrypted),
+                insecureSkipTlsVerify: Boolean(k8s?.insecureSkipTlsVerify),
+                keyMap: k8s?.keyMap || {},
+                lastSyncedAt: k8s?.lastSyncedAt ?? null,
+                linkedKeys: k8s?.linkedKeys || [],
+            },
+        };
+    }
+
+    async testKubernetesSecretLink(dto: SetupKubernetesSecretDto) {
+        const persisted = readPersistedRuntimeConfig();
+        const existingToken = decryptPersistedKubernetesBearerToken(
+            persisted?.kubernetesSecret,
+        );
+        const effectiveBearer =
+            dto.bearerToken !== undefined && dto.bearerToken !== ''
+                ? dto.bearerToken
+                : dto.keepExistingBearerToken
+                  ? existingToken
+                  : undefined;
+        try {
+            const { preview } = await resolveKubernetesSecret({
+                ...dto,
+                enabled: true,
+                bearerToken: effectiveBearer,
+            });
+            return preview;
+        } catch (err) {
+            throw new BadRequestException(
+                err instanceof Error ? err.message : 'Kubernetes Secret check failed',
+            );
+        }
+    }
+
+    private buildBaseEnvInputFromActiveRuntime(): SetupEnvInput {
+        const persisted = readPersistedRuntimeConfig();
+        if (persisted) {
+            const dbPassword = persisted.database?.passwordEncrypted
+                ? (() => {
+                      try {
+                          return decryptRuntimeSecret(persisted.database.passwordEncrypted!);
+                      } catch {
+                          return undefined;
+                      }
+                  })()
+                : undefined;
+            const redisPassword = persisted.cache?.passwordEncrypted
+                ? (() => {
+                      try {
+                          return decryptRuntimeSecret(persisted.cache.passwordEncrypted!);
+                      } catch {
+                          return undefined;
+                      }
+                  })()
+                : undefined;
+            return {
+                serverUrl: persisted.serverUrl,
+                database: {
+                    type: persisted.database.type,
+                    host: persisted.database.host,
+                    port: persisted.database.port,
+                    username: persisted.database.username,
+                    password: dbPassword,
+                    name: persisted.database.name,
+                    ssl: persisted.database.ssl,
+                    sqlitePath: persisted.database.sqlitePath,
+                },
+                cache: persisted.cache
+                    ? {
+                          provider: persisted.cache.provider,
+                          host: persisted.cache.host,
+                          port: persisted.cache.port,
+                          password: redisPassword,
+                          db: persisted.cache.db,
+                          keyPrefix: persisted.cache.keyPrefix,
+                      }
+                    : undefined,
+            };
+        }
+
+        const isPostgres =
+            (process.env.DB_TYPE || '').trim().toLowerCase() === 'postgres' ||
+            Boolean(process.env.DB_HOST?.trim());
+        const redisEnabled = process.env.REDIS_ENABLED === 'true';
+
+        return {
+            serverUrl: process.env.AG_PUBLIC_URL || process.env.APP_WEB_URL,
+            database: isPostgres
+                ? {
+                      type: 'postgres',
+                      host: process.env.DB_HOST || 'postgres',
+                      port: Number(process.env.DB_PORT || 5432),
+                      username: process.env.DB_USERNAME || 'angkorgate',
+                      password: process.env.DB_PASSWORD,
+                      name: process.env.DB_DATABASE || process.env.DB_NAME || 'angkorgate',
+                      ssl: process.env.DB_SSL === 'true',
+                  }
+                : {
+                      type: 'sqlite',
+                      sqlitePath:
+                          process.env.DB_SQLITE_DATABASE ||
+                          path.join(resolveDataDir(), 'angkorgate.sqlite'),
+                  },
+            cache: redisEnabled
+                ? {
+                      provider: 'redis',
+                      host: process.env.REDIS_HOST || 'redis',
+                      port: Number(process.env.REDIS_PORT || 6379),
+                      password: process.env.REDIS_PASSWORD,
+                      db: Number(process.env.REDIS_DB || 0),
+                      keyPrefix: process.env.REDIS_KEY_PREFIX || 'angkorgate:',
+                  }
+                : { provider: 'memory' },
+        };
+    }
+
+    async saveKubernetesSecretLink(dto: KubernetesSecretConfigInput) {
+        const persisted = readPersistedRuntimeConfig();
+        const existingToken = decryptPersistedKubernetesBearerToken(
+            persisted?.kubernetesSecret,
+        );
+        const effectiveBearer =
+            dto.bearerToken !== undefined && dto.bearerToken !== ''
+                ? dto.bearerToken
+                : dto.keepExistingBearerToken
+                  ? existingToken
+                  : undefined;
+
+        let linkedKeys: string[] = [];
+        let preview: Awaited<ReturnType<typeof resolveKubernetesSecret>>['preview'] | undefined;
+        if (dto.enabled) {
+            try {
+                const resolved = await resolveKubernetesSecret({
+                    ...dto,
+                    enabled: true,
+                    bearerToken: effectiveBearer,
+                });
+                linkedKeys = resolved.preview.mappedTargets;
+                preview = resolved.preview;
+                applyResolvedKubernetesSecretToEnv(resolved.mappedEnv, { overwrite: true });
+            } catch (err) {
+                throw new BadRequestException(
+                    err instanceof Error ? err.message : 'Kubernetes Secret link failed',
+                );
+            }
+        }
+
+        const baseInput = this.buildBaseEnvInputFromActiveRuntime();
+        saveRuntimeConfigFile({
+            ...baseInput,
+            ...(dto.enabled
+                ? {
+                      kubernetesSecret: {
+                          ...dto,
+                          lastSyncedAt: new Date().toISOString(),
+                          linkedKeys,
+                      },
+                  }
+                : {}),
+        });
+        await this.reload();
+
+        return {
+            saved: true,
+            preview,
+            ...this.getKubernetesSecretLink(),
+        };
+    }
+
+    async syncKubernetesSecretLink() {
+        const persisted = readPersistedRuntimeConfig();
+        const k8s = persisted?.kubernetesSecret;
+        if (!persisted || !k8s?.enabled) {
+            throw new BadRequestException(
+                'No Kubernetes Secret link is configured yet. Enable and save one first.',
+            );
+        }
+
+        const existingToken = decryptPersistedKubernetesBearerToken(k8s);
+        let resolved: Awaited<ReturnType<typeof resolveKubernetesSecret>>;
+        try {
+            resolved = await resolveKubernetesSecret({
+                enabled: true,
+                source: k8s.source,
+                secretName: k8s.secretName,
+                namespace: k8s.namespace,
+                mountPath: k8s.mountPath,
+                apiServerUrl: k8s.apiServerUrl,
+                bearerToken: existingToken,
+                insecureSkipTlsVerify: k8s.insecureSkipTlsVerify,
+                keyMap: k8s.keyMap,
+            });
+        } catch (err) {
+            throw new BadRequestException(
+                err instanceof Error ? err.message : 'Failed to sync Kubernetes Secret',
+            );
+        }
+
+        applyResolvedKubernetesSecretToEnv(resolved.mappedEnv, { overwrite: true });
+        const baseInput = this.buildBaseEnvInputFromActiveRuntime();
+        saveRuntimeConfigFile({
+            ...baseInput,
+            kubernetesSecret: {
+                enabled: true,
+                source: k8s.source,
+                secretName: k8s.secretName,
+                namespace: k8s.namespace,
+                mountPath: k8s.mountPath,
+                apiServerUrl: k8s.apiServerUrl,
+                keepExistingBearerToken: true,
+                insecureSkipTlsVerify: k8s.insecureSkipTlsVerify,
+                keyMap: k8s.keyMap,
+                lastSyncedAt: new Date().toISOString(),
+                linkedKeys: resolved.preview.mappedTargets,
+            },
+        });
+        await this.reload();
+
+        return {
+            synced: true,
+            preview: resolved.preview,
+            ...this.getKubernetesSecretLink(),
+        };
     }
 }

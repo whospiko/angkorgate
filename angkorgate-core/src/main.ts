@@ -8,6 +8,7 @@ import { ExpressAdapter } from '@nestjs/platform-express';
 import { configureNestApp } from './bootstrap/configure-app';
 import {
     ensureProductionSecrets,
+    hydrateRuntimeConfigWithKubernetesSecret,
     isSetupModeRequired,
     loadRuntimeEnv,
     resolveDataDir,
@@ -16,6 +17,14 @@ import {
 async function bootstrap() {
     loadRuntimeEnv();
     ensureProductionSecrets();
+    const k8sSync = await hydrateRuntimeConfigWithKubernetesSecret();
+    if (k8sSync.error) {
+        console.warn(`[AngkorGate] Kubernetes Secret hydration warning: ${k8sSync.error}`);
+    } else if (k8sSync.synced) {
+        console.log(
+            `🔐 [AngkorGate] Hydrated ${k8sSync.linkedKeys.length} runtime key(s) from linked Kubernetes Secret.`,
+        );
+    }
 
     let activeHandler: RequestListener = (_req, res) => {
         res.statusCode = 503;

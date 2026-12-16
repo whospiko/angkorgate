@@ -22,6 +22,7 @@ import {
     SIDEBAR_LOGO_SIZE_MAX,
     SIDEBAR_LOGO_SIZE_MIN,
 } from '../branding.constants';
+import { SetupKubernetesSecretDto } from '../../setup/dto/kubernetes-secret.dto';
 
 export class SetupDatabaseConfigDto {
     @ApiProperty({ description: 'Database engine type', enum: ['postgres', 'sqlite'] })
@@ -242,4 +243,13 @@ export class InitialSetupDto {
     @ValidateNested()
     @Type(() => SetupCacheConfigDto)
     cache?: SetupCacheConfigDto;
+
+    @ApiPropertyOptional({
+        description: 'Optional Kubernetes Secret link to hydrate credentials on startup',
+        type: () => SetupKubernetesSecretDto,
+    })
+    @IsOptional()
+    @ValidateNested()
+    @Type(() => SetupKubernetesSecretDto)
+    kubernetesSecret?: SetupKubernetesSecretDto;
 }

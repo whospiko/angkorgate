@@ -15,6 +15,8 @@ import {
   type SetupConnectionTestResult,
   type SetupDatabaseConfig,
   type SetupCacheConfig,
+  type KubernetesSecretConfigInput,
+  type KubernetesSecretSafePreview,
   type LoginTemplateId,
   type LoginCustomizationMap,
   isLoginTemplateId,
@@ -159,6 +161,28 @@ function getOptionalFormString(formData: FormData, key: string): string | undefi
   return trimmed === "" ? undefined : trimmed
 }
 
+export async function testSetupKubernetesSecretAction(
+  input: KubernetesSecretConfigInput
+): Promise<{
+  success: boolean
+  preview?: KubernetesSecretSafePreview
+  message: string
+}> {
+  try {
+    const preview = await apiClient.post<KubernetesSecretSafePreview>(
+      "/system/setup/test-kubernetes-secret",
+      input
+    )
+    return { success: true, preview, message: preview.message }
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.message
+        : "Failed to inspect Kubernetes Secret."
+    return { success: false, message }
+  }
+}
+
 /**
  * Tests PostgreSQL, SQLite, or Redis connectivity during Setup Mode.
  */
@@ -186,6 +210,9 @@ export async function testSetupConnectionAction(
   }
   if (parsed.data.target === "redis" && parsed.data.redis) {
     payload.redis = compactRecord(parsed.data.redis)
+  }
+  if (parsed.data.kubernetesSecret?.enabled) {
+    payload.kubernetesSecret = parsed.data.kubernetesSecret
   }
 
   try {
@@ -276,6 +303,19 @@ export async function executeSetupAction(
     }
   }
 
+  let kubernetesSecret: KubernetesSecretConfigInput | undefined
+  const rawK8sJson = getOptionalFormString(formData, "kubernetesSecretJson")
+  if (rawK8sJson) {
+    try {
+      const parsedK8s = JSON.parse(rawK8sJson) as KubernetesSecretConfigInput
+      if (parsedK8s && typeof parsedK8s === "object" && parsedK8s.enabled) {
+        kubernetesSecret = parsedK8s
+      }
+    } catch {
+      kubernetesSecret = undefined
+    }
+  }
+
   const rawData = {
     adminEmail: formData.get("adminEmail"),
     adminPassword: formData.get("adminPassword"),
@@ -294,6 +334,7 @@ export async function executeSetupAction(
     footerText: getOptionalFormString(formData, "footerText"),
     database,
     cache,
+    kubernetesSecret,
   }
 
   const result = InitialSetupSchema.safeParse(rawData)

@@ -506,6 +506,14 @@ spec:
 
 Then open `https://auth.yourdomain.com/setup`, enter PostgreSQL (`postgres.angkorgate.svc.cluster.local`, port `5432`) and Redis (`redis.angkorgate.svc.cluster.local`, port `6379`), click **Test Connection**, create your Root Admin, and save.
 
+### Linking a Kubernetes Secret from `/setup` & Settings (Optional)
+
+In **0. Kubernetes Secret Link** on `/setup` (and **Settings → Environment → System** after setup), you can link a Kubernetes `Secret` (e.g. `angkorgate-uat-secrets`) so database passwords, Redis passwords, JWT/MFA keys, and SMTP/Telegram credentials resolve straight from Kubernetes instead of being stored inside `config.json`:
+
+- **Kubernetes API (`k8s_api`)**: Fetch directly via Pod ServiceAccount (`Role` granting `get` on `secrets` with `resourceNames: ["angkorgate-uat-secrets"]`).
+- **Mounted Volume (`mounted_dir`)**: Read from `/etc/secrets` (`volumeMounts[].readOnly: true`) with zero RBAC required.
+- **Pod `envFrom` (`pod_env`)**: Inspect keys already injected via `envFrom: [{ secretRef: { name: angkorgate-uat-secrets } }]` and click **Sync Now** after rotating secrets with `kubectl`.
+
 ### Option B: Multi-Replica Stateless HA (`replicas: 2+`)
 
 When scaling to `2+` pods without shared `RWX` storage:
