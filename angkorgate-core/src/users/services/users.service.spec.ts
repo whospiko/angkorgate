@@ -170,4 +170,50 @@ describe('UsersService', () => {
             await expect(service.remove('missing')).rejects.toThrow(NotFoundException);
         });
     });
+
+    describe('findAll with appCode filter', () => {
+        const makeListQb = () => {
+            const subQb = {
+                select: jest.fn().mockReturnThis(),
+                from: jest.fn().mockReturnThis(),
+                innerJoin: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere: jest.fn().mockReturnThis(),
+                getQuery: jest.fn().mockReturnValue('(SELECT 1)'),
+            };
+            const qb = {
+                subQuery: jest.fn().mockReturnValue(subQb),
+                andWhere: jest.fn().mockReturnThis(),
+                orderBy: jest.fn().mockReturnThis(),
+                skip: jest.fn().mockReturnThis(),
+                take: jest.fn().mockReturnThis(),
+                getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+            };
+            return { qb, subQb };
+        };
+
+        it('applies NOT EXISTS subquery when appCode is _global', async () => {
+            const { qb } = makeListQb();
+            repo.createQueryBuilder.mockReturnValue(qb);
+
+            await service.findAll({ appCode: '_global' });
+
+            expect(qb.andWhere).toHaveBeenCalledWith(
+                expect.stringContaining('NOT EXISTS'),
+            );
+        });
+
+        it('applies EXISTS subquery with appCode when filtering a specific app', async () => {
+            const { qb, subQb } = makeListQb();
+            repo.createQueryBuilder.mockReturnValue(qb);
+
+            await service.findAll({ appCode: 'clinic-app' });
+
+            expect(subQb.andWhere).toHaveBeenCalledWith('app.appCode = :filterAppCode');
+            expect(qb.andWhere).toHaveBeenCalledWith(
+                expect.stringContaining('EXISTS'),
+                { filterAppCode: 'clinic-app' },
+            );
+        });
+    });
 });

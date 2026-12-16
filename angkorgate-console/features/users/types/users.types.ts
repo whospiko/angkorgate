@@ -41,6 +41,7 @@ export interface User {
   failedLoginAttempts?: number
   lockedUntil?: string | null
   roles?: string[]
+  appCodes?: string[]
   lastLoginAt?: string | null
   createdAt?: string
   updatedAt?: string

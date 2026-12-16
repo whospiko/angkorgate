@@ -20,9 +20,13 @@ import { AppAccessMultiSelect } from "./app-access-multi-select"
 
 interface CreateUserDialogProps {
   apps?: AppSetting[]
+  defaultAppCodes?: string[]
 }
 
-export function CreateUserDialog({ apps }: CreateUserDialogProps = {}) {
+export function CreateUserDialog({
+  apps,
+  defaultAppCodes = [],
+}: CreateUserDialogProps = {}) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -30,13 +34,16 @@ export function CreateUserDialog({ apps }: CreateUserDialogProps = {}) {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [role, setRole] = useState("ADMIN")
-  const [appCodes, setAppCodes] = useState<string[]>([])
+  const [appCodes, setAppCodes] = useState<string[]>(defaultAppCodes)
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
-    if (!next) {
+    if (next) {
+      setAppCodes(defaultAppCodes)
       setError(null)
-      setAppCodes([])
+    } else {
+      setError(null)
+      setAppCodes(defaultAppCodes)
     }
   }
 
@@ -59,7 +66,7 @@ export function CreateUserDialog({ apps }: CreateUserDialogProps = {}) {
       setOpen(false)
       setEmail("")
       setPassword("")
-      setAppCodes([])
+      setAppCodes(defaultAppCodes)
     } else {
       setError(res.message || "Failed to create user")
     }

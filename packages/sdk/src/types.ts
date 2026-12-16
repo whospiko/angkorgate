@@ -872,6 +872,7 @@ export interface UserRecord {
   failedAttempts: number;
   lockedUntil: string | null;
   roles?: string[];
+  appCodes?: string[];
   oauthProviders?: string[];
   createdAt: string;
   updatedAt: string;
@@ -883,6 +884,7 @@ export interface QueryUsersParams {
   search?: string;
   isActive?: boolean;
   isEmailVerified?: boolean;
+  appCode?: string;
   fields?: string[];
 }
 

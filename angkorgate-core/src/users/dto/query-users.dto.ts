@@ -53,6 +53,14 @@ export class QueryUsersDto {
     isEmailVerified?: boolean;
 
     @ApiPropertyOptional({
+        description: 'Filter by assigned application code (use "_global" for users with no explicit app assignments)',
+        example: 'clinic-app',
+    })
+    @IsOptional()
+    @IsString()
+    appCode?: string;
+
+    @ApiPropertyOptional({
         description: 'Comma-separated list of fields to include in response projection',
         example: 'id,email,fullName,roles,isActive',
     })

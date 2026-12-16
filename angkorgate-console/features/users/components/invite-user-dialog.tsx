@@ -24,9 +24,13 @@ import { AppAccessMultiSelect } from "./app-access-multi-select"
 
 interface InviteUserDialogProps {
   apps?: AppSetting[]
+  defaultAppCodes?: string[]
 }
 
-export function InviteUserDialog({ apps }: InviteUserDialogProps = {}) {
+export function InviteUserDialog({
+  apps,
+  defaultAppCodes = [],
+}: InviteUserDialogProps = {}) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -35,20 +39,24 @@ export function InviteUserDialog({ apps }: InviteUserDialogProps = {}) {
   const [email, setEmail] = useState("")
   const [role, setRole] = useState("DOCTOR")
   const [expiresInHours, setExpiresInHours] = useState(72)
-  const [appCodes, setAppCodes] = useState<string[]>([])
+  const [appCodes, setAppCodes] = useState<string[]>(defaultAppCodes)
 
   const resetForm = () => {
     setEmail("")
     setRole("DOCTOR")
     setExpiresInHours(72)
-    setAppCodes([])
+    setAppCodes(defaultAppCodes)
     setError(null)
     setSuccessMsg(null)
   }
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
-    if (!next) {
+    if (next) {
+      setAppCodes(defaultAppCodes)
+      setError(null)
+      setSuccessMsg(null)
+    } else {
       resetForm()
     }
   }
@@ -72,7 +80,7 @@ export function InviteUserDialog({ apps }: InviteUserDialogProps = {}) {
         `Invitation email dispatched to ${email.trim().toLowerCase()}.`
       )
       setEmail("")
-      setAppCodes([])
+      setAppCodes(defaultAppCodes)
     } else {
       setError(res.message || "Failed to send invitation")
     }

@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,6 +12,7 @@ import {
   RiCheckLine,
   RiCloseLine,
   RiDeleteBinLine,
+  RiExternalLinkLine,
   RiGroupLine,
   RiLoader4Line,
   RiRefreshLine,
@@ -340,6 +342,16 @@ export function ClientUsersTab({
             />
           </div>
           <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 px-2.5 font-mono text-xs gap-1"
+              render={<Link href={`/users?app=${encodeURIComponent(appCode)}`} />}
+            >
+              View in Directory
+              <RiExternalLinkLine className="size-3.5" />
+            </Button>
             <Button
               type="button"
               variant="outline"

@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import React from "react"
 import ReactDOMServer from "react-dom/server"
 import { UsersTable } from "./users-table"
+import { UsersDirectoryView } from "./users-directory-view"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -88,5 +89,57 @@ describe("features/users: UsersTable & DropdownMenu rendering", () => {
       )
     )
     assert.ok(htmlWithoutGroup.length > 0)
+  })
+
+  test("renders app access badges and scoped UsersDirectoryView cleanly", () => {
+    const scopedUsers: User[] = [
+      ...mockUsers,
+      {
+        id: "usr-003",
+        email: "doctor@clinic.local",
+        fullName: "Dr. Sokha",
+        isActive: true,
+        isEmailVerified: true,
+        roles: ["CLINIC_DOCTOR"],
+        appCodes: ["clinic-app"],
+        createdAt: "2026-11-22T00:00:00Z",
+        updatedAt: "2026-11-22T00:00:00Z",
+      },
+    ]
+
+    const html = ReactDOMServer.renderToString(
+      React.createElement(UsersDirectoryView, {
+        users: scopedUsers,
+        totalUsers: 3,
+        initialAppFilter: "clinic-app",
+        apps: [
+          {
+            appCode: "clinic-app",
+            name: "AngkorSmile Clinic",
+            validRedirectUris: [],
+            validPostLogoutRedirectUris: [],
+            webOrigins: [],
+            standardFlowEnabled: true,
+            implicitFlowEnabled: false,
+            directAccessGrantsEnabled: false,
+            serviceAccountsEnabled: false,
+            requirePkce: true,
+            isPublicClient: false,
+            requireAppAssignment: true,
+            oauthEnabled: false,
+            enabledProviders: [],
+            passwordLoginEnabled: true,
+            registrationEnabled: false,
+            emailVerificationRequired: false,
+            allowedRedirectUrls: [],
+          },
+        ],
+      })
+    )
+
+    assert.ok(html.includes("doctor@clinic.local"))
+    assert.ok(html.includes("clinic-app"))
+    assert.ok(!html.includes("admin@angkorgate.local"))
+    assert.ok(html.includes("Assigned Only"))
   })
 })

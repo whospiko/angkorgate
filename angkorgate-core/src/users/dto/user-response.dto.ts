@@ -38,6 +38,9 @@ export class UserResponseDto {
     @ApiPropertyOptional({ description: 'Assigned role codes', example: ['ADMIN'], isArray: true })
     roles?: string[];
 
+    @ApiPropertyOptional({ description: 'Explicitly assigned client application codes', example: ['clinic-app'], isArray: true })
+    appCodes?: string[];
+
     @ApiPropertyOptional({ description: 'Linked social OAuth provider codes', example: ['google', 'telegram'], isArray: true })
     oauthProviders?: string[];
 

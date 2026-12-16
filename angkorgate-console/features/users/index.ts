@@ -1,6 +1,7 @@
 export * from "./types/users.types"
 export * from "./server/users-actions"
 export * from "./components/users-table"
+export * from "./components/users-directory-view"
 export * from "./components/create-user-dialog"
 export * from "./components/invite-user-dialog"
 export * from "./components/accept-invite-form"

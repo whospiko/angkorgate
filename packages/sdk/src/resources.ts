@@ -1696,6 +1696,7 @@ export class UsersResource {
           search: params?.search,
           isActive: params?.isActive,
           isEmailVerified: params?.isEmailVerified,
+          appCode: params?.appCode,
           fields: params?.fields?.length ? params.fields.join(",") : undefined,
         },
       }

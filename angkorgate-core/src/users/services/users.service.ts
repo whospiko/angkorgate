@@ -10,6 +10,8 @@ import * as bcrypt from 'bcrypt';
 import { User } from '../entities/user.entity';
 import { Employee } from '../../employees/entities/employee.entity';
 import { OauthAccount } from '../../oauth/entities/oauth-account.entity';
+import { AppSetting } from '../../apps/entities/app-setting.entity';
+import { UserAppAccess } from '../../apps/entities/user-app-access.entity';
 import { RefreshToken } from '../../auth/entities/refresh-token.entity';
 import { CreateUserDto } from '../dto/create-user.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
@@ -104,6 +106,29 @@ export class UsersService {
             qb.andWhere('u.isEmailVerified = :isEmailVerified', { isEmailVerified: query.isEmailVerified });
         }
 
+        const requestedAppCode = query?.appCode?.trim();
+        if (requestedAppCode) {
+            if (requestedAppCode === '_global' || requestedAppCode === 'global') {
+                const subQb = qb
+                    .subQuery()
+                    .select('1')
+                    .from(UserAppAccess, 'uaa')
+                    .where('uaa.userId = u.id')
+                    .getQuery();
+                qb.andWhere(`NOT EXISTS ${subQb}`);
+            } else {
+                const subQb = qb
+                    .subQuery()
+                    .select('1')
+                    .from(UserAppAccess, 'uaa')
+                    .innerJoin(AppSetting, 'app', 'app.id = uaa.appId')
+                    .where('uaa.userId = u.id')
+                    .andWhere('app.appCode = :filterAppCode')
+                    .getQuery();
+                qb.andWhere(`EXISTS ${subQb}`, { filterAppCode: requestedAppCode });
+            }
+        }
+
         qb.orderBy('u.createdAt', 'DESC')
             .skip(skip)
             .take(limit);
@@ -124,7 +149,7 @@ export class UsersService {
 
         try {
             const userIds = items.map((u) => u.id);
-            const [employees, oauthAccounts] = await Promise.all([
+            const [employees, oauthAccounts, appRows] = await Promise.all([
                 this.dataSource
                     .getRepository(Employee)
                     .createQueryBuilder('e')
@@ -137,6 +162,14 @@ export class UsersService {
                     .select(['oa.userId', 'oa.provider'])
                     .where('oa.userId IN (:...userIds)', { userIds })
                     .getMany(),
+                this.dataSource
+                    .getRepository(UserAppAccess)
+                    .createQueryBuilder('uaa')
+                    .innerJoin(AppSetting, 'app', 'app.id = uaa.appId')
+                    .select(['uaa.userId AS "userId"', 'app.appCode AS "appCode"'])
+                    .where('uaa.userId IN (:...userIds)', { userIds })
+                    .orderBy('app.appCode', 'ASC')
+                    .getRawMany<{ userId: string; appCode: string }>(),
             ]);
 
             const nameMap = new Map<string, string>();
@@ -153,9 +186,20 @@ export class UsersService {
                 providersMap.set(oa.userId, list);
             }
 
+            const appCodesMap = new Map<string, string[]>();
+            for (const row of appRows) {
+                if (!row.userId || !row.appCode) continue;
+                const list = appCodesMap.get(row.userId) ?? [];
+                if (!list.includes(row.appCode)) {
+                    list.push(row.appCode);
+                }
+                appCodesMap.set(row.userId, list);
+            }
+
             for (const item of items) {
                 item.fullName = nameMap.get(item.id) ?? null;
                 item.oauthProviders = providersMap.get(item.id) ?? [];
+                item.appCodes = appCodesMap.get(item.id) ?? [];
             }
         } catch {
             // Ignore if DataSource repositories are mocked in unit tests

@@ -25,12 +25,14 @@ export async function getUsers(query?: {
   search?: string
   page?: number
   limit?: number
+  appCode?: string
 }): Promise<PaginatedUsers> {
   try {
     const params = new URLSearchParams()
     if (query?.search) params.set("search", query.search)
     if (query?.page) params.set("page", query.page.toString())
     if (query?.limit) params.set("limit", query.limit.toString())
+    if (query?.appCode) params.set("appCode", query.appCode)
 
     const queryStr = params.toString() ? `?${params.toString()}` : ""
     const res = await apiClient.get<any>(`/users${queryStr}`)
