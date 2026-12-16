@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsEmail, IsOptional, IsString, Matches, MinLength, ValidateIf } from 'class-validator';
+import { IsArray, IsBoolean, IsEmail, IsOptional, IsString, Matches, MinLength, ValidateIf } from 'class-validator';
 
 export class CreateUserDto {
     @ApiPropertyOptional({
@@ -61,4 +61,14 @@ export class CreateUserDto {
     @IsOptional()
     @IsBoolean()
     mustChangePassword?: boolean;
+
+    @ApiPropertyOptional({
+        description: 'Application codes to assign to this user',
+        example: ['clinic-prod'],
+        type: [String],
+    })
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    appCodes?: string[];
 }

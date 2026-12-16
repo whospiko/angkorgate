@@ -24,6 +24,7 @@ import { OidcService } from '../services/oidc.service';
 import { AuthService } from '../../auth/services/auth.service';
 import { UsersService } from '../../users/services/users.service';
 import { MfaService } from '../../auth/services/mfa.service';
+import { AppsService } from '../../apps/apps.service';
 import { SkipTransform } from '../../common/decorators/skip-transform.decorator';
 import { OidcLoginDto } from '../dto/oidc-login.dto';
 import { extractClientContext } from '../../auth/utils/client-context.util';
@@ -41,8 +42,17 @@ export class OidcController {
         private readonly authService: AuthService,
         private readonly usersService: UsersService,
         private readonly mfaService: MfaService,
+        private readonly appsService: AppsService,
         private readonly config: ConfigService,
     ) { }
+
+    private async checkAppAccess(
+        clientId: string | undefined,
+        userId: string | undefined,
+    ): Promise<boolean> {
+        if (!clientId || !userId) return true;
+        return this.appsService.canUserAccessApp(clientId, userId);
+    }
 
     /** Standard OIDC Discovery & Keys */
     @Get('.well-known/openid-configuration')
@@ -147,6 +157,13 @@ export class OidcController {
             return res.status(HttpStatus.UNAUTHORIZED).json({ message: 'User account not found or inactive' });
         }
 
+        if (!(await this.checkAppAccess(oidcToken.clientId, user.id))) {
+            return res.status(HttpStatus.FORBIDDEN).json({
+                error: 'APP_ACCESS_DENIED',
+                message: 'Your account is not assigned to this application.',
+            });
+        }
+
         const tokens = await this.authService.issueTokensForUser(
             user.id,
             user.email ?? null,
@@ -175,6 +192,26 @@ export class OidcController {
 
         // Auto-grant consent if prompt is consent
         if (promptName === 'consent') {
+            const clientId = details.params?.client_id as string | undefined;
+            const accountId = details.session?.accountId as string | undefined;
+            if (!(await this.checkAppAccess(clientId, accountId))) {
+                if (req.accepts('json') && !req.accepts('html')) {
+                    return res.status(HttpStatus.FORBIDDEN).json({
+                        error: 'APP_ACCESS_DENIED',
+                        message: 'Your account is not assigned to this application.',
+                    });
+                }
+                return await this.oidcService.oidc.interactionFinished(
+                    req,
+                    res,
+                    {
+                        error: 'access_denied',
+                        error_description: 'Your account is not assigned to this application.',
+                    },
+                    { mergeWithLastSubmission: false },
+                );
+            }
+
             try {
                 let grant: any;
                 if (details.grantId) {
@@ -226,6 +263,13 @@ export class OidcController {
                 });
             }
 
+            const reasons = Array.isArray(details.prompt?.reasons) ? details.prompt.reasons : [];
+            if (reasons.includes('app_access_denied')) {
+                return res.redirect(
+                    `${consoleUrl}/login?interaction=${encodeURIComponent(details.uid)}&error=access_denied&error_description=${encodeURIComponent('Your account is not assigned to this application.')}`,
+                );
+            }
+
             return res.redirect(`${consoleUrl}/login?interaction=${details.uid}`);
         }
 
@@ -248,8 +292,9 @@ export class OidcController {
         @Req() req: Request,
         @Res() res: Response,
     ) {
+        let details: any;
         try {
-            await this.oidcService.oidc.interactionDetails(req, res);
+            details = await this.oidcService.oidc.interactionDetails(req, res);
         } catch (err) {
             this.logger.error(`Login interaction verification failed for ${uid}`, err);
             return res.status(HttpStatus.BAD_REQUEST).json({ error: 'Interaction expired or invalid' });
@@ -297,6 +342,13 @@ export class OidcController {
             }
         }
 
+        if (!(await this.checkAppAccess(details?.params?.client_id as string | undefined, user.id))) {
+            return res.status(HttpStatus.FORBIDDEN).json({
+                error: 'APP_ACCESS_DENIED',
+                message: 'Your account is not assigned to this application.',
+            });
+        }
+
         const result = {
             login: {
                 accountId: user.id,
@@ -330,11 +382,19 @@ export class OidcController {
         @Req() req: Request,
         @Res() res: Response,
     ) {
+        let details: any;
         try {
-            await this.oidcService.oidc.interactionDetails(req, res);
+            details = await this.oidcService.oidc.interactionDetails(req, res);
         } catch (err) {
             this.logger.error(`Token login interaction verification failed for ${uid}`, err);
             return res.status(HttpStatus.BAD_REQUEST).json({ error: 'Interaction expired or invalid' });
+        }
+
+        if (!(await this.checkAppAccess(details?.params?.client_id as string | undefined, userId))) {
+            return res.status(HttpStatus.FORBIDDEN).json({
+                error: 'APP_ACCESS_DENIED',
+                message: 'Your account is not assigned to this application.',
+            });
         }
 
         const redirectTo = await this.oidcService.oidc.interactionResult(
@@ -361,7 +421,34 @@ export class OidcController {
         @Req() req: Request,
         @Res() res: Response,
     ) {
-        const details = await this.oidcService.oidc.interactionDetails(req, res);
+        let details: any;
+        try {
+            details = await this.oidcService.oidc.interactionDetails(req, res);
+        } catch (err) {
+            this.logger.error(`Confirm interaction verification failed for ${uid}`, err);
+            return res.status(HttpStatus.BAD_REQUEST).json({ error: 'Interaction expired or invalid' });
+        }
+
+        const clientId = details.params?.client_id as string | undefined;
+        const accountId = details.session?.accountId as string | undefined;
+        if (!(await this.checkAppAccess(clientId, accountId))) {
+            if (req.accepts('json') && !req.accepts('html')) {
+                return res.status(HttpStatus.FORBIDDEN).json({
+                    error: 'APP_ACCESS_DENIED',
+                    message: 'Your account is not assigned to this application.',
+                });
+            }
+            return await this.oidcService.oidc.interactionFinished(
+                req,
+                res,
+                {
+                    error: 'access_denied',
+                    error_description: 'Your account is not assigned to this application.',
+                },
+                { mergeWithLastSubmission: false },
+            );
+        }
+
         let grant: any;
         if (details.grantId) {
             grant = await this.oidcService.oidc.Grant.find(details.grantId);

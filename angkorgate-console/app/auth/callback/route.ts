@@ -52,6 +52,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const state = searchParams.get("state")
   const oidcError = searchParams.get("error")
+  const oidcErrorDescription = searchParams.get("error_description")
   const ssoCookie = request.cookies.get("angkorgate_sso_tx")?.value
   let targetRedirect = searchParams.get("redirect") || "/dashboard"
   const originBase = getPublicOrigin(request)
@@ -72,7 +73,14 @@ export async function GET(request: NextRequest) {
 
     if (oidcError || !code || !tx || !state || state !== tx.state) {
       const loginUrl = new URL("/login", originBase)
-      loginUrl.searchParams.set("unauthorized", "1")
+      if (oidcError) {
+        loginUrl.searchParams.set("error", oidcError)
+        if (oidcErrorDescription) {
+          loginUrl.searchParams.set("error_description", oidcErrorDescription)
+        }
+      } else {
+        loginUrl.searchParams.set("unauthorized", "1")
+      }
       if (tx?.redirectTo) {
         loginUrl.searchParams.set("redirect", tx.redirectTo)
       }

@@ -61,6 +61,7 @@ export async function truncateAll(ds: DataSource): Promise<void> {
       departments,
       user_permission_overrides,
       user_roles,
+      user_app_access,
       app_settings,
       oidc_sessions,
       api_keys

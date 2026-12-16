@@ -2,6 +2,7 @@ import {
     ConflictException,
     Injectable,
     NotFoundException,
+    Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
@@ -16,6 +17,7 @@ import { UserResponseDto } from '../dto/user-response.dto';
 import { QueryUsersDto } from '../dto/query-users.dto';
 import { AuditService } from '../../audit/services/audit.service';
 import { normalizePagination } from '../../common/utils/pagination.util';
+import { UserAppAccessService } from '../../apps/user-app-access.service';
 
 @Injectable()
 export class UsersService {
@@ -24,9 +26,14 @@ export class UsersService {
         private readonly userRepo: Repository<User>,
         private readonly audit: AuditService,
         private readonly dataSource: DataSource,
+        @Optional() private readonly appAccess?: UserAppAccessService,
     ) { }
 
-    async create(dto: CreateUserDto): Promise<UserResponseDto> {
+    async create(dto: CreateUserDto, actorId?: string): Promise<UserResponseDto> {
+        if (dto.appCodes && dto.appCodes.length > 0 && this.appAccess) {
+            await this.appAccess.validateAppCodes(dto.appCodes);
+        }
+
         await this.assertUnique(dto.email, dto.phone);
 
         const passwordHash = (dto.password.startsWith('$2') || dto.password.includes('hash'))
@@ -44,6 +51,9 @@ export class UsersService {
         });
 
         const saved = await this.userRepo.save(entity);
+        if (dto.appCodes && dto.appCodes.length > 0 && this.appAccess) {
+            await this.appAccess.setUserApps(saved.id, dto.appCodes, actorId ?? null);
+        }
         return UserResponseDto.fromEntity(saved);
     }
 

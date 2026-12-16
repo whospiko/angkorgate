@@ -63,6 +63,7 @@ import {
   type UpdateUserInput,
   type UploadEmployeeDocumentInput,
   type UpsertAttributeSchemaInput,
+  type UserAssignedAppRecord,
   type UserProfileRecord,
   type UserRecord,
   type VerifyTokenOptions,
@@ -774,6 +775,23 @@ export class AngkorGateService {
   ): Promise<void> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
     return this.client.users.revokeSession(cred, userId, sessionId);
+  }
+
+  async listUserApps(
+    userId: string,
+    tokenOrApiKey?: string
+  ): Promise<UserAssignedAppRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.listApps(cred, userId);
+  }
+
+  async setUserApps(
+    userId: string,
+    appCodes: string[],
+    tokenOrApiKey?: string
+  ): Promise<UserAssignedAppRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.setApps(cred, userId, appCodes);
   }
 
   getSystemHealth(): Promise<SystemHealthResult> {

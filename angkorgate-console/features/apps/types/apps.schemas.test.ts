@@ -24,6 +24,16 @@ describe("features/apps: Apps Schemas & Redirect URI Simulation", () => {
       assert.strictEqual(parsed.appCode, "demo-portal")
       assert.strictEqual(parsed.isPublicClient, false)
       assert.strictEqual(parsed.requirePkce, true)
+      assert.strictEqual(parsed.requireAppAssignment, false)
+    })
+
+    test("accepts requireAppAssignment=true when explicitly configured", () => {
+      const parsed = CreateAppSchema.parse({
+        appCode: "clinic",
+        name: "Clinic App",
+        requireAppAssignment: true,
+      })
+      assert.strictEqual(parsed.requireAppAssignment, true)
     })
 
     test("accepts public SPA client input", () => {
@@ -81,6 +91,13 @@ describe("features/apps: Apps Schemas & Redirect URI Simulation", () => {
       const parsed = UpdateAppSchema.parse({})
       assert.ok(parsed)
       assert.strictEqual(typeof parsed, "object")
+    })
+
+    test("accepts requireAppAssignment toggle in UpdateAppSchema", () => {
+      const enabled = UpdateAppSchema.parse({ requireAppAssignment: true })
+      const disabled = UpdateAppSchema.parse({ requireAppAssignment: false })
+      assert.strictEqual(enabled.requireAppAssignment, true)
+      assert.strictEqual(disabled.requireAppAssignment, false)
     })
   })
 

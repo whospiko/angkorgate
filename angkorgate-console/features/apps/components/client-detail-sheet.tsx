@@ -25,6 +25,7 @@ import {
   RiExternalLinkLine,
   RiFileCopyLine,
   RiGlobalLine,
+  RiGroupLine,
   RiKey2Line,
   RiLinksLine,
   RiLoader4Line,
@@ -35,18 +36,21 @@ import {
   RiSettings4Line,
   RiShieldCheckLine,
   RiShieldKeyholeLine,
+  RiShieldUserLine,
   RiSparklingLine,
   RiTimeLine,
   RiCheckboxCircleFill,
 } from "@remixicon/react"
-import type { AppSetting, KeycloakClientExport } from "../types/apps.types"
+import type { AppAssignedUser, AppSetting, KeycloakClientExport } from "../types/apps.types"
 import type { Scope } from "@/features/scopes"
 import {
+  getAppUsersAction,
   updateAppAction,
   regenerateSecretAction,
   updateAppScopesAction,
   revealAppSecretAction,
 } from "../server/apps-actions"
+import { ClientUsersTab } from "./client-users-tab"
 import { SecretDisplayField } from "@/components/secret-field"
 
 interface ClientDetailSheetProps {
@@ -326,8 +330,16 @@ function ClientDetailSheetBody({
   const [serviceAccountsEnabled, setServiceAccountsEnabled] = useState(app.serviceAccountsEnabled)
   const [requirePkce, setRequirePkce] = useState(app.requirePkce)
   const [isPublicClient, setIsPublicClient] = useState(app.isPublicClient)
+  const [requireAppAssignment, setRequireAppAssignment] = useState(
+    Boolean(app.requireAppAssignment)
+  )
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsSuccess, setSettingsSuccess] = useState(false)
+
+  // Tab: Assigned Users State
+  const [assignedUsers, setAssignedUsers] = useState<AppAssignedUser[]>([])
+  const [loadingUsers, setLoadingUsers] = useState(true)
+  const [usersError, setUsersError] = useState<string | null>(null)
 
   // Tab 2: Credentials State
   const [currentSecret, setCurrentSecret] = useState(app.clientSecret || "")
@@ -370,6 +382,7 @@ function ClientDetailSheetBody({
     setServiceAccountsEnabled(app.serviceAccountsEnabled)
     setRequirePkce(app.requirePkce)
     setIsPublicClient(app.isPublicClient)
+    setRequireAppAssignment(Boolean(app.requireAppAssignment))
     setCurrentSecret(app.clientSecret || "")
     setSecondarySecret(app.secondaryClientSecret || "")
     setSecondaryExpires(app.secondarySecretExpiresAt || null)
@@ -378,6 +391,34 @@ function ClientDetailSheetBody({
     setSimResult(null)
     setActionError(null)
   }, [app])
+
+  const loadAppUsers = async () => {
+    setLoadingUsers(true)
+    setUsersError(null)
+    const res = await getAppUsersAction(app.appCode)
+    setLoadingUsers(false)
+    if (res.success && res.data) {
+      setAssignedUsers(res.data.users)
+    } else {
+      setUsersError(res.message || "Failed to load assigned users.")
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    getAppUsersAction(app.appCode).then((res) => {
+      if (cancelled) return
+      setLoadingUsers(false)
+      if (res.success && res.data) {
+        setAssignedUsers(res.data.users)
+      } else {
+        setUsersError(res.message || "Failed to load assigned users.")
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [app.appCode])
 
   const isSettingsDirty = useMemo(() => {
     const arrEqual = (a: string[], b: string[]) =>
@@ -394,7 +435,8 @@ function ClientDetailSheetBody({
       directAccessGrantsEnabled !== app.directAccessGrantsEnabled ||
       serviceAccountsEnabled !== app.serviceAccountsEnabled ||
       requirePkce !== app.requirePkce ||
-      isPublicClient !== app.isPublicClient
+      isPublicClient !== app.isPublicClient ||
+      requireAppAssignment !== Boolean(app.requireAppAssignment)
     )
   }, [
     app,
@@ -410,6 +452,7 @@ function ClientDetailSheetBody({
     serviceAccountsEnabled,
     requirePkce,
     isPublicClient,
+    requireAppAssignment,
   ])
 
   const handleResetSettings = () => {
@@ -425,6 +468,7 @@ function ClientDetailSheetBody({
     setServiceAccountsEnabled(app.serviceAccountsEnabled)
     setRequirePkce(app.requirePkce)
     setIsPublicClient(app.isPublicClient)
+    setRequireAppAssignment(Boolean(app.requireAppAssignment))
     setActionError(null)
   }
 
@@ -471,6 +515,7 @@ function ClientDetailSheetBody({
       serviceAccountsEnabled,
       requirePkce,
       isPublicClient,
+      requireAppAssignment,
     })
 
     setSavingSettings(false)
@@ -725,6 +770,14 @@ curl -X POST "${issuer}/oidc/token" \\
                 M2M
               </Badge>
             )}
+            {requireAppAssignment && (
+              <Badge
+                variant="outline"
+                className="font-mono text-[10px] border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+              >
+                Assigned Only
+              </Badge>
+            )}
           </div>
 
           <div className="flex items-start justify-between gap-3">
@@ -776,6 +829,16 @@ curl -X POST "${issuer}/oidc/token" \\
               <span>Scopes</span>
               <span className="px-1.5 py-0 rounded-none bg-muted border border-border/50 text-[10px]">
                 {assignedScopeIds.length}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="users"
+              className="font-mono text-xs px-3 py-1.5 rounded-none data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:border data-[state=active]:border-border/60 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 shrink-0"
+            >
+              <RiGroupLine className="size-3.5" />
+              <span>Users</span>
+              <span className="px-1.5 py-0 rounded-none bg-muted border border-border/50 text-[10px]">
+                {assignedUsers.length}
               </span>
             </TabsTrigger>
             <TabsTrigger
@@ -1077,6 +1140,30 @@ curl -X POST "${issuer}/oidc/token" \\
                   </div>
                   <Switch checked={requirePkce} onCheckedChange={setRequirePkce} />
                 </div>
+
+                <div className="flex items-start justify-between p-3 rounded-none border border-border/60 bg-background/60 gap-3 sm:col-span-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 font-medium text-foreground text-xs">
+                      <RiShieldUserLine className="size-3.5 text-primary" />
+                      <span>Require User Assignment</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("users")}
+                        className="ml-1 font-mono text-[10px] text-primary hover:underline underline-offset-2"
+                      >
+                        Manage Users ({assignedUsers.length})
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground font-sans leading-relaxed">
+                      Only users explicitly assigned below can sign in to this application. Leave off to allow all active users.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={requireAppAssignment}
+                    onCheckedChange={setRequireAppAssignment}
+                    aria-label="Require User Assignment"
+                  />
+                </div>
               </div>
             </div>
           </TabsContent>
@@ -1299,6 +1386,20 @@ curl -X POST "${issuer}/oidc/token" \\
             </div>
           </TabsContent>
 
+          {/* TAB: ASSIGNED USERS */}
+          <TabsContent value="users" className="m-0 space-y-4">
+            <ClientUsersTab
+              appCode={app.appCode}
+              requireAppAssignment={requireAppAssignment}
+              onRequireAppAssignmentChange={setRequireAppAssignment}
+              assignedUsers={assignedUsers}
+              loadingUsers={loadingUsers}
+              usersError={usersError}
+              onAssignedUsersChange={setAssignedUsers}
+              onReloadUsers={loadAppUsers}
+            />
+          </TabsContent>
+
           {/* TAB 4: QUICKSTART SDK SNIPPETS */}
           <TabsContent value="quickstart" className="m-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1492,6 +1593,7 @@ curl -X POST "${issuer}/oidc/token" \\
                 {activeTab === "settings" && "Configure endpoints, portal links, and OAuth 2.0 flows."}
                 {activeTab === "credentials" && "Manage client secrets and zero-downtime rotation."}
                 {activeTab === "scopes" && `${assignedScopeIds.length} scope${assignedScopeIds.length === 1 ? "" : "s"} assigned.`}
+                {activeTab === "users" && `${assignedUsers.length} user${assignedUsers.length === 1 ? "" : "s"} assigned.`}
                 {activeTab === "quickstart" && "Ready-to-use SDK snippets for frameworks."}
                 {activeTab === "simulator" && "Test redirect URI matching rules."}
                 {activeTab === "export" && "Export Keycloak-compatible JSON configuration."}

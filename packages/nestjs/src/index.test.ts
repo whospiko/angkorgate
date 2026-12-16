@@ -934,6 +934,24 @@ describe("@angkorgate/nestjs", () => {
           { status: 201, headers: { "Content-Type": "application/json" } }
         );
       }
+      if (url.includes("/users/u-new/apps")) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                appId: "app-1",
+                appCode: "clinic",
+                name: "Clinic Portal",
+                description: null,
+                requireAppAssignment: true,
+                assignedAt: "2026-12-16T10:00:00Z",
+                assignedBy: "admin-1",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
       if (url.includes("/users/u-new")) {
         return new Response(
           JSON.stringify({
@@ -1039,6 +1057,11 @@ describe("@angkorgate/nestjs", () => {
     assert.ok(
       requests.some((r) => r.url.includes("/users/u-new?fields=id%2Cemail"))
     );
+
+    const userApps = await service.listUserApps("u-new");
+    assert.equal(userApps[0].appCode, "clinic");
+    const updatedUserApps = await service.setUserApps("u-new", ["clinic"]);
+    assert.equal(updatedUserApps[0].requireAppAssignment, true);
 
     const health = await service.getSystemHealth();
     assert.equal(health.status, "ok");

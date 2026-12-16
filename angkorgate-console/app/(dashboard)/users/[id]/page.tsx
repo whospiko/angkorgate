@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/button"
 import { RiArrowLeftLine, RiUserSettingsLine } from "@remixicon/react"
 import {
   getUserById,
+  getUserAppsAction,
   getUserLinkedAccount,
   getAdminUserOAuthAccounts,
   getAdminUserSessions,
   UserDetailTabsView,
 } from "@/features/users"
+import { getApps } from "@/features/apps"
 import { getRoles, getPermissions } from "@/features/rbac"
 
 export const metadata = {
@@ -22,7 +24,7 @@ interface UserDetailPageProps {
     id: string
   }>
   searchParams?: Promise<{
-    tab?: "information" | "assign" | "security"
+    tab?: "information" | "assign" | "apps" | "security"
   }>
 }
 
@@ -35,19 +37,31 @@ export default async function UserDetailPage({
   const defaultTab =
     resolvedSearchParams?.tab === "assign"
       ? "assign"
+      : resolvedSearchParams?.tab === "apps"
+      ? "apps"
       : resolvedSearchParams?.tab === "security"
       ? "security"
       : "information"
 
-  const [user, allRoles, allPermissions, linkedAccount, oauthAccounts, sessions] =
-    await Promise.all([
-      getUserById(id),
-      getRoles(),
-      getPermissions(),
-      getUserLinkedAccount(id),
-      getAdminUserOAuthAccounts(id),
-      getAdminUserSessions(id),
-    ])
+  const [
+    user,
+    allRoles,
+    allPermissions,
+    allApps,
+    userAppsRes,
+    linkedAccount,
+    oauthAccounts,
+    sessions,
+  ] = await Promise.all([
+    getUserById(id),
+    getRoles(),
+    getPermissions(),
+    getApps(),
+    getUserAppsAction(id),
+    getUserLinkedAccount(id),
+    getAdminUserOAuthAccounts(id),
+    getAdminUserSessions(id),
+  ])
 
   if (!user) {
     notFound()
@@ -105,6 +119,8 @@ export default async function UserDetailPage({
         user={user}
         allRoles={allRoles}
         allPermissions={allPermissions}
+        allApps={allApps}
+        initialUserApps={userAppsRes.success ? userAppsRes.data : []}
         linkedAccount={linkedAccount}
         oauthAccounts={oauthAccounts}
         sessions={sessions}

@@ -1,5 +1,5 @@
 import { Injectable, OnModuleInit, Logger, Optional } from '@nestjs/common';
-import { Provider, Configuration, KoaContextWithOIDC, JWK, ClientMetadata, AccountClaims } from 'oidc-provider';
+import { Provider, Configuration, KoaContextWithOIDC, JWK, ClientMetadata, AccountClaims, interactionPolicy } from 'oidc-provider';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -10,6 +10,7 @@ import { importPKCS8, exportJWK } from 'jose';
 import { OidcAdapterService } from '../adapters/oidc.adapter';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
+import { AppsService } from '../../apps/apps.service';
 import { OauthProvider } from '../../oauth/entities/oauth-provider.entity';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import { Employee } from '../../employees/entities/employee.entity';
@@ -28,6 +29,7 @@ export class OidcService implements OnModuleInit {
         private readonly adapterService: OidcAdapterService,
         private readonly usersService: UsersService,
         private readonly rbacService: RbacService,
+        private readonly appsService: AppsService,
         @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
         @Optional() private readonly runtimeConfig?: RuntimeConfigService,
     ) { }
@@ -190,6 +192,15 @@ export class OidcService implements OnModuleInit {
             conformIdTokenClaims: false,
 
             loadExistingGrant: async (ctx: KoaContextWithOIDC) => {
+                const accountId = ctx.oidc.session?.accountId || ctx.oidc.account?.accountId;
+                const clientId = ctx.oidc.client?.clientId;
+                if (accountId && clientId) {
+                    const allowed = await this.appsService.canUserAccessApp(clientId, accountId);
+                    if (!allowed) {
+                        return undefined;
+                    }
+                }
+
                 const grantId =
                     (ctx.oidc.result && ctx.oidc.result.consent && ctx.oidc.result.consent.grantId) ||
                     ctx.oidc.session?.grantIdFor(ctx.oidc.client!.clientId);
@@ -293,6 +304,7 @@ export class OidcService implements OnModuleInit {
             },
 
             interactions: {
+                policy: this.buildInteractionPolicy(),
                 url(ctx: KoaContextWithOIDC, interaction: any) {
                     return `/oidc/interaction/${interaction.uid}`;
                 },
@@ -318,6 +330,49 @@ export class OidcService implements OnModuleInit {
         this.oidc.proxy = true;
 
         this.logger.log(`OIDC Provider initialized at ${issuer}`);
+    }
+
+    private buildInteractionPolicy() {
+        const policy = interactionPolicy.base();
+        const loginPrompt = policy.get('login');
+        if (loginPrompt) {
+            loginPrompt.checks.add(
+                new interactionPolicy.Check(
+                    'app_access_denied',
+                    'Your account is not assigned to this application.',
+                    'access_denied',
+                    async (ctx: KoaContextWithOIDC) => {
+                        const accountId = ctx.oidc.session?.accountId;
+                        const clientId = ctx.oidc.client?.clientId;
+                        if (!accountId || !clientId) {
+                            return interactionPolicy.Check.NO_NEED_TO_PROMPT;
+                        }
+                        const allowed = await this.appsService.canUserAccessApp(clientId, accountId);
+                        return allowed
+                            ? interactionPolicy.Check.NO_NEED_TO_PROMPT
+                            : interactionPolicy.Check.REQUEST_PROMPT;
+                    },
+                ),
+            );
+        }
+        return policy;
+    }
+
+    async checkUserAccessForInteraction(
+        interactionUid: string,
+        userId: string,
+    ): Promise<{ allowed: boolean; clientId?: string }> {
+        try {
+            const interaction = await this.oidc?.Interaction?.find(interactionUid);
+            const clientId = interaction?.params?.client_id as string | undefined;
+            if (!clientId) {
+                return { allowed: true };
+            }
+            const allowed = await this.appsService.canUserAccessApp(clientId, userId);
+            return { allowed, clientId };
+        } catch {
+            return { allowed: true };
+        }
     }
 
     getConsoleUrl(): string {

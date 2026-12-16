@@ -9,6 +9,7 @@ import { UserInvitationToken } from '../../auth/entities/user-invitation-token.e
 import { hashSha256 } from '../../common/utils/crypto.util';
 import { MailService } from '../../notifications/services/mail.service';
 import { RbacService } from '../../rbac/services/rbac.service';
+import { UserAppAccessService } from '../../apps/user-app-access.service';
 import { User } from '../entities/user.entity';
 import { UserInvitationService } from './user-invitation.service';
 
@@ -17,6 +18,7 @@ describe('UserInvitationService', () => {
     let userRepo: ReturnType<typeof createMockRepository>;
     let inviteRepo: ReturnType<typeof createMockRepository>;
     let rbacService: { replaceUserRoles: jest.Mock; getUserRoleCodes: jest.Mock };
+    let appAccessService: { validateAppCodes: jest.Mock; setUserApps: jest.Mock };
     let mailService: { send: jest.Mock };
     let auditService: { log: jest.Mock };
     let mockDataSource: { transaction: jest.Mock };
@@ -35,6 +37,10 @@ describe('UserInvitationService', () => {
         rbacService = {
             replaceUserRoles: jest.fn().mockResolvedValue(undefined),
             getUserRoleCodes: jest.fn().mockResolvedValue(['DOCTOR']),
+        };
+        appAccessService = {
+            validateAppCodes: jest.fn().mockResolvedValue([]),
+            setUserApps: jest.fn().mockResolvedValue([]),
         };
         mailService = { send: jest.fn().mockResolvedValue(undefined) };
         auditService = { log: jest.fn().mockResolvedValue(undefined) };
@@ -58,6 +64,7 @@ describe('UserInvitationService', () => {
                 { provide: getRepositoryToken(User), useValue: userRepo },
                 { provide: getRepositoryToken(UserInvitationToken), useValue: inviteRepo },
                 { provide: RbacService, useValue: rbacService },
+                { provide: UserAppAccessService, useValue: appAccessService },
                 { provide: MailService, useValue: mailService },
                 { provide: AuditService, useValue: auditService },
                 {
@@ -85,7 +92,7 @@ describe('UserInvitationService', () => {
             inviteRepo.save.mockImplementation((d) => Promise.resolve({ id: 'inv-1', ...d }));
 
             const result = await service.inviteUser(
-                { email: 'Doctor@AngkorGate.local', roles: ['DOCTOR'], expiresInHours: 48 },
+                { email: 'Doctor@AngkorGate.local', roles: ['DOCTOR'], appCodes: ['clinic'], expiresInHours: 48 },
                 'admin-1',
                 '127.0.0.1',
             );
@@ -95,6 +102,8 @@ describe('UserInvitationService', () => {
             expect(result.user.isEmailVerified).toBe(false);
             expect(result.user.roles).toEqual(['DOCTOR']);
             expect(rbacService.replaceUserRoles).toHaveBeenCalledWith('u-1', ['DOCTOR'], 'admin-1');
+            expect(appAccessService.validateAppCodes).toHaveBeenCalledWith(['clinic']);
+            expect(appAccessService.setUserApps).toHaveBeenCalledWith('u-1', ['clinic'], 'admin-1');
             expect(inviteRepo.save).toHaveBeenCalledWith(
                 expect.objectContaining({
                     userId: 'u-1',

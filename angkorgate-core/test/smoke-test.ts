@@ -1235,6 +1235,233 @@ async function runSmokeTest() {
             blockedEmpOpenRes.status === 403,
         );
 
+        // ══════════════════════════════════════════════════════════════════
+        logSection('14. Per-App User Access Assignment & OIDC/SSO Enforcement');
+        // ══════════════════════════════════════════════════════════════════
+        const openAppRes = await request(http)
+            .post('/admin/apps')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                appCode: 'smoke-shortcourse',
+                name: 'Smoke Shortcourse',
+                requireAppAssignment: false,
+                requirePkce: false,
+                allowedRedirectUrls: ['http://localhost:5173/callback'],
+            });
+        assert('Created open app (requireAppAssignment=false)', openAppRes.status === 201);
+
+        const restrictedAppRes = await request(http)
+            .post('/admin/apps')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                appCode: 'smoke-clinic',
+                name: 'Smoke Clinic',
+                requireAppAssignment: true,
+                requirePkce: false,
+                allowedRedirectUrls: ['http://localhost:5173/callback'],
+            });
+        assert('Created restricted app (requireAppAssignment=true)', restrictedAppRes.status === 201);
+
+        const assignedUserRes = await request(http)
+            .post('/users')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                email: `smoke-assigned-${Date.now()}@test.com`,
+                password: 'SmokeUserPass123!',
+                isActive: true,
+                isEmailVerified: true,
+                appCodes: ['smoke-clinic'],
+            });
+        const assignedUserData = dataOf(assignedUserRes);
+        assert('Created user with appCodes=[smoke-clinic]', assignedUserRes.status === 201 && !!assignedUserData?.id);
+
+        const unassignedUserEmail = `smoke-unassigned-${Date.now()}@test.com`;
+        const unassignedUserRes = await request(http)
+            .post('/users')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                email: unassignedUserEmail,
+                password: 'SmokeUserPass123!',
+                isActive: true,
+                isEmailVerified: true,
+            });
+        const unassignedUserData = dataOf(unassignedUserRes);
+        assert('Created unassigned user', unassignedUserRes.status === 201 && !!unassignedUserData?.id);
+
+        const appUsersRes = await request(http)
+            .get('/admin/apps/smoke-clinic/users')
+            .set('Authorization', `Bearer ${adminToken}`);
+        const appUsersData = dataOf(appUsersRes);
+        assert(
+            'GET /admin/apps/smoke-clinic/users lists assigned user only',
+            appUsersRes.status === 200 &&
+                appUsersData?.requireAppAssignment === true &&
+                Array.isArray(appUsersData?.users) &&
+                appUsersData.users.length === 1 &&
+                appUsersData.users[0].id === assignedUserData.id,
+        );
+
+        const userAppsRes = await request(http)
+            .get(`/users/${assignedUserData.id}/apps`)
+            .set('Authorization', `Bearer ${adminToken}`);
+        const userAppsData = dataOf(userAppsRes);
+        assert(
+            'GET /users/:id/apps returns smoke-clinic',
+            userAppsRes.status === 200 &&
+                Array.isArray(userAppsData) &&
+                userAppsData.some((a: any) => a.appCode === 'smoke-clinic'),
+        );
+
+        // OIDC login denied for unassigned user on restricted app
+        const authRestrictedRes = await request(http)
+            .get('/oidc/auth')
+            .query({
+                client_id: 'smoke-clinic',
+                response_type: 'code',
+                scope: 'openid email profile',
+                redirect_uri: 'http://localhost:5173/callback',
+                state: 'smoke-state',
+            });
+        const rawCookies = authRestrictedRes.headers['set-cookie'];
+        const cookieList = Array.isArray(rawCookies)
+            ? rawCookies
+            : typeof rawCookies === 'string'
+              ? [rawCookies]
+              : [];
+        const restrictedCookies = cookieList
+            .map((c: string) => c.split(';')[0])
+            .join('; ');
+        const restrictedUid = authRestrictedRes.header.location?.match(/interaction\/([^/?]+)/)?.[1];
+        assert('OIDC auth redirects to interaction for restricted app', authRestrictedRes.status === 303 && !!restrictedUid);
+
+        const deniedOidcLogin = await request(http)
+            .post(`/oidc/interaction/${restrictedUid}/login`)
+            .set('Cookie', restrictedCookies)
+            .set('Accept', 'application/json')
+            .send({ email: unassignedUserEmail, password: 'SmokeUserPass123!' });
+        assert(
+            'Unassigned user OIDC login rejected with 403 APP_ACCESS_DENIED',
+            deniedOidcLogin.status === 403 && deniedOidcLogin.body?.error === 'APP_ACCESS_DENIED',
+        );
+
+        // Assign then remove via POST/DELETE endpoints
+        const assignSingleRes = await request(http)
+            .post(`/admin/apps/smoke-clinic/users/${unassignedUserData.id}`)
+            .set('Authorization', `Bearer ${adminToken}`);
+        assert('POST /admin/apps/:code/users/:userId assigns user', assignSingleRes.status === 200);
+
+        const revokeSingleRes = await request(http)
+            .delete(`/admin/apps/smoke-clinic/users/${unassignedUserData.id}`)
+            .set('Authorization', `Bearer ${adminToken}`);
+        assert('DELETE /admin/apps/:code/users/:userId revokes user', revokeSingleRes.status === 204);
+
+        // Token-login rejected for unassigned user
+        const smokeAuthService = app.get(AuthService);
+        const unassignedTokens = await smokeAuthService.issueTokensForUser(
+            unassignedUserData.id,
+            unassignedUserEmail,
+            null,
+            { ip: '127.0.0.1', userAgent: 'smoke-test' },
+        );
+        const unassignedJwt = unassignedTokens.accessToken;
+        const deniedTokenLogin = await request(http)
+            .post(`/oidc/interaction/${restrictedUid}/token-login`)
+            .set('Cookie', restrictedCookies)
+            .set('Authorization', `Bearer ${unassignedJwt}`)
+            .set('Accept', 'application/json');
+        assert(
+            'Unassigned user OIDC token-login rejected with 403 APP_ACCESS_DENIED',
+            deniedTokenLogin.status === 403 && deniedTokenLogin.body?.error === 'APP_ACCESS_DENIED',
+            {
+                hasJwt: Boolean(unassignedJwt),
+                tokenLoginStatus: deniedTokenLogin.status,
+                tokenLoginBody: deniedTokenLogin.body,
+            },
+        );
+
+        // Silent SSO blocking: unassigned user logs into open app (smoke-shortcourse), then hits restricted app (smoke-clinic)
+        const ssoJar = new Map<string, string>();
+        const trackJar = (res: request.Response) => {
+            const raw = res.headers['set-cookie'];
+            const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : [];
+            for (const item of list) {
+                const pair = item.split(';')[0];
+                const idx = pair?.indexOf('=') ?? -1;
+                if (idx > -1) {
+                    const k = pair.slice(0, idx).trim();
+                    const v = pair.slice(idx + 1).trim();
+                    if (v === '') ssoJar.delete(k);
+                    else ssoJar.set(k, v);
+                }
+            }
+        };
+        const jarHeader = () =>
+            Array.from(ssoJar.entries())
+                .map(([k, v]) => `${k}=${v}`)
+                .join('; ');
+        const toRel = (u: string) => {
+            try {
+                const parsed = new URL(u);
+                return parsed.pathname + parsed.search;
+            } catch {
+                return u;
+            }
+        };
+
+        const openAuth = await request(http)
+            .get('/oidc/auth')
+            .query({
+                client_id: 'smoke-shortcourse',
+                response_type: 'code',
+                scope: 'openid email profile',
+                redirect_uri: 'http://localhost:5173/callback',
+                state: 'smoke-sso-open',
+            });
+        trackJar(openAuth);
+        const openUid = openAuth.header.location?.match(/interaction\/([^/?]+)/)?.[1];
+        const openLogin = await request(http)
+            .post(`/oidc/interaction/${openUid}/login`)
+            .set('Cookie', jarHeader())
+            .set('Accept', 'application/json')
+            .send({ email: unassignedUserEmail, password: 'SmokeUserPass123!' });
+        trackJar(openLogin);
+        let openResume = await request(http)
+            .get(toRel(openLogin.body.redirectTo))
+            .set('Cookie', jarHeader());
+        trackJar(openResume);
+        if (openResume.header.location?.includes('/oidc/interaction/')) {
+            const openConsent = await request(http)
+                .get(toRel(openResume.header.location))
+                .set('Cookie', jarHeader());
+            trackJar(openConsent);
+            openResume = await request(http)
+                .get(toRel(openConsent.header.location))
+                .set('Cookie', jarHeader());
+            trackJar(openResume);
+        }
+        assert(
+            'Unassigned user completes OIDC flow on open app (requireAppAssignment=false)',
+            openResume.status === 303 && !!openResume.header.location?.includes('code='),
+        );
+
+        const silentSsoBlocked = await request(http)
+            .get('/oidc/auth')
+            .set('Cookie', jarHeader())
+            .query({
+                client_id: 'smoke-clinic',
+                response_type: 'code',
+                scope: 'openid email profile',
+                redirect_uri: 'http://localhost:5173/callback',
+                state: 'smoke-sso-blocked',
+                prompt: 'none',
+            });
+        assert(
+            'Silent SSO (prompt=none) into restricted app is blocked with error=access_denied (no code)',
+            silentSsoBlocked.status === 303 &&
+                !!silentSsoBlocked.header.location?.includes('error=access_denied') &&
+                !silentSsoBlocked.header.location?.includes('code='),
+        );
+
     } catch (err) {
         console.error(`\n${c.red}💥 Smoke test crashed unexpectedly:${c.reset}`, err);
         hasErrors = true;

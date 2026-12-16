@@ -6,10 +6,12 @@ import {
     HttpCode,
     HttpStatus,
     Inject,
+    Optional,
     Param,
     ParseUUIDPipe,
     Patch,
     Post,
+    Put,
     Query,
     Req,
     UseGuards,
@@ -42,6 +44,9 @@ import { ApiOkEnvelope } from "../../common/dto/api-ok-response.decorator";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
 import { extractClientContext } from "../../auth/utils/client-context.util";
 import { RbacService } from "../../rbac/services/rbac.service";
+import { UserAppAccessService } from "../../apps/user-app-access.service";
+import { SetUserAppsDto } from "../../apps/dto/app-user-access.dto";
+import { AuditService } from "../../audit/services/audit.service";
 
 @ApiTags('Users')
 @ApiBearerAuth('bearerAuth')
@@ -60,6 +65,13 @@ export class UsersController {
     @Inject()
     private readonly userInvitationService: UserInvitationService;
 
+    @Inject()
+    private readonly appAccessService: UserAppAccessService;
+
+    @Optional()
+    @Inject()
+    private readonly audit?: AuditService;
+
     @Post()
     @HttpCode(HttpStatus.CREATED)
     @Permissions('user:write')
@@ -69,8 +81,11 @@ export class UsersController {
     @ApiResponse({ status: 400, description: 'Validation error' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks user:write permission)' })
-    create(@Body() dto: CreateUserDto): Promise<UserResponseDto> {
-        return this.userService.create(dto);
+    create(
+        @Body() dto: CreateUserDto,
+        @CurrentUser('id') actorId?: string,
+    ): Promise<UserResponseDto> {
+        return this.userService.create(dto, actorId);
     }
 
     @Post('invite')
@@ -142,6 +157,53 @@ export class UsersController {
     async getRoles(@Param('id', ParseUUIDPipe) id: string): Promise<string[]> {
         await this.userService.findByIdOrFail(id);
         return this.rbacService.getUserRoleCodes(id);
+    }
+
+    @Get(':id/apps')
+    @Permissions('user:read')
+    @ApiOperation({ summary: 'Get applications assigned to a user' })
+    @ApiParam({ name: 'id', description: 'User UUID' })
+    @ApiResponse({ status: 200, description: 'List of applications assigned to user' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 403, description: 'Forbidden (lacks user:read permission)' })
+    @ApiResponse({ status: 404, description: 'User not found' })
+    async getApps(@Param('id', ParseUUIDPipe) id: string) {
+        return this.appAccessService.getUserApps(id);
+    }
+
+    @Put(':id/apps')
+    @Permissions('user:write')
+    @ApiOperation({ summary: 'Set applications assigned to a user' })
+    @ApiParam({ name: 'id', description: 'User UUID' })
+    @ApiResponse({ status: 200, description: 'User application assignments updated' })
+    @ApiResponse({ status: 400, description: 'Unknown application code or validation error' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 403, description: 'Forbidden (lacks user:write permission)' })
+    @ApiResponse({ status: 404, description: 'User not found' })
+    async setApps(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() dto: SetUserAppsDto,
+        @CurrentUser('id') actorId?: string,
+        @Req() req?: Request,
+    ) {
+        const res = await this.appAccessService.setUserApps(
+            id,
+            dto.appCodes || [],
+            actorId ?? null,
+        );
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: actorId ?? null,
+            action: 'user.apps.updated',
+            entity: 'user',
+            entityId: id,
+            newValue: {
+                appCodes: res.map((a) => a.appCode),
+                appCount: res.length,
+            },
+            ipAddress: ctx.ip ?? null,
+        });
+        return res;
     }
 
     @Patch(':id')

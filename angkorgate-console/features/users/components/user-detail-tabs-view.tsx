@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
+  RiApps2Line,
   RiInformationLine,
   RiShieldUserLine,
   RiLockPasswordLine,
@@ -16,33 +17,48 @@ import {
   RiCloseLine,
   RiErrorWarningLine,
 } from "@remixicon/react"
-import type { User, LinkedAccount, LinkedSocialAccount, UserSession } from "../types/users.types"
+import type {
+  User,
+  UserAppAssignment,
+  LinkedAccount,
+  LinkedSocialAccount,
+  UserSession,
+} from "../types/users.types"
+import type { AppSetting } from "@/features/apps/types/apps.types"
 import type { Role, Permission } from "@/features/rbac/types/rbac.types"
 import { OAuthProviderIcon } from "@/components/oauth-provider-icon"
 import { UserInfoTab } from "./user-info-tab"
 import { UserAssignTab } from "./user-assign-tab"
+import { UserAppsTab } from "./user-apps-tab"
 import { UserSecurityTab } from "./user-security-tab"
 
 interface UserDetailTabsViewProps {
   user: User
   allRoles: Role[]
   allPermissions: Permission[]
+  allApps?: AppSetting[]
+  initialUserApps?: UserAppAssignment[]
   linkedAccount: LinkedAccount
   oauthAccounts?: LinkedSocialAccount[]
   sessions?: UserSession[]
-  defaultTab?: "information" | "assign" | "security"
+  defaultTab?: "information" | "assign" | "apps" | "security"
 }
 
 export function UserDetailTabsView({
   user,
   allRoles,
   allPermissions,
+  allApps,
+  initialUserApps,
   linkedAccount,
   oauthAccounts = [],
   sessions = [],
   defaultTab = "information",
 }: UserDetailTabsViewProps) {
   const [activeTab, setActiveTab] = useState<string>(defaultTab)
+  const [assignedApps, setAssignedApps] = useState<UserAppAssignment[]>(
+    initialUserApps || []
+  )
 
   const isLocked = Boolean(user.lockedUntil && new Date(user.lockedUntil) > new Date())
   const failedAttempts = user.failedAttempts ?? user.failedLoginAttempts ?? 0
@@ -198,6 +214,21 @@ export function UserDetailTabsView({
               </Badge>
             </TabsTrigger>
 
+            {/* Applications Tab */}
+            <TabsTrigger
+              value="apps"
+              className="gap-2 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:border data-[state=active]:border-border/80 data-[state=active]:shadow-none px-4"
+            >
+              <RiApps2Line className="size-4" />
+              <span>Applications</span>
+              <Badge
+                variant="secondary"
+                className="font-mono text-[10px] px-1.5 py-0 h-4 bg-muted"
+              >
+                {assignedApps.length}
+              </Badge>
+            </TabsTrigger>
+
             {/* Security Tab */}
             <TabsTrigger
               value="security"
@@ -213,6 +244,8 @@ export function UserDetailTabsView({
               ? "Account details and linked employee profile association"
               : activeTab === "assign"
               ? "Assign security roles and audit granted capabilities"
+              : activeTab === "apps"
+              ? "Manage per-application sign-in access and assignment enforcement"
               : "Password management, brute-force reset, and credential security"}
           </span>
         </div>
@@ -229,6 +262,16 @@ export function UserDetailTabsView({
         {/* Assign Tab Content */}
         <TabsContent value="assign" className="mt-0 space-y-4 focus-visible:outline-none">
           <UserAssignTab user={user} allRoles={allRoles} allPermissions={allPermissions} />
+        </TabsContent>
+
+        {/* Applications Tab Content */}
+        <TabsContent value="apps" className="mt-0 space-y-4 focus-visible:outline-none">
+          <UserAppsTab
+            user={user}
+            allApps={allApps}
+            initialAssignedApps={initialUserApps}
+            onAssignedAppsChange={setAssignedApps}
+          />
         </TabsContent>
 
         {/* Security Tab Content */}

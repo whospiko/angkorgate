@@ -26,8 +26,6 @@ import {
   RiMagicLine,
   RiMegaphoneLine,
   RiShieldCheckLine,
-  RiShieldKeyholeLine,
-  RiTimerLine,
   RiVerifiedBadgeLine,
 } from "@remixicon/react"
 import type {
@@ -42,6 +40,7 @@ import {
 } from "../types/login-customization"
 import { OAuthProviders } from "./oauth-providers"
 import { PasswordlessLogin } from "./passwordless-login"
+import { LoginStatusBanners } from "./login-status-banners"
 import {
   DraggableLoginBlock,
   type LoginEditorModeProps,
@@ -314,6 +313,7 @@ export function LoginAuthSurface({
           interaction={controller.interactionParam}
           enabledMethods={authMethods}
           onBackToPassword={() => controller.setPasswordlessMode(false)}
+          onSwitchAccount={controller.handleSwitchAccount}
         />
       </div>
     )
@@ -337,73 +337,7 @@ export function LoginAuthSurface({
     return null
   })()
 
-  const statusBanners = (
-    <div className="space-y-3">
-      {controller.interactionParam && (
-        <div className="flex items-start gap-2.5 rounded-none border border-primary/40 bg-primary/10 p-3 font-mono text-xs text-primary shadow-none">
-          <RiShieldKeyholeLine className="mt-0.5 size-4 shrink-0" />
-          <div className="flex-1 space-y-1">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider">
-              <span className="inline-block size-1.5 animate-pulse rounded-full bg-primary" />
-              OpenID Connect Authorization
-            </div>
-            <div className="text-xs leading-relaxed text-foreground/90">
-              An external application is requesting authorization. Sign in to
-              grant access.
-            </div>
-          </div>
-        </div>
-      )}
-
-      {controller.isUnauthorized && !controller.state?.message && (
-        <div className="flex items-start gap-2.5 rounded-none border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-900 shadow-none dark:text-amber-300">
-          <RiShieldKeyholeLine className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div className="flex-1 space-y-1">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-              <span className="inline-block size-1.5 animate-pulse rounded-full bg-amber-500" />
-              401 Unauthorized
-            </div>
-            <div className="text-xs leading-relaxed text-foreground/90">
-              You are unauthorized to access{" "}
-              <span className="font-semibold underline decoration-amber-500/50">
-                {controller.redirectParam}
-              </span>
-              . Please sign in with an authorized account to continue.
-            </div>
-          </div>
-        </div>
-      )}
-
-      {controller.isExpired && !controller.state?.message && (
-        <div className="flex items-start gap-2.5 rounded-none border border-amber-500/40 bg-amber-500/10 p-3 font-mono text-xs text-amber-900 shadow-none dark:text-amber-300">
-          <RiTimerLine className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div className="flex-1 space-y-1">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-              Session Expired
-            </div>
-            <div className="text-xs leading-relaxed text-foreground/90">
-              Your session has expired. Please sign in again to restore access.
-            </div>
-          </div>
-        </div>
-      )}
-
-      {controller.activeErrorMessage && (
-        <div className="flex items-start gap-2.5 rounded-none border border-destructive/40 bg-destructive/10 p-3 font-mono text-xs text-destructive shadow-none">
-          <RiAlertLine className="mt-0.5 size-4 shrink-0" />
-          <div className="flex-1 space-y-1">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider">
-              <span className="inline-block size-1.5 rounded-full bg-destructive" />
-              Authentication Failed
-            </div>
-            <div className="text-xs leading-relaxed">
-              {controller.activeErrorMessage}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  )
+  const statusBanners = <LoginStatusBanners controller={controller} />
 
   const hasAnyBanner = Boolean(
     controller.interactionParam ||

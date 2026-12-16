@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { apiClient, ApiError } from "@/lib/api-client"
-import type { AppSetting, CreateAppInput, UpdateAppInput } from "../types/apps.types"
+import type {
+  AppSetting,
+  AppUsersResponse,
+  AssignAppUserResponse,
+  CreateAppInput,
+  UpdateAppInput,
+} from "../types/apps.types"
 
 export async function getApps(): Promise<AppSetting[]> {
   try {
@@ -148,6 +154,121 @@ export async function revealAppSecretAction(code: string): Promise<{
     return {
       success: false,
       message: error instanceof Error ? error.message : "Failed to reveal app secret",
+    }
+  }
+}
+
+export async function getAppUsersAction(appCode: string): Promise<{
+  success: boolean
+  data?: AppUsersResponse
+  message?: string
+}> {
+  try {
+    const data = await apiClient.get<AppUsersResponse>(
+      `/admin/apps/${encodeURIComponent(appCode)}/users`
+    )
+    return {
+      success: true,
+      data: {
+        appCode: data?.appCode ?? appCode,
+        requireAppAssignment: Boolean(data?.requireAppAssignment),
+        users: Array.isArray(data?.users) ? data.users : [],
+      },
+    }
+  } catch (error: unknown) {
+    if (error instanceof ApiError && error.statusCode === 401) {
+      redirect("/login?unauthorized=1&redirect=/apps")
+    }
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to load application assigned users",
+    }
+  }
+}
+
+export async function setAppUsersAction(
+  appCode: string,
+  userIds: string[]
+): Promise<{
+  success: boolean
+  data?: AppUsersResponse
+  message?: string
+}> {
+  try {
+    const data = await apiClient.put<AppUsersResponse>(
+      `/admin/apps/${encodeURIComponent(appCode)}/users`,
+      { userIds }
+    )
+    revalidatePath("/apps")
+    revalidatePath("/users")
+    return {
+      success: true,
+      data: {
+        appCode: data?.appCode ?? appCode,
+        requireAppAssignment: Boolean(data?.requireAppAssignment),
+        users: Array.isArray(data?.users) ? data.users : [],
+      },
+    }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to update application user access",
+    }
+  }
+}
+
+export async function assignAppUserAction(
+  appCode: string,
+  userId: string
+): Promise<{
+  success: boolean
+  data?: AssignAppUserResponse
+  message?: string
+}> {
+  try {
+    const data = await apiClient.post<AssignAppUserResponse>(
+      `/admin/apps/${encodeURIComponent(appCode)}/users/${encodeURIComponent(userId)}`
+    )
+    revalidatePath("/apps")
+    revalidatePath("/users")
+    revalidatePath(`/users/${encodeURIComponent(userId)}`)
+    return { success: true, data }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to assign user to application",
+    }
+  }
+}
+
+export async function removeAppUserAction(
+  appCode: string,
+  userId: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    await apiClient.delete(
+      `/admin/apps/${encodeURIComponent(appCode)}/users/${encodeURIComponent(userId)}`
+    )
+    revalidatePath("/apps")
+    revalidatePath("/users")
+    revalidatePath(`/users/${encodeURIComponent(userId)}`)
+    return { success: true }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to remove user from application",
     }
   }
 }

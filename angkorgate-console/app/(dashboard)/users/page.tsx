@@ -12,13 +12,14 @@ import {
   CreateUserDialog,
   InviteUserDialog,
 } from "@/features/users"
+import { getApps } from "@/features/apps"
 
 export const metadata = {
   title: "All Users | AngkorGate",
 }
 
 export default async function UsersPage() {
-  const usersData = await getUsers()
+  const [usersData, apps] = await Promise.all([getUsers(), getApps()])
   const activeCount = usersData.items.filter((u) => u.isActive).length
 
   return (
@@ -41,8 +42,8 @@ export default async function UsersPage() {
         ]}
         actions={
           <>
-            <InviteUserDialog />
-            <CreateUserDialog />
+            <InviteUserDialog apps={apps} />
+            <CreateUserDialog apps={apps} />
           </>
         }
         commandBar={

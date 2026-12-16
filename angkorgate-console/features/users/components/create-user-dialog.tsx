@@ -14,9 +14,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RiUserAddLine, RiLoader4Line } from "@remixicon/react"
+import type { AppSetting } from "@/features/apps/types/apps.types"
 import { createUserAction } from "../server/users-actions"
+import { AppAccessMultiSelect } from "./app-access-multi-select"
 
-export function CreateUserDialog() {
+interface CreateUserDialogProps {
+  apps?: AppSetting[]
+}
+
+export function CreateUserDialog({ apps }: CreateUserDialogProps = {}) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -24,6 +30,15 @@ export function CreateUserDialog() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [role, setRole] = useState("ADMIN")
+  const [appCodes, setAppCodes] = useState<string[]>([])
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next)
+    if (!next) {
+      setError(null)
+      setAppCodes([])
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -34,6 +49,7 @@ export function CreateUserDialog() {
       email,
       password,
       roles: [role],
+      appCodes: appCodes.length > 0 ? appCodes : undefined,
       isActive: true,
       isEmailVerified: true,
     })
@@ -43,13 +59,14 @@ export function CreateUserDialog() {
       setOpen(false)
       setEmail("")
       setPassword("")
+      setAppCodes([])
     } else {
       setError(res.message || "Failed to create user")
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
           <Button size="sm" className="font-mono">
@@ -113,6 +130,13 @@ export function CreateUserDialog() {
                 <option value="CUSTOMER">CUSTOMER</option>
               </select>
             </div>
+
+            <AppAccessMultiSelect
+              apps={apps}
+              selectedAppCodes={appCodes}
+              onChange={setAppCodes}
+              disabled={loading}
+            />
           </div>
 
           <DialogFooter>

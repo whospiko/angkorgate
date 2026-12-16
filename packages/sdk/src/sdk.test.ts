@@ -1163,4 +1163,264 @@ describe("@angkorgate/sdk", () => {
       false
     );
   });
+
+  it("supports Per-App User Access Assignment (requireAppAssignment, apps.listUsers/setUsers/assignUser/removeUser, users.listApps/setApps, appCodes on create/invite)", async () => {
+    const requests: Array<{
+      method: string;
+      path: string;
+      auth: string | null;
+      body?: unknown;
+    }> = [];
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      const method = init?.method || "GET";
+      const headers = new Headers(init?.headers);
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      requests.push({
+        method,
+        path: url.pathname,
+        auth: headers.get("x-api-key") ?? headers.get("authorization"),
+        body,
+      });
+
+      if (url.pathname === "/admin/apps" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "app-1",
+              appCode: body.appCode,
+              name: body.name,
+              requireAppAssignment: body.requireAppAssignment ?? false,
+            },
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.pathname === "/admin/apps/clinic" && method === "PATCH") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "app-1",
+              appCode: "clinic",
+              name: "Clinic Portal",
+              requireAppAssignment: body.requireAppAssignment,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.pathname === "/admin/apps/clinic/users" && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              appCode: "clinic",
+              requireAppAssignment: true,
+              users: [
+                {
+                  id: "u-1",
+                  email: "dr@clinic.local",
+                  phone: null,
+                  fullName: "Dr. Sok",
+                  isActive: true,
+                  assignedAt: "2026-12-16T10:00:00.000Z",
+                  assignedBy: "admin-1",
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.pathname === "/admin/apps/clinic/users" && method === "PUT") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              appCode: "clinic",
+              requireAppAssignment: true,
+              users: (body.userIds as string[]).map((id) => ({
+                id,
+                email: `${id}@clinic.local`,
+                phone: null,
+                fullName: id,
+                isActive: true,
+                assignedAt: "2026-12-16T10:05:00.000Z",
+                assignedBy: "admin-1",
+              })),
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (
+        url.pathname === "/admin/apps/clinic/users/u-2" &&
+        method === "POST"
+      ) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              appCode: "clinic",
+              userId: "u-2",
+              assigned: true,
+              assignedAt: "2026-12-16T10:06:00.000Z",
+              assignedBy: "admin-1",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (
+        url.pathname === "/admin/apps/clinic/users/u-2" &&
+        method === "DELETE"
+      ) {
+        return new Response(null, { status: 204 });
+      }
+
+      if (url.pathname === "/users/u-1/apps" && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                appId: "app-1",
+                appCode: "clinic",
+                name: "Clinic Portal",
+                description: null,
+                requireAppAssignment: true,
+                assignedAt: "2026-12-16T10:00:00.000Z",
+                assignedBy: "admin-1",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.pathname === "/users/u-1/apps" && method === "PUT") {
+        return new Response(
+          JSON.stringify({
+            data: (body.appCodes as string[]).map((appCode, idx) => ({
+              appId: `app-${idx + 1}`,
+              appCode,
+              name: appCode,
+              description: null,
+              requireAppAssignment: true,
+              assignedAt: "2026-12-16T10:10:00.000Z",
+              assignedBy: "admin-1",
+            })),
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.pathname === "/users" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "u-3",
+              email: body.email,
+              isActive: true,
+            },
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.pathname === "/users/invite" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            data: {
+              userId: "u-4",
+              email: body.email,
+              expiresAt: "2026-12-19T10:00:00.000Z",
+            },
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const client = new AngkorGateClient({
+      baseUrl: "http://localhost:8080",
+      fetchImpl: mockFetch,
+    });
+
+    const createdApp = await client.apps.create("jwt-admin", {
+      appCode: "clinic",
+      name: "Clinic Portal",
+      requireAppAssignment: true,
+    });
+    assert.equal(createdApp.requireAppAssignment, true);
+
+    const updatedApp = await client.apps.update("jwt-admin", "clinic", {
+      requireAppAssignment: false,
+    });
+    assert.equal(updatedApp.requireAppAssignment, false);
+
+    const appUsers = await client.apps.listUsers("jwt-admin", "clinic");
+    assert.equal(appUsers.appCode, "clinic");
+    assert.equal(appUsers.requireAppAssignment, true);
+    assert.equal(appUsers.users[0].id, "u-1");
+
+    const replacedUsers = await client.apps.setUsers("jwt-admin", "clinic", [
+      "u-1",
+      "u-2",
+    ]);
+    assert.equal(replacedUsers.users.length, 2);
+    assert.deepEqual(requests[3].body, { userIds: ["u-1", "u-2"] });
+
+    const assigned = await client.apps.assignUser("jwt-admin", "clinic", "u-2");
+    assert.equal(assigned.assigned, true);
+    assert.equal(assigned.userId, "u-2");
+
+    await client.apps.removeUser("jwt-admin", "clinic", "u-2");
+    assert.equal(requests[5].method, "DELETE");
+    assert.equal(requests[5].path, "/admin/apps/clinic/users/u-2");
+
+    const userApps = await client.users.listApps("ag_test_key", "u-1");
+    assert.equal(userApps.length, 1);
+    assert.equal(userApps[0].appCode, "clinic");
+    assert.equal(requests[6].auth, "ag_test_key");
+
+    const updatedUserApps = await client.setUserApps("jwt-admin", "u-1", [
+      "clinic",
+      "shortcourse",
+    ]);
+    assert.deepEqual(
+      updatedUserApps.map((a) => a.appCode),
+      ["clinic", "shortcourse"]
+    );
+    assert.deepEqual(requests[7].body, { appCodes: ["clinic", "shortcourse"] });
+
+    const listedViaConvenience = await client.listUserApps("jwt-admin", "u-1");
+    assert.equal(listedViaConvenience[0].appCode, "clinic");
+
+    await client.createUser("ag_test_key", {
+      email: "assigned@clinic.local",
+      password: "StrongPassword123!",
+      appCodes: ["clinic"],
+    });
+    assert.deepEqual(requests[9].body, {
+      email: "assigned@clinic.local",
+      password: "StrongPassword123!",
+      appCodes: ["clinic"],
+    });
+
+    await client.inviteUser("jwt-admin", {
+      email: "invited@clinic.local",
+      roles: ["DOCTOR"],
+      appCodes: ["clinic", "shortcourse"],
+    });
+    assert.deepEqual(requests[10].body, {
+      email: "invited@clinic.local",
+      roles: ["DOCTOR"],
+      appCodes: ["clinic", "shortcourse"],
+    });
+  });
 });

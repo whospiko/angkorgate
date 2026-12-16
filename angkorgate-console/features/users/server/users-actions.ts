@@ -6,6 +6,7 @@ import { cookies } from "next/headers"
 import { apiClient, ApiError } from "@/lib/api-client"
 import {
   type User,
+  type UserAppAssignment,
   type UserSession,
   type CreateUserInput,
   type UpdateUserInput,
@@ -95,7 +96,7 @@ export async function createUserAction(
 ): Promise<{ success: boolean; message?: string; data?: User }> {
   try {
     const input = CreateUserSchema.parse(rawInput)
-    const { roles, phoneNumber, phone, email, ...rest } = input
+    const { roles, appCodes, phoneNumber, phone, email, ...rest } = input
     const payload: Record<string, any> = {
       ...rest,
     }
@@ -105,6 +106,9 @@ export async function createUserAction(
     const finalPhone = phone || phoneNumber
     if (finalPhone && finalPhone.trim().length > 0) {
       payload.phone = finalPhone.trim()
+    }
+    if (appCodes && appCodes.length > 0) {
+      payload.appCodes = appCodes
     }
 
     // Clean undefined keys
@@ -130,6 +134,9 @@ export async function createUserAction(
 
     revalidatePath("/users")
     revalidatePath("/dashboard")
+    if (appCodes && appCodes.length > 0) {
+      revalidatePath("/apps")
+    }
     return { success: true, data: created }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to create user" }
@@ -450,21 +457,81 @@ export async function inviteUserAction(
 }> {
   try {
     const input = InviteUserSchema.parse(rawInput)
+    const payload: Record<string, unknown> = {
+      email: input.email.trim(),
+      roles: input.roles,
+      expiresInHours: input.expiresInHours,
+    }
+    if (input.appCodes && input.appCodes.length > 0) {
+      payload.appCodes = input.appCodes
+    }
+
     const data = await apiClient.post<{
       user: User
       expiresAt: string
       message: string
-    }>("/users/invite", {
-      email: input.email.trim(),
-      roles: input.roles,
-      expiresInHours: input.expiresInHours,
-    })
+    }>("/users/invite", payload)
     revalidatePath("/users")
+    if (input.appCodes && input.appCodes.length > 0) {
+      revalidatePath("/apps")
+    }
     return { success: true, data, message: data?.message }
   } catch (error: unknown) {
     const message =
       error instanceof Error ? error.message : "Failed to send user invitation"
     return { success: false, message }
+  }
+}
+
+export async function getUserAppsAction(userId: string): Promise<{
+  success: boolean
+  data?: UserAppAssignment[]
+  message?: string
+}> {
+  try {
+    const res = await apiClient.get<UserAppAssignment[]>(
+      `/users/${encodeURIComponent(userId)}/apps`
+    )
+    return { success: true, data: Array.isArray(res) ? res : [] }
+  } catch (error: unknown) {
+    if (error instanceof ApiError && error.statusCode === 401) {
+      redirect(`/login?unauthorized=1&redirect=/users/${encodeURIComponent(userId)}`)
+    }
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to fetch user application assignments",
+    }
+  }
+}
+
+export async function setUserAppsAction(
+  userId: string,
+  appCodes: string[]
+): Promise<{
+  success: boolean
+  data?: UserAppAssignment[]
+  message?: string
+}> {
+  try {
+    const res = await apiClient.put<UserAppAssignment[]>(
+      `/users/${encodeURIComponent(userId)}/apps`,
+      { appCodes }
+    )
+    revalidatePath("/users")
+    revalidatePath(`/users/${encodeURIComponent(userId)}`)
+    revalidatePath("/apps")
+    return { success: true, data: Array.isArray(res) ? res : [] }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to update user application assignments",
+    }
   }
 }
 

@@ -46,6 +46,16 @@ export interface User {
   updatedAt?: string
 }
 
+export interface UserAppAssignment {
+  appId: string
+  appCode: string
+  name: string
+  description?: string | null
+  requireAppAssignment: boolean
+  assignedAt: string
+  assignedBy?: string | null
+}
+
 export interface PaginatedUsers {
   items: User[]
   total: number
@@ -59,6 +69,7 @@ export const CreateUserSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
   phoneNumber: z.string().optional(),
   roles: z.array(z.string()).optional().default(["CUSTOMER"]),
+  appCodes: z.array(z.string()).optional(),
   isActive: z.boolean().optional().default(true),
   isEmailVerified: z.boolean().optional().default(true),
   isPhoneVerified: z.boolean().optional().default(false),
@@ -88,6 +99,7 @@ export type AdminResetPasswordInput = z.input<typeof AdminResetPasswordSchema>
 export const InviteUserSchema = z.object({
   email: z.string().email("Valid email address is required"),
   roles: z.array(z.string()).optional().default(["DOCTOR"]),
+  appCodes: z.array(z.string()).optional(),
   expiresInHours: z.coerce.number().int().min(1).max(168).optional().default(72),
 })
 

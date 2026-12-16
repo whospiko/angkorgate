@@ -25,7 +25,10 @@ import {
   requestOtpAction,
   verifyOtpAction,
 } from "../server/passwordless-actions"
-import { completeOidcInteractionWithToken } from "../lib/oidc-interaction"
+import {
+  completeOidcInteractionWithToken,
+  isAppAccessDeniedError,
+} from "../lib/oidc-interaction"
 
 export type PasswordlessMethod = "magic_link" | "email_otp" | "sms_otp"
 
@@ -38,6 +41,7 @@ interface PasswordlessLoginProps {
     smsOtpEnabled: boolean
   }
   onBackToPassword: () => void
+  onSwitchAccount?: () => void
 }
 
 export function PasswordlessLogin({
@@ -49,6 +53,7 @@ export function PasswordlessLogin({
     smsOtpEnabled: false,
   },
   onBackToPassword,
+  onSwitchAccount,
 }: PasswordlessLoginProps) {
   const initialMethod: PasswordlessMethod = enabledMethods.magicLinkEnabled
     ? "magic_link"
@@ -62,6 +67,7 @@ export function PasswordlessLogin({
   const [step, setStep] = useState<"request" | "verify">("request")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [accessDenied, setAccessDenied] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
   const resetFlow = (nextMethod: PasswordlessMethod) => {
@@ -69,6 +75,7 @@ export function PasswordlessLogin({
     setStep("request")
     setCode("")
     setError(null)
+    setAccessDenied(false)
     setStatusMessage(null)
   }
 
@@ -76,6 +83,7 @@ export function PasswordlessLogin({
     e.preventDefault()
     setLoading(true)
     setError(null)
+    setAccessDenied(false)
     setStatusMessage(null)
 
     if (method === "magic_link") {
@@ -112,6 +120,7 @@ export function PasswordlessLogin({
     e.preventDefault()
     setLoading(true)
     setError(null)
+    setAccessDenied(false)
 
     const channel = method === "sms_otp" ? "sms" : "email"
     const res = await verifyOtpAction(
@@ -135,6 +144,7 @@ export function PasswordlessLogin({
           window.location.href = nextUrl
           return
         } catch (err) {
+          setAccessDenied(isAppAccessDeniedError(err))
           setError(
             err instanceof Error ? err.message : "Failed to complete OIDC sign in."
           )
@@ -213,9 +223,57 @@ export function PasswordlessLogin({
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-none border border-destructive/40 bg-destructive/10 p-3 text-xs font-mono text-destructive shadow-none">
+        <div
+          role="alert"
+          className={`flex items-start gap-2.5 rounded-none border p-3 text-xs font-mono shadow-none ${
+            accessDenied
+              ? "border-amber-500/50 bg-amber-500/10 text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200"
+              : "border-destructive/40 bg-destructive/10 text-destructive"
+          }`}
+        >
           <RiAlertLine className="mt-0.5 size-4 shrink-0" />
-          <div className="flex-1 leading-relaxed">{error}</div>
+          <div className="flex-1 space-y-2 leading-relaxed">
+            {accessDenied && (
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                Application Access Denied
+              </div>
+            )}
+            <div>{error}</div>
+            {accessDenied && (
+              <div className="flex flex-wrap gap-2 pt-0.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setStep("request")
+                    setEmail("")
+                    setPhone("")
+                    setCode("")
+                    setError(null)
+                    setAccessDenied(false)
+                  }}
+                  className="h-7 px-2.5 font-mono text-[11px]"
+                >
+                  Use different contact
+                </Button>
+                {onSwitchAccount && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      onSwitchAccount()
+                      onBackToPassword()
+                    }}
+                    className="h-7 px-2.5 font-mono text-[11px]"
+                  >
+                    Switch account
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

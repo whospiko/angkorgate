@@ -5,13 +5,15 @@ import { OidcService } from '../services/oidc.service';
 import { AuthService } from '../../auth/services/auth.service';
 import { UsersService } from '../../users/services/users.service';
 import { MfaService } from '../../auth/services/mfa.service';
+import { AppsService } from '../../apps/apps.service';
 
 describe('OidcController', () => {
     let controller: OidcController;
     let oidcService: any;
     let authService: { verifyPassword: jest.Mock };
-    let usersService: { findAuthRecordByEmail: jest.Mock };
+    let usersService: { findAuthRecordByEmail: jest.Mock; findById: jest.Mock };
     let mfaService: { isEnabled: jest.Mock; verifyCodeOrBackup: jest.Mock };
+    let appsService: { canUserAccessApp: jest.Mock };
     let config: { get: jest.Mock };
 
     let mockReq: any;
@@ -25,6 +27,9 @@ describe('OidcController', () => {
                 interactionDetails: jest.fn(),
                 interactionFinished: jest.fn(),
                 interactionResult: jest.fn(),
+                AccessToken: {
+                    find: jest.fn(),
+                },
                 Grant: class {
                     addOIDCScope = jest.fn();
                     addOIDCClaims = jest.fn();
@@ -41,11 +46,16 @@ describe('OidcController', () => {
 
         usersService = {
             findAuthRecordByEmail: jest.fn(),
+            findById: jest.fn(),
         };
 
         mfaService = {
             isEnabled: jest.fn(),
             verifyCodeOrBackup: jest.fn(),
+        };
+
+        appsService = {
+            canUserAccessApp: jest.fn().mockResolvedValue(true),
         };
 
         config = {
@@ -73,6 +83,7 @@ describe('OidcController', () => {
                 { provide: AuthService, useValue: authService },
                 { provide: UsersService, useValue: usersService },
                 { provide: MfaService, useValue: mfaService },
+                { provide: AppsService, useValue: appsService },
                 { provide: ConfigService, useValue: config },
             ],
         }).compile();
@@ -139,6 +150,65 @@ describe('OidcController', () => {
                 mockRes,
                 { consent: { grantId: 'grant-id-123' } },
                 { mergeWithLastSubmission: true },
+            );
+        });
+
+        it('rejects auto-consent when user is not assigned to restricted app (json)', async () => {
+            mockReq.accepts.mockImplementation((type: string) => type === 'json');
+            appsService.canUserAccessApp.mockResolvedValue(false);
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'interaction-123',
+                prompt: {
+                    name: 'consent',
+                    details: { missingOIDCScope: ['openid'] },
+                },
+                params: { client_id: 'clinic-prod' },
+                session: { accountId: 'user-1' },
+            });
+
+            await controller.interaction('interaction-123', mockReq, mockRes);
+            expect(mockRes.status).toHaveBeenCalledWith(403);
+            expect(mockRes.json).toHaveBeenCalledWith({
+                error: 'APP_ACCESS_DENIED',
+                message: 'Your account is not assigned to this application.',
+            });
+            expect(oidcService.oidc.interactionFinished).not.toHaveBeenCalled();
+        });
+
+        it('finishes auto-consent with access_denied when user is not assigned (browser)', async () => {
+            appsService.canUserAccessApp.mockResolvedValue(false);
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'interaction-123',
+                prompt: {
+                    name: 'consent',
+                    details: { missingOIDCScope: ['openid'] },
+                },
+                params: { client_id: 'clinic-prod' },
+                session: { accountId: 'user-1' },
+            });
+
+            await controller.interaction('interaction-123', mockReq, mockRes);
+            expect(oidcService.oidc.interactionFinished).toHaveBeenCalledWith(
+                mockReq,
+                mockRes,
+                {
+                    error: 'access_denied',
+                    error_description: 'Your account is not assigned to this application.',
+                },
+                { mergeWithLastSubmission: false },
+            );
+        });
+
+        it('includes access_denied query params when login prompt reason is app_access_denied', async () => {
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'interaction-123',
+                prompt: { name: 'login', reasons: ['app_access_denied'] },
+                params: { client_id: 'clinic-prod' },
+            });
+
+            await controller.interaction('interaction-123', mockReq, mockRes);
+            expect(mockRes.redirect).toHaveBeenCalledWith(
+                'http://localhost:5173/login?interaction=interaction-123&error=access_denied&error_description=Your%20account%20is%20not%20assigned%20to%20this%20application.',
             );
         });
     });
@@ -241,6 +311,121 @@ describe('OidcController', () => {
                 { login: { accountId: 'user-1', remember: true } },
                 { mergeWithLastSubmission: false },
             );
+        });
+
+        it('returns 403 APP_ACCESS_DENIED when user is not assigned to the target app', async () => {
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'interaction-123',
+                prompt: { name: 'login' },
+                params: { client_id: 'clinic-prod' },
+            });
+            usersService.findAuthRecordByEmail.mockResolvedValue({
+                id: 'user-1',
+                isActive: true,
+                passwordHash: 'hash',
+            });
+            authService.verifyPassword.mockResolvedValue(true);
+            mfaService.isEnabled.mockResolvedValue(false);
+            appsService.canUserAccessApp.mockResolvedValue(false);
+
+            await controller.login(
+                'interaction-123',
+                { email: 'user@test.com', password: 'correct-password' },
+                mockReq,
+                mockRes,
+            );
+
+            expect(appsService.canUserAccessApp).toHaveBeenCalledWith('clinic-prod', 'user-1');
+            expect(mockRes.status).toHaveBeenCalledWith(403);
+            expect(mockRes.json).toHaveBeenCalledWith({
+                error: 'APP_ACCESS_DENIED',
+                message: 'Your account is not assigned to this application.',
+            });
+            expect(oidcService.oidc.interactionFinished).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('POST interaction/:uid/token-login', () => {
+        it('returns 403 APP_ACCESS_DENIED when user is not assigned to the target app', async () => {
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'interaction-123',
+                prompt: { name: 'login' },
+                params: { client_id: 'clinic-prod' },
+            });
+            appsService.canUserAccessApp.mockResolvedValue(false);
+
+            await controller.tokenLogin('interaction-123', 'user-1', mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(403);
+            expect(mockRes.json).toHaveBeenCalledWith({
+                error: 'APP_ACCESS_DENIED',
+                message: 'Your account is not assigned to this application.',
+            });
+            expect(oidcService.oidc.interactionResult).not.toHaveBeenCalled();
+        });
+
+        it('completes token-login when user is assigned', async () => {
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'interaction-123',
+                prompt: { name: 'login' },
+                params: { client_id: 'clinic-prod' },
+            });
+            oidcService.oidc.interactionResult.mockResolvedValue('/oidc/auth/interaction-123');
+            appsService.canUserAccessApp.mockResolvedValue(true);
+
+            await controller.tokenLogin('interaction-123', 'user-1', mockReq, mockRes);
+
+            expect(oidcService.oidc.interactionResult).toHaveBeenCalled();
+            expect(mockRes.json).toHaveBeenCalledWith({
+                success: true,
+                redirectTo: '/oidc/auth/interaction-123',
+            });
+        });
+    });
+
+    describe('POST interaction/:uid/confirm', () => {
+        it('blocks consent confirmation when user is not assigned to the app', async () => {
+            mockReq.accepts.mockImplementation((type: string) => type === 'json');
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'interaction-123',
+                prompt: { name: 'consent', details: { missingOIDCScope: ['openid'] } },
+                params: { client_id: 'clinic-prod' },
+                session: { accountId: 'user-1' },
+            });
+            appsService.canUserAccessApp.mockResolvedValue(false);
+
+            await controller.confirm('interaction-123', mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(403);
+            expect(mockRes.json).toHaveBeenCalledWith({
+                error: 'APP_ACCESS_DENIED',
+                message: 'Your account is not assigned to this application.',
+            });
+        });
+    });
+
+    describe('POST sso-session', () => {
+        it('returns 403 APP_ACCESS_DENIED when token clientId requires assignment and user is unassigned', async () => {
+            oidcService.oidc.AccessToken.find.mockResolvedValue({
+                isExpired: false,
+                accountId: 'user-1',
+                clientId: 'clinic-prod',
+            });
+            usersService.findById.mockResolvedValue({
+                id: 'user-1',
+                isActive: true,
+                email: 'user@test.com',
+                phone: null,
+            });
+            appsService.canUserAccessApp.mockResolvedValue(false);
+
+            await controller.ssoSession({ accessToken: 'tok-123' }, mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(403);
+            expect(mockRes.json).toHaveBeenCalledWith({
+                error: 'APP_ACCESS_DENIED',
+                message: 'Your account is not assigned to this application.',
+            });
         });
     });
 

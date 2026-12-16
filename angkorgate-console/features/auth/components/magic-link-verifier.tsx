@@ -11,7 +11,10 @@ import {
   RiMagicLine,
 } from "@remixicon/react"
 import { verifyMagicLinkAction } from "../server/passwordless-actions"
-import { completeOidcInteractionWithToken } from "../lib/oidc-interaction"
+import {
+  completeOidcInteractionWithToken,
+  isAppAccessDeniedError,
+} from "../lib/oidc-interaction"
 
 export function MagicLinkVerifier() {
   const searchParams = useSearchParams()
@@ -25,6 +28,9 @@ export function MagicLinkVerifier() {
 
   const [status, setStatus] = useState<"verifying" | "success" | "error">(
     token ? "verifying" : "error"
+  )
+  const [errorKind, setErrorKind] = useState<"invalid_link" | "access_denied">(
+    "invalid_link"
   )
   const [message, setMessage] = useState<string>(
     token
@@ -52,6 +58,7 @@ export function MagicLinkVerifier() {
               return
             } catch (err) {
               setStatus("error")
+              setErrorKind(isAppAccessDeniedError(err) ? "access_denied" : "invalid_link")
               setMessage(
                 err instanceof Error
                   ? err.message
@@ -89,7 +96,9 @@ export function MagicLinkVerifier() {
           ? "Signing You In"
           : status === "success"
             ? "Authentication Complete"
-            : "Magic Link Invalid"}
+            : errorKind === "access_denied"
+              ? "Application Access Denied"
+              : "Magic Link Invalid"}
       </h1>
 
       <p className="mt-2 font-mono text-xs leading-relaxed text-muted-foreground">
@@ -98,10 +107,19 @@ export function MagicLinkVerifier() {
 
       {status === "error" && (
         <div className="mt-6 flex flex-col gap-2">
-          <Link href="/login" className="w-full">
+          <Link
+            href={
+              errorKind === "access_denied" && interactionParam
+                ? `/login?interaction=${encodeURIComponent(interactionParam)}&switch=1`
+                : "/login"
+            }
+            className="w-full"
+          >
             <Button type="button" className="w-full font-mono text-xs">
               <RiMagicLine className="mr-1.5 size-3.5" />
-              Return to Sign In
+              {errorKind === "access_denied"
+                ? "Switch Account & Sign In"
+                : "Return to Sign In"}
             </Button>
           </Link>
         </div>

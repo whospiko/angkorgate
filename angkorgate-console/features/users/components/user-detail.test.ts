@@ -3,13 +3,18 @@ import assert from "node:assert/strict"
 import React from "react"
 import ReactDOMServer from "react-dom/server"
 import {
+  CreateUserSchema,
+  InviteUserSchema,
   UpdateUserSchema,
   AdminResetPasswordSchema,
   type User,
+  type UserAppAssignment,
   type LinkedAccount,
   type UserSession,
 } from "../types/users.types"
+import type { AppSetting } from "@/features/apps/types/apps.types"
 import { UserDetailTabsView } from "./user-detail-tabs-view"
+import { UserAppsTab } from "./user-apps-tab"
 import { UserSessionsCard } from "./user-sessions-card"
 import type { Role, Permission } from "@/features/rbac/types/rbac.types"
 
@@ -85,6 +90,23 @@ describe("features/users: User Detail Schemas & Tabs View", () => {
         AdminResetPasswordSchema.parse({ newPassword: "short" })
       })
     })
+
+    test("CreateUserSchema and InviteUserSchema accept optional appCodes", () => {
+      const created = CreateUserSchema.parse({
+        email: "doctor@clinic.local",
+        password: "Password123!",
+        roles: ["DOCTOR"],
+        appCodes: ["clinic", "shortcourse"],
+      })
+      assert.deepStrictEqual(created.appCodes, ["clinic", "shortcourse"])
+
+      const invited = InviteUserSchema.parse({
+        email: "nurse@clinic.local",
+        roles: ["RECEPTIONIST"],
+        appCodes: ["clinic"],
+      })
+      assert.deepStrictEqual(invited.appCodes, ["clinic"])
+    })
   })
 
   describe("UserDetailTabsView rendering", () => {
@@ -117,7 +139,80 @@ describe("features/users: User Detail Schemas & Tabs View", () => {
       assert.ok(html.includes("EMP-001"))
       assert.ok(html.includes("Information"))
       assert.ok(html.includes("Assign"))
+      assert.ok(html.includes("Applications"))
       assert.ok(html.includes("Security"))
+    })
+
+    test("renders UserAppsTab with Assignment Required and All Active Users badges", () => {
+      const mockApps: AppSetting[] = [
+        {
+          appCode: "clinic",
+          name: "AngkorSmile Clinic",
+          description: "Clinical EHR",
+          validRedirectUris: ["http://localhost:3000/callback"],
+          validPostLogoutRedirectUris: [],
+          webOrigins: [],
+          standardFlowEnabled: true,
+          implicitFlowEnabled: false,
+          directAccessGrantsEnabled: false,
+          serviceAccountsEnabled: false,
+          requirePkce: true,
+          isPublicClient: false,
+          requireAppAssignment: true,
+          oauthEnabled: true,
+          enabledProviders: [],
+          passwordLoginEnabled: true,
+          registrationEnabled: true,
+          emailVerificationRequired: true,
+          allowedRedirectUrls: [],
+        },
+        {
+          appCode: "shortcourse",
+          name: "Short Course Portal",
+          description: "Public training portal",
+          validRedirectUris: ["http://localhost:3001/callback"],
+          validPostLogoutRedirectUris: [],
+          webOrigins: [],
+          standardFlowEnabled: true,
+          implicitFlowEnabled: false,
+          directAccessGrantsEnabled: false,
+          serviceAccountsEnabled: false,
+          requirePkce: true,
+          isPublicClient: true,
+          requireAppAssignment: false,
+          oauthEnabled: true,
+          enabledProviders: [],
+          passwordLoginEnabled: true,
+          registrationEnabled: true,
+          emailVerificationRequired: true,
+          allowedRedirectUrls: [],
+        },
+      ]
+      const assigned: UserAppAssignment[] = [
+        {
+          appId: "app-1",
+          appCode: "clinic",
+          name: "AngkorSmile Clinic",
+          description: "Clinical EHR",
+          requireAppAssignment: true,
+          assignedAt: "2026-12-16T10:00:00Z",
+          assignedBy: null,
+        },
+      ]
+
+      const html = ReactDOMServer.renderToString(
+        React.createElement(UserAppsTab, {
+          user: mockUser,
+          allApps: mockApps,
+          initialAssignedApps: assigned,
+        })
+      )
+
+      assert.ok(html.includes("Application Access"))
+      assert.ok(html.includes("clinic"))
+      assert.ok(html.includes("shortcourse"))
+      assert.ok(html.includes("Assignment Required"))
+      assert.ok(html.includes("All Active Users"))
     })
 
     test("renders user detail view with connected social identities", () => {

@@ -7,6 +7,7 @@ import {
     HttpStatus,
     Optional,
     Param,
+    ParseUUIDPipe,
     Patch,
     Post,
     Put,
@@ -34,6 +35,7 @@ import { AppsService } from './apps.service';
 import { AppSetting } from './entities/app-setting.entity';
 import { CreateAppDto } from './dto/create-app.dto';
 import { UpdateAppSettingsDto } from './dto/update-app-settings.dto';
+import { SetAppUsersDto } from './dto/app-user-access.dto';
 
 const SECRET_MASK = '••••••••';
 
@@ -258,5 +260,97 @@ export class AppsController {
             ipAddress: ctx.ip ?? null,
         });
         return res;
+    }
+
+    @Get(':code/users')
+    @Permissions('app:read')
+    @ApiOperation({ summary: 'List users assigned to an application' })
+    @ApiParam({ name: 'code', description: 'Application code', example: 'clinic-prod' })
+    @ApiResponse({ status: 200, description: 'Assigned users retrieved successfully' })
+    @ApiResponse({ status: 404, description: 'Application not found' })
+    async listUsers(@Param('code') code: string) {
+        return this.apps.getAppUsers(code);
+    }
+
+    @Put(':code/users')
+    @Permissions('app:write')
+    @ApiOperation({ summary: 'Replace all users assigned to an application' })
+    @ApiParam({ name: 'code', description: 'Application code', example: 'clinic-prod' })
+    @ApiResponse({ status: 200, description: 'Assigned users updated successfully' })
+    @ApiResponse({ status: 400, description: 'Unknown user IDs or invalid payload' })
+    @ApiResponse({ status: 404, description: 'Application not found' })
+    async setUsers(
+        @Param('code') code: string,
+        @Body() dto: SetAppUsersDto,
+        @CurrentUser('id') actorId?: string,
+        @Req() req?: Request,
+    ) {
+        const res = await this.apps.setAppUsers(code, dto.userIds || [], actorId ?? null);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: actorId ?? null,
+            action: 'app.users.updated',
+            entity: 'app_setting',
+            entityId: code,
+            newValue: {
+                userIds: res.users.map((u) => u.id),
+                userCount: res.users.length,
+            },
+            ipAddress: ctx.ip ?? null,
+        });
+        return res;
+    }
+
+    @Post(':code/users/:userId')
+    @HttpCode(HttpStatus.OK)
+    @Permissions('app:write')
+    @ApiOperation({ summary: 'Assign a single user to an application (idempotent)' })
+    @ApiParam({ name: 'code', description: 'Application code', example: 'clinic-prod' })
+    @ApiParam({ name: 'userId', description: 'User UUID' })
+    @ApiResponse({ status: 200, description: 'User assigned to application' })
+    @ApiResponse({ status: 404, description: 'Application or user not found' })
+    async assignUser(
+        @Param('code') code: string,
+        @Param('userId', ParseUUIDPipe) userId: string,
+        @CurrentUser('id') actorId?: string,
+        @Req() req?: Request,
+    ) {
+        const res = await this.apps.assignUserToApp(code, userId, actorId ?? null);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: actorId ?? null,
+            action: 'app.user.assigned',
+            entity: 'app_setting',
+            entityId: code,
+            newValue: { userId },
+            ipAddress: ctx.ip ?? null,
+        });
+        return res;
+    }
+
+    @Delete(':code/users/:userId')
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @Permissions('app:write')
+    @ApiOperation({ summary: 'Revoke a user assignment from an application' })
+    @ApiParam({ name: 'code', description: 'Application code', example: 'clinic-prod' })
+    @ApiParam({ name: 'userId', description: 'User UUID' })
+    @ApiResponse({ status: 204, description: 'User access revoked' })
+    @ApiResponse({ status: 404, description: 'Application not found' })
+    async revokeUser(
+        @Param('code') code: string,
+        @Param('userId', ParseUUIDPipe) userId: string,
+        @CurrentUser('id') actorId?: string,
+        @Req() req?: Request,
+    ) {
+        await this.apps.removeUserFromApp(code, userId);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: actorId ?? null,
+            action: 'app.user.revoked',
+            entity: 'app_setting',
+            entityId: code,
+            oldValue: { userId },
+            ipAddress: ctx.ip ?? null,
+        });
     }
 }

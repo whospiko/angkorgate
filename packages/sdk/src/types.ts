@@ -891,6 +891,7 @@ export interface CreateUserInput {
   isEmailVerified?: boolean;
   isPhoneVerified?: boolean;
   mustChangePassword?: boolean;
+  appCodes?: string[];
 }
 
 export interface UpdateUserInput {
@@ -906,6 +907,7 @@ export interface InviteUserInput {
   email: string;
   roles?: string[];
   expiresInHours?: number;
+  appCodes?: string[];
 }
 
 export interface InviteUserResult {
@@ -1133,6 +1135,7 @@ export interface AppRecord {
   passwordLoginEnabled?: boolean;
   registrationEnabled?: boolean;
   emailVerificationRequired?: boolean;
+  requireAppAssignment?: boolean;
   [key: string]: unknown;
 }
 
@@ -1158,6 +1161,7 @@ export interface CreateAppInput {
   passwordLoginEnabled?: boolean;
   registrationEnabled?: boolean;
   emailVerificationRequired?: boolean;
+  requireAppAssignment?: boolean;
   allowedRedirectUrls?: string[];
 }
 
@@ -1167,6 +1171,40 @@ export interface AppSecretReveal {
   clientSecret: string | null;
   secondaryClientSecret: string | null;
   secondarySecretExpiresAt: string | null;
+}
+
+export interface AppAssignedUserRecord {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  fullName: string | null;
+  isActive: boolean;
+  assignedAt: string;
+  assignedBy: string | null;
+}
+
+export interface AppUsersListResult {
+  appCode: string;
+  requireAppAssignment: boolean;
+  users: AppAssignedUserRecord[];
+}
+
+export interface AppUserAssignmentResult {
+  appCode: string;
+  userId: string;
+  assigned: boolean;
+  assignedAt: string;
+  assignedBy: string | null;
+}
+
+export interface UserAssignedAppRecord {
+  appId: string;
+  appCode: string;
+  name: string;
+  description: string | null;
+  requireAppAssignment: boolean;
+  assignedAt: string;
+  assignedBy: string | null;
 }
 
 export interface ScopeRecord {

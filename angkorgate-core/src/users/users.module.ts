@@ -7,12 +7,14 @@ import { UserInvitationService } from './services/user-invitation.service';
 import { UsersController } from './controllers/users.controller';
 import { RbacModule } from '../rbac/rbac.module';
 import { ApiKeysModule } from '../api-keys/api-keys.module';
+import { AppAccessModule } from '../apps/app-access.module';
 
 @Module({
     imports: [
         TypeOrmModule.forFeature([User, UserInvitationToken]),
         RbacModule,
         ApiKeysModule,
+        AppAccessModule,
     ],
     controllers: [
         UsersController

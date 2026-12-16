@@ -68,6 +68,7 @@ import type {
   UpdateUserInput,
   UploadEmployeeDocumentInput,
   UpsertAttributeSchemaInput,
+  UserAssignedAppRecord,
   UserProfileRecord,
   UserRecord,
   VerifyTokenOptions,
@@ -1444,6 +1445,21 @@ export class AngkorGateClient {
     sessionId: string
   ): Promise<void> {
     return this.users.revokeSession(tokenOrApiKey, userId, sessionId);
+  }
+
+  listUserApps(
+    tokenOrApiKey: string,
+    userId: string
+  ): Promise<UserAssignedAppRecord[]> {
+    return this.users.listApps(tokenOrApiKey, userId);
+  }
+
+  setUserApps(
+    tokenOrApiKey: string,
+    userId: string,
+    appCodes: string[]
+  ): Promise<UserAssignedAppRecord[]> {
+    return this.users.setApps(tokenOrApiKey, userId, appCodes);
   }
 
   /**

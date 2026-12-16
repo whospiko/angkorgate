@@ -18,9 +18,15 @@ import {
   RiLoader4Line,
   RiCheckDoubleLine,
 } from "@remixicon/react"
+import type { AppSetting } from "@/features/apps/types/apps.types"
 import { inviteUserAction } from "../server/users-actions"
+import { AppAccessMultiSelect } from "./app-access-multi-select"
 
-export function InviteUserDialog() {
+interface InviteUserDialogProps {
+  apps?: AppSetting[]
+}
+
+export function InviteUserDialog({ apps }: InviteUserDialogProps = {}) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -29,11 +35,13 @@ export function InviteUserDialog() {
   const [email, setEmail] = useState("")
   const [role, setRole] = useState("DOCTOR")
   const [expiresInHours, setExpiresInHours] = useState(72)
+  const [appCodes, setAppCodes] = useState<string[]>([])
 
   const resetForm = () => {
     setEmail("")
     setRole("DOCTOR")
     setExpiresInHours(72)
+    setAppCodes([])
     setError(null)
     setSuccessMsg(null)
   }
@@ -54,6 +62,7 @@ export function InviteUserDialog() {
     const res = await inviteUserAction({
       email,
       roles: [role],
+      appCodes: appCodes.length > 0 ? appCodes : undefined,
       expiresInHours,
     })
 
@@ -63,6 +72,7 @@ export function InviteUserDialog() {
         `Invitation email dispatched to ${email.trim().toLowerCase()}.`
       )
       setEmail("")
+      setAppCodes([])
     } else {
       setError(res.message || "Failed to send invitation")
     }
@@ -145,6 +155,13 @@ export function InviteUserDialog() {
                 <option value={168}>7 days</option>
               </select>
             </div>
+
+            <AppAccessMultiSelect
+              apps={apps}
+              selectedAppCodes={appCodes}
+              onChange={setAppCodes}
+              disabled={loading}
+            />
           </div>
 
           <DialogFooter>

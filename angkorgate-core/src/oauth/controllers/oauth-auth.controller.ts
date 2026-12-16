@@ -185,6 +185,16 @@ export class OauthAuthController {
         }
 
         if (interactionUid) {
+            const accessCheck = await this.oidcService.checkUserAccessForInteraction?.(
+                interactionUid,
+                result.userId,
+            );
+            if (accessCheck && !accessCheck.allowed) {
+                const consoleUrl = this.oidcService.getConsoleUrl();
+                return res.redirect(
+                    `${consoleUrl}/login?interaction=${encodeURIComponent(interactionUid)}&error=access_denied&error_description=${encodeURIComponent('Your account is not assigned to this application.')}`,
+                );
+            }
             const interactionResult = {
                 login: {
                     accountId: result.userId,

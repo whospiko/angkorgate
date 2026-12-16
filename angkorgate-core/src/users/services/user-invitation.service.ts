@@ -15,6 +15,7 @@ import { generateSecureToken, hashSha256 } from '../../common/utils/crypto.util'
 import { MailService } from '../../notifications/services/mail.service';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
+import { UserAppAccessService } from '../../apps/user-app-access.service';
 import { InviteUserDto } from '../dto/invite-user.dto';
 import { UserResponseDto } from '../dto/user-response.dto';
 import { User } from '../entities/user.entity';
@@ -46,6 +47,7 @@ export class UserInvitationService {
         private readonly config: ConfigService,
         private readonly dataSource: DataSource,
         @Optional() private readonly runtimeConfig?: RuntimeConfigService,
+        @Optional() private readonly appAccess?: UserAppAccessService,
     ) {}
 
     async inviteUser(
@@ -53,6 +55,10 @@ export class UserInvitationService {
         invitedById?: string | null,
         ipAddress?: string | null,
     ): Promise<InviteUserResult> {
+        if (dto.appCodes && dto.appCodes.length > 0 && this.appAccess) {
+            await this.appAccess.validateAppCodes(dto.appCodes);
+        }
+
         const email = dto.email.trim().toLowerCase();
         const expiresInHours = dto.expiresInHours ?? DEFAULT_INVITE_EXPIRY_HOURS;
 
@@ -89,6 +95,14 @@ export class UserInvitationService {
                 user.id,
                 dto.roles,
                 invitedById ?? undefined,
+            );
+        }
+
+        if (dto.appCodes && dto.appCodes.length > 0 && this.appAccess) {
+            await this.appAccess.setUserApps(
+                user.id,
+                dto.appCodes,
+                invitedById ?? null,
             );
         }
 
@@ -134,7 +148,7 @@ export class UserInvitationService {
             action: 'user.invite',
             entity: 'user',
             entityId: user.id,
-            newValue: { email, roles: dto.roles ?? [], expiresAt },
+            newValue: { email, roles: dto.roles ?? [], appCodes: dto.appCodes ?? [], expiresAt },
             ipAddress: ipAddress ?? null,
         });
 

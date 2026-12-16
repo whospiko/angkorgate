@@ -7,6 +7,11 @@ import { UpdateAppSettingsDto } from './dto/update-app-settings.dto';
 import { CacheService } from '../cache/cache.service';
 import { generateHexSecret } from '../common/utils/crypto.util';
 import { ScopesService } from '../scopes/services/scopes.service';
+import {
+    AppUsersResponseDto,
+    AssignAppUserResultDto,
+    UserAppAccessService,
+} from './user-app-access.service';
 
 @Injectable()
 export class AppsService {
@@ -16,6 +21,8 @@ export class AppsService {
         private readonly scopesService: ScopesService,
         @Optional()
         private readonly cache?: CacheService,
+        @Optional()
+        private readonly appAccess?: UserAppAccessService,
     ) { }
 
     async findAll(): Promise<AppSetting[]> {
@@ -81,6 +88,7 @@ export class AppsService {
             serviceAccountsEnabled: dto.serviceAccountsEnabled ?? false,
             requirePkce: dto.requirePkce ?? true,
             isPublicClient: isPublic,
+            requireAppAssignment: dto.requireAppAssignment ?? false,
             oauthEnabled: dto.oauthEnabled ?? false,
             enabledProviders: dto.enabledProviders ?? [],
             passwordLoginEnabled: dto.passwordLoginEnabled ?? true,
@@ -136,6 +144,7 @@ export class AppsService {
         if (dto.directAccessGrantsEnabled !== undefined) app.directAccessGrantsEnabled = dto.directAccessGrantsEnabled;
         if (dto.serviceAccountsEnabled !== undefined) app.serviceAccountsEnabled = dto.serviceAccountsEnabled;
         if (dto.requirePkce !== undefined) app.requirePkce = dto.requirePkce;
+        if (dto.requireAppAssignment !== undefined) app.requireAppAssignment = dto.requireAppAssignment;
 
         // Legacy auth flags
         if (dto.oauthEnabled !== undefined) app.oauthEnabled = dto.oauthEnabled;
@@ -251,5 +260,58 @@ export class AppsService {
     async getContext(code: string | undefined): Promise<AppSetting | null> {
         if (!code) return null;
         return this.findByCode(code);
+    }
+
+    /**
+     * Checks whether a user is allowed to authenticate into the given application.
+     * - If the app does not exist or `requireAppAssignment` is false, returns true.
+     * - If `requireAppAssignment` is true, returns true only if `(userId, app.id)` exists in `user_app_access`.
+     */
+    async canUserAccessApp(appCode: string, userId: string): Promise<boolean> {
+        if (!appCode) return true;
+        const app = await this.findByCode(appCode);
+        if (!app || !app.requireAppAssignment) {
+            return true;
+        }
+        if (!userId || !this.appAccess) {
+            return false;
+        }
+        return this.appAccess.hasAccess(app.id, userId);
+    }
+
+    async getAppUsers(appCode: string): Promise<AppUsersResponseDto> {
+        if (!this.appAccess) {
+            throw new NotFoundException(`App ${appCode} access service unavailable`);
+        }
+        return this.appAccess.getAppUsers(appCode);
+    }
+
+    async setAppUsers(
+        appCode: string,
+        userIds: string[],
+        actorId?: string | null,
+    ): Promise<AppUsersResponseDto> {
+        if (!this.appAccess) {
+            throw new NotFoundException(`App ${appCode} access service unavailable`);
+        }
+        return this.appAccess.setAppUsers(appCode, userIds, actorId);
+    }
+
+    async assignUserToApp(
+        appCode: string,
+        userId: string,
+        actorId?: string | null,
+    ): Promise<AssignAppUserResultDto> {
+        if (!this.appAccess) {
+            throw new NotFoundException(`App ${appCode} access service unavailable`);
+        }
+        return this.appAccess.assignUserToApp(appCode, userId, actorId);
+    }
+
+    async removeUserFromApp(appCode: string, userId: string): Promise<void> {
+        if (!this.appAccess) {
+            throw new NotFoundException(`App ${appCode} access service unavailable`);
+        }
+        return this.appAccess.removeUserFromApp(appCode, userId);
     }
 }

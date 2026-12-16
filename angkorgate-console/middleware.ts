@@ -136,6 +136,7 @@ export async function middleware(request: NextRequest) {
   let refreshedData: RefreshedAuthData | null = null
 
   const hasInteraction = request.nextUrl.searchParams.has("interaction")
+  const hasOidcError = request.nextUrl.searchParams.has("error")
 
   // If landing on /login with unauthorized query param (and not an OIDC interaction), clear stale cookies
   if (
@@ -167,8 +168,8 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
-  // Redirect authenticated requests away from /login to /dashboard unless completing an OIDC interaction
-  if (pathname === "/login" && isValidToken && !hasInteraction) {
+  // Redirect authenticated requests away from /login to /dashboard unless completing an OIDC interaction or displaying an OIDC error
+  if (pathname === "/login" && isValidToken && !hasInteraction && !hasOidcError) {
     const response = NextResponse.redirect(new URL("/dashboard", request.url))
     if (refreshedData) applyRefreshedCookies(response, refreshedData)
     return response

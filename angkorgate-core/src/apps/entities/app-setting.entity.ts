@@ -88,6 +88,9 @@ export class AppSetting {
     @Column({ name: 'is_public_client', type: 'boolean', default: false })
     isPublicClient: boolean; // Public (SPA/Mobile) vs Confidential (Backend)
 
+    @Column({ name: 'require_app_assignment', type: 'boolean', default: false })
+    requireAppAssignment: boolean;
+
     // Multi-tenancy foundation (Keycloak Realm equivalent)
     @Column({ name: 'realm_id', type: 'uuid', default: '00000000-0000-0000-0000-000000000000' })
     realmId: string;

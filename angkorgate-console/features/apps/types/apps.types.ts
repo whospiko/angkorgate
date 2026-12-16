@@ -22,6 +22,7 @@ export interface AppSetting {
   serviceAccountsEnabled: boolean
   requirePkce: boolean
   isPublicClient: boolean
+  requireAppAssignment?: boolean
   realmId?: string
   allowedScopes?: Scope[]
   // Legacy fields
@@ -55,6 +56,7 @@ export const CreateAppSchema = z.object({
   serviceAccountsEnabled: z.boolean().optional().default(false),
   requirePkce: z.boolean().optional().default(true),
   isPublicClient: z.boolean().optional().default(false),
+  requireAppAssignment: z.boolean().optional().default(false),
   scopeIds: z.array(z.string()).optional().default([]),
   // Legacy settings
   oauthEnabled: z.boolean().optional().default(false),
@@ -69,6 +71,30 @@ export type CreateAppInput = z.input<typeof CreateAppSchema>
 
 export const UpdateAppSchema = CreateAppSchema.partial().omit({ appCode: true })
 export type UpdateAppInput = z.infer<typeof UpdateAppSchema>
+
+export interface AppAssignedUser {
+  id: string
+  email: string | null
+  phone?: string | null
+  fullName?: string | null
+  isActive: boolean
+  assignedAt: string
+  assignedBy?: string | null
+}
+
+export interface AppUsersResponse {
+  appCode: string
+  requireAppAssignment: boolean
+  users: AppAssignedUser[]
+}
+
+export interface AssignAppUserResponse {
+  appCode: string
+  userId: string
+  assigned: boolean
+  assignedAt: string
+  assignedBy?: string | null
+}
 
 export interface KeycloakClientExport {
   clientId: string

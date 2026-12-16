@@ -28,6 +28,16 @@ export class InviteUserDto {
     roles?: string[];
 
     @ApiPropertyOptional({
+        description: 'Application codes to assign to the invited user',
+        example: ['clinic-prod'],
+        type: [String],
+    })
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    appCodes?: string[];
+
+    @ApiPropertyOptional({
         description: 'Invitation link expiration in hours (1–168)',
         default: 72,
         example: 72,

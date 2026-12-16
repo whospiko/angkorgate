@@ -28,6 +28,7 @@ export function CreateAppDialog() {
   const [redirectUris, setRedirectUris] = useState("http://localhost:5173/callback")
   const [oauthEnabled, setOauthEnabled] = useState(true)
   const [passwordLoginEnabled, setPasswordLoginEnabled] = useState(true)
+  const [requireAppAssignment, setRequireAppAssignment] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -45,6 +46,7 @@ export function CreateAppDialog() {
       oauthEnabled,
       enabledProviders: oauthEnabled ? [...OAUTH_PROVIDER_CODES] : [],
       passwordLoginEnabled,
+      requireAppAssignment,
       registrationEnabled: true,
       emailVerificationRequired: true,
       allowedRedirectUrls: urls.length > 0 ? urls : ["http://localhost:5173/callback"],
@@ -55,6 +57,7 @@ export function CreateAppDialog() {
       setOpen(false)
       setAppCode("")
       setName("")
+      setRequireAppAssignment(false)
     } else {
       setError(res.message || "Failed to create application")
     }
@@ -138,6 +141,20 @@ export function CreateAppDialog() {
                 id="password-toggle"
                 checked={passwordLoginEnabled}
                 onCheckedChange={setPasswordLoginEnabled}
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <div className="pr-3">
+                <Label htmlFor="assign-toggle" className="text-sm font-sans font-medium">Require User Assignment</Label>
+                <p className="text-muted-foreground text-[11px]">
+                  Only explicitly assigned users can sign in
+                </p>
+              </div>
+              <Switch
+                id="assign-toggle"
+                checked={requireAppAssignment}
+                onCheckedChange={setRequireAppAssignment}
               />
             </div>
           </div>

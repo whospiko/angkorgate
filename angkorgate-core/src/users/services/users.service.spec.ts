@@ -6,11 +6,13 @@ import { User } from '../entities/user.entity';
 import { createMockRepository } from '../../../test/mocks/repository.mock';
 import { UsersService } from './users.service';
 import { AuditService } from '../../audit/services/audit.service';
+import { UserAppAccessService } from '../../apps/user-app-access.service';
 
 describe('UsersService', () => {
     let service: UsersService;
     let repo: ReturnType<typeof createMockRepository>;
     let mockDataSource: any;
+    let appAccessService: { validateAppCodes: jest.Mock; setUserApps: jest.Mock };
 
     beforeEach(async () => {
         repo = createMockRepository<User>();
@@ -30,12 +32,18 @@ describe('UsersService', () => {
             }),
         };
 
+        appAccessService = {
+            validateAppCodes: jest.fn().mockResolvedValue([]),
+            setUserApps: jest.fn().mockResolvedValue([]),
+        };
+
         const module = await Test.createTestingModule({
             providers: [
                 UsersService,
                 { provide: getRepositoryToken(User), useValue: repo },
                 { provide: AuditService, useValue: { log: jest.fn() } },
                 { provide: DataSource, useValue: mockDataSource },
+                { provide: UserAppAccessService, useValue: appAccessService },
             ],
         }).compile();
 
@@ -60,6 +68,20 @@ describe('UsersService', () => {
             );
             expect(result.id).toBe('u1');
             expect(result).not.toHaveProperty('passwordHash');
+        });
+
+        it('validates and assigns appCodes when creating a user', async () => {
+            repo.findOne.mockResolvedValue(null);
+            repo.create.mockImplementation((d) => d);
+            repo.save.mockImplementation((d) => Promise.resolve({ id: 'u1', ...d }));
+
+            await service.create(
+                { email: 'a@b.com', password: 'hashed-value', appCodes: ['clinic'] },
+                'admin-1',
+            );
+
+            expect(appAccessService.validateAppCodes).toHaveBeenCalledWith(['clinic']);
+            expect(appAccessService.setUserApps).toHaveBeenCalledWith('u1', ['clinic'], 'admin-1');
         });
 
         it('throws ConflictException if email exists', async () => {

@@ -187,6 +187,14 @@ export function AppsTable({ apps, availableScopes = [] }: AppsTableProps) {
                           Password
                         </Badge>
                       )}
+                      {app.requireAppAssignment && (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] py-0 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                        >
+                          Assigned Only
+                        </Badge>
+                      )}
                     </div>
                   </TableCell>
 

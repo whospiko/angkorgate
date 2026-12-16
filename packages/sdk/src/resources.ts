@@ -4,8 +4,11 @@ import type {
   AngkorGateSession,
   ApiKeyCreatedRecord,
   ApiKeyRecord,
+  AppAssignedUserRecord,
   AppRecord,
   AppSecretReveal,
+  AppUserAssignmentResult,
+  AppUsersListResult,
   AssignPositionInput,
   AttendanceClockInput,
   AttendanceLogRecord,
@@ -120,6 +123,7 @@ import type {
   UpdateWebhookEndpointInput,
   UploadEmployeeDocumentInput,
   UpsertAttributeSchemaInput,
+  UserAssignedAppRecord,
   UserProfileRecord,
   UserRecord,
   VerifyOtpInput,
@@ -1827,6 +1831,27 @@ export class UsersResource {
       { method: "DELETE", token: tokenOrApiKey }
     );
   }
+
+  listApps(
+    tokenOrApiKey: string,
+    userId: string
+  ): Promise<UserAssignedAppRecord[]> {
+    return this.transport.request<UserAssignedAppRecord[]>(
+      `/users/${enc(userId)}/apps`,
+      { token: tokenOrApiKey }
+    );
+  }
+
+  setApps(
+    tokenOrApiKey: string,
+    userId: string,
+    appCodes: string[]
+  ): Promise<UserAssignedAppRecord[]> {
+    return this.transport.request<UserAssignedAppRecord[]>(
+      `/users/${enc(userId)}/apps`,
+      { method: "PUT", token: tokenOrApiKey, body: { appCodes } }
+    );
+  }
 }
 
 export class RbacResource {
@@ -2248,6 +2273,42 @@ export class AppsResource {
     return this.transport.request<AppRecord>(
       `/admin/apps/${enc(code)}/toggle`,
       { method: "PATCH", token: accessToken, query: { feature } }
+    );
+  }
+
+  listUsers(accessToken: string, code: string): Promise<AppUsersListResult> {
+    return this.transport.request<AppUsersListResult>(
+      `/admin/apps/${enc(code)}/users`,
+      { token: accessToken }
+    );
+  }
+
+  setUsers(
+    accessToken: string,
+    code: string,
+    userIds: string[]
+  ): Promise<AppUsersListResult> {
+    return this.transport.request<AppUsersListResult>(
+      `/admin/apps/${enc(code)}/users`,
+      { method: "PUT", token: accessToken, body: { userIds } }
+    );
+  }
+
+  assignUser(
+    accessToken: string,
+    code: string,
+    userId: string
+  ): Promise<AppUserAssignmentResult> {
+    return this.transport.request<AppUserAssignmentResult>(
+      `/admin/apps/${enc(code)}/users/${enc(userId)}`,
+      { method: "POST", token: accessToken }
+    );
+  }
+
+  removeUser(accessToken: string, code: string, userId: string): Promise<void> {
+    return this.transport.request<void>(
+      `/admin/apps/${enc(code)}/users/${enc(userId)}`,
+      { method: "DELETE", token: accessToken }
     );
   }
 }

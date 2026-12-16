@@ -55,6 +55,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
   const [directAccessGrantsEnabled, setDirectAccessGrantsEnabled] = useState(false) // Password
   const [serviceAccountsEnabled, setServiceAccountsEnabled] = useState(false) // M2M client_credentials
   const [requirePkce, setRequirePkce] = useState(true)
+  const [requireAppAssignment, setRequireAppAssignment] = useState(false)
 
   // Step 3: Login Settings
   const [rootUrl, setRootUrl] = useState("")
@@ -171,6 +172,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
         directAccessGrantsEnabled,
         serviceAccountsEnabled,
         requirePkce,
+        requireAppAssignment,
         scopeIds: selectedScopeIds,
         oauthEnabled: true,
         enabledProviders: ["google", "github", "discord", "microsoft", "telegram", "apple"],
@@ -207,6 +209,7 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
     setDirectAccessGrantsEnabled(false)
     setServiceAccountsEnabled(false)
     setRequirePkce(true)
+    setRequireAppAssignment(false)
     setRootUrl("")
     setHomeUrl("")
     setRedirectUris("http://localhost:5173/callback")
@@ -464,6 +467,19 @@ export function CreateClientWizard({ availableScopes = [] }: CreateClientWizardP
                         </p>
                       </div>
                       <Switch checked={requirePkce} onCheckedChange={setRequirePkce} />
+                    </div>
+
+                    <div className="flex items-center justify-between p-2 rounded-none hover:bg-muted/40 transition-colors">
+                      <div className="space-y-0.5 pr-3">
+                        <Label className="text-xs font-semibold">Require User Assignment</Label>
+                        <p className="text-[11px] text-muted-foreground font-sans">
+                          Only users explicitly assigned to this application can sign in. Leave off to allow all active users.
+                        </p>
+                      </div>
+                      <Switch
+                        checked={requireAppAssignment}
+                        onCheckedChange={setRequireAppAssignment}
+                      />
                     </div>
                   </div>
                 </div>

@@ -147,6 +147,14 @@ export class CreateAppDto {
     isPublicClient?: boolean;
 
     @ApiPropertyOptional({
+        description: 'Whether users must be explicitly assigned to this application to sign in',
+        default: false,
+    })
+    @IsOptional()
+    @IsBoolean()
+    requireAppAssignment?: boolean;
+
+    @ApiPropertyOptional({
         description: 'List of Scope IDs assigned to this client application',
         type: [String],
     })
