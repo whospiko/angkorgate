@@ -1442,6 +1442,31 @@ describe("@angkorgate/sdk", () => {
         if (url.pathname === "/rbac/permissions/bulk") {
           return new Response(JSON.stringify({ created: 1, skipped: 0, permissions: [] }), { status: 201 });
         }
+        if (url.pathname === "/rbac/export") {
+          return new Response(
+            JSON.stringify({
+              version: "1",
+              exportedAt: "2026-12-16T00:00:00Z",
+              appCode: "angkorsmile-web",
+              permissions: [],
+              roles: [],
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.pathname === "/rbac/import") {
+          return new Response(
+            JSON.stringify({
+              permissionsCreated: 1,
+              permissionsSkipped: 0,
+              rolesCreated: 1,
+              rolesUpdated: 0,
+              rolesSynced: 1,
+              skippedSystemRoles: [],
+            }),
+            { status: 200 }
+          );
+        }
         if (url.pathname === "/rbac/permissions") {
           return new Response(JSON.stringify([]), { status: 200 });
         }
@@ -1470,8 +1495,15 @@ describe("@angkorgate/sdk", () => {
     await client.rbac.createPermissionsBulk("admin-tok", [
       { code: "clinic:patients:read", appCode: "angkorsmile-web", resource: "patients", action: "read" },
     ]);
+    await client.rbac.exportBundle("admin-tok", "angkorsmile-web");
+    await client.rbac.importBundle("admin-tok", {
+      permissions: [{ code: "clinic:patients:read", appCode: "angkorsmile-web", resource: "patients", action: "read" }],
+      roles: [{ code: "CLINIC_DOC", name: "Clinic Doctor", appCode: "angkorsmile-web", permissions: ["clinic:patients:read"] }],
+    });
 
     assert.equal(requests.some((r) => r.path === "/rbac/permissions?appCode=angkorsmile-web"), true);
     assert.equal(requests.some((r) => r.method === "POST" && r.path === "/rbac/permissions/bulk"), true);
+    assert.equal(requests.some((r) => r.method === "GET" && r.path === "/rbac/export?appCode=angkorsmile-web"), true);
+    assert.equal(requests.some((r) => r.method === "POST" && r.path === "/rbac/import"), true);
   });
 });

@@ -49,6 +49,8 @@ import type {
   EmployeeRecord,
   EmploymentStatus,
   ExpiringEmployeeDocumentRecord,
+  ImportRbacBundleInput,
+  ImportRbacBundleResult,
   InviteUserInput,
   InviteUserResult,
   JobTitleRecord,
@@ -84,6 +86,7 @@ import type {
   QueryAuditLogsParams,
   QueryUsersParams,
   QuotaLeaveType,
+  RbacBundle,
   RegenerateBackupCodesResponse,
   RegisterInput,
   RequestEmailChangeInput,
@@ -1999,6 +2002,24 @@ export class RbacResource {
     return this.transport.request<void>(`/rbac/permissions/${enc(code)}`, {
       method: "DELETE",
       token: accessToken,
+    });
+  }
+
+  exportBundle(accessToken: string, appCode?: string): Promise<RbacBundle> {
+    const qs = appCode ? `?appCode=${encodeURIComponent(appCode)}` : "";
+    return this.transport.request<RbacBundle>(`/rbac/export${qs}`, {
+      token: accessToken,
+    });
+  }
+
+  importBundle(
+    accessToken: string,
+    input: ImportRbacBundleInput
+  ): Promise<ImportRbacBundleResult> {
+    return this.transport.request<ImportRbacBundleResult>("/rbac/import", {
+      method: "POST",
+      token: accessToken,
+      body: input,
     });
   }
 

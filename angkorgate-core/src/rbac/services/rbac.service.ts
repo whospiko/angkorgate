@@ -18,6 +18,7 @@ import {
 import { CreateRoleDto } from '../dto/create-role.dto';
 import { UpdateRoleDto } from '../dto/update-role.dto';
 import { CreatePermissionDto } from '../dto/create-permission.dto';
+import { ImportRbacBundleDto } from '../dto/rbac-bundle.dto';
 import { CacheService } from '../../cache/cache.service';
 
 @Injectable()
@@ -270,6 +271,140 @@ export class RbacService {
         const p = await this.permRepo.findOne({ where: { code } });
         if (!p) throw new NotFoundException(`Permission ${code} not found`);
         return p;
+    }
+
+    async exportBundle(appCode?: string): Promise<{
+        version: '1';
+        exportedAt: string;
+        appCode: string | null;
+        permissions: Array<{
+            code: string;
+            appCode: string | null;
+            resource: string;
+            action: string;
+            description: string | null;
+        }>;
+        roles: Array<{
+            code: string;
+            name: string;
+            appCode: string | null;
+            description: string | null;
+            isSystem: boolean;
+            permissions: string[];
+        }>;
+    }> {
+        const [permissions, roles] = await Promise.all([
+            this.findAllPermissions(appCode),
+            this.findAllRoles(appCode),
+        ]);
+
+        const normalizedScope =
+            appCode === '_global' || appCode === 'global'
+                ? '_global'
+                : appCode?.trim() || null;
+
+        return {
+            version: '1',
+            exportedAt: new Date().toISOString(),
+            appCode: normalizedScope,
+            permissions: permissions.map((p) => ({
+                code: p.code,
+                appCode: p.appCode ?? null,
+                resource: p.resource,
+                action: p.action,
+                description: p.description ?? null,
+            })),
+            roles: roles.map((r) => ({
+                code: r.code,
+                name: r.name,
+                appCode: r.appCode ?? null,
+                description: r.description ?? null,
+                isSystem: Boolean(r.isSystem),
+                permissions: (r.rolePermissions ?? [])
+                    .map((rp) => rp.permission?.code)
+                    .filter((c): c is string => Boolean(c))
+                    .sort(),
+            })),
+        };
+    }
+
+    async importBundle(dto: ImportRbacBundleDto): Promise<{
+        permissionsCreated: number;
+        permissionsSkipped: number;
+        rolesCreated: number;
+        rolesUpdated: number;
+        rolesSynced: number;
+        skippedSystemRoles: string[];
+    }> {
+        let permissionsCreated = 0;
+        let permissionsSkipped = 0;
+        let rolesCreated = 0;
+        let rolesUpdated = 0;
+        let rolesSynced = 0;
+        const skippedSystemRoles: string[] = [];
+
+        const permItems = dto.permissions ?? [];
+        if (permItems.length > 0) {
+            const uniqueByCode = new Map<string, CreatePermissionDto>();
+            for (const item of permItems) {
+                if (!uniqueByCode.has(item.code)) {
+                    uniqueByCode.set(item.code, item);
+                }
+            }
+            const permResult = await this.createPermissionsBulk(Array.from(uniqueByCode.values()));
+            permissionsCreated = permResult.created;
+            permissionsSkipped = permResult.skipped + (permItems.length - uniqueByCode.size);
+        }
+
+        const updateExistingRoles = dto.updateExistingRoles ?? true;
+        for (const roleItem of dto.roles ?? []) {
+            const normalizedAppCode = roleItem.appCode?.trim() || null;
+            const existing = await this.roleRepo.findOne({ where: { code: roleItem.code } });
+
+            let targetRole: Role;
+            if (!existing) {
+                const created = this.roleRepo.create({
+                    code: roleItem.code,
+                    name: roleItem.name,
+                    appCode: normalizedAppCode,
+                    description: roleItem.description ?? null,
+                    isSystem: false,
+                });
+                targetRole = await this.roleRepo.save(created);
+                rolesCreated += 1;
+            } else if (existing.isSystem) {
+                skippedSystemRoles.push(existing.code);
+                continue;
+            } else {
+                targetRole = existing;
+                if (updateExistingRoles) {
+                    targetRole.name = roleItem.name;
+                    targetRole.description = roleItem.description ?? null;
+                    if (roleItem.appCode !== undefined) {
+                        targetRole.appCode = normalizedAppCode;
+                    }
+                    targetRole = await this.roleRepo.save(targetRole);
+                    rolesUpdated += 1;
+                }
+            }
+
+            if (Array.isArray(roleItem.permissions)) {
+                const uniquePerms = Array.from(new Set(roleItem.permissions));
+                await this.setRolePermissions(targetRole.id, uniquePerms);
+                rolesSynced += 1;
+            }
+        }
+
+        await this.cache?.delByPattern('rbac:*');
+
+        return {
+            permissionsCreated,
+            permissionsSkipped,
+            rolesCreated,
+            rolesUpdated,
+            rolesSynced,
+            skippedSystemRoles,
+        };
     }
 
     /** User-role assignment management */

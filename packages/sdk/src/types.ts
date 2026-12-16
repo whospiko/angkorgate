@@ -974,6 +974,46 @@ export interface BulkCreatePermissionsResult {
   permissions: PermissionRecord[];
 }
 
+export interface RbacBundlePermission {
+  code: string;
+  appCode?: string | null;
+  resource: string;
+  action: string;
+  description?: string | null;
+}
+
+export interface RbacBundleRole {
+  code: string;
+  name: string;
+  appCode?: string | null;
+  description?: string | null;
+  isSystem?: boolean;
+  permissions?: string[];
+}
+
+export interface RbacBundle {
+  version: "1";
+  exportedAt: string;
+  appCode: string | null;
+  permissions: RbacBundlePermission[];
+  roles: RbacBundleRole[];
+}
+
+export interface ImportRbacBundleInput {
+  permissions?: RbacBundlePermission[];
+  roles?: Array<Omit<RbacBundleRole, "isSystem">>;
+  updateExistingRoles?: boolean;
+}
+
+export interface ImportRbacBundleResult {
+  permissionsCreated: number;
+  permissionsSkipped: number;
+  rolesCreated: number;
+  rolesUpdated: number;
+  rolesSynced: number;
+  skippedSystemRoles: string[];
+}
+
 export interface PermissionOverrideRecord {
   id?: string;
   userId: string;

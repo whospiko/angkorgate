@@ -24,6 +24,7 @@ import { AuditService } from '../../audit/services/audit.service';
 import { extractClientContext } from '../../auth/utils/client-context.util';
 import { RbacService } from '../services/rbac.service';
 import { BulkCreatePermissionsDto, CreatePermissionDto } from '../dto/create-permission.dto';
+import { ImportRbacBundleDto } from '../dto/rbac-bundle.dto';
 import { OverridePermissionDto } from '../dto/override-permission.dto';
 
 @ApiTags('RBAC - Permissions')
@@ -108,6 +109,32 @@ export class PermissionsController {
             entityId: code,
             ipAddress,
         });
+    }
+
+    @Get('export')
+    @ApiOperation({ summary: 'Export RBAC roles & permissions as portable JSON bundle' })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter export by appCode (use _global for platform-level only)' })
+    @ApiResponse({ status: 200, description: 'RBAC JSON bundle returned' })
+    exportBundle(@Query('appCode') appCode?: string) {
+        return this.rbac.exportBundle(appCode);
+    }
+
+    @Post('import')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Import RBAC permissions and custom roles idempotently from JSON' })
+    @ApiResponse({ status: 200, description: 'RBAC JSON bundle imported' })
+    async importBundle(@Body() dto: ImportRbacBundleDto, @Req() req?: Request) {
+        const result = await this.rbac.importBundle(dto);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'rbac.imported',
+            entity: 'rbac',
+            entityId: `import:${dto.permissions?.length ?? 0}p:${dto.roles?.length ?? 0}r`,
+            newValue: result,
+            ipAddress,
+        });
+        return result;
     }
 
     @Get('permissions/:code')

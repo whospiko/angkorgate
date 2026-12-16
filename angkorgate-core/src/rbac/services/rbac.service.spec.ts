@@ -270,4 +270,103 @@ describe('RbacService', () => {
             expect(scoped).toHaveLength(1);
         });
     });
+
+    describe('JSON export & import bundle', () => {
+        it('exports normalized permissions and roles for an appCode', async () => {
+            permRepo.find.mockResolvedValue([
+                {
+                    id: 'p1',
+                    code: 'clinic:patients:read',
+                    appCode: 'clinic-app',
+                    resource: 'patients',
+                    action: 'read',
+                    description: 'Read patients',
+                },
+            ]);
+            roleRepo.find.mockResolvedValue([
+                {
+                    id: 'r1',
+                    code: 'CLINIC_MANAGER',
+                    name: 'Clinic Manager',
+                    appCode: 'clinic-app',
+                    description: 'Manages clinic',
+                    isSystem: false,
+                    rolePermissions: [
+                        { permission: { code: 'clinic:patients:read' } },
+                    ],
+                },
+            ]);
+
+            const bundle = await service.exportBundle('clinic-app');
+            expect(bundle.version).toBe('1');
+            expect(bundle.appCode).toBe('clinic-app');
+            expect(bundle.permissions).toEqual([
+                {
+                    code: 'clinic:patients:read',
+                    appCode: 'clinic-app',
+                    resource: 'patients',
+                    action: 'read',
+                    description: 'Read patients',
+                },
+            ]);
+            expect(bundle.roles).toEqual([
+                {
+                    code: 'CLINIC_MANAGER',
+                    name: 'Clinic Manager',
+                    appCode: 'clinic-app',
+                    description: 'Manages clinic',
+                    isSystem: false,
+                    permissions: ['clinic:patients:read'],
+                },
+            ]);
+        });
+
+        it('imports permissions and custom roles idempotently while skipping system roles', async () => {
+            permRepo.find
+                .mockResolvedValueOnce([]) // createPermissionsBulk existing check
+                .mockResolvedValueOnce([
+                    { id: 'p-new', code: 'clinic:patients:read' },
+                ]); // setRolePermissions check
+            permRepo.create.mockImplementation((d) => ({ id: 'p-new', ...d }));
+            permRepo.save.mockImplementation(async (items) => items);
+
+            roleRepo.findOne
+                .mockResolvedValueOnce({ id: 'r-sys', code: 'ADMIN', isSystem: true })
+                .mockResolvedValueOnce(null);
+            roleRepo.create.mockImplementation((d) => d);
+            roleRepo.save.mockImplementation(async (d) => ({ id: 'r-doc', ...d }));
+            rolePermRepo.delete.mockResolvedValue({});
+            rolePermRepo.create.mockImplementation((d) => d);
+            rolePermRepo.save.mockResolvedValue([]);
+
+            const result = await service.importBundle({
+                permissions: [
+                    {
+                        code: 'clinic:patients:read',
+                        appCode: 'clinic-app',
+                        resource: 'patients',
+                        action: 'read',
+                    },
+                ],
+                roles: [
+                    { code: 'ADMIN', name: 'Admin', permissions: [] },
+                    {
+                        code: 'CLINIC_DOCTOR',
+                        name: 'Clinic Doctor',
+                        appCode: 'clinic-app',
+                        permissions: ['clinic:patients:read'],
+                    },
+                ],
+            });
+
+            expect(result).toEqual({
+                permissionsCreated: 1,
+                permissionsSkipped: 0,
+                rolesCreated: 1,
+                rolesUpdated: 0,
+                rolesSynced: 1,
+                skippedSystemRoles: ['ADMIN'],
+            });
+        });
+    });
 });

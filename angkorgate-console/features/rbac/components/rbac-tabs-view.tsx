@@ -20,6 +20,7 @@ import { PermissionsTable } from "./permissions-table"
 import { CreateRoleDialog } from "./create-role-dialog"
 import { CreatePermissionDialog } from "./create-permission-dialog"
 import { UserOverridesDialog } from "./user-overrides-dialog"
+import { RbacJsonDialog } from "./rbac-json-dialog"
 
 interface RbacTabsViewProps {
   roles: Role[]
@@ -117,7 +118,13 @@ export function RbacTabsView({
         </div>
 
         {/* Dynamic Action Buttons based on Active Tab */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <RbacJsonDialog
+            roles={roles}
+            permissions={permissions}
+            apps={apps}
+            selectedApp={selectedApp}
+          />
           {activeTab === "roles" ? (
             <CreateRoleDialog
               permissions={permissions}

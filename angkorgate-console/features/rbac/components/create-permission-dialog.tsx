@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -14,7 +14,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { RiAddLine, RiLoader4Line, RiShieldCheckLine, RiSparklingLine } from "@remixicon/react"
+import {
+  RiAddLine,
+  RiLoader4Line,
+  RiShieldCheckLine,
+  RiSparklingLine,
+  RiStackLine,
+} from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import type { CreatePermissionInput } from "../types/rbac.types"
 import { createPermissionAction, createPermissionsBulkAction } from "../server/rbac-actions"
@@ -45,6 +51,9 @@ const SHORTCOURSE_PRESET_ITEMS = [
   { resource: "settings", action: "manage", description: "Manage site and homepage settings" },
 ] as const
 
+const STANDARD_BATCH_ACTIONS = ["read", "write", "delete", "manage", "export"] as const
+const SEGMENT_REGEX = /^[a-z][a-z0-9_]*$/
+
 function suggestPrefix(code: string): string {
   if (!code) return ""
   if (code.includes("clinic") || code.includes("angkorsmile")) return "clinic"
@@ -62,7 +71,7 @@ export function CreatePermissionDialog({
   defaultAppCode = "",
 }: CreatePermissionDialogProps) {
   const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState<"single" | "preset">("single")
+  const [mode, setMode] = useState<"single" | "batch" | "preset">("single")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [presetMessage, setPresetMessage] = useState<string | null>(null)
@@ -72,6 +81,9 @@ export function CreatePermissionDialog({
   const [resource, setResource] = useState("")
   const [action, setAction] = useState("")
   const [description, setDescription] = useState("")
+  const [batchResourcesText, setBatchResourcesText] = useState("patients, appointments, invoices")
+  const [selectedBatchActions, setSelectedBatchActions] = useState<string[]>(["read", "write"])
+  const [customBatchActionsText, setCustomBatchActionsText] = useState("")
   const [presetKey, setPresetKey] = useState<"clinic" | "shortcourse">(
     defaultAppCode.includes("short") ? "shortcourse" : "clinic"
   )
@@ -97,6 +109,45 @@ export function CreatePermissionDialog({
         : `${cleanResource}:${cleanAction}`
       : ""
 
+  const batchItems = useMemo<CreatePermissionInput[]>(() => {
+    const resList = Array.from(
+      new Set(
+        batchResourcesText
+          .split(/[\n,;]+/)
+          .map((s) => s.trim().toLowerCase().replace(/[^a-z0-9_]/g, ""))
+          .filter((s) => SEGMENT_REGEX.test(s))
+      )
+    )
+
+    const customActions = customBatchActionsText
+      .split(/[\n,;]+/)
+      .map((s) => s.trim().toLowerCase().replace(/[^a-z0-9_]/g, ""))
+      .filter((s) => SEGMENT_REGEX.test(s))
+
+    const actList = Array.from(new Set([...selectedBatchActions, ...customActions]))
+
+    const items: CreatePermissionInput[] = []
+    for (const res of resList) {
+      for (const act of actList) {
+        const code = cleanPrefix ? `${cleanPrefix}:${res}:${act}` : `${res}:${act}`
+        items.push({
+          code,
+          appCode: selectedAppCode || undefined,
+          resource: res,
+          action: act,
+          description: `Allows ${act} access on ${res}`,
+        })
+      }
+    }
+    return items
+  }, [batchResourcesText, selectedBatchActions, customBatchActionsText, cleanPrefix, selectedAppCode])
+
+  const handleToggleBatchAction = (act: string) => {
+    setSelectedBatchActions((prev) =>
+      prev.includes(act) ? prev.filter((item) => item !== act) : [...prev, act]
+    )
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -120,6 +171,22 @@ export function CreatePermissionDialog({
         setDescription("")
       } else {
         setError(res.message || "Failed to create permission")
+      }
+      return
+    }
+
+    if (mode === "batch") {
+      if (batchItems.length === 0) {
+        setLoading(false)
+        setError("Specify at least one valid resource and one action.")
+        return
+      }
+      const res = await createPermissionsBulkAction(batchItems)
+      setLoading(false)
+      if (res.success) {
+        setPresetMessage(`Created ${res.created ?? 0} new permission(s), skipped ${res.skipped ?? 0} existing.`)
+      } else {
+        setError(res.message || "Failed to create batch permissions")
       }
       return
     }
@@ -184,7 +251,7 @@ export function CreatePermissionDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="mt-3 grid grid-cols-2 gap-1.5 border border-border/60 bg-muted/30 p-1 font-mono text-xs">
+          <div className="mt-3 grid grid-cols-3 gap-1 border border-border/60 bg-muted/30 p-1 font-mono text-xs">
             <button
               type="button"
               onClick={() => {
@@ -192,13 +259,29 @@ export function CreatePermissionDialog({
                 setError(null)
                 setPresetMessage(null)
               }}
-              className={`px-3 py-1.5 transition-colors ${
+              className={`px-2.5 py-1.5 transition-colors ${
                 mode === "single"
                   ? "bg-card text-foreground font-semibold border border-border/80"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Single Permission
+              Single
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("batch")
+                setError(null)
+                setPresetMessage(null)
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 transition-colors ${
+                mode === "batch"
+                  ? "bg-card text-foreground font-semibold border border-border/80"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <RiStackLine className="size-3.5 text-primary" />
+              Batch Matrix
             </button>
             <button
               type="button"
@@ -207,14 +290,14 @@ export function CreatePermissionDialog({
                 setError(null)
                 setPresetMessage(null)
               }}
-              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 transition-colors ${
                 mode === "preset"
                   ? "bg-card text-foreground font-semibold border border-border/80"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <RiSparklingLine className="size-3.5 text-primary" />
-              App Preset Seed
+              App Preset
             </button>
           </div>
 
@@ -315,6 +398,75 @@ export function CreatePermissionDialog({
                   />
                 </div>
               </>
+            ) : mode === "batch" ? (
+              <div className="space-y-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="batch-resources">
+                    Resources (comma or newline separated)
+                  </Label>
+                  <textarea
+                    id="batch-resources"
+                    rows={2}
+                    value={batchResourcesText}
+                    onChange={(e) => setBatchResourcesText(e.target.value)}
+                    placeholder="patients, appointments, invoices, reports"
+                    className="w-full rounded-none border border-input bg-background px-3 py-2 font-mono text-xs text-foreground shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                </div>
+
+                <div className="grid gap-1.5">
+                  <Label>Actions Matrix</Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {STANDARD_BATCH_ACTIONS.map((act) => {
+                      const active = selectedBatchActions.includes(act)
+                      return (
+                        <button
+                          key={act}
+                          type="button"
+                          onClick={() => handleToggleBatchAction(act)}
+                          className={`px-2.5 py-1 rounded-none border text-[11px] font-mono uppercase transition-colors ${
+                            active
+                              ? "border-primary bg-primary text-primary-foreground font-semibold"
+                              : "border-border bg-background text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {act}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <Input
+                    value={customBatchActionsText}
+                    onChange={(e) => setCustomBatchActionsText(e.target.value)}
+                    placeholder="Optional extra actions (e.g. approve, print)"
+                    className="h-8 text-xs mt-1"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>Batch Preview</span>
+                    <span>
+                      <strong className="text-foreground">{batchItems.length}</strong> permission
+                      {batchItems.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  <div className="max-h-36 overflow-y-auto rounded-none border border-border/60 bg-muted/20 p-2.5 space-y-1">
+                    {batchItems.length === 0 ? (
+                      <div className="text-[11px] text-muted-foreground">
+                        Enter lowercase resource names and pick at least one action.
+                      </div>
+                    ) : (
+                      batchItems.map((item) => (
+                        <div key={item.code} className="flex items-center justify-between gap-2 text-[11px]">
+                          <code className="text-foreground font-semibold">{item.code}</code>
+                          <span className="font-sans text-muted-foreground truncate">{item.description}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
             ) : (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
@@ -322,7 +474,7 @@ export function CreatePermissionDialog({
                     type="button"
                     onClick={() => {
                       setPresetKey("clinic")
-                      if (!prefix) setPrefix("clinic")
+                      if (!prefix || prefix === "sc") setPrefix("clinic")
                     }}
                     className={`rounded-none border p-2.5 text-left transition-colors ${
                       presetKey === "clinic"
@@ -354,7 +506,7 @@ export function CreatePermissionDialog({
                   </button>
                 </div>
 
-                <div className="max-h-40 overflow-y-auto rounded-none border border-border/60 bg-muted/20 p-2.5 space-y-1">
+                <div className="max-h-48 overflow-y-auto rounded-none border border-border/60 bg-muted/20 p-2.5 space-y-1">
                   {previewItems.map((item) => (
                     <div key={`${item.resource}:${item.action}`} className="flex items-center justify-between gap-2 text-[11px]">
                       <code className="text-foreground font-semibold">
@@ -382,16 +534,22 @@ export function CreatePermissionDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={loading || (mode === "single" && !computedCode)}
+              disabled={
+                loading ||
+                (mode === "single" && !computedCode) ||
+                (mode === "batch" && batchItems.length === 0)
+              }
               className="font-mono text-xs"
             >
               {loading ? (
                 <>
                   <RiLoader4Line className="mr-1.5 size-4 animate-spin" />
-                  {mode === "preset" ? "Seeding..." : "Creating..."}
+                  {mode === "single" ? "Creating..." : mode === "batch" ? "Creating Batch..." : "Seeding..."}
                 </>
               ) : mode === "preset" ? (
                 `Seed ${previewItems.length} Permissions`
+              ) : mode === "batch" ? (
+                `Create ${batchItems.length} Permissions`
               ) : (
                 "Register Permission"
               )}

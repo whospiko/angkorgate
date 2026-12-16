@@ -215,6 +215,44 @@ export async function deletePermissionAction(
   }
 }
 
+export interface ImportRbacBundleResult {
+  permissionsCreated: number
+  permissionsSkipped: number
+  rolesCreated: number
+  rolesUpdated: number
+  rolesSynced: number
+  skippedSystemRoles: string[]
+}
+
+export async function importRbacBundleAction(payload: {
+  permissions?: Array<{
+    code: string
+    appCode?: string
+    resource: string
+    action: string
+    description?: string
+  }>
+  roles?: Array<{
+    code: string
+    name: string
+    appCode?: string | null
+    description?: string | null
+    permissions?: string[]
+  }>
+  updateExistingRoles?: boolean
+}): Promise<{ success: boolean; message?: string; data?: ImportRbacBundleResult }> {
+  try {
+    const res = await apiClient.post<ImportRbacBundleResult>("/rbac/import", payload)
+    revalidatePath("/rbac")
+    return { success: true, data: res }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to import RBAC JSON bundle",
+    }
+  }
+}
+
 // ─────────── User Role & Overrides Server Actions ───────────
 
 export async function getUserEffectivePermissions(userId: string): Promise<string[]> {
