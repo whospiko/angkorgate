@@ -1,8 +1,22 @@
-import type { AngkorGateUser } from "./types";
+import type { AngkorGateUser, AppRbacMode } from "./types";
 
 export function normalizeStringArray(val: unknown): string[] {
   if (!Array.isArray(val)) return [];
   return val.filter((v): v is string => typeof v === "string");
+}
+
+export function resolveRbacMode(
+  user: Pick<AngkorGateUser, "rbacMode" | "claims"> | null | undefined,
+  fallback: AppRbacMode = "APP_LOCAL"
+): AppRbacMode {
+  const claim =
+    user?.rbacMode ??
+    user?.claims?.rbac_mode ??
+    user?.claims?.["https://angkorgate.com/rbac_mode"];
+  if (claim === "CENTRALIZED" || claim === "APP_LOCAL") {
+    return claim;
+  }
+  return fallback;
 }
 
 export function hasRole(
@@ -34,7 +48,12 @@ export function hasPermission(
   permission: string
 ): boolean {
   if (!user) return false;
-  return user.permissions.includes(permission);
+  return user.permissions.some(
+    (p) =>
+      p === permission ||
+      p === "*" ||
+      (p.endsWith(":*") && permission.startsWith(p.slice(0, -1)))
+  );
 }
 
 export function hasAnyPermission(

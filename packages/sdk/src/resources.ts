@@ -18,6 +18,7 @@ import type {
   AttributeTargetType,
   AuditLogRecord,
   BrandingRecord,
+  BulkCreatePermissionsResult,
   BulkImportEmployeesInput,
   CacheStatusResult,
   ChangePasswordInput,
@@ -1953,8 +1954,9 @@ export class RbacResource {
     });
   }
 
-  listPermissions(accessToken: string): Promise<PermissionRecord[]> {
-    return this.transport.request<PermissionRecord[]>("/rbac/permissions", {
+  listPermissions(accessToken: string, appCode?: string): Promise<PermissionRecord[]> {
+    const qs = appCode ? `?appCode=${encodeURIComponent(appCode)}` : "";
+    return this.transport.request<PermissionRecord[]>(`/rbac/permissions${qs}`, {
       token: accessToken,
     });
   }
@@ -1974,6 +1976,27 @@ export class RbacResource {
       method: "POST",
       token: accessToken,
       body: input,
+    });
+  }
+
+  createPermissionsBulk(
+    accessToken: string,
+    permissions: CreatePermissionInput[]
+  ): Promise<BulkCreatePermissionsResult> {
+    return this.transport.request<BulkCreatePermissionsResult>(
+      "/rbac/permissions/bulk",
+      {
+        method: "POST",
+        token: accessToken,
+        body: { permissions },
+      }
+    );
+  }
+
+  deletePermission(accessToken: string, code: string): Promise<void> {
+    return this.transport.request<void>(`/rbac/permissions/${enc(code)}`, {
+      method: "DELETE",
+      token: accessToken,
     });
   }
 

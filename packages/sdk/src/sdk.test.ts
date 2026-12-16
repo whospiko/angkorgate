@@ -16,6 +16,7 @@ import {
   isJwtUnexpired,
   isMfaChallenge,
   refreshAccessToken,
+  resolveRbacMode,
   verifyWebhookSignature,
 } from "./index";
 
@@ -1422,5 +1423,55 @@ describe("@angkorgate/sdk", () => {
       roles: ["DOCTOR"],
       appCodes: ["clinic", "shortcourse"],
     });
+  });
+
+  it("resolves rbacMode from user claims, supports wildcard permissions, and calls app-scoped RBAC APIs", async () => {
+    const requests: Array<{ method: string; path: string; body?: unknown }> = [];
+    const client = new AngkorGateClient({
+      baseUrl: "https://iam.angkorgate.test",
+      clientId: "angkorsmile-web",
+      fetchImpl: async (input, init) => {
+        const url = new URL(String(input));
+        const method = (init?.method ?? "GET").toUpperCase();
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+        requests.push({ method, path: url.pathname + url.search, body });
+
+        if (url.pathname === "/oidc/clients/angkorsmile-web/rbac-mode") {
+          return new Response(JSON.stringify({ appCode: "angkorsmile-web", rbacMode: "CENTRALIZED" }), { status: 200 });
+        }
+        if (url.pathname === "/rbac/permissions/bulk") {
+          return new Response(JSON.stringify({ created: 1, skipped: 0, permissions: [] }), { status: 201 });
+        }
+        if (url.pathname === "/rbac/permissions") {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({
+            sub: "u-1",
+            email: "doc@clinic.local",
+            roles: ["DOCTOR"],
+            permissions: ["clinic:patients:*", "clinic:billing:read"],
+            rbac_mode: "CENTRALIZED",
+          }),
+          { status: 200 }
+        );
+      },
+    });
+
+    const user = await client.verifyToken("opaque-tok");
+    assert.equal(user?.rbacMode, "CENTRALIZED");
+    assert.equal(resolveRbacMode(user), "CENTRALIZED");
+    assert.equal(hasPermission(user, "clinic:patients:write"), true);
+    assert.equal(hasPermission(user, "clinic:billing:read"), true);
+    assert.equal(hasPermission(user, "clinic:settings:manage"), false);
+
+    assert.equal(await client.getClientRbacMode(), "CENTRALIZED");
+    await client.rbac.listPermissions("admin-tok", "angkorsmile-web");
+    await client.rbac.createPermissionsBulk("admin-tok", [
+      { code: "clinic:patients:read", appCode: "angkorsmile-web", resource: "patients", action: "read" },
+    ]);
+
+    assert.equal(requests.some((r) => r.path === "/rbac/permissions?appCode=angkorsmile-web"), true);
+    assert.equal(requests.some((r) => r.method === "POST" && r.path === "/rbac/permissions/bulk"), true);
   });
 });

@@ -1,3 +1,5 @@
+export type AppRbacMode = "APP_LOCAL" | "CENTRALIZED";
+
 export interface LinkedEmployeeSummary {
   id: string;
   employeeCode: string;
@@ -21,6 +23,7 @@ export interface AngkorGateUser {
   passkeysCount?: number;
   createdAt?: string;
   employee?: LinkedEmployeeSummary | null;
+  rbacMode?: AppRbacMode;
   roles: string[];
   permissions: string[];
   claims: Record<string, unknown>;
@@ -943,6 +946,9 @@ export type UpdateRoleInput = Partial<Omit<CreateRoleInput, "code">>;
 export interface PermissionRecord {
   id: string;
   code: string;
+  appCode?: string | null;
+  resource?: string;
+  action?: string;
   name?: string;
   description?: string | null;
   module?: string | null;
@@ -950,9 +956,18 @@ export interface PermissionRecord {
 
 export interface CreatePermissionInput {
   code: string;
+  appCode?: string;
+  resource?: string;
+  action?: string;
   name?: string;
   description?: string;
   module?: string;
+}
+
+export interface BulkCreatePermissionsResult {
+  created: number;
+  skipped: number;
+  permissions: PermissionRecord[];
 }
 
 export interface PermissionOverrideRecord {
@@ -1136,6 +1151,7 @@ export interface AppRecord {
   registrationEnabled?: boolean;
   emailVerificationRequired?: boolean;
   requireAppAssignment?: boolean;
+  rbacMode?: AppRbacMode;
   [key: string]: unknown;
 }
 
@@ -1162,6 +1178,7 @@ export interface CreateAppInput {
   registrationEnabled?: boolean;
   emailVerificationRequired?: boolean;
   requireAppAssignment?: boolean;
+  rbacMode?: AppRbacMode;
   allowedRedirectUrls?: string[];
 }
 

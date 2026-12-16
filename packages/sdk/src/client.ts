@@ -22,6 +22,7 @@ import type {
   AngkorGateClientConfig,
   AngkorGateSession,
   AngkorGateUser,
+  AppRbacMode,
   AttendanceLogRecord,
   AttendanceSummaryRecord,
   AttributeSchemaRecord,
@@ -492,6 +493,15 @@ export class AngkorGateClient {
         ? { createdAt: claims.createdAt }
         : {}),
       ...(employee !== undefined ? { employee } : {}),
+      ...((): { rbacMode?: AppRbacMode } => {
+        const mode =
+          claims.rbac_mode ??
+          claims["https://angkorgate.com/rbac_mode"] ??
+          claims.rbacMode;
+        return mode === "CENTRALIZED" || mode === "APP_LOCAL"
+          ? { rbacMode: mode }
+          : {};
+      })(),
       roles: normalizeStringArray(
         claims.roles ?? claims["https://angkorgate.com/roles"]
       ),
@@ -1460,6 +1470,31 @@ export class AngkorGateClient {
     appCodes: string[]
   ): Promise<UserAssignedAppRecord[]> {
     return this.users.setApps(tokenOrApiKey, userId, appCodes);
+  }
+
+  async getClientRbacMode(appCode?: string): Promise<AppRbacMode> {
+    const code = appCode || this.clientId;
+    if (!code) {
+      throw new AngkorGateError(
+        "appCode or clientId is required for getClientRbacMode",
+        400
+      );
+    }
+    const res = await this.fetchFn(
+      `${this.baseUrl}/oidc/clients/${encodeURIComponent(code)}/rbac-mode`,
+      {
+        method: "GET",
+        headers: { Accept: "application/json" },
+      }
+    );
+    if (!res.ok) {
+      throw new AngkorGateError(
+        `Failed to fetch RBAC mode (${res.status})`,
+        res.status
+      );
+    }
+    const data = (await res.json()) as { rbacMode?: string };
+    return data?.rbacMode === "CENTRALIZED" ? "CENTRALIZED" : "APP_LOCAL";
   }
 
   /**

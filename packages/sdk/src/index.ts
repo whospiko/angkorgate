@@ -19,6 +19,7 @@ export {
   hasPermission,
   hasRole,
   normalizeStringArray,
+  resolveRbacMode,
 } from "./rbac";
 
 export {
@@ -48,6 +49,7 @@ export type {
   ApiKeyRecord,
   ApiKeyStatus,
   AppAssignedUserRecord,
+  AppRbacMode,
   AppRecord,
   AppSecretReveal,
   AppUserAssignmentResult,
@@ -62,6 +64,7 @@ export type {
   AttributeTargetType,
   AuditLogRecord,
   BrandingRecord,
+  BulkCreatePermissionsResult,
   BulkImportEmployeesInput,
   CacheStatusResult,
   ChangePasswordInput,
