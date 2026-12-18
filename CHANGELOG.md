@@ -8,9 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [0.6.5] - 2026-12-18
+
 ### Changed
 - Reorganized repository layout into a standard open-source monorepo: moved `angkorgate-core/` to `apps/core/`, `angkorgate-console/` to `apps/console/`, renamed `Readme.md` to `README.md`, and updated root scripts, `Dockerfile`, `Jenkinsfile`, GitHub Actions workflows, and docs.
-- Added root `.editorconfig`, `LICENSE`, `SECURITY.md`, `CHANGELOG.md`, and `docker-compose.example.yml`.
+
+### Added
+- Added root `.editorconfig`, `LICENSE` (MIT), `SECURITY.md`, `CHANGELOG.md`, and `docker-compose.example.yml`.
 
 ---
 
