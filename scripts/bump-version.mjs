@@ -13,8 +13,8 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 
 const MANIFESTS = [
   "package.json",
-  "angkorgate-core/package.json",
-  "angkorgate-console/package.json",
+  "apps/core/package.json",
+  "apps/console/package.json",
   "packages/sdk/package.json",
   "packages/react/package.json",
   "packages/next/package.json",

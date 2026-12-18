@@ -25,10 +25,10 @@ jobs:
         with:
           filters: |
             core:
-              - 'angkorgate-core/**'
+              - 'apps/core/**'
               - '.github/workflows/ci.yml'
             console:
-              - 'angkorgate-console/**'
+              - 'apps/console/**'
               - '.github/workflows/ci.yml'
             packages:
               - 'packages/**'
@@ -38,8 +38,8 @@ jobs:
               - 'Dockerfile'
               - '.dockerignore'
               - 'docker/**'
-              - 'angkorgate-core/**'
-              - 'angkorgate-console/**'
+              - 'apps/core/**'
+              - 'apps/console/**'
               - '.github/workflows/ci.yml'
 
   core:
@@ -54,26 +54,26 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: angkorgate-core/package-lock.json
+          cache-dependency-path: apps/core/package-lock.json
 
       - name: Install Core dependencies
-        working-directory: angkorgate-core
+        working-directory: apps/core
         run: npm ci
 
       - name: Lint Core (oxlint)
-        working-directory: angkorgate-core
+        working-directory: apps/core
         run: npm run lint
 
       - name: Run Core unit tests
-        working-directory: angkorgate-core
+        working-directory: apps/core
         run: npm test
 
       - name: Build Core
-        working-directory: angkorgate-core
+        working-directory: apps/core
         run: npm run build
 
       - name: Run SQLite E2E smoke test
-        working-directory: angkorgate-core
+        working-directory: apps/core
         env:
           NODE_ENV: development
           DB_TYPE: sqlite
@@ -99,22 +99,22 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: angkorgate-console/package-lock.json
+          cache-dependency-path: apps/console/package-lock.json
 
       - name: Install Console dependencies
-        working-directory: angkorgate-console
+        working-directory: apps/console
         run: npm ci
 
       - name: Typecheck Console
-        working-directory: angkorgate-console
+        working-directory: apps/console
         run: npm run typecheck
 
       - name: Run Console tests
-        working-directory: angkorgate-console
+        working-directory: apps/console
         run: npm test
 
       - name: Build Console (same-origin standalone)
-        working-directory: angkorgate-console
+        working-directory: apps/console
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_CORE_API_URL: __SAME_ORIGIN__

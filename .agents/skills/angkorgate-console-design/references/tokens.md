@@ -1,6 +1,6 @@
 # Design Tokens & Palette Reference (Microsoft Entra · Fluent 2 Sharp & Flat)
 
-Source of truth: `angkorgate-console/app/globals.css` and `angkorgate-console/app/layout.tsx`.
+Source of truth: `apps/console/app/globals.css` and `apps/console/app/layout.tsx`.
 Visual system: **Microsoft Entra Admin Center (Fluent 2 Neutral Slate + Entra Blue)** adapted to `0px` sharp geometry (`rounded-none`) and `none` flat shadows (`shadow-none`).
 
 ## Color System (Fluent 2 Neutral Slate + Entra Blue)

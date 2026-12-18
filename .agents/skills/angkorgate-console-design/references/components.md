@@ -64,7 +64,7 @@ All UI primitives in `components/ui/` enforce **angular sharp geometry (`rounded
 To add any other shadcn component:
 
 ```bash
-cd angkorgate-console
+cd apps/console
 npm run shadcn add <component-name>
 ```
 

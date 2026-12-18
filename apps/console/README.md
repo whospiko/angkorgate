@@ -21,7 +21,7 @@ Admin Console and Self-Service Account Portal for **AngkorGate IAM**, built with
 ## 🏗️ Project Structure
 
 ```text
-angkorgate-console/
+apps/console/
 ├── app/                   # Next.js App Router pages, route handlers & proxy middleware
 ├── components/            # Shared UI primitives (ui/, secret-field.tsx, nav-user.tsx, etc.)
 ├── features/              # Feature-driven modules (account, api-keys, apps, auth, oauth-providers, rbac, system, users, ...)

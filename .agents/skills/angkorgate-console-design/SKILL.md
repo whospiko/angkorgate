@@ -106,7 +106,7 @@ For exact hex tokens and CSS variable definitions, see [tokens.md](./references/
 Because the workspace path may contain special characters (like spaces or colons), always use the project npm script or direct binary execution:
 
 ```bash
-cd angkorgate-console
+cd apps/console
 npm run shadcn add <component-name>
 # or
 ./node_modules/.bin/shadcn add <component-name>

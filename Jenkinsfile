@@ -117,7 +117,7 @@ pipeline {
                     }
 
                     def pkgVersion = sh(
-                        script: "grep -m1 '\"version\"' angkorgate-core/package.json | sed -E 's/.*\"version\"[[:space:]]*:[[:space:]]*\"([^\"]+)\".*/\\1/'",
+                        script: "grep -m1 '\"version\"' apps/core/package.json | sed -E 's/.*\"version\"[[:space:]]*:[[:space:]]*\"([^\"]+)\".*/\\1/'",
                         returnStdout: true
                     ).trim()
 
@@ -289,7 +289,7 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    docker build -t "$CI_CORE_TEST" -f - ./angkorgate-core <<'EOF'
+                    docker build -t "$CI_CORE_TEST" -f - ./apps/core <<'EOF'
 FROM node:24-trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

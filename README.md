@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="angkorgate-console/public/logo.jpeg" alt="AngkorGate Logo" width="128" style="border-radius: 16px;" />
+<img src="apps/console/public/logo.jpeg" alt="AngkorGate Logo" width="128" style="border-radius: 16px;" />
 
 # 🇰🇭 AngkorGate
 
@@ -8,10 +8,10 @@
 
 An open-source, self-hostable Identity & Access Management (IAM) platform inspired by Cambodia — engineered to make authentication, OAuth 2.0 / OIDC, Passkeys, and RBAC effortless for modern applications.
 
-[![Next.js](https://img.shields.io/badge/Console-Next.js%2016-000000?style=flat-square&logo=next.js)](angkorgate-console/package.json)
-[![NestJS](https://img.shields.io/badge/Core-NestJS%2012-E0234E?style=flat-square&logo=nestjs)](angkorgate-core/package.json)
-[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%20%2F%20SQLite-4169E1?style=flat-square&logo=postgresql&logoColor=white)](angkorgate-core/package.json)
-[![Redis](https://img.shields.io/badge/Cache-Redis-DC382D?style=flat-square&logo=redis&logoColor=white)](angkorgate-core/package.json)
+[![Next.js](https://img.shields.io/badge/Console-Next.js%2016-000000?style=flat-square&logo=next.js)](apps/console/package.json)
+[![NestJS](https://img.shields.io/badge/Core-NestJS%2012-E0234E?style=flat-square&logo=nestjs)](apps/core/package.json)
+[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%20%2F%20SQLite-4169E1?style=flat-square&logo=postgresql&logoColor=white)](apps/core/package.json)
+[![Redis](https://img.shields.io/badge/Cache-Redis-DC382D?style=flat-square&logo=redis&logoColor=white)](apps/core/package.json)
 [![Contributions](https://img.shields.io/badge/Contributions-Closed-DC2626?style=flat-square)](#-contributing)
 [![License](https://img.shields.io/badge/License-MIT%20(planned)-blue?style=flat-square)](#-license)
 
@@ -52,12 +52,15 @@ AngkorGate gives developers and organizations a clean, self-hosted alternative t
 
 ```text
 angkorgate/
-├── package.json           # Root orchestrator (setup, dev, build, test, lint, migrate:fresh)
-├── angkorgate-core/       # NestJS 12 IAM Engine (Auth, Step-Up, OIDC Provider, WebAuthn, RBAC, Audit, HR/ERP)
-├── angkorgate-console/    # Next.js 16 Admin Console, Account Portal (/account), Docs & Legal Pages
+├── package.json           # Root orchestrator (setup, dev, build, test, lint, migration:fresh)
+├── apps/
+│   ├── core/              # NestJS 12 IAM Engine (Auth, Step-Up, OIDC Provider, WebAuthn, RBAC, Audit, HR/ERP)
+│   └── console/           # Next.js 16 Admin Console, Account Portal (/account), Docs & Legal Pages
 ├── packages/              # Official SDK & framework integrations (sdk, react, next, express, nestjs)
 ├── examples/              # End-to-end sample apps (next-js-fetch, next-sdk, nest-sdk)
-├── docs/                  # Architecture & integration documentation
+├── docker/                # Nginx gateway config & single-container CLI entrypoint
+├── docs/                  # Architecture, deployment & release documentation
+├── scripts/               # Version bump & npm publish automation
 └── Dockerfile             # Single-container gateway (Core + Console + Nginx)
 ```
 
@@ -186,7 +189,7 @@ The Console runs on `http://localhost:4000`:
 
 ## ⚙️ Environment Configuration
 
-`angkorgate-console/.env.example`:
+`apps/console/.env.example`:
 
 ```env
 CORE_API_URL=http://localhost:8080

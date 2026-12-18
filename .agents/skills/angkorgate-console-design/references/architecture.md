@@ -62,7 +62,7 @@ graph TD
 ### Directory Structure
 
 ```text
-angkorgate-console/
+apps/console/
 ├── app/                        # THIN ROUTE LAYER
 │   ├── (auth)/
 │   │   └── login/page.tsx      # Mounts <LoginForm /> from @/features/auth
@@ -168,7 +168,7 @@ Never use raw `fetch("http://localhost:3000/...")` directly inside UI components
 When instructed to add a new domain capability (e.g. `audit-logs`):
 1. **Create the module directory**:
    ```bash
-   mkdir -p angkorgate-console/features/audit-logs/{components,server,types}
+   mkdir -p apps/console/features/audit-logs/{components,server,types}
    ```
 2. **Define data contracts & schemas**:
    `features/audit-logs/types/audit-log.schemas.ts`

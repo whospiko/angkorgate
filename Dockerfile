@@ -7,11 +7,11 @@ FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS core-ts-builder
 
 WORKDIR /build/angkorgate-core
 
-COPY angkorgate-core/package.json angkorgate-core/package-lock.json ./
+COPY apps/core/package.json apps/core/package-lock.json ./
 RUN --mount=type=cache,id=npm-core-ts,target=/root/.npm \
     npm ci --ignore-scripts --no-audit --no-fund --maxsockets=4 --fetch-retries=5
 
-COPY angkorgate-core/ ./
+COPY apps/core/ ./
 ENV NODE_OPTIONS="--max-old-space-size=1536"
 RUN npm run build
 
@@ -29,7 +29,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /build/angkorgate-core
 
-COPY angkorgate-core/package.json angkorgate-core/package-lock.json ./
+COPY apps/core/package.json apps/core/package-lock.json ./
 RUN --mount=type=cache,id=npm-core-prod-${TARGETARCH},target=/root/.npm \
     npm ci --omit=dev --no-audit --no-fund --maxsockets=4 --fetch-retries=5
 
@@ -40,11 +40,11 @@ FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS console-builder
 
 WORKDIR /build/angkorgate-console
 
-COPY angkorgate-console/package.json angkorgate-console/package-lock.json ./
+COPY apps/console/package.json apps/console/package-lock.json ./
 RUN --mount=type=cache,id=npm-console,target=/root/.npm \
     npm ci --no-audit --no-fund --maxsockets=4 --fetch-retries=5
 
-COPY angkorgate-console/ ./
+COPY apps/console/ ./
 
 # Build with same-origin sentinels so one image works across localhost, 127.0.0.1,
 # custom host ports, and --hostname / reverse-proxy deployments without rebuilds.

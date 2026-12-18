@@ -51,8 +51,8 @@ npm run version:packages -- 0.0.2
 
 This runs [`scripts/bump-version.mjs`](../scripts/bump-version.mjs) and updates `"version"` in all 8 manifests:
 - `package.json`
-- `angkorgate-core/package.json`
-- `angkorgate-console/package.json`
+- `apps/core/package.json`
+- `apps/console/package.json`
 - `packages/sdk/package.json`
 - `packages/react/package.json`
 - `packages/next/package.json`
