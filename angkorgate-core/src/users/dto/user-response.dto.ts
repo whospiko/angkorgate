@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { User } from "../entities/user.entity";
+import { buildCuteAvatarPath, resolveAvatarUrl } from "../../common/utils/cute-avatar.util";
 
 export class UserResponseDto {
     @ApiProperty({ description: 'User ID', example: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' })
@@ -13,6 +14,9 @@ export class UserResponseDto {
 
     @ApiPropertyOptional({ description: 'Display name from linked Employee profile', example: 'Heng Kakada', nullable: true })
     fullName?: string | null;
+
+    @ApiPropertyOptional({ description: 'Profile avatar image URL', example: '/auth/avatars/cute/cute-a1b2c3d4.svg', nullable: true })
+    avatarUrl: string | null;
 
     @ApiProperty({ description: 'Indicates whether user account is active', example: true })
     isActive: boolean;
@@ -55,6 +59,7 @@ export class UserResponseDto {
         dto.id = user.id;
         dto.email = user.email;
         dto.phone = user.phone;
+        dto.avatarUrl = resolveAvatarUrl(user.avatarUrl ?? (user.id ? buildCuteAvatarPath(user.id) : null));
         dto.isActive = user.isActive;
         dto.isEmailVerified = user.isEmailVerified;
         dto.isPhoneVerified = user.isPhoneVerified;

@@ -787,5 +787,38 @@ describe('AuthService', () => {
                 }),
             );
         });
+
+        it('updates and regenerates cute avatarUrl in updateMeProfile', async () => {
+            users.findByIdOrFail.mockResolvedValue({
+                id: 'u1',
+                email: 'dara@example.com',
+                phone: '+85512345678',
+                avatarUrl: '/auth/avatars/cute/cute-1111222233334444.svg',
+                isEmailVerified: true,
+                isPhoneVerified: true,
+                createdAt: new Date('2026-01-01'),
+            });
+            users.update.mockResolvedValue({});
+            employees.findByUserId.mockResolvedValue(null);
+            rbac.getUserRoleCodes.mockResolvedValue(['CUSTOMER']);
+            rbac.getUserPermissions.mockResolvedValue([]);
+            mfa.isEnabled.mockResolvedValue(false);
+            passkeyRepo.count.mockResolvedValue(0);
+
+            await service.updateMeProfile('u1', {
+                avatarUrl: '/auth/avatars/cute/cute-abcdef0123456789.svg',
+            });
+            expect(users.update).toHaveBeenCalledWith('u1', {
+                avatarUrl: '/auth/avatars/cute/cute-abcdef0123456789.svg',
+            });
+
+            await service.updateMeProfile('u1', { avatarUrl: null });
+            expect(users.update).toHaveBeenLastCalledWith(
+                'u1',
+                expect.objectContaining({
+                    avatarUrl: expect.stringMatching(/^\/auth\/avatars\/cute\/cute-[0-9a-f]+\.svg$/),
+                }),
+            );
+        });
     });
 });

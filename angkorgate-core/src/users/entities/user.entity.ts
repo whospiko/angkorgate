@@ -19,6 +19,9 @@ export class User {
     @Column({ type: 'varchar', length: 20, nullable: true })
     phone: string | null;
 
+    @Column({ name: 'avatar_url', type: 'text', nullable: true })
+    avatarUrl: string | null;
+
     @Column({ name: 'password_hash', type: 'text' })
     passwordHash: string;
 

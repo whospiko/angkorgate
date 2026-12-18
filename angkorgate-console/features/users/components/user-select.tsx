@@ -12,6 +12,7 @@ import {
 } from "@remixicon/react"
 import { cn } from "cn"
 import { Input } from "@/components/ui/input"
+import { UserAvatar } from "@/components/user-avatar"
 import { getUsers } from "../server/users-actions"
 import type { User } from "../types/users.types"
 
@@ -261,22 +262,32 @@ export function UserSelect({
                         isDisabled && "opacity-45 cursor-not-allowed hover:bg-transparent"
                       )}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="truncate font-semibold">{primaryLabel}</span>
-                          {isExcluded && (
-                            <span className="shrink-0 rounded-none border border-border bg-muted px-1 py-0.5 text-[9px] uppercase text-muted-foreground">
-                              {excludedLabel}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground truncate">
-                          {u.fullName && <span className="truncate">{u.fullName}</span>}
-                          {u.roles && u.roles.length > 0 && (
-                            <span className="shrink-0 text-primary/80">
-                              {u.roles.join(", ")}
-                            </span>
-                          )}
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <UserAvatar
+                          src={u.avatarUrl}
+                          fallbackSeed={u.id}
+                          name={u.fullName}
+                          email={u.email}
+                          size="sm"
+                          className="shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="truncate font-semibold">{primaryLabel}</span>
+                            {isExcluded && (
+                              <span className="shrink-0 rounded-none border border-border bg-muted px-1 py-0.5 text-[9px] uppercase text-muted-foreground">
+                                {excludedLabel}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-[10px] text-muted-foreground truncate">
+                            {u.fullName && <span className="truncate">{u.fullName}</span>}
+                            {u.roles && u.roles.length > 0 && (
+                              <span className="shrink-0 text-primary/80">
+                                {u.roles.join(", ")}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       {isSelected && <RiCheckLine className="size-4 shrink-0 text-primary" />}

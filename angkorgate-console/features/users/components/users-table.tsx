@@ -37,6 +37,7 @@ import {
   RiExternalLinkLine,
 } from "@remixicon/react"
 import { OAuthProviderIcon } from "@/components/oauth-provider-icon"
+import { UserAvatar } from "@/components/user-avatar"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import type { User } from "../types/users.types"
 import { toggleUserStatusAction, unlockUserAction, deleteUserAction } from "../server/users-actions"
@@ -332,14 +333,25 @@ export function UsersTable({
                 return (
                   <TableRow key={u.id} className="font-mono text-xs">
                     <TableCell>
-                      <Link
-                        href={`/users/${u.id}`}
-                        className="font-sans font-medium text-sm text-foreground hover:text-primary hover:underline transition-colors block"
-                      >
-                        {u.fullName || u.email || u.phone || "Unnamed User"}
-                      </Link>
-                      <div className="font-mono text-[11px] text-muted-foreground truncate max-w-[220px]">
-                        {u.fullName && (u.email || u.phone) ? (u.email || u.phone) : u.id}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <UserAvatar
+                          src={u.avatarUrl}
+                          fallbackSeed={u.id}
+                          name={u.fullName}
+                          email={u.email}
+                          className="size-8 shrink-0 border border-border/60 bg-muted"
+                        />
+                        <div className="min-w-0">
+                          <Link
+                            href={`/users/${u.id}`}
+                            className="font-sans font-medium text-sm text-foreground hover:text-primary hover:underline transition-colors block truncate"
+                          >
+                            {u.fullName || u.email || u.phone || "Unnamed User"}
+                          </Link>
+                          <div className="font-mono text-[11px] text-muted-foreground truncate max-w-[220px]">
+                            {u.fullName && (u.email || u.phone) ? (u.email || u.phone) : u.id}
+                          </div>
+                        </div>
                       </div>
                     </TableCell>
                     <TableCell>

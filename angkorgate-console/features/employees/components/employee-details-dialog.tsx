@@ -13,7 +13,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
-  RiUserLine,
   RiPhoneLine,
   RiMapPinLine,
   RiIdCardLine,
@@ -36,6 +35,7 @@ import {
   RiAlertLine,
 } from "@remixicon/react"
 import { LeaveAttachmentPreview } from "./leave-attachment-preview"
+import { UserAvatar } from "@/components/user-avatar"
 import { UserSelect, type User } from "@/features/users"
 import {
   updateEmployeeStatusAction,
@@ -641,8 +641,18 @@ export function EmployeeDetailsDialog({
       <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center justify-between">
-            <DialogTitle className="font-heading text-lg flex items-center gap-2">
-              <RiUserLine className="size-5 text-primary" />
+            <DialogTitle className="font-heading text-lg flex items-center gap-2.5">
+              <UserAvatar
+                src={
+                  employee.avatarUrl ||
+                  (employee.userId
+                    ? users.find((u) => u.id === employee.userId)?.avatarUrl
+                    : null)
+                }
+                fallbackSeed={employee.userId || employee.id}
+                name={employee.fullName}
+                className="size-8 shrink-0 border border-primary/25 bg-primary/10"
+              />
               {employee.fullName}
             </DialogTitle>
             <Badge variant="outline" className="font-mono text-xs">

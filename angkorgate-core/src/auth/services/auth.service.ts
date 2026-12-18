@@ -40,6 +40,12 @@ import { RuntimeConfigService } from '../../system/services/runtime-config.servi
 import { TelegramAlertService } from '../../system/services/telegram-alert.service';
 import { CacheService } from '../../cache/cache.service';
 import { parseUserAgent } from '../utils/user-agent.util';
+import {
+    buildCuteAvatarPath,
+    generateDefaultCuteAvatarPath,
+    isSafeAvatarUrl,
+    resolveAvatarUrl,
+} from '../../common/utils/cute-avatar.util';
 
 export interface RefreshTokenFamilyState {
     familyId: string;
@@ -592,6 +598,7 @@ export class AuthService {
                     id: user.id,
                     email: user.email,
                     phone: user.phone,
+                    avatarUrl: user.avatarUrl ?? resolveAvatarUrl(buildCuteAvatarPath(user.id)),
                     roles,
                     mustChangePassword: user.mustChangePassword,
                 },
@@ -1073,12 +1080,16 @@ export class AuthService {
             ]);
 
         const fullName = employee?.fullName ?? null;
+        const avatarUrl =
+            user.avatarUrl ??
+            resolveAvatarUrl(employee?.avatarUrl ?? buildCuteAvatarPath(user.id));
 
         return {
             id: user.id,
             email: user.email,
             phone: user.phone,
             fullName,
+            avatarUrl,
             roles,
             permissions,
             isEmailVerified: user.isEmailVerified,
@@ -1106,10 +1117,26 @@ export class AuthService {
     ): Promise<UserProfileDto> {
         const user = await this.users.findByIdOrFail(userId);
         const oldPhone = user.phone;
+        const oldAvatarUrl = user.avatarUrl ?? null;
 
-        // 1. Update phone on User entity if changed
+        // 1. Update phone / avatarUrl on User entity if changed
+        const userPatch: { phone?: string; avatarUrl?: string } = {};
         if (dto.phone !== undefined && dto.phone !== user.phone) {
-            await this.users.update(userId, { phone: dto.phone });
+            userPatch.phone = dto.phone;
+        }
+        if (dto.avatarUrl !== undefined) {
+            if (dto.avatarUrl === null || dto.avatarUrl.trim() === '') {
+                userPatch.avatarUrl = generateDefaultCuteAvatarPath();
+            } else {
+                const trimmedAvatar = dto.avatarUrl.trim();
+                if (!isSafeAvatarUrl(trimmedAvatar)) {
+                    throw new BadRequestException('Invalid avatarUrl');
+                }
+                userPatch.avatarUrl = trimmedAvatar;
+            }
+        }
+        if (Object.keys(userPatch).length > 0) {
+            await this.users.update(userId, userPatch);
         }
 
         // 2. Update fullName on linked employee record
@@ -1147,8 +1174,8 @@ export class AuthService {
             action: 'auth.profile.updated',
             entity: 'user',
             entityId: userId,
-            oldValue: { phone: oldPhone },
-            newValue: { phone: dto.phone, fullName: dto.fullName },
+            oldValue: { phone: oldPhone, avatarUrl: oldAvatarUrl },
+            newValue: { phone: dto.phone, fullName: dto.fullName, avatarUrl: userPatch.avatarUrl },
             ipAddress: ctx?.ip ?? null,
         });
 

@@ -24,6 +24,9 @@ export class UserProfileDto {
     @ApiPropertyOptional({ description: 'Full display or legal name', nullable: true })
     fullName: string | null;
 
+    @ApiPropertyOptional({ description: 'Profile avatar image URL', nullable: true })
+    avatarUrl: string | null;
+
     @ApiProperty({ description: 'Assigned role codes', type: [String] })
     roles: string[];
 

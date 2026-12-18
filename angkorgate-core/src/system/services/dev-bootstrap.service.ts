@@ -25,10 +25,11 @@ import {
     DEFAULT_LOGO_SIZE,
     DEFAULT_SIDEBAR_LOGO_SIZE,
 } from '../branding.constants';
+import { generateDefaultCuteAvatarPath } from '../../common/utils/cute-avatar.util';
 
 const DEFAULT_SCOPES = [
     { name: 'openid', displayName: 'OpenID', description: 'OpenID Connect subject identifier', claims: ['sub'], isDefault: true },
-    { name: 'profile', displayName: 'Profile', description: 'User basic profile data', claims: ['name', 'preferred_username', 'given_name', 'family_name'], isDefault: true },
+    { name: 'profile', displayName: 'Profile', description: 'User basic profile data', claims: ['name', 'preferred_username', 'picture', 'given_name', 'family_name'], isDefault: true },
     { name: 'email', displayName: 'Email', description: 'User email address and verification state', claims: ['email', 'email_verified'], isDefault: true },
     { name: 'phone', displayName: 'Phone', description: 'User phone number and verification state', claims: ['phone', 'phone_verified'], isDefault: false },
     { name: 'roles', displayName: 'Roles', description: 'Assigned application and realm roles', claims: ['roles', 'https://angkorgate.com/roles'], isDefault: true },
@@ -357,11 +358,15 @@ export class DevBootstrapService {
                 }
                 user = await userRepo.save(userRepo.create({
                     email,
+                    avatarUrl: generateDefaultCuteAvatarPath(),
                     passwordHash,
                     isActive: true,
                     isEmailVerified: true,
                 }));
                 this.logger.log(`[DevBootstrap] Created dev user for ${r.code}: ${email}`);
+            } else if (!user.avatarUrl) {
+                user.avatarUrl = generateDefaultCuteAvatarPath();
+                await userRepo.save(user);
             }
 
             const role = await roleRepo.findOne({ where: { code: r.code } });

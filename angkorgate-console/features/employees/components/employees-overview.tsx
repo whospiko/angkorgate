@@ -57,6 +57,7 @@ import {
   exportEmployeesCsvAction,
 } from "../server/employees-actions"
 import { downloadCsvFile } from "@/lib/csv-download"
+import { UserAvatar } from "@/components/user-avatar"
 import { RiDownload2Line } from "@remixicon/react"
 import { CreateEmployeeDialog } from "./create-employee-dialog"
 import { BulkImportEmployeesDialog } from "./bulk-import-employees-dialog"
@@ -469,9 +470,22 @@ export function EmployeesOverview({
                     return (
                       <TableRow key={emp.id} className="font-mono text-xs">
                         <TableCell className="font-medium text-foreground">
-                          <div className="font-sans text-sm font-semibold">{emp.fullName}</div>
-                          <div className="text-[11px] text-primary font-bold font-mono">
-                            {emp.employeeCode}
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <UserAvatar
+                              src={
+                                emp.avatarUrl ||
+                                (emp.userId ? usersById.get(emp.userId)?.avatarUrl : null)
+                              }
+                              fallbackSeed={emp.userId || emp.id}
+                              name={emp.fullName}
+                              className="size-8 shrink-0 border border-border/60 bg-muted"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-sans text-sm font-semibold truncate">{emp.fullName}</div>
+                              <div className="text-[11px] text-primary font-bold font-mono">
+                                {emp.employeeCode}
+                              </div>
+                            </div>
                           </div>
                         </TableCell>
                         <TableCell className="text-[11px]">

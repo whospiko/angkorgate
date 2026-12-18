@@ -47,6 +47,7 @@ describe("features/users: UsersTable & DropdownMenu rendering", () => {
     assert.ok(html.includes("Heng Kakada"))
     assert.ok(html.includes("telegram"))
     assert.ok(html.includes("Password"))
+    assert.ok(html.includes("/auth/avatars/cute/"))
     assert.ok(html.includes("User Actions") === false) // Dropdown content is not open by default
   })
 

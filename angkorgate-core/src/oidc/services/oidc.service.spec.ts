@@ -203,4 +203,26 @@ describe('OidcService', () => {
         expect(claims.roles).toEqual(['SHORT_COURSE_STAFF']);
         expect(claims.permissions).toBeUndefined();
     });
+
+    it('emits picture claim in OIDC profile scope using user avatarUrl or fallback cute seed', async () => {
+        await service.onModuleInit();
+        usersService.findById.mockResolvedValue({
+            id: 'user-cute-1',
+            email: 'cute@angkorgate.local',
+            avatarUrl: '/auth/avatars/cute/cute-9988776655443322.svg',
+            isEmailVerified: true,
+            phone: null,
+            isPhoneVerified: false,
+        });
+        rbacService.getUserRoleCodes.mockResolvedValue(['CUSTOMER']);
+        rbacService.getUserPermissions.mockResolvedValue([]);
+
+        const findAccount = (service as any).savedConfiguration.findAccount;
+        const account = await findAccount(
+            { oidc: { client: { clientId: 'test-client' } } },
+            'user-cute-1',
+        );
+        const claims = await account.claims('id_token', 'openid profile');
+        expect(claims.picture).toBe('http://localhost:8080/auth/avatars/cute/cute-9988776655443322.svg');
+    });
 });

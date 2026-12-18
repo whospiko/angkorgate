@@ -42,6 +42,7 @@ export async function updateMyProfile(
   try {
     const updated = await apiClient.patch<UserProfile>("/auth/me", input)
     revalidatePath("/account")
+    revalidatePath("/dashboard")
     return {
       success: true,
       message: "Profile updated successfully.",

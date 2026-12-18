@@ -27,6 +27,7 @@ import { AuditService } from '../../audit/services/audit.service';
 import { User } from '../../users/entities/user.entity';
 import { UserRole } from '../../rbac/entities/user-role.entity';
 import { Role } from '../../rbac/entities/role.entity';
+import { generateDefaultCuteAvatarPath } from '../../common/utils/cute-avatar.util';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -161,6 +162,7 @@ export class SystemService {
             const user = userRepo.create({
                 email: dto.adminEmail.toLowerCase().trim(),
                 phone: dto.adminPhone ?? null,
+                avatarUrl: generateDefaultCuteAvatarPath(),
                 passwordHash,
                 isActive: true,
                 isEmailVerified: true,

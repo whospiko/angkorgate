@@ -1,4 +1,5 @@
 import {
+    BadRequestException,
     ConflictException,
     Injectable,
     NotFoundException,
@@ -20,6 +21,11 @@ import { QueryUsersDto } from '../dto/query-users.dto';
 import { AuditService } from '../../audit/services/audit.service';
 import { normalizePagination } from '../../common/utils/pagination.util';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
+import {
+    generateDefaultCuteAvatarPath,
+    isSafeAvatarUrl,
+    resolveAvatarUrl,
+} from '../../common/utils/cute-avatar.util';
 
 @Injectable()
 export class UsersService {
@@ -38,6 +44,12 @@ export class UsersService {
 
         await this.assertUnique(dto.email, dto.phone);
 
+        const requestedAvatar = typeof dto.avatarUrl === 'string' ? dto.avatarUrl.trim() : '';
+        if (requestedAvatar && !isSafeAvatarUrl(requestedAvatar)) {
+            throw new BadRequestException('Invalid avatarUrl');
+        }
+        const avatarUrl = requestedAvatar || generateDefaultCuteAvatarPath();
+
         const passwordHash = (dto.password.startsWith('$2') || dto.password.includes('hash'))
             ? dto.password
             : await bcrypt.hash(dto.password, 12);
@@ -45,6 +57,7 @@ export class UsersService {
         const entity = this.userRepo.create({
             email: dto.email ?? null,
             phone: dto.phone ?? null,
+            avatarUrl,
             passwordHash,
             isActive: dto.isActive ?? true,
             isEmailVerified: dto.isEmailVerified ?? false,
@@ -153,7 +166,7 @@ export class UsersService {
                 this.dataSource
                     .getRepository(Employee)
                     .createQueryBuilder('e')
-                    .select(['e.userId', 'e.fullName'])
+                    .select(['e.userId', 'e.fullName', 'e.avatarUrl'])
                     .where('e.userId IN (:...userIds)', { userIds })
                     .getMany(),
                 this.dataSource
@@ -173,8 +186,10 @@ export class UsersService {
             ]);
 
             const nameMap = new Map<string, string>();
+            const empAvatarMap = new Map<string, string>();
             for (const e of employees) {
                 if (e.userId && e.fullName) nameMap.set(e.userId, e.fullName);
+                if (e.userId && e.avatarUrl) empAvatarMap.set(e.userId, e.avatarUrl);
             }
 
             const providersMap = new Map<string, string[]>();
@@ -198,6 +213,9 @@ export class UsersService {
 
             for (const item of items) {
                 item.fullName = nameMap.get(item.id) ?? null;
+                if (!item.avatarUrl) {
+                    item.avatarUrl = resolveAvatarUrl(empAvatarMap.get(item.id) ?? null);
+                }
                 item.oauthProviders = providersMap.get(item.id) ?? [];
                 item.appCodes = appCodesMap.get(item.id) ?? [];
             }
@@ -254,7 +272,20 @@ export class UsersService {
             await this.assertUnique(undefined, dto.phone, id);
         }
 
-        Object.assign(user, dto);
+        const patch: Partial<UpdateUserDto> = { ...dto };
+        if (dto.avatarUrl !== undefined) {
+            if (dto.avatarUrl === null || dto.avatarUrl.trim() === '') {
+                patch.avatarUrl = generateDefaultCuteAvatarPath();
+            } else {
+                const trimmed = dto.avatarUrl.trim();
+                if (!isSafeAvatarUrl(trimmed)) {
+                    throw new BadRequestException('Invalid avatarUrl');
+                }
+                patch.avatarUrl = trimmed;
+            }
+        }
+
+        Object.assign(user, patch);
         const saved = await this.userRepo.save(user);
         return UserResponseDto.fromEntity(saved);
     }

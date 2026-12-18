@@ -15,6 +15,7 @@ import type { AppRbacMode } from '../../apps/entities/app-setting.entity';
 import { OauthProvider } from '../../oauth/entities/oauth-provider.entity';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import { Employee } from '../../employees/entities/employee.entity';
+import { buildCuteAvatarPath, resolveAvatarUrl } from '../../common/utils/cute-avatar.util';
 
 const OIDC_SETTINGS_CODE = '_oidc_settings';
 
@@ -119,6 +120,19 @@ export class OidcService implements OnModuleInit {
                         if (shouldIncludeAll || scopeList.includes('profile')) {
                             claimsObj.name = user.email || id;
                             claimsObj.preferred_username = user.email || id;
+                            let oidcOrigin: string | null = null;
+                            try {
+                                oidcOrigin = new URL(issuer).origin;
+                            } catch {
+                                oidcOrigin = null;
+                            }
+                            const pictureUrl = resolveAvatarUrl(
+                                user.avatarUrl ?? buildCuteAvatarPath(user.id),
+                                oidcOrigin,
+                            );
+                            if (pictureUrl) {
+                                claimsObj.picture = pictureUrl;
+                            }
                         }
 
                         if (shouldIncludeAll || scopeList.includes('phone')) {
@@ -192,6 +206,7 @@ export class OidcService implements OnModuleInit {
                 profile: [
                     'name',
                     'preferred_username',
+                    'picture',
                     'roles',
                     'permissions',
                     'https://angkorgate.com/permissions',

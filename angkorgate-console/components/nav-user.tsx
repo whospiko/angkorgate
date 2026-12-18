@@ -90,7 +90,12 @@ export function NavUser({ user }: NavUserProps) {
           >
             <Avatar>
               {user.avatar ? (
-                <AvatarImage src={user.avatar} alt={user.name} />
+                <AvatarImage
+                  src={user.avatar}
+                  alt={user.name}
+                  keepMounted
+                  className="data-[loading]:hidden data-[error]:hidden"
+                />
               ) : null}
               <AvatarFallback className="font-mono text-xs">{initials}</AvatarFallback>
             </Avatar>
@@ -111,7 +116,12 @@ export function NavUser({ user }: NavUserProps) {
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                   <Avatar>
                     {user.avatar ? (
-                      <AvatarImage src={user.avatar} alt={user.name} />
+                      <AvatarImage
+                        src={user.avatar}
+                        alt={user.name}
+                        keepMounted
+                        className="data-[loading]:hidden data-[error]:hidden"
+                      />
                     ) : null}
                     <AvatarFallback className="font-mono text-xs">{initials}</AvatarFallback>
                   </Avatar>

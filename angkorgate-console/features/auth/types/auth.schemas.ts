@@ -16,6 +16,8 @@ export interface UserSummary {
   id: string
   email: string | null
   phone: string | null
+  fullName?: string | null
+  avatarUrl?: string | null
   roles: string[]
   mustChangePassword: boolean
 }

@@ -16,6 +16,7 @@ import { MailService } from '../../notifications/services/mail.service';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
+import { generateDefaultCuteAvatarPath } from '../../common/utils/cute-avatar.util';
 import { InviteUserDto } from '../dto/invite-user.dto';
 import { UserResponseDto } from '../dto/user-response.dto';
 import { User } from '../entities/user.entity';
@@ -81,6 +82,7 @@ export class UserInvitationService {
                 this.userRepo.create({
                     email,
                     phone: null,
+                    avatarUrl: generateDefaultCuteAvatarPath(),
                     passwordHash: placeholderHash,
                     isActive: false,
                     isEmailVerified: false,

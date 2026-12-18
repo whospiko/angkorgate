@@ -11,7 +11,6 @@ import {
   RiShieldUserLine,
   RiLockPasswordLine,
   RiArrowLeftLine,
-  RiUserLine,
   RiBuildingLine,
   RiCheckLine,
   RiCloseLine,
@@ -27,6 +26,7 @@ import type {
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import type { Role, Permission } from "@/features/rbac/types/rbac.types"
 import { OAuthProviderIcon } from "@/components/oauth-provider-icon"
+import { UserAvatar } from "@/components/user-avatar"
 import { UserInfoTab } from "./user-info-tab"
 import { UserAssignTab } from "./user-assign-tab"
 import { UserAppsTab } from "./user-apps-tab"
@@ -82,9 +82,17 @@ export function UserDetailTabsView({
       <div className="rounded-none border border-border/60 bg-card p-6 shadow-none">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex aspect-square size-14 items-center justify-center rounded-none bg-primary/10 text-primary border border-primary/20 shadow-none">
-              <RiUserLine className="size-7" />
-            </div>
+            <UserAvatar
+              src={user.avatarUrl}
+              fallbackSeed={user.id}
+              name={
+                (linkedAccount.type !== "none" ? linkedAccount.data.fullName : undefined) ||
+                user.fullName
+              }
+              email={user.email}
+              className="size-14 border border-primary/25 bg-primary/10"
+              fallbackClassName="text-base font-bold text-primary font-mono"
+            />
 
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">

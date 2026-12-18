@@ -208,6 +208,7 @@ export class OauthLoginService {
             email: profile.email ?? undefined,
             password: randomPasswordHash,
             isEmailVerified: profile.emailVerified,
+            ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
         });
 
         await this.rbac.assignRoleToUser(user.id, 'CUSTOMER', user.id);

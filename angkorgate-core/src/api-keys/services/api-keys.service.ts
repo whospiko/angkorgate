@@ -77,6 +77,7 @@ export class ApiKeysService {
                     { name: 'email', label: 'Email Address', type: 'string', isPii: true, isDefault: true },
                     { name: 'phone', label: 'Phone Number', type: 'string', isPii: true, isDefault: false },
                     { name: 'fullName', label: 'Full Name', type: 'string', isPii: false, isDefault: true },
+                    { name: 'avatarUrl', label: 'Avatar URL', type: 'url', isPii: false, isDefault: false },
                     { name: 'roles', label: 'Assigned Roles', type: 'array', isPii: false, isDefault: true },
                     { name: 'isActive', label: 'Active Status', type: 'boolean', isPii: false, isDefault: true },
                     { name: 'isEmailVerified', label: 'Email Verified', type: 'boolean', isPii: false, isDefault: false },

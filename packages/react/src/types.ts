@@ -15,6 +15,8 @@ export interface AngkorGateUser {
   email: string | null;
   name: string | null;
   preferredUsername?: string | null;
+  picture?: string | null;
+  avatarUrl?: string | null;
   emailVerified?: boolean;
   phone?: string | null;
   phoneVerified?: boolean;

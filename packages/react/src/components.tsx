@@ -280,6 +280,15 @@ export function UserProfile({
   if (!isLoaded || !isSignedIn || !user) return null;
 
   const displayName = user.name || user.preferredUsername || user.email || user.id;
+  const initials = getUserInitials(user);
+  const avatarUrl =
+    user.picture ??
+    user.avatarUrl ??
+    (typeof user.claims.picture === "string"
+      ? user.claims.picture
+      : typeof user.claims.avatarUrl === "string"
+        ? user.claims.avatarUrl
+        : null);
 
   return (
     <div
@@ -306,18 +315,52 @@ export function UserProfile({
           flexWrap: "wrap",
         }}
       >
-        <div>
-          <div style={{ fontWeight: 700, fontSize: 16 }}>{displayName}</div>
-          {user.email && (
-            <div style={{ fontSize: 13, color: "#a1a1aa", marginTop: 2 }}>
-              {user.email}
-            </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={displayName}
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: "50%",
+                objectFit: "cover",
+                flexShrink: 0,
+              }}
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: "50%",
+                background: "#4f46e5",
+                color: "#fff",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 15,
+                fontWeight: 700,
+                flexShrink: 0,
+              }}
+            >
+              {initials}
+            </span>
           )}
-          {user.phone && (
-            <div style={{ fontSize: 12, color: "#a1a1aa", marginTop: 2 }}>
-              {user.phone}
-            </div>
-          )}
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{displayName}</div>
+            {user.email && (
+              <div style={{ fontSize: 13, color: "#a1a1aa", marginTop: 2 }}>
+                {user.email}
+              </div>
+            )}
+            {user.phone && (
+              <div style={{ fontSize: 12, color: "#a1a1aa", marginTop: 2 }}>
+                {user.phone}
+              </div>
+            )}
+          </div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           {showAccountLink && (
@@ -464,11 +507,13 @@ export function UserButton({
   const displayName = user.name || user.preferredUsername || user.email || user.id;
   const initials = getUserInitials(user);
   const avatarUrl =
-    typeof user.claims.picture === "string"
+    user.picture ??
+    user.avatarUrl ??
+    (typeof user.claims.picture === "string"
       ? user.claims.picture
       : typeof user.claims.avatarUrl === "string"
         ? user.claims.avatarUrl
-        : null;
+        : null);
 
   return (
     <div

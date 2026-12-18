@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UserSummaryDto {
     @ApiProperty({ description: 'User ID', example: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' })
@@ -9,6 +9,9 @@ export class UserSummaryDto {
 
     @ApiProperty({ description: 'User phone number', example: '+85512345678', nullable: true })
     phone: string | null;
+
+    @ApiPropertyOptional({ description: 'Profile avatar image URL', example: '/auth/avatars/cute/cute-a1b2c3d4.svg', nullable: true })
+    avatarUrl?: string | null;
 
     @ApiProperty({ description: 'Assigned role names', example: ['admin', 'customer'] })
     roles: string[];

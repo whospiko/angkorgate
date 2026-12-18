@@ -16,6 +16,8 @@ export interface AngkorGateUser {
   email: string | null;
   name: string | null;
   preferredUsername?: string | null;
+  picture?: string | null;
+  avatarUrl?: string | null;
   emailVerified?: boolean;
   phone?: string | null;
   phoneVerified?: boolean;
@@ -72,6 +74,7 @@ export interface CoreUserSummary {
   id: string;
   email: string | null;
   phone: string | null;
+  avatarUrl?: string | null;
   roles: string[];
   mustChangePassword: boolean;
 }
@@ -102,6 +105,7 @@ export interface UserProfileRecord {
   email: string | null;
   phone: string | null;
   fullName: string | null;
+  avatarUrl?: string | null;
   roles: string[];
   permissions: string[];
   isEmailVerified: boolean;

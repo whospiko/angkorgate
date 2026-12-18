@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { User } from '../entities/user.entity';
 import { createMockRepository } from '../../../test/mocks/repository.mock';
@@ -68,6 +68,33 @@ describe('UsersService', () => {
             );
             expect(result.id).toBe('u1');
             expect(result).not.toHaveProperty('passwordHash');
+            expect(result.avatarUrl).toMatch(/\/auth\/avatars\/cute\/.+\.svg$/);
+        });
+
+        it('assigns distinct cute default avatars across newly created users', async () => {
+            repo.findOne.mockResolvedValue(null);
+            repo.create.mockImplementation((d) => d);
+            let idx = 0;
+            repo.save.mockImplementation((d) => Promise.resolve({ id: `u-${++idx}`, ...d }));
+
+            const first = await service.create({ email: 'first@b.com', password: 'hashed-value' });
+            const second = await service.create({ email: 'second@b.com', password: 'hashed-value' });
+
+            expect(first.avatarUrl).toMatch(/\/auth\/avatars\/cute\/cute-[0-9a-f]+\.svg$/);
+            expect(second.avatarUrl).toMatch(/\/auth\/avatars\/cute\/cute-[0-9a-f]+\.svg$/);
+            expect(first.avatarUrl).not.toBe(second.avatarUrl);
+        });
+
+        it('rejects unsafe avatarUrl on create', async () => {
+            repo.findOne.mockResolvedValue(null);
+
+            await expect(
+                service.create({
+                    email: 'bad@b.com',
+                    password: 'hashed-value',
+                    avatarUrl: 'javascript:alert(1)',
+                }),
+            ).rejects.toThrow(BadRequestException);
         });
 
         it('validates and assigns appCodes when creating a user', async () => {

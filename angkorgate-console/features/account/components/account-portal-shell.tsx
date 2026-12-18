@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useTheme } from "next-themes"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { UserAvatar } from "@/components/user-avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -63,12 +63,16 @@ export function AccountPortalShell({
     await logoutAction()
   }
 
-  const initials = (profile.fullName || profile.email || "AG")
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase()
+  const headerAvatar = (
+    <UserAvatar
+      src={profile.avatarUrl}
+      fallbackSeed={profile.id || profile.email}
+      name={profile.fullName}
+      email={profile.email}
+      className="h-8 w-8 border border-border bg-muted"
+      fallbackClassName="text-xs font-bold text-primary font-mono"
+    />
+  )
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -134,11 +138,7 @@ export function AccountPortalShell({
           {/* User Menu Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger render={<button />} className="flex items-center gap-2 rounded-none focus:outline-none focus:ring-2 focus:ring-primary/50">
-              <Avatar className="h-8 w-8 border border-border bg-muted">
-                <AvatarFallback className="text-xs font-bold text-primary font-mono">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
+              {headerAvatar}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 border-border bg-card">
               <DropdownMenuLabel className="font-normal">

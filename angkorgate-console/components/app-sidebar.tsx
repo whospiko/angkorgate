@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation"
 import { NavMain } from "@/components/nav-main"
 import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
+import { resolveUserAvatarUrl } from "@/lib/avatar"
 import {
   Sidebar,
   SidebarContent,
@@ -215,7 +216,10 @@ const NAV_SECONDARY_ITEMS: SecondaryNavItemConfig<React.ReactNode>[] = [
 
 export interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   currentUser?: {
+    id?: string
     email: string | null
+    fullName?: string | null
+    avatarUrl?: string | null
     roles: string[]
   } | null
   userPermissions?: string[]
@@ -281,8 +285,12 @@ export function AppSidebar({
   }, [portalMeta.includeSecondaryHealth, userPermissions])
 
   const displayUser = {
-    name: currentUser?.email?.split("@")[0] || "Administrator",
+    name: currentUser?.fullName || currentUser?.email?.split("@")[0] || "Administrator",
     email: currentUser?.email || "admin@angkorgate.local",
+    avatar: resolveUserAvatarUrl(
+      currentUser?.avatarUrl,
+      currentUser?.id || currentUser?.email
+    ),
     role: currentUser?.roles?.join(", ") || "ADMIN",
   }
 

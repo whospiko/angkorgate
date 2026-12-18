@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsEmail, IsOptional, IsString, Matches, MinLength, ValidateIf } from 'class-validator';
+import { IsArray, IsBoolean, IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 export class CreateUserDto {
     @ApiPropertyOptional({
@@ -71,4 +71,15 @@ export class CreateUserDto {
     @IsArray()
     @IsString({ each: true })
     appCodes?: string[];
+
+    @ApiPropertyOptional({
+        description: 'Profile avatar URL (defaults to a unique generated cute avatar when omitted)',
+        example: '/auth/avatars/cute/cute-a1b2c3d4.svg',
+        nullable: true,
+    })
+    @IsOptional()
+    @ValidateIf((o) => o.avatarUrl !== undefined && o.avatarUrl !== null && o.avatarUrl !== '')
+    @IsString()
+    @MaxLength(2048)
+    avatarUrl?: string | null;
 }

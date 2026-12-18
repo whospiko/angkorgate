@@ -31,6 +31,7 @@ export interface User {
   email: string | null
   phone?: string | null
   fullName?: string | null
+  avatarUrl?: string | null
   oauthProviders?: string[]
   phoneNumber?: string | null
   isActive: boolean

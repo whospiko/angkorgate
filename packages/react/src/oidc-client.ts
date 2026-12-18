@@ -681,6 +681,12 @@ export function claimsToAngkorGateUser(
   const employeeRaw = asPlainObject(
     claims.employee ?? claims["https://angkorgate.com/employee"]
   );
+  const picture =
+    typeof claims.picture === "string"
+      ? claims.picture
+      : typeof claims.avatarUrl === "string"
+        ? claims.avatarUrl
+        : null;
 
   return {
     id: claims.sub,
@@ -696,6 +702,8 @@ export function claimsToAngkorGateUser(
       typeof claims.preferred_username === "string"
         ? claims.preferred_username
         : null,
+    picture,
+    avatarUrl: picture,
     emailVerified:
       typeof claims.email_verified === "boolean"
         ? claims.email_verified

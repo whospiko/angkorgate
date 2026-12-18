@@ -18,6 +18,7 @@ export interface UserProfile {
   email: string | null
   phone: string | null
   fullName: string | null
+  avatarUrl?: string | null
   roles: string[]
   permissions: string[]
   isEmailVerified: boolean
@@ -31,6 +32,7 @@ export interface UserProfile {
 export interface UpdateProfileInput {
   fullName?: string
   phone?: string
+  avatarUrl?: string | null
 }
 
 export type SessionDeviceType =

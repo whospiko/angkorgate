@@ -6,7 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { UserAvatar } from "@/components/user-avatar"
+import {
+  buildCuteAvatarPath,
+  createRandomCuteAvatarSeed,
+  resolveUserAvatarUrl,
+} from "@/lib/avatar"
 import {
   RiUserLine,
   RiMailLine,
@@ -18,6 +23,8 @@ import {
   RiFileCopyLine,
   RiTimeLine,
   RiInformationLine,
+  RiRefreshLine,
+  RiSparklingLine,
 } from "@remixicon/react"
 import type { UserProfile } from "../types/account.types"
 import { updateMyProfile } from "../server/account-actions"
@@ -33,6 +40,10 @@ export function AccountProfileTab({
 }: AccountProfileTabProps) {
   const [fullName, setFullName] = useState(profile.fullName || "")
   const [phone, setPhone] = useState(profile.phone || "")
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl || "")
+  const [presetSeeds, setPresetSeeds] = useState<string[]>(() =>
+    [1, 2, 3, 4, 5, 6].map((n) => `${profile.id}-buddy-${n}`)
+  )
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState<{
     type: "success" | "error"
@@ -51,13 +62,18 @@ export function AccountProfileTab({
     setLoading(true)
     setFeedback(null)
 
+    const nextAvatar = avatarUrl.trim()
     const result = await updateMyProfile({
       fullName: fullName.trim() || undefined,
       phone: phone.trim() || undefined,
+      ...(nextAvatar && nextAvatar !== (profile.avatarUrl || "")
+        ? { avatarUrl: nextAvatar }
+        : {}),
     })
 
     setLoading(false)
     if (result.success && result.data) {
+      setAvatarUrl(result.data.avatarUrl || nextAvatar)
       setFeedback({ type: "success", message: result.message || "Profile updated." })
       if (onProfileUpdated) {
         onProfileUpdated(result.data)
@@ -70,12 +86,18 @@ export function AccountProfileTab({
     }
   }
 
-  const initials = (profile.fullName || profile.email || "AG")
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase()
+  const handleShufflePresets = () => {
+    setPresetSeeds(Array.from({ length: 6 }, () => createRandomCuteAvatarSeed()))
+  }
+
+  const handlePickCuteAvatar = (seed: string) => {
+    setAvatarUrl(buildCuteAvatarPath(seed))
+  }
+
+  const handleInstantNewCuteAvatar = () => {
+    const seed = createRandomCuteAvatarSeed()
+    setAvatarUrl(buildCuteAvatarPath(seed))
+  }
 
   return (
     <div className="space-y-6">
@@ -84,11 +106,14 @@ export function AccountProfileTab({
         <CardContent className="pt-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <Avatar className="h-16 w-16 border-2 border-primary/20 bg-muted">
-                <AvatarFallback className="text-lg font-bold text-primary font-mono">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
+              <UserAvatar
+                src={avatarUrl || profile.avatarUrl}
+                fallbackSeed={profile.id || profile.email}
+                name={profile.fullName}
+                email={profile.email}
+                className="h-16 w-16 border-2 border-primary/20 bg-muted"
+                fallbackClassName="text-lg font-bold text-primary font-mono"
+              />
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-xl font-bold font-sans">
@@ -175,6 +200,75 @@ export function AccountProfileTab({
                     className="pl-9 bg-background border-border font-mono text-sm"
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* Cute Default Avatar Picker */}
+            <div className="rounded-none border border-border/70 bg-muted/20 p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <Label className="text-xs font-mono text-muted-foreground flex items-center gap-1.5">
+                    <RiSparklingLine className="h-3.5 w-3.5 text-primary" />
+                    PROFILE AVATAR
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Pick a cute AngkorGate buddy or shuffle for a fresh unique look.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleInstantNewCuteAvatar}
+                    className="h-8 text-xs font-mono rounded-none"
+                  >
+                    <RiSparklingLine className="h-3.5 w-3.5 mr-1.5 text-primary" />
+                    Randomize
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleShufflePresets}
+                    className="h-8 text-xs font-mono rounded-none"
+                  >
+                    <RiRefreshLine className="h-3.5 w-3.5 mr-1.5" />
+                    More Styles
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {presetSeeds.map((seed) => {
+                  const candidatePath = buildCuteAvatarPath(seed)
+                  const previewUrl = resolveUserAvatarUrl(candidatePath)
+                  const isSelected =
+                    avatarUrl === candidatePath ||
+                    (avatarUrl && previewUrl && avatarUrl === previewUrl)
+                  return (
+                    <button
+                      key={seed}
+                      type="button"
+                      onClick={() => handlePickCuteAvatar(seed)}
+                      title="Select cute avatar"
+                      className={`group relative size-12 rounded-none border transition-colors cursor-pointer overflow-hidden bg-card ${
+                        isSelected
+                          ? "border-primary ring-2 ring-primary/40"
+                          : "border-border hover:border-primary/60"
+                      }`}
+                    >
+                      {previewUrl ? (
+                        <UserAvatar
+                          src={candidatePath}
+                          fallbackSeed={seed}
+                          name="Cute avatar option"
+                          className="size-full border-0 bg-transparent"
+                        />
+                      ) : null}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
