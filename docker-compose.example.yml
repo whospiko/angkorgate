@@ -1,0 +1,64 @@
+# Example production/staging Docker Compose stack for AngkorGate IAM
+#
+# Quick start:
+#   cp docker-compose.example.yml docker-compose.yml
+#   docker compose up -d
+#   Open http://127.0.0.1:8080/setup to complete visual database, Redis & admin setup.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: angkorgate-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-angkorgate}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change_me_strong_db_password}
+      POSTGRES_DB: ${DB_NAME:-angkorgate}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-angkorgate} -d ${DB_NAME:-angkorgate}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: angkorgate-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  angkorgate:
+    image: ghcr.io/whospiko/angkorgate:latest
+    container_name: angkorgate
+    restart: unless-stopped
+    pull_policy: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    command: ["start"]
+    environment:
+      # Optional: set --hostname or AG_PUBLIC_URL when serving behind a domain reverse proxy
+      # AG_PUBLIC_URL: https://auth.example.com
+      # TRUST_PROXY: "1"
+      PORT: "8080"
+    volumes:
+      - angkorgate_data:/data
+      - angkorgate_uploads:/app/angkorgate-core/uploads
+
+volumes:
+  pgdata:
+  redisdata:
+  angkorgate_data:
+  angkorgate_uploads:

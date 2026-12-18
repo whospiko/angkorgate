@@ -13,7 +13,7 @@ An open-source, self-hostable Identity & Access Management (IAM) platform inspir
 [![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%20%2F%20SQLite-4169E1?style=flat-square&logo=postgresql&logoColor=white)](apps/core/package.json)
 [![Redis](https://img.shields.io/badge/Cache-Redis-DC382D?style=flat-square&logo=redis&logoColor=white)](apps/core/package.json)
 [![Contributions](https://img.shields.io/badge/Contributions-Closed-DC2626?style=flat-square)](#-contributing)
-[![License](https://img.shields.io/badge/License-MIT%20(planned)-blue?style=flat-square)](#-license)
+[![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
 [Features](#-features) • [Architecture](#️-architecture) • [Quick Start](#-quick-start) • [Configuration](#️-environment-configuration) • [Contributing](#-contributing) • [Origin](#-origin)
 
@@ -242,4 +242,4 @@ Inspired by **Angkor** — a timeless symbol of Cambodian heritage, strength, an
 
 ## 📄 License
 
-MIT License (planned).
+Licensed under the [MIT License](LICENSE).

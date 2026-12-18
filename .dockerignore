@@ -28,3 +28,4 @@ reports
 .gitleaks.toml
 .trivyignore
 docker-compose.example.yaml
+docker-compose.example.yml

@@ -11,6 +11,7 @@ paths = [
   '''(?:^|/)apps/console/.*\.test\.ts$''',
   '''(?:^|/)packages/.*/.*\.test\.ts$''',
   '''\.example$''',
+  '''(?:^|/)docker-compose\.example\.ya?ml$''',
   '''(?:^|/)README\.md$''',
   '''(?:^|/)docs/''',
   '''(?:^|/)examples/''',
