@@ -52,6 +52,12 @@ export class AppSetting {
     @Column({ name: 'email_verification_required', type: 'boolean', default: true })
     emailVerificationRequired: boolean;
 
+    @Column(colArrayText('default_register_roles'))
+    defaultRegisterRoles: string[];
+
+    @Column({ name: 'auto_assign_on_register', type: 'boolean', default: true })
+    autoAssignOnRegister: boolean;
+
     // Retained for backward compatibility
     @Column({ name: 'allowed_redirect_urls', type: 'jsonb', default: () => "'[]'" })
     allowedRedirectUrls: string[];

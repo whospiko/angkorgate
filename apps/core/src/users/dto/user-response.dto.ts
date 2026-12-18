@@ -59,6 +59,7 @@ export class UserResponseDto {
         dto.id = user.id;
         dto.email = user.email;
         dto.phone = user.phone;
+        dto.fullName = user.fullName ?? null;
         dto.avatarUrl = resolveAvatarUrl(user.avatarUrl ?? (user.id ? buildCuteAvatarPath(user.id) : null));
         dto.isActive = user.isActive;
         dto.isEmailVerified = user.isEmailVerified;

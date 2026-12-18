@@ -1,4 +1,6 @@
 export * from "./components/login-form"
+export * from "./components/register-form"
+export * from "./components/verify-email-card"
 export * from "./components/not-found-experience"
 export type { LoginEditorModeProps } from "./components/login-templates/editor-block-wrapper"
 export * from "./components/oauth-providers"

@@ -65,7 +65,7 @@ export async function getAvailableOAuthProviders(): Promise<PublicOAuthProvider[
   return res.providers
 }
 
-export async function getPublicOAuthConfig(): Promise<{
+export async function getPublicOAuthConfig(appCode?: string | null): Promise<{
   providers: PublicOAuthProvider[]
   callbackBaseUrl: string | null
   webUrl: string | null
@@ -75,7 +75,9 @@ export async function getPublicOAuthConfig(): Promise<{
       providers: PublicOAuthProvider[]
       callbackBaseUrl?: string
       webUrl?: string
-    }>("/auth/oauth/providers")
+    }>("/auth/oauth/providers", {
+      headers: appCode?.trim() ? { "X-App-Code": appCode.trim() } : undefined,
+    })
     return {
       providers: Array.isArray(res?.providers) ? res.providers : [],
       callbackBaseUrl: res?.callbackBaseUrl ?? null,

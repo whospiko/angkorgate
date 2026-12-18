@@ -89,12 +89,14 @@ export class AuthController {
     @Post('register')
     @Throttle({ default: { limit: 3, ttl: 60_000 } }) // 3 attempts / min / IP
     @HttpCode(HttpStatus.CREATED)
-    @ApiOperation({ summary: 'Register a new user account' })
+    @ApiOperation({ summary: 'Register a new user account (global or application-scoped)' })
     @ApiResponse({ status: 201, description: 'User registered successfully' })
     @ApiResponse({ status: 400, description: 'Validation error' })
+    @ApiResponse({ status: 403, description: 'Self-registration is disabled for this system or application' })
     @ApiResponse({ status: 409, description: 'Email or phone already registered' })
     register(@Body() dto: RegisterCustomerDto, @Req() req: Request) {
-        return this.auth.registerCustomer(dto, this.ctxFrom(req));
+        const appContext = (req as Request & { appContext?: any }).appContext ?? null;
+        return this.auth.registerCustomer(dto, this.ctxFrom(req), appContext);
     }
 
     @Post('refresh')

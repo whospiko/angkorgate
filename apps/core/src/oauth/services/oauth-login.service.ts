@@ -42,6 +42,7 @@ export class OauthLoginService {
     async loginWithProfile(
         profile: OauthProfile,
         ctx: { ip?: string; userAgent?: string },
+        appCode?: string | null,
     ): Promise<{ tokens: unknown; userId: string }> {
         // 1. Existing oauth link
         const existing = await this.accountsRepo.findOne({
@@ -129,7 +130,7 @@ export class OauthLoginService {
         }
 
         // 3. Create user + link
-        const created = await this.createUserWithProfile(profile, ctx);
+        const created = await this.createUserWithProfile(profile, ctx, appCode);
         return created;
     }
 
@@ -182,6 +183,7 @@ export class OauthLoginService {
     private async createUserWithProfile(
         profile: OauthProfile,
         ctx: { ip?: string; userAgent?: string },
+        appCode?: string | null,
     ): Promise<{ tokens: unknown; userId: string }> {
         const allowEmailLess = profile.provider === 'telegram';
         if (!profile.email && !allowEmailLess) {
@@ -199,19 +201,57 @@ export class OauthLoginService {
             );
         }
 
+        const authWithPolicy = this.auth as AuthService & {
+            resolveRegistrationPolicy?: AuthService['resolveRegistrationPolicy'];
+            enrollRegisteredUser?: AuthService['enrollRegisteredUser'];
+        };
+        const policy =
+            typeof authWithPolicy.resolveRegistrationPolicy === 'function'
+                ? await authWithPolicy.resolveRegistrationPolicy(appCode ?? null)
+                : {
+                      app: null,
+                      registrationEnabled: true,
+                      emailVerificationRequired: true,
+                      roles: ['CUSTOMER'],
+                      autoAssignOnRegister: true,
+                  };
+
+        if (!policy.registrationEnabled) {
+            throw new ForbiddenException(
+                policy.app
+                    ? `Self-registration is disabled for "${policy.app.name}".`
+                    : 'Self-registration is currently disabled.',
+            );
+        }
+
         // Create user (no password — they'll use OAuth)
         // Store a non-bcrypt marker containing "hash" so UsersService passes it through without hashing
         // and StepUpService knows this account has no local password.
         const randomPasswordHash = `oauth_no_password_hash_${generateSecureToken(24)}`;
 
+        const fullName =
+            profile.fullName?.trim() ||
+            [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() ||
+            undefined;
+
         const user = await this.users.create({
             email: profile.email ?? undefined,
+            fullName,
             password: randomPasswordHash,
             isEmailVerified: profile.emailVerified,
             ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
         });
 
-        await this.rbac.assignRoleToUser(user.id, 'CUSTOMER', user.id);
+        const rolesToAssign = policy.roles.length > 0 ? policy.roles : ['CUSTOMER'];
+        if (typeof authWithPolicy.enrollRegisteredUser === 'function') {
+            await authWithPolicy.enrollRegisteredUser(
+                user.id,
+                policy.app && policy.autoAssignOnRegister ? policy.app.appCode : null,
+                rolesToAssign,
+            );
+        } else {
+            await this.rbac.assignRoleToUser(user.id, 'CUSTOMER', user.id);
+        }
         await this.linkAccount(user.id, profile);
 
         void this.audit.log({

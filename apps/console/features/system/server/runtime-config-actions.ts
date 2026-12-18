@@ -22,15 +22,46 @@ export interface KubernetesSecretLinkResponse {
   link: KubernetesSecretLinkView
 }
 
-export async function getPublicAuthMethods(): Promise<PublicAuthMethods> {
+export async function getPublicAuthMethods(
+  appCode?: string | null,
+  interactionUid?: string | null
+): Promise<PublicAuthMethods> {
   try {
-    return await apiClient.get<PublicAuthMethods>("/system/auth-methods")
+    let resolvedAppCode = appCode?.trim() || null
+    let interactionApp: PublicAuthMethods["app"] = null
+
+    if (interactionUid?.trim()) {
+      try {
+        const ctx = await apiClient.get<{
+          clientId?: string | null
+          app?: PublicAuthMethods["app"]
+        }>(`/oidc/interaction/${encodeURIComponent(interactionUid.trim())}/public`)
+        if (ctx?.clientId) resolvedAppCode = ctx.clientId
+        if (ctx?.app) interactionApp = ctx.app
+      } catch {
+        // Interaction may be expired or mocked
+      }
+    }
+
+    const query = resolvedAppCode
+      ? `?app=${encodeURIComponent(resolvedAppCode)}`
+      : ""
+    const res = await apiClient.get<PublicAuthMethods>(
+      `/system/auth-methods${query}`
+    )
+    if (!res.app && interactionApp) {
+      return { ...res, app: interactionApp }
+    }
+    return res
   } catch {
     return {
       passkeyEnabled: false,
       magicLinkEnabled: false,
       emailOtpEnabled: false,
       smsOtpEnabled: false,
+      registrationEnabled: true,
+      emailVerificationRequired: true,
+      app: null,
     }
   }
 }

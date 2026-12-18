@@ -35,6 +35,8 @@ export interface AppSetting {
   passwordLoginEnabled: boolean
   registrationEnabled: boolean
   emailVerificationRequired: boolean
+  defaultRegisterRoles?: string[]
+  autoAssignOnRegister?: boolean
   allowedRedirectUrls: string[]
   createdAt?: string
   updatedAt?: string
@@ -69,6 +71,8 @@ export const CreateAppSchema = z.object({
   passwordLoginEnabled: z.boolean().optional().default(true),
   registrationEnabled: z.boolean().optional().default(true),
   emailVerificationRequired: z.boolean().optional().default(true),
+  defaultRegisterRoles: z.array(z.string()).optional().default([]),
+  autoAssignOnRegister: z.boolean().optional().default(true),
   allowedRedirectUrls: z.array(z.string()).optional(),
 })
 

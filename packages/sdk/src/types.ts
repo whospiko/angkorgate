@@ -207,8 +207,23 @@ export interface RegisterInput {
   phone?: string;
   password: string;
   fullName: string;
-  dateOfBirth: string;
+  dateOfBirth?: string;
   gender?: string;
+  /** Optional target application code (`client_id`) to enroll the new user and apply its default registration role(s). */
+  appCode?: string;
+}
+
+export interface CoreRegisterResponse {
+  message: string;
+  userId: string;
+  verificationRequired?: boolean;
+  appCode?: string | null;
+  assignedRoles?: string[];
+  accessToken?: string;
+  refreshToken?: string;
+  accessTokenExpiresIn?: number;
+  refreshTokenExpiresIn?: number;
+  user?: CoreUserSummary;
 }
 
 /** @deprecated Use `RegisterInput` instead. */

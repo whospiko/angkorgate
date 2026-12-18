@@ -1,4 +1,5 @@
 import {
+    BadRequestException,
     ForbiddenException,
     Injectable,
     Logger,
@@ -41,6 +42,8 @@ export const DEFAULT_ALLOWED_DASHBOARD_ROLES: string[] = [
     'RECEPTIONIST',
 ];
 
+export const DEFAULT_REGISTER_ROLES: string[] = ['CUSTOMER'];
+
 export const DEFAULT_SIDEBAR_GROUP_ROLES: Record<string, string[]> = {
     identity: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER'],
     directory: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER', 'HR', 'ACCOUNTING', 'RECEPTIONIST'],
@@ -74,6 +77,9 @@ export class SystemService {
                 isInitialized: false,
                 appName: 'AngkorGate',
                 allowedDashboardRoles: DEFAULT_ALLOWED_DASHBOARD_ROLES,
+                allowSelfRegistration: true,
+                requireEmailVerificationOnRegister: true,
+                defaultRegisterRoles: DEFAULT_REGISTER_ROLES,
                 enableErpHrModules: true,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
                 logoSize: DEFAULT_LOGO_SIZE,
@@ -82,9 +88,19 @@ export class SystemService {
                 loginCustomization: null,
             });
             await this.configRepo.save(config);
-        } else if (!config.allowedDashboardRoles || config.allowedDashboardRoles.length === 0) {
-            config.allowedDashboardRoles = DEFAULT_ALLOWED_DASHBOARD_ROLES;
-            await this.configRepo.save(config);
+        } else {
+            let dirty = false;
+            if (!config.allowedDashboardRoles || config.allowedDashboardRoles.length === 0) {
+                config.allowedDashboardRoles = DEFAULT_ALLOWED_DASHBOARD_ROLES;
+                dirty = true;
+            }
+            if (!config.defaultRegisterRoles || config.defaultRegisterRoles.length === 0) {
+                config.defaultRegisterRoles = DEFAULT_REGISTER_ROLES;
+                dirty = true;
+            }
+            if (dirty) {
+                await this.configRepo.save(config);
+            }
         }
         return config;
     }
@@ -275,6 +291,28 @@ export class SystemService {
                 ? Array.from(new Set(dto.allowedDashboardRoles.map((r) => r.trim().toUpperCase()).filter(Boolean)))
                 : [];
             config.allowedDashboardRoles = sanitized.length > 0 ? sanitized : ['ADMIN'];
+        }
+        if (dto.allowSelfRegistration !== undefined) {
+            config.allowSelfRegistration = dto.allowSelfRegistration;
+        }
+        if (dto.requireEmailVerificationOnRegister !== undefined) {
+            config.requireEmailVerificationOnRegister = dto.requireEmailVerificationOnRegister;
+        }
+        if (dto.defaultRegisterRoles !== undefined) {
+            const cleaned = Array.isArray(dto.defaultRegisterRoles)
+                ? Array.from(new Set(dto.defaultRegisterRoles.map((r) => r.trim()).filter(Boolean)))
+                : [];
+            if (cleaned.length > 0 && typeof this.rbacService?.findAllRoles === 'function') {
+                const allRoles = await this.rbacService.findAllRoles();
+                const validCodes = new Set(allRoles.map((r) => r.code));
+                const unknown = cleaned.filter((c) => !validCodes.has(c));
+                if (unknown.length > 0) {
+                    throw new BadRequestException(
+                        `Unknown default register role(s): ${unknown.join(', ')}`,
+                    );
+                }
+            }
+            config.defaultRegisterRoles = cleaned.length > 0 ? cleaned : DEFAULT_REGISTER_ROLES;
         }
         if (dto.enableErpHrModules !== undefined) {
             config.enableErpHrModules = dto.enableErpHrModules;

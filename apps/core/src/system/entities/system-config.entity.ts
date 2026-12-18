@@ -47,6 +47,15 @@ export class SystemConfig {
     @Column({ name: 'allowed_dashboard_roles', type: 'simple-array', nullable: true })
     allowedDashboardRoles?: string[];
 
+    @Column({ name: 'allow_self_registration', type: 'boolean', default: true })
+    allowSelfRegistration: boolean;
+
+    @Column({ name: 'require_email_verification_on_register', type: 'boolean', default: true })
+    requireEmailVerificationOnRegister: boolean;
+
+    @Column({ name: 'default_register_roles', type: 'simple-array', nullable: true })
+    defaultRegisterRoles?: string[];
+
     @Column({ name: 'enable_erp_hr_modules', type: 'boolean', default: true })
     enableErpHrModules: boolean;
 

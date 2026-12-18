@@ -145,6 +145,7 @@ export type {
   RegenerateBackupCodesResponse,
   RegisterCustomerInput,
   RegisterInput,
+  CoreRegisterResponse,
   RequestEmailChangeInput,
   RequestMagicLinkInput,
   RequestOtpInput,

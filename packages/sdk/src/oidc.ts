@@ -91,7 +91,9 @@ export async function buildAuthorizationUrl(params: {
   redirectUri: string;
   scope?: string;
   redirectTo?: string;
-  prompt?: "none" | "login" | "consent" | "select_account" | (string & {});
+  prompt?: "none" | "login" | "consent" | "select_account" | "create" | (string & {});
+  screen_hint?: "login" | "signup" | (string & {});
+  screenHint?: "login" | "signup" | (string & {});
   resource?: string | string[];
   login_hint?: string;
   loginHint?: string;
@@ -120,6 +122,10 @@ export async function buildAuthorizationUrl(params: {
 
   if (params.prompt) {
     query.set("prompt", params.prompt);
+  }
+  const screenHint = params.screen_hint ?? params.screenHint;
+  if (screenHint) {
+    query.set("screen_hint", screenHint);
   }
   if (params.resource) {
     const resources = Array.isArray(params.resource)

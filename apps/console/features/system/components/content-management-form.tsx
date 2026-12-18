@@ -21,6 +21,7 @@ import {
   RiExternalLinkLine,
   RiDragMove2Line,
   RiRestartLine,
+  RiUserAddLine,
 } from "@remixicon/react"
 import { updateBrandingAction } from "../server/system-actions"
 import {
@@ -250,6 +251,22 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
         ? initialBranding.allowedDashboardRoles
         : DEFAULT_ALLOWED_DASHBOARD_ROLES
   )
+  const [allowSelfRegistration, setAllowSelfRegistration] = React.useState<boolean>(
+    branding.allowSelfRegistration ?? initialBranding.allowSelfRegistration ?? true
+  )
+  const [requireEmailVerificationOnRegister, setRequireEmailVerificationOnRegister] =
+    React.useState<boolean>(
+      branding.requireEmailVerificationOnRegister ??
+        initialBranding.requireEmailVerificationOnRegister ??
+        true
+    )
+  const [selectedRegisterRoles, setSelectedRegisterRoles] = React.useState<string[]>(
+    branding.defaultRegisterRoles && branding.defaultRegisterRoles.length > 0
+      ? branding.defaultRegisterRoles
+      : initialBranding.defaultRegisterRoles && initialBranding.defaultRegisterRoles.length > 0
+        ? initialBranding.defaultRegisterRoles
+        : ["CUSTOMER"]
+  )
   const [enableErpHrModules, setEnableErpHrModules] = React.useState<boolean>(
     branding.enableErpHrModules ?? initialBranding.enableErpHrModules ?? true
   )
@@ -299,6 +316,19 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
       } else {
         return [...prev, roleCode]
       }
+    })
+  }
+
+  const handleToggleRegisterRole = (roleCode: string) => {
+    setSelectedRegisterRoles((prev) => {
+      if (prev.includes(roleCode)) {
+        if (prev.length <= 1) {
+          alert("At least one global default registration role must remain selected.")
+          return prev
+        }
+        return prev.filter((r) => r !== roleCode)
+      }
+      return [...prev, roleCode]
     })
   }
 
@@ -647,6 +677,159 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                   <p className="font-mono text-[11px] text-muted-foreground">
                     Users with roles not selected above (e.g. CUSTOMER) are blocked on login and denied access to all /dashboard routes.
                   </p>
+                </div>
+
+                {/* Global Self-Registration & Default Role Policy */}
+                <div className="pt-4 border-t border-border/50 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <Label className="font-heading text-sm font-semibold flex items-center gap-2">
+                        <RiUserAddLine className="size-4 text-primary" />
+                        Self-Registration &amp; Default Role Policy
+                      </Label>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        Control global sign-ups on /register and the fallback role(s) assigned when an app does not specify its own override.
+                      </p>
+                    </div>
+                    <Badge
+                      variant={allowSelfRegistration ? "outline" : "secondary"}
+                      className="font-mono text-[10px]"
+                    >
+                      {allowSelfRegistration ? "Enabled" : "Closed"}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setAllowSelfRegistration((prev) => !prev)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault()
+                          setAllowSelfRegistration((prev) => !prev)
+                        }
+                      }}
+                      className={cn(
+                        "flex items-center justify-between gap-3 rounded-none border px-3 py-2.5 text-xs font-mono transition-colors cursor-pointer select-none",
+                        allowSelfRegistration
+                          ? "border-primary/40 bg-primary/5"
+                          : "border-border/60 bg-muted/20 hover:bg-muted/40"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Checkbox
+                          checked={allowSelfRegistration}
+                          onCheckedChange={(checked) =>
+                            setAllowSelfRegistration(Boolean(checked))
+                          }
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                        <div>
+                          <span className="font-semibold text-foreground block">
+                            Allow Global Self-Registration
+                          </span>
+                          <span className="text-[11px] text-muted-foreground font-sans block">
+                            Show Create an Account link on /login
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() =>
+                        setRequireEmailVerificationOnRegister((prev) => !prev)
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault()
+                          setRequireEmailVerificationOnRegister((prev) => !prev)
+                        }
+                      }}
+                      className={cn(
+                        "flex items-center justify-between gap-3 rounded-none border px-3 py-2.5 text-xs font-mono transition-colors cursor-pointer select-none",
+                        requireEmailVerificationOnRegister
+                          ? "border-primary/40 bg-primary/5"
+                          : "border-border/60 bg-muted/20 hover:bg-muted/40"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Checkbox
+                          checked={requireEmailVerificationOnRegister}
+                          onCheckedChange={(checked) =>
+                            setRequireEmailVerificationOnRegister(Boolean(checked))
+                          }
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                        <div>
+                          <span className="font-semibold text-foreground block">
+                            Require Email Verification
+                          </span>
+                          <span className="text-[11px] text-muted-foreground font-sans block">
+                            Verify email link before initial sign-in
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-none border border-border/60 overflow-hidden divide-y divide-border/40 font-mono text-xs">
+                    {availableRoles.map((role) => {
+                      const isSelected = selectedRegisterRoles.includes(role.code)
+                      return (
+                        <div
+                          key={`reg-${role.code}`}
+                          onClick={() => handleToggleRegisterRole(role.code)}
+                          className={`flex items-center justify-between p-2.5 hover:bg-muted/30 cursor-pointer transition-colors ${
+                            isSelected ? "bg-primary/5" : ""
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={() => handleToggleRegisterRole(role.code)}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                            <div>
+                              <span className="font-semibold text-foreground">
+                                {role.code}
+                              </span>
+                              <span className="text-[11px] text-muted-foreground font-sans block">
+                                {role.name || role.description || "Role"}
+                              </span>
+                            </div>
+                          </div>
+                          <Badge
+                            variant={isSelected ? "outline" : "secondary"}
+                            className="text-[10px]"
+                          >
+                            {isSelected ? "Default on Sign-Up" : "Not Assigned"}
+                          </Badge>
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  <input
+                    type="hidden"
+                    name="allowSelfRegistration"
+                    value={String(allowSelfRegistration)}
+                  />
+                  <input
+                    type="hidden"
+                    name="requireEmailVerificationOnRegister"
+                    value={String(requireEmailVerificationOnRegister)}
+                  />
+                  {selectedRegisterRoles.map((roleCode) => (
+                    <input
+                      key={`reg-hidden-${roleCode}`}
+                      type="hidden"
+                      name="defaultRegisterRoles"
+                      value={roleCode}
+                    />
+                  ))}
                 </div>
 
                 {/* Console Modules Toggle (Pure-IAM vs Full ERP/HR Suite) */}

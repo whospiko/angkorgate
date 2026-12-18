@@ -494,6 +494,7 @@ export async function buildAuthorizationUrl(params: {
   scope: string;
   redirectTo?: string;
   prompt?: string;
+  screenHint?: "login" | "signup" | (string & {});
   loginHint?: string;
   maxAge?: number;
   acrValues?: string;
@@ -518,6 +519,9 @@ export async function buildAuthorizationUrl(params: {
 
   if (params.prompt) {
     query.set("prompt", params.prompt);
+  }
+  if (params.screenHint) {
+    query.set("screen_hint", params.screenHint);
   }
   if (params.loginHint) {
     query.set("login_hint", params.loginHint);

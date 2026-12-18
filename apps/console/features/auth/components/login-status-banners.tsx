@@ -21,7 +21,9 @@ export interface LoginStatusBannersProps {
     | "deniedAccountEmail"
     | "handleSwitchAccount"
     | "setUseDifferentAccount"
-  >
+  > & {
+    activeApp?: LoginController["activeApp"]
+  }
 }
 
 export function LoginStatusBanners({ controller }: LoginStatusBannersProps) {
@@ -36,8 +38,23 @@ export function LoginStatusBanners({ controller }: LoginStatusBannersProps) {
               OpenID Connect Authorization
             </div>
             <div className="text-xs leading-relaxed text-foreground/90">
-              An external application is requesting authorization. Sign in to
-              grant access.
+              {controller.activeApp ? (
+                <>
+                  <span className="font-semibold text-foreground">
+                    {controller.activeApp.name}
+                  </span>{" "}
+                  <span className="text-muted-foreground">
+                    ({controller.activeApp.appCode})
+                  </span>{" "}
+                  is requesting authorization. Sign in or create an account to
+                  continue.
+                </>
+              ) : (
+                <>
+                  An external application is requesting authorization. Sign in to
+                  grant access.
+                </>
+              )}
             </div>
           </div>
         </div>

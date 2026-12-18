@@ -470,6 +470,9 @@ export async function updateBrandingAction(
   formData: FormData
 ): Promise<BrandingActionResult> {
   const allowedRolesRaw = formData.getAll("allowedDashboardRoles").map(String).filter(Boolean)
+  const allowSelfRegistrationRaw = formData.get("allowSelfRegistration")
+  const requireEmailVerificationOnRegisterRaw = formData.get("requireEmailVerificationOnRegister")
+  const defaultRegisterRolesRaw = formData.getAll("defaultRegisterRoles").map(String).filter(Boolean)
   const enableErpHrRaw = formData.get("enableErpHrModules")
   const sidebarGroupRolesRaw = formData.get("sidebarGroupRoles")
 
@@ -522,6 +525,16 @@ export async function updateBrandingAction(
     loginTemplate: loginTemplateRaw,
     loginCustomization: parsedLoginCustomization,
     allowedDashboardRoles: allowedRolesRaw.length > 0 ? allowedRolesRaw : undefined,
+    allowSelfRegistration:
+      allowSelfRegistrationRaw !== null
+        ? String(allowSelfRegistrationRaw) === "true"
+        : undefined,
+    requireEmailVerificationOnRegister:
+      requireEmailVerificationOnRegisterRaw !== null
+        ? String(requireEmailVerificationOnRegisterRaw) === "true"
+        : undefined,
+    defaultRegisterRoles:
+      defaultRegisterRolesRaw.length > 0 ? defaultRegisterRolesRaw : undefined,
     enableErpHrModules: enableErpHrRaw !== null ? String(enableErpHrRaw) === "true" : undefined,
     sidebarGroupRoles: parsedSidebarGroupRoles,
   }

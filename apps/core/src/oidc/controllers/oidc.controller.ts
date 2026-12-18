@@ -27,6 +27,7 @@ import { MfaService } from '../../auth/services/mfa.service';
 import { AppsService } from '../../apps/apps.service';
 import { SkipTransform } from '../../common/decorators/skip-transform.decorator';
 import { OidcLoginDto } from '../dto/oidc-login.dto';
+import { RegisterCustomerDto } from '../../auth/dto/register-customer.dto';
 import { extractClientContext } from '../../auth/utils/client-context.util';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
@@ -282,11 +283,99 @@ export class OidcController {
                 );
             }
 
+            const screenHint = String(details.params?.screen_hint || '').toLowerCase();
+            const promptParam = String(details.params?.prompt || '').toLowerCase();
+            if (screenHint === 'signup' || promptParam === 'create') {
+                return res.redirect(`${consoleUrl}/register?interaction=${encodeURIComponent(details.uid)}`);
+            }
+
             return res.redirect(`${consoleUrl}/login?interaction=${details.uid}`);
         }
 
         return res.status(HttpStatus.BAD_REQUEST).json({
             error: `Unsupported interaction prompt: ${promptName}`,
+        });
+    }
+
+    @Get('interaction/:uid/public')
+    @ApiOperation({ summary: 'Retrieve public application metadata for an OIDC interaction UID (safe for Hosted Login/Register UI)' })
+    @ApiParam({ name: 'uid', description: 'Interaction session UID' })
+    @ApiResponse({ status: 200, description: 'Public interaction context returned' })
+    @ApiResponse({ status: 404, description: 'Interaction expired or not found' })
+    async publicInteractionContext(@Param('uid') uid: string, @Res() res: Response) {
+        const context = await this.oidcService.getPublicInteractionContext?.(uid);
+        if (!context) {
+            return res.status(HttpStatus.NOT_FOUND).json({ error: 'Interaction expired or invalid' });
+        }
+        return res.status(HttpStatus.OK).json(context);
+    }
+
+    @Post('interaction/:uid/register')
+    @HttpCode(HttpStatus.CREATED)
+    @ApiOperation({ summary: 'Self-register a new account within an OIDC interaction for the target application' })
+    @ApiParam({ name: 'uid', description: 'Interaction session UID' })
+    @ApiResponse({ status: 201, description: 'User registered (and auto-authenticated back to application if email verification is disabled)' })
+    @ApiResponse({ status: 400, description: 'Validation error or expired interaction' })
+    @ApiResponse({ status: 403, description: 'Self-registration disabled for this application' })
+    @ApiResponse({ status: 409, description: 'Email or phone already registered' })
+    async registerForInteraction(
+        @Param('uid') uid: string,
+        @Body() body: RegisterCustomerDto,
+        @Req() req: Request,
+        @Res() res: Response,
+    ) {
+        let details: any;
+        try {
+            details = await this.oidcService.oidc.interactionDetails(req, res);
+        } catch (err) {
+            this.logger.error(`Register interaction verification failed for ${uid}`, err);
+            return res.status(HttpStatus.BAD_REQUEST).json({ error: 'Interaction expired or invalid' });
+        }
+
+        const clientId = (details?.params?.client_id as string | undefined) || undefined;
+        const result = await this.authService.registerCustomer(
+            {
+                ...body,
+                appCode: clientId,
+            },
+            extractClientContext(req),
+        );
+
+        if (result.verificationRequired) {
+            return res.status(HttpStatus.CREATED).json({
+                success: true,
+                verificationRequired: true,
+                userId: result.userId,
+                message: result.message,
+                appCode: result.appCode,
+                assignedRoles: result.assignedRoles,
+            });
+        }
+
+        const interactionResult = {
+            login: {
+                accountId: result.userId,
+                remember: true,
+            },
+        };
+
+        if (req.accepts('json') && !req.accepts('html')) {
+            const redirectTo = await this.oidcService.oidc.interactionResult(req, res, interactionResult, {
+                mergeWithLastSubmission: false,
+            });
+            return res.status(HttpStatus.CREATED).json({
+                success: true,
+                verificationRequired: false,
+                userId: result.userId,
+                message: result.message,
+                appCode: result.appCode,
+                assignedRoles: result.assignedRoles,
+                redirectTo,
+            });
+        }
+
+        await this.oidcService.oidc.interactionFinished(req, res, interactionResult, {
+            mergeWithLastSubmission: false,
         });
     }
 

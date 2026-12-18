@@ -162,14 +162,10 @@ export class OauthAuthController {
             throw new Error('No OAuth profile returned');
         }
 
-        const result = await this.login.loginWithProfile(profile, {
-            ip: req.ip,
-            userAgent: req.headers['user-agent']?.toString(),
-        });
-
-        // 1. Check if an active OIDC interaction session is embedded in state
+        // 1. Parse optional OIDC interaction / redirect / appCode from state BEFORE creating account
         let interactionUid: string | undefined;
         let stateRedirect: string | undefined;
+        let stateAppCode: string | undefined;
         if (state) {
             try {
                 const parsed = JSON.parse(
@@ -178,11 +174,30 @@ export class OauthAuthController {
                 if (typeof parsed === 'object' && parsed !== null) {
                     interactionUid = parsed.interaction;
                     stateRedirect = parsed.redirect;
+                    stateAppCode = parsed.appCode;
                 }
             } catch {
                 // Non-JSON or plain state token
             }
         }
+
+        let resolvedAppCode: string | null =
+            stateAppCode || req.appContext?.appCode || null;
+        if (!resolvedAppCode && interactionUid) {
+            const publicCtx = await this.oidcService.getPublicInteractionContext?.(
+                interactionUid,
+            );
+            resolvedAppCode = publicCtx?.clientId ?? null;
+        }
+
+        const result = await this.login.loginWithProfile(
+            profile,
+            {
+                ip: req.ip,
+                userAgent: req.headers['user-agent']?.toString(),
+            },
+            resolvedAppCode,
+        );
 
         if (interactionUid) {
             const accessCheck = await this.oidcService.checkUserAccessForInteraction?.(

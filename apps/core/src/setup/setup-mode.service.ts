@@ -323,6 +323,9 @@ export class SetupModeService {
             supportEmail: null,
             footerText: '© 2026 AngkorGate Open Source',
             allowedDashboardRoles: ['ADMIN'],
+            allowSelfRegistration: true,
+            requireEmailVerificationOnRegister: true,
+            defaultRegisterRoles: ['CUSTOMER'],
             enableErpHrModules: true,
             sidebarGroupRoles: {},
             loginTemplate: DEFAULT_LOGIN_TEMPLATE,
@@ -335,12 +338,18 @@ export class SetupModeService {
         magicLinkEnabled: boolean;
         emailOtpEnabled: boolean;
         smsOtpEnabled: boolean;
+        registrationEnabled: boolean;
+        emailVerificationRequired: boolean;
+        app: null;
     } {
         return {
             passkeyEnabled: process.env.WEBAUTHN_ENABLED === 'true',
             magicLinkEnabled: process.env.PASSWORDLESS_MAGIC_LINK_ENABLED === 'true',
             emailOtpEnabled: process.env.PASSWORDLESS_EMAIL_OTP_ENABLED === 'true',
             smsOtpEnabled: process.env.PASSWORDLESS_SMS_OTP_ENABLED === 'true',
+            registrationEnabled: true,
+            emailVerificationRequired: true,
+            app: null,
         };
     }
 

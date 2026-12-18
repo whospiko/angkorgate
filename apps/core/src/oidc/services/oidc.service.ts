@@ -118,7 +118,7 @@ export class OidcService implements OnModuleInit {
                         }
 
                         if (shouldIncludeAll || scopeList.includes('profile')) {
-                            claimsObj.name = user.email || id;
+                            claimsObj.name = user.fullName || user.email || id;
                             claimsObj.preferred_username = user.email || id;
                             let oidcOrigin: string | null = null;
                             try {
@@ -447,6 +447,56 @@ export class OidcService implements OnModuleInit {
             return { allowed, clientId };
         } catch {
             return { allowed: true };
+        }
+    }
+
+    async getPublicInteractionContext(interactionUid: string): Promise<{
+        uid: string;
+        clientId: string | null;
+        promptName: string | null;
+        screenHint: string | null;
+        app: {
+            appCode: string;
+            name: string;
+            description: string | null;
+            homeUrl: string | null;
+            passwordLoginEnabled: boolean;
+            registrationEnabled: boolean;
+            emailVerificationRequired: boolean;
+            oauthEnabled: boolean;
+            enabledProviders: string[];
+            autoAssignOnRegister: boolean;
+        } | null;
+    } | null> {
+        try {
+            const interaction = await this.oidc?.Interaction?.find(interactionUid);
+            if (!interaction) return null;
+            const clientId = (interaction.params?.client_id as string | undefined) || null;
+            const promptName = (interaction.prompt?.name as string | undefined) || null;
+            const screenHint = (interaction.params?.screen_hint as string | undefined) || null;
+            const app = clientId ? await this.appsService.findByCode(clientId) : null;
+            return {
+                uid: interactionUid,
+                clientId,
+                promptName,
+                screenHint,
+                app: app
+                    ? {
+                          appCode: app.appCode,
+                          name: app.name,
+                          description: app.description ?? null,
+                          homeUrl: app.homeUrl ?? app.rootUrl ?? null,
+                          passwordLoginEnabled: app.passwordLoginEnabled,
+                          registrationEnabled: app.registrationEnabled,
+                          emailVerificationRequired: app.emailVerificationRequired,
+                          oauthEnabled: app.oauthEnabled,
+                          enabledProviders: app.enabledProviders ?? [],
+                          autoAssignOnRegister: app.autoAssignOnRegister ?? true,
+                      }
+                    : null,
+            };
+        } catch {
+            return null;
         }
     }
 

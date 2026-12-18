@@ -574,6 +574,20 @@ export function LoginAuthSurface({
                       : "Sign In")
                   )}
                 </Button>
+                {(controller.registrationEnabled || isEditor) && (
+                  <p className="pt-2 text-center font-mono text-xs text-muted-foreground">
+                    Don&apos;t have an account?{" "}
+                    <Link
+                      href={isEditor ? "#" : controller.registerHref}
+                      onClick={
+                        isEditor ? (e) => e.preventDefault() : undefined
+                      }
+                      className="font-semibold text-primary underline-offset-4 hover:underline"
+                    >
+                      Create an account
+                    </Link>
+                  </p>
+                )}
               </Field>
             </FieldGroup>
           </form>

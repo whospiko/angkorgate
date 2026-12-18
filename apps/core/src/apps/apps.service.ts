@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AppSetting, type AppRbacMode } from './entities/app-setting.entity';
@@ -7,6 +7,7 @@ import { UpdateAppSettingsDto } from './dto/update-app-settings.dto';
 import { CacheService } from '../cache/cache.service';
 import { generateHexSecret } from '../common/utils/crypto.util';
 import { ScopesService } from '../scopes/services/scopes.service';
+import { RbacService } from '../rbac/services/rbac.service';
 import {
     AppUsersResponseDto,
     AssignAppUserResultDto,
@@ -23,6 +24,8 @@ export class AppsService {
         private readonly cache?: CacheService,
         @Optional()
         private readonly appAccess?: UserAppAccessService,
+        @Optional()
+        private readonly rbac?: RbacService,
     ) { }
 
     async findAll(): Promise<AppSetting[]> {
@@ -68,6 +71,27 @@ export class AppsService {
         return permScope ? [...scopes, permScope] : scopes;
     }
 
+    private async normalizeAndValidateRegisterRoles(
+        roles: string[] | undefined,
+    ): Promise<string[]> {
+        if (!roles || roles.length === 0) return [];
+        const cleaned = Array.from(
+            new Set(roles.map((r) => String(r).trim()).filter(Boolean)),
+        );
+        if (cleaned.length === 0) return [];
+        if (typeof this.rbac?.findAllRoles === 'function') {
+            const allRoles = await this.rbac.findAllRoles();
+            const existingCodes = new Set(allRoles.map((r) => r.code));
+            const unknown = cleaned.filter((c) => !existingCodes.has(c));
+            if (unknown.length > 0) {
+                throw new BadRequestException(
+                    `Unknown default register role(s): ${unknown.join(', ')}`,
+                );
+            }
+        }
+        return cleaned;
+    }
+
     async create(dto: CreateAppDto): Promise<AppSetting> {
         const isPublic = dto.isPublicClient ?? false;
         let clientSecret: string | null = null;
@@ -82,6 +106,9 @@ export class AppsService {
                 : dto.allowedRedirectUrls || ['http://localhost:5173/callback'];
 
         const rbacMode: AppRbacMode = dto.rbacMode ?? 'APP_LOCAL';
+        const defaultRegisterRoles = await this.normalizeAndValidateRegisterRoles(
+            dto.defaultRegisterRoles,
+        );
 
         // Resolve scopes: use explicitly provided scopeIds or default system scopes
         let scopes = [];
@@ -116,6 +143,8 @@ export class AppsService {
             passwordLoginEnabled: dto.passwordLoginEnabled ?? true,
             registrationEnabled: dto.registrationEnabled ?? true,
             emailVerificationRequired: dto.emailVerificationRequired ?? true,
+            defaultRegisterRoles,
+            autoAssignOnRegister: dto.autoAssignOnRegister ?? true,
             allowedScopes: scopes,
         });
 
@@ -175,6 +204,14 @@ export class AppsService {
         if (dto.passwordLoginEnabled !== undefined) app.passwordLoginEnabled = dto.passwordLoginEnabled;
         if (dto.registrationEnabled !== undefined) app.registrationEnabled = dto.registrationEnabled;
         if (dto.emailVerificationRequired !== undefined) app.emailVerificationRequired = dto.emailVerificationRequired;
+        if (dto.defaultRegisterRoles !== undefined) {
+            app.defaultRegisterRoles = await this.normalizeAndValidateRegisterRoles(
+                dto.defaultRegisterRoles,
+            );
+        }
+        if (dto.autoAssignOnRegister !== undefined) {
+            app.autoAssignOnRegister = dto.autoAssignOnRegister;
+        }
 
         // Scopes update
         if (dto.scopeIds !== undefined) {

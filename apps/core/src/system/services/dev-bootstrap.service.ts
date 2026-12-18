@@ -18,6 +18,7 @@ import {
 } from '../../database/migrations/1700000001100-SeedRbac';
 import {
     DEFAULT_ALLOWED_DASHBOARD_ROLES,
+    DEFAULT_REGISTER_ROLES,
     DEFAULT_SIDEBAR_GROUP_ROLES,
 } from './system.service';
 import {
@@ -310,6 +311,9 @@ export class DevBootstrapService {
                 appDescription: 'Open-Source Identity & Access Management',
                 organizationName: 'AngkorGate IAM',
                 allowedDashboardRoles: DEFAULT_ALLOWED_DASHBOARD_ROLES,
+                allowSelfRegistration: true,
+                requireEmailVerificationOnRegister: true,
+                defaultRegisterRoles: DEFAULT_REGISTER_ROLES,
                 enableErpHrModules: true,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
                 logoSize: DEFAULT_LOGO_SIZE,

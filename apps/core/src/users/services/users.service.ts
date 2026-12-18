@@ -57,6 +57,7 @@ export class UsersService {
         const entity = this.userRepo.create({
             email: dto.email ?? null,
             phone: dto.phone ?? null,
+            fullName: dto.fullName?.trim() || null,
             avatarUrl,
             passwordHash,
             isActive: dto.isActive ?? true,
@@ -212,7 +213,7 @@ export class UsersService {
             }
 
             for (const item of items) {
-                item.fullName = nameMap.get(item.id) ?? null;
+                item.fullName = nameMap.get(item.id) ?? item.fullName ?? null;
                 if (!item.avatarUrl) {
                     item.avatarUrl = resolveAvatarUrl(empAvatarMap.get(item.id) ?? null);
                 }

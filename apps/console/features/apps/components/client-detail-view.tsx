@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import {
   RiAddLine,
+  RiAlertLine,
   RiCheckLine,
   RiCheckboxCircleFill,
   RiCloseLine,
@@ -29,6 +30,7 @@ import {
   RiLoader4Line,
   RiLockPasswordLine,
   RiMagicLine,
+  RiMailCheckLine,
   RiRefreshLine,
   RiSearchLine,
   RiSettings4Line,
@@ -37,8 +39,10 @@ import {
   RiShieldUserLine,
   RiSparklingLine,
   RiTimeLine,
+  RiUserAddLine,
 } from "@remixicon/react"
 import type { AppAssignedUser, AppRbacMode, AppSetting } from "../types/apps.types"
+import type { Role } from "@/features/rbac"
 import type { Scope } from "@/features/scopes"
 import {
   deleteAppAction,
@@ -63,6 +67,7 @@ import {
 interface ClientDetailViewProps {
   app: AppSetting
   availableScopes?: Scope[]
+  availableRoles?: Role[]
   initialAssignedUsers?: AppAssignedUser[]
   initialUsersError?: string | null
   defaultTab?: ClientDetailTab
@@ -272,6 +277,7 @@ function UriListEditor({
 export function ClientDetailView({
   app,
   availableScopes = [],
+  availableRoles = [],
   initialAssignedUsers,
   initialUsersError = null,
   defaultTab = "settings",
@@ -306,6 +312,19 @@ export function ClientDetailView({
   const [rbacMode, setRbacMode] = useState<AppRbacMode>(
     app.rbacMode === "CENTRALIZED" ? "CENTRALIZED" : "APP_LOCAL"
   )
+  const [registrationEnabled, setRegistrationEnabled] = useState(
+    app.registrationEnabled ?? true
+  )
+  const [emailVerificationRequired, setEmailVerificationRequired] = useState(
+    app.emailVerificationRequired ?? true
+  )
+  const [autoAssignOnRegister, setAutoAssignOnRegister] = useState(
+    app.autoAssignOnRegister ?? true
+  )
+  const [defaultRegisterRoles, setDefaultRegisterRoles] = useState<string[]>(
+    Array.isArray(app.defaultRegisterRoles) ? app.defaultRegisterRoles : []
+  )
+  const [copiedRegisterUrl, setCopiedRegisterUrl] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsSuccess, setSettingsSuccess] = useState(false)
   const [deletingApp, setDeletingApp] = useState(false)
@@ -398,7 +417,11 @@ export function ClientDetailView({
       requirePkce !== app.requirePkce ||
       isPublicClient !== app.isPublicClient ||
       requireAppAssignment !== Boolean(app.requireAppAssignment) ||
-      rbacMode !== (app.rbacMode === "CENTRALIZED" ? "CENTRALIZED" : "APP_LOCAL")
+      rbacMode !== (app.rbacMode === "CENTRALIZED" ? "CENTRALIZED" : "APP_LOCAL") ||
+      registrationEnabled !== (app.registrationEnabled ?? true) ||
+      emailVerificationRequired !== (app.emailVerificationRequired ?? true) ||
+      autoAssignOnRegister !== (app.autoAssignOnRegister ?? true) ||
+      !arrEqual(defaultRegisterRoles, app.defaultRegisterRoles || [])
     )
   }, [
     app,
@@ -416,6 +439,10 @@ export function ClientDetailView({
     isPublicClient,
     requireAppAssignment,
     rbacMode,
+    registrationEnabled,
+    emailVerificationRequired,
+    autoAssignOnRegister,
+    defaultRegisterRoles,
   ])
 
   const handleResetSettings = () => {
@@ -433,6 +460,10 @@ export function ClientDetailView({
     setIsPublicClient(app.isPublicClient)
     setRequireAppAssignment(Boolean(app.requireAppAssignment))
     setRbacMode(app.rbacMode === "CENTRALIZED" ? "CENTRALIZED" : "APP_LOCAL")
+    setRegistrationEnabled(app.registrationEnabled ?? true)
+    setEmailVerificationRequired(app.emailVerificationRequired ?? true)
+    setAutoAssignOnRegister(app.autoAssignOnRegister ?? true)
+    setDefaultRegisterRoles(Array.isArray(app.defaultRegisterRoles) ? app.defaultRegisterRoles : [])
     setActionError(null)
   }
 
@@ -481,6 +512,10 @@ export function ClientDetailView({
       isPublicClient,
       requireAppAssignment,
       rbacMode,
+      registrationEnabled,
+      emailVerificationRequired,
+      autoAssignOnRegister,
+      defaultRegisterRoles,
     })
 
     setSavingSettings(false)
@@ -1247,6 +1282,252 @@ curl -X POST "${issuer}/oidc/token" \\
                     </p>
                   </button>
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Section 4: Self-Registration & Default Role Assignment */}
+          <Card className="rounded-none border-border/60 bg-card shadow-none">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+              <div>
+                <CardTitle className="flex items-center gap-2 font-heading text-base font-semibold">
+                  <RiUserAddLine className="size-4 text-primary" />
+                  4. Self-Registration &amp; Default Role Assignment
+                </CardTitle>
+                <CardDescription className="font-sans text-xs">
+                  Configure sign-up behavior, auto-enrollment into{" "}
+                  <code className="font-mono text-foreground">{app.appCode}</code>, and default role(s) assigned on registration.
+                </CardDescription>
+              </div>
+              <Badge
+                variant={registrationEnabled ? "outline" : "secondary"}
+                className={
+                  registrationEnabled
+                    ? "border-emerald-500/40 bg-emerald-500/10 font-mono text-[10px] text-emerald-600 dark:text-emerald-400"
+                    : "font-mono text-[10px] text-muted-foreground"
+                }
+              >
+                {registrationEnabled ? "Sign-Up Open" : "Sign-Up Closed"}
+              </Badge>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                <div className="flex items-start justify-between gap-3 rounded-none border border-border/60 bg-background/60 p-3.5">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                      <RiUserAddLine className="size-3.5 text-primary" />
+                      <span>Allow Self-Registration</span>
+                    </div>
+                    <p className="font-sans text-[11px] text-muted-foreground">
+                      Show &quot;Create an account&quot; on Hosted Login and allow sign-ups for this app.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={registrationEnabled}
+                    onCheckedChange={setRegistrationEnabled}
+                    aria-label="Allow Self-Registration"
+                  />
+                </div>
+
+                <div className="flex items-start justify-between gap-3 rounded-none border border-border/60 bg-background/60 p-3.5">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                      <RiMailCheckLine className="size-3.5 text-primary" />
+                      <span>Require Email Verification</span>
+                    </div>
+                    <p className="font-sans text-[11px] text-muted-foreground">
+                      When off, newly registered users sign straight into this app without email verification.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={emailVerificationRequired}
+                    onCheckedChange={setEmailVerificationRequired}
+                    aria-label="Require Email Verification"
+                  />
+                </div>
+
+                <div className="flex items-start justify-between gap-3 rounded-none border border-border/60 bg-background/60 p-3.5">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                      <RiShieldUserLine className="size-3.5 text-emerald-500" />
+                      <span>Auto-Enroll in Application</span>
+                    </div>
+                    <p className="font-sans text-[11px] text-muted-foreground">
+                      Automatically add newly registered users to <code className="font-mono">{app.appCode}</code> access list.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={autoAssignOnRegister}
+                    onCheckedChange={setAutoAssignOnRegister}
+                    aria-label="Auto-Enroll in Application"
+                  />
+                </div>
+              </div>
+
+              {/* Default Role Picker */}
+              <div className="space-y-3 rounded-none border border-border/60 bg-muted/15 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Label className="text-xs font-semibold text-foreground">
+                      Default Role(s) Assigned on Registration
+                    </Label>
+                    <p className="font-sans text-[11px] text-muted-foreground">
+                      {defaultRegisterRoles.length === 0
+                        ? "None selected — falls back to global default registration role(s) in Settings."
+                        : `Users registering via ${app.name} will receive: ${defaultRegisterRoles.join(", ")}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {defaultRegisterRoles.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 rounded-none font-mono text-[11px] text-muted-foreground"
+                        onClick={() => setDefaultRegisterRoles([])}
+                      >
+                        Use Global Default
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 rounded-none font-mono text-[11px]"
+                      render={
+                        <Link
+                          href={`/rbac?tab=roles&app=${encodeURIComponent(app.appCode)}`}
+                        />
+                      }
+                    >
+                      <RiAddLine className="mr-1 size-3.5" />
+                      Create App Role
+                    </Button>
+                  </div>
+                </div>
+
+                {defaultRegisterRoles.some((code) =>
+                  ["ADMIN", "SUPER_ADMIN"].includes(code.toUpperCase())
+                ) && (
+                  <div className="flex items-start gap-2 rounded-none border border-amber-500/40 bg-amber-500/10 p-2.5 font-mono text-[11px] text-amber-700 dark:text-amber-300">
+                    <RiAlertLine className="mt-0.5 size-3.5 shrink-0" />
+                    <span>
+                      Warning: Assigning administrative roles on public self-registration grants elevated privileges to anyone who signs up.
+                    </span>
+                  </div>
+                )}
+
+                {availableRoles.length === 0 ? (
+                  <div className="rounded-none border border-dashed border-border/60 bg-background/50 p-3 font-mono text-xs text-muted-foreground">
+                    No roles loaded. Create a role in RBAC or leave empty to inherit the global default (CUSTOMER).
+                  </div>
+                ) : (
+                  (() => {
+                    const appScoped = availableRoles.filter(
+                      (r) => r.appCode === app.appCode
+                    )
+                    const globalRoles = availableRoles.filter((r) => !r.appCode)
+                    const sortedRoles = [...appScoped, ...globalRoles]
+
+                    return (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {sortedRoles.map((role) => {
+                          const selected = defaultRegisterRoles.includes(role.code)
+                          const isAppRole = role.appCode === app.appCode
+                          return (
+                            <button
+                              key={role.id}
+                              type="button"
+                              onClick={() =>
+                                setDefaultRegisterRoles((prev) =>
+                                  prev.includes(role.code)
+                                    ? prev.filter((c) => c !== role.code)
+                                    : [...prev, role.code]
+                                )
+                              }
+                              aria-pressed={selected}
+                              className={`flex items-start justify-between gap-2 rounded-none border p-2.5 text-left transition-colors ${
+                                selected
+                                  ? "border-primary bg-primary/10"
+                                  : "border-border/60 bg-card hover:bg-muted/40"
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-mono text-xs font-semibold text-foreground">
+                                    {role.code}
+                                  </span>
+                                  <Badge
+                                    variant={isAppRole ? "outline" : "secondary"}
+                                    className="h-4 px-1 py-0 font-mono text-[9px]"
+                                  >
+                                    {isAppRole ? app.appCode : "Global"}
+                                  </Badge>
+                                </div>
+                                <p className="truncate font-sans text-[11px] text-muted-foreground">
+                                  {role.name}
+                                </p>
+                              </div>
+                              <div
+                                className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-none border ${
+                                  selected
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-muted-foreground/40 bg-background"
+                                }`}
+                              >
+                                {selected && <RiCheckLine className="size-3" />}
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )
+                  })()
+                )}
+              </div>
+
+              {/* Direct Hosted Sign-Up Link */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border border-border/60 bg-background/60 px-3.5 py-2.5 font-mono text-xs">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="text-[11px] font-semibold text-foreground">
+                    Direct App Sign-Up URL &amp; OIDC Hint
+                  </div>
+                  <div className="truncate text-[11px] text-muted-foreground">
+                    Hosted URL:{" "}
+                    <code className="text-foreground">
+                      /register?app={app.appCode}
+                    </code>{" "}
+                    · OIDC param:{" "}
+                    <code className="text-foreground">screen_hint=signup</code>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 shrink-0 gap-1.5 rounded-none font-mono text-[11px]"
+                  onClick={() => {
+                    const origin =
+                      typeof window !== "undefined" ? window.location.origin : ""
+                    navigator.clipboard.writeText(
+                      `${origin}/register?app=${encodeURIComponent(app.appCode)}`
+                    )
+                    setCopiedRegisterUrl(true)
+                    setTimeout(() => setCopiedRegisterUrl(false), 1500)
+                  }}
+                >
+                  {copiedRegisterUrl ? (
+                    <>
+                      <RiCheckLine className="size-3.5 text-emerald-500" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <RiFileCopyLine className="size-3.5" />
+                      Copy Sign-Up URL
+                    </>
+                  )}
+                </Button>
               </div>
             </CardContent>
           </Card>

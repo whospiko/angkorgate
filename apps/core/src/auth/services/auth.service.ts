@@ -39,6 +39,10 @@ import { MfaService } from './mfa.service';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import { TelegramAlertService } from '../../system/services/telegram-alert.service';
 import { CacheService } from '../../cache/cache.service';
+import { AppSetting } from '../../apps/entities/app-setting.entity';
+import { SystemConfig } from '../../system/entities/system-config.entity';
+import { Role } from '../../rbac/entities/role.entity';
+import { UserAppAccessService } from '../../apps/user-app-access.service';
 import { parseUserAgent } from '../utils/user-agent.util';
 import {
     buildCuteAvatarPath,
@@ -95,6 +99,17 @@ export class AuthService {
         @Optional() private readonly runtimeConfig?: RuntimeConfigService,
         @Optional() private readonly cache?: CacheService,
         @Optional() private readonly telegramAlerts?: TelegramAlertService,
+        @Optional()
+        @InjectRepository(AppSetting)
+        private readonly appRepo?: Repository<AppSetting>,
+        @Optional()
+        @InjectRepository(SystemConfig)
+        private readonly systemConfigRepo?: Repository<SystemConfig>,
+        @Optional()
+        @InjectRepository(Role)
+        private readonly roleRepo?: Repository<Role>,
+        @Optional()
+        private readonly appAccess?: UserAppAccessService,
     ) { }
 
     async hashPassword(plain: string): Promise<string> {
@@ -330,42 +345,202 @@ export class AuthService {
         };
     }
 
+    async resolveRegistrationPolicy(
+        appCode?: string | null,
+        preloadedApp?: AppSetting | null,
+    ): Promise<{
+        app: AppSetting | null;
+        registrationEnabled: boolean;
+        emailVerificationRequired: boolean;
+        roles: string[];
+        autoAssignOnRegister: boolean;
+    }> {
+        const normalizedCode = appCode?.trim() || null;
+        let app: AppSetting | null = preloadedApp ?? null;
+        if (!app && normalizedCode && this.appRepo) {
+            app = await this.appRepo.findOne({ where: { appCode: normalizedCode } });
+            if (!app) {
+                throw new NotFoundException(`Application ${normalizedCode} not found`);
+            }
+        }
+
+        const systemConfig = this.systemConfigRepo
+            ? await this.systemConfigRepo.findOne({ where: { id: 'default' } })
+            : null;
+
+        const registrationEnabled = app
+            ? app.registrationEnabled
+            : (systemConfig?.allowSelfRegistration ?? true);
+        const emailVerificationRequired = app
+            ? app.emailVerificationRequired
+            : (systemConfig?.requireEmailVerificationOnRegister ?? true);
+        const autoAssignOnRegister = app ? (app.autoAssignOnRegister ?? true) : false;
+
+        const candidateRoles =
+            app?.defaultRegisterRoles && app.defaultRegisterRoles.length > 0
+                ? app.defaultRegisterRoles
+                : systemConfig?.defaultRegisterRoles && systemConfig.defaultRegisterRoles.length > 0
+                  ? systemConfig.defaultRegisterRoles
+                  : ['CUSTOMER'];
+
+        const cleanCandidates = Array.from(
+            new Set(candidateRoles.map((r) => String(r).trim()).filter(Boolean)),
+        );
+
+        let roles = cleanCandidates;
+        if (registrationEnabled && this.roleRepo && cleanCandidates.length > 0) {
+            const existing =
+                (await this.roleRepo.find({
+                    where: { code: In(cleanCandidates) },
+                })) ?? [];
+            const existingCodes = new Set(existing.map((r) => r.code));
+            roles = cleanCandidates.filter((c) => existingCodes.has(c));
+            if (roles.length === 0) {
+                const customer = await this.roleRepo.findOne({ where: { code: 'CUSTOMER' } });
+                roles = customer ? ['CUSTOMER'] : [];
+            }
+        }
+
+        return {
+            app,
+            registrationEnabled,
+            emailVerificationRequired,
+            roles,
+            autoAssignOnRegister,
+        };
+    }
+
+    async enrollRegisteredUser(
+        userId: string,
+        appCode?: string | null,
+        roles: string[] = ['CUSTOMER'],
+    ): Promise<{ assignedRoles: string[]; enrolledAppCode: string | null }> {
+        const assignedRoles: string[] = [];
+        for (const roleCode of roles) {
+            await this.rbac.assignRoleToUser(userId, roleCode, userId);
+            assignedRoles.push(roleCode);
+        }
+
+        let enrolledAppCode: string | null = null;
+        if (appCode && this.appAccess) {
+            await this.appAccess.assignUserToApp(appCode, userId, userId);
+            enrolledAppCode = appCode;
+        }
+
+        return { assignedRoles, enrolledAppCode };
+    }
+
     async registerCustomer(
         dto: RegisterCustomerDto,
         ctx: LoginContext,
-    ): Promise<{ message: string; userId: string }> {
-        // 1. Create user (email not verified yet)
+        explicitAppContext?: AppSetting | null,
+    ): Promise<
+        {
+            message: string;
+            userId: string;
+            verificationRequired: boolean;
+            appCode: string | null;
+            assignedRoles: string[];
+        } & Partial<AuthResponseDto>
+    > {
+        const requestedAppCode = dto.appCode?.trim() || null;
+        const effectiveAppCode = requestedAppCode || explicitAppContext?.appCode || null;
+        const preloadedApp =
+            requestedAppCode && explicitAppContext?.appCode === requestedAppCode
+                ? explicitAppContext
+                : !requestedAppCode
+                  ? explicitAppContext ?? null
+                  : null;
+
+        const policy = await this.resolveRegistrationPolicy(
+            effectiveAppCode,
+            preloadedApp,
+        );
+
+        if (!policy.registrationEnabled) {
+            throw new ForbiddenException(
+                policy.app
+                    ? `Self-registration is disabled for "${policy.app.name}".`
+                    : 'Self-registration is currently disabled.',
+            );
+        }
+
+        // 1. Create user
         const passwordHash = await this.hashPassword(dto.password);
+        const trimmedName = dto.fullName?.trim();
         const user = await this.users.create({
             email: dto.email,
             phone: dto.phone,
+            fullName: trimmedName || undefined,
             password: passwordHash,
-            isEmailVerified: false,
-            isPhoneVerified: false,
+            isEmailVerified: Boolean(dto.email && !policy.emailVerificationRequired),
+            isPhoneVerified: Boolean(dto.phone && !policy.emailVerificationRequired),
         });
 
-        // 2. Assign default end-user role (CUSTOMER — self-service account portal only)
-        await this.rbac.assignRoleToUser(user.id, 'CUSTOMER', user.id);
-
-        // 4. Send verification email (if email registration)
-        if (dto.email) {
-            await this.sendVerificationEmail(user.id, dto.email, dto.fullName);
-        } else if (dto.phone) {
-            await this.sendVerificationSms(user.id, dto.phone);
-        }
+        // 2. Assign configured role(s) and enroll into application (if registering from an app)
+        const rolesToAssign = policy.roles.length > 0 ? policy.roles : ['CUSTOMER'];
+        const { assignedRoles, enrolledAppCode } = await this.enrollRegisteredUser(
+            user.id,
+            policy.app && policy.autoAssignOnRegister ? policy.app.appCode : null,
+            rolesToAssign,
+        );
 
         void this.audit.log({
             actorId: user.id,
             action: 'auth.register.customer',
             entity: 'user',
             entityId: user.id,
-            newValue: { email: dto.email, phone: dto.phone },
+            newValue: {
+                email: dto.email,
+                phone: dto.phone,
+                fullName: trimmedName ?? null,
+                appCode: policy.app?.appCode ?? null,
+                enrolledAppCode,
+                assignedRoles,
+                verificationRequired: policy.emailVerificationRequired,
+            },
             ipAddress: ctx.ip ?? null,
         });
 
+        // 3. Send verification or immediately issue tokens
+        if (policy.emailVerificationRequired) {
+            if (dto.email) {
+                await this.sendVerificationEmail(
+                    user.id,
+                    dto.email,
+                    dto.fullName,
+                    policy.app?.appCode ?? null,
+                );
+            } else if (dto.phone) {
+                await this.sendVerificationSms(user.id, dto.phone);
+            }
+
+            return {
+                message: dto.email
+                    ? 'Registration successful. Please check your email to verify your account.'
+                    : 'Registration successful. Please verify your phone number to activate your account.',
+                userId: user.id,
+                verificationRequired: true,
+                appCode: policy.app?.appCode ?? null,
+                assignedRoles,
+            };
+        }
+
+        const tokens = await this.issueTokens(
+            user.id,
+            user.email,
+            user.phone,
+            assignedRoles,
+            ctx,
+        );
+
         return {
-            message: 'Registration successful. Please check your email to verify your account.',
+            ...tokens,
+            message: 'Registration successful.',
             userId: user.id,
+            verificationRequired: false,
+            appCode: policy.app?.appCode ?? null,
+            assignedRoles,
         };
     }
 
@@ -695,7 +870,12 @@ export class AuthService {
         return hashSha256(token);
     }
 
-    async sendVerificationEmail(userId: string, email: string, fullName: string): Promise<void> {
+    async sendVerificationEmail(
+        userId: string,
+        email: string,
+        fullName: string,
+        appCode?: string | null,
+    ): Promise<void> {
         // Invalidate old unused tokens
         await this.evtRepo.update(
             { userId, usedAt: IsNull() },
@@ -713,8 +893,14 @@ export class AuthService {
             }),
         );
 
-        const webUrl = this.config.get<string>('APP_WEB_URL') ?? 'http://localhost:5173';
-        const verifyUrl = `${webUrl}/verify-email?token=${raw}`;
+        const webUrl = (
+            this.runtimeConfig?.get('APP_WEB_URL') ||
+            this.config.get<string>('CONSOLE_URL') ||
+            this.config.get<string>('APP_WEB_URL') ||
+            'http://localhost:4000'
+        ).replace(/\/+$/, '');
+        const appParam = appCode ? `&app=${encodeURIComponent(appCode)}` : '';
+        const verifyUrl = `${webUrl}/verify-email?token=${raw}${appParam}`;
 
         const tpl = verifyEmailTemplate({
             fullName,
@@ -1079,7 +1265,7 @@ export class AuthService {
                 this.employees.findByUserId(userId),
             ]);
 
-        const fullName = employee?.fullName ?? null;
+        const fullName = employee?.fullName ?? user.fullName ?? null;
         const avatarUrl =
             user.avatarUrl ??
             resolveAvatarUrl(employee?.avatarUrl ?? buildCuteAvatarPath(user.id));

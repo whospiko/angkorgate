@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+    IsArray,
     IsBoolean,
     IsEmail,
     IsIn,
@@ -125,6 +126,22 @@ export class UpdateBrandingDto {
     @IsOptional()
     @IsString({ each: true })
     allowedDashboardRoles?: string[];
+
+    @ApiPropertyOptional({ description: 'Allow users to self-register globally when not scoped to a specific application', default: true })
+    @IsOptional()
+    @IsBoolean()
+    allowSelfRegistration?: boolean;
+
+    @ApiPropertyOptional({ description: 'Require email verification after global self-registration before login', default: true })
+    @IsOptional()
+    @IsBoolean()
+    requireEmailVerificationOnRegister?: boolean;
+
+    @ApiPropertyOptional({ description: 'Default role codes assigned upon global self-registration', example: ['CUSTOMER'], isArray: true })
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    defaultRegisterRoles?: string[];
 
     @ApiPropertyOptional({ description: 'Enable ERP & HR modules (Workforce Directory, Attendance, Leave Queue) in the console', default: true })
     @IsOptional()

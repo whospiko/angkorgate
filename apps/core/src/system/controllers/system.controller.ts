@@ -15,12 +15,10 @@ import {
     Req,
     UseGuards,
 } from '@nestjs/common';
-import {
-    ApiBearerAuth,
-    ApiOperation,
-    ApiResponse,
-    ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { AppSetting } from '../../apps/entities/app-setting.entity';
 import { type Request } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { SystemService } from '../services/system.service';
@@ -68,6 +66,9 @@ export class SystemController {
         private readonly cacheService?: CacheService,
         @Optional()
         private readonly stepUp?: StepUpService,
+        @Optional()
+        @InjectDataSource()
+        private readonly dataSource?: DataSource,
     ) { }
 
     @Get('setup-status')
@@ -107,18 +108,66 @@ export class SystemController {
     }
 
     @Get('auth-methods')
-    @ApiOperation({ summary: 'Retrieve public enabled/disabled status for Passkey and Passwordless auth methods' })
-    async getPublicAuthMethods(): Promise<{
+    @ApiOperation({ summary: 'Retrieve public enabled/disabled status for auth methods and registration policy' })
+    @ApiQuery({ name: 'app', required: false, description: 'Optional client appCode to resolve app-specific auth and registration flags' })
+    async getPublicAuthMethods(@Query('app') appCode?: string): Promise<{
         passkeyEnabled: boolean;
         magicLinkEnabled: boolean;
         emailOtpEnabled: boolean;
         smsOtpEnabled: boolean;
+        registrationEnabled: boolean;
+        emailVerificationRequired: boolean;
+        app: {
+            appCode: string;
+            name: string;
+            description: string | null;
+            homeUrl: string | null;
+            passwordLoginEnabled: boolean;
+            registrationEnabled: boolean;
+            emailVerificationRequired: boolean;
+            oauthEnabled: boolean;
+            enabledProviders: string[];
+            autoAssignOnRegister: boolean;
+        } | null;
     }> {
+        const branding = await this.systemService.getBranding();
+        let app: AppSetting | null = null;
+        const normalizedAppCode = appCode?.trim();
+        if (normalizedAppCode && this.dataSource) {
+            try {
+                app = await this.dataSource
+                    .getRepository(AppSetting)
+                    .findOne({ where: { appCode: normalizedAppCode } });
+            } catch {
+                app = null;
+            }
+        }
+
         return {
             passkeyEnabled: this.runtimeConfig.getBoolean('WEBAUTHN_ENABLED', false),
             magicLinkEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_MAGIC_LINK_ENABLED', false),
             emailOtpEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_EMAIL_OTP_ENABLED', false),
             smsOtpEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_SMS_OTP_ENABLED', false),
+            registrationEnabled: app
+                ? app.registrationEnabled
+                : branding.allowSelfRegistration,
+            emailVerificationRequired: app
+                ? app.emailVerificationRequired
+                : branding.requireEmailVerificationOnRegister,
+            app: app
+                ? {
+                      appCode: app.appCode,
+                      name: app.name,
+                      description: app.description ?? null,
+                      homeUrl: app.homeUrl ?? app.rootUrl ?? null,
+                      passwordLoginEnabled: app.passwordLoginEnabled,
+                      registrationEnabled: app.registrationEnabled,
+                      emailVerificationRequired: app.emailVerificationRequired,
+                      oauthEnabled: app.oauthEnabled,
+                      enabledProviders: app.enabledProviders ?? [],
+                      autoAssignOnRegister: app.autoAssignOnRegister ?? true,
+                  }
+                : null,
         };
     }
 

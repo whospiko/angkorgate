@@ -30,11 +30,27 @@ export interface RuntimeSettingView {
   updatedAt?: string
 }
 
+export interface PublicAppAuthContext {
+  appCode: string
+  name: string
+  description?: string | null
+  homeUrl?: string | null
+  passwordLoginEnabled: boolean
+  registrationEnabled: boolean
+  emailVerificationRequired: boolean
+  oauthEnabled: boolean
+  enabledProviders: string[]
+  autoAssignOnRegister: boolean
+}
+
 export interface PublicAuthMethods {
   passkeyEnabled: boolean
   magicLinkEnabled: boolean
   emailOtpEnabled: boolean
   smsOtpEnabled: boolean
+  registrationEnabled?: boolean
+  emailVerificationRequired?: boolean
+  app?: PublicAppAuthContext | null
 }
 
 export const UpdateRuntimeConfigSchema = z.object({

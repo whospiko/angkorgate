@@ -36,6 +36,10 @@ import { PasswordlessService } from './services/passwordless.service';
 import { PasswordlessController } from './controllers/passwordless.controller';
 import { UserInvitationToken } from './entities/user-invitation-token.entity';
 import { AvatarController } from './controllers/avatar.controller';
+import { AppSetting } from '../apps/entities/app-setting.entity';
+import { SystemConfig } from '../system/entities/system-config.entity';
+import { Role } from '../rbac/entities/role.entity';
+import { AppAccessModule } from '../apps/app-access.module';
 
 @Module({
     imports: [
@@ -63,11 +67,15 @@ import { AvatarController } from './controllers/avatar.controller';
             UserPasskey,
             PasswordlessToken,
             UserInvitationToken,
+            AppSetting,
+            SystemConfig,
+            Role,
         ]),
         UsersModule,
         RbacModule,
         EmployeesModule,
         ApiKeysModule,
+        AppAccessModule,
     ],
     controllers: [AuthController, AvatarController, UserSessionsController, StepUpController, MfaController, EmailChangeController, PasskeyController, PasswordlessController],
     providers: [

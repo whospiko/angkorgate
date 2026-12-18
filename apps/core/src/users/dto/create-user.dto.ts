@@ -31,6 +31,16 @@ export class CreateUserDto {
     password: string;
 
     @ApiPropertyOptional({
+        description: 'Display full name for the user profile',
+        example: 'Sokha Chan',
+        maxLength: 150,
+    })
+    @IsOptional()
+    @IsString()
+    @MaxLength(150)
+    fullName?: string;
+
+    @ApiPropertyOptional({
         description: 'Indicates if the user account is active',
         default: true,
     })

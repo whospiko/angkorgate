@@ -331,6 +331,9 @@ export interface BrandingConfig {
   loginTemplate?: LoginTemplateId | null
   loginCustomization?: LoginCustomizationMap | null
   allowedDashboardRoles?: string[]
+  allowSelfRegistration?: boolean
+  requireEmailVerificationOnRegister?: boolean
+  defaultRegisterRoles?: string[]
   enableErpHrModules?: boolean
   sidebarGroupRoles?: Record<string, string[]>
 }

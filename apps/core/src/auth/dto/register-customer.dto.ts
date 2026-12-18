@@ -37,13 +37,14 @@ export class RegisterCustomerDto {
     @MaxLength(150)
     fullName: string;
 
-    @ApiProperty({
+    @ApiPropertyOptional({
         description: 'Date of birth in YYYY-MM-DD format',
         example: '1995-05-15',
     })
+    @IsOptional()
     @IsString()
     @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'dateOfBirth must be YYYY-MM-DD' })
-    dateOfBirth: string;
+    dateOfBirth?: string;
 
     @ApiPropertyOptional({
         description: 'Gender of the customer',
@@ -54,4 +55,15 @@ export class RegisterCustomerDto {
     @IsString()
     @MaxLength(20)
     gender?: string;
+
+    @ApiPropertyOptional({
+        description: 'Optional application code (client_id) to register directly into that application and apply its role/verification rules',
+        example: 'clinic-prod',
+    })
+    @IsOptional()
+    @IsString()
+    @Matches(/^[a-z][a-z0-9-]{1,49}$/, {
+        message: 'appCode must be lowercase, kebab-case, 2–50 chars',
+    })
+    appCode?: string;
 }

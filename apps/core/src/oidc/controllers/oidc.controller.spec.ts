@@ -10,7 +10,7 @@ import { AppsService } from '../../apps/apps.service';
 describe('OidcController', () => {
     let controller: OidcController;
     let oidcService: any;
-    let authService: { verifyPassword: jest.Mock };
+    let authService: { verifyPassword: jest.Mock; registerCustomer: jest.Mock };
     let usersService: { findAuthRecordByEmail: jest.Mock; findById: jest.Mock };
     let mfaService: { isEnabled: jest.Mock; verifyCodeOrBackup: jest.Mock };
     let appsService: { canUserAccessApp: jest.Mock };
@@ -23,6 +23,7 @@ describe('OidcController', () => {
         const callbackFn = jest.fn();
         oidcService = {
             callback: jest.fn(() => callbackFn),
+            getPublicInteractionContext: jest.fn(),
             oidc: {
                 interactionDetails: jest.fn(),
                 interactionFinished: jest.fn(),
@@ -42,6 +43,7 @@ describe('OidcController', () => {
 
         authService = {
             verifyPassword: jest.fn(),
+            registerCustomer: jest.fn(),
         };
 
         usersService = {
@@ -437,6 +439,96 @@ describe('OidcController', () => {
                 mockRes,
                 { error: 'access_denied', error_description: 'End-user aborted interaction' },
                 { mergeWithLastSubmission: false },
+            );
+        });
+    });
+
+    describe('Registration interaction endpoints', () => {
+        it('redirects to /register when interaction has screen_hint=signup', async () => {
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'uid-signup',
+                prompt: { name: 'login' },
+                params: { client_id: 'clinic-prod', screen_hint: 'signup' },
+            });
+
+            await controller.interaction('uid-signup', mockReq, mockRes);
+            expect(mockRes.redirect).toHaveBeenCalledWith(
+                'http://localhost:5173/register?interaction=uid-signup',
+            );
+        });
+
+        it('returns public interaction context when interaction exists', async () => {
+            oidcService.getPublicInteractionContext.mockResolvedValue({
+                uid: 'uid-1',
+                clientId: 'clinic-prod',
+                promptName: 'login',
+                screenHint: null,
+                app: {
+                    appCode: 'clinic-prod',
+                    name: 'Clinic Prod',
+                    registrationEnabled: true,
+                    emailVerificationRequired: false,
+                },
+            });
+
+            await controller.publicInteractionContext('uid-1', mockRes);
+            expect(mockRes.status).toHaveBeenCalledWith(200);
+            expect(mockRes.json).toHaveBeenCalledWith(
+                expect.objectContaining({ clientId: 'clinic-prod' }),
+            );
+        });
+
+        it('registers user into interaction client_id app and auto-finishes OIDC when verification is disabled', async () => {
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'uid-reg',
+                prompt: { name: 'login' },
+                params: { client_id: 'clinic-prod' },
+            });
+            authService.registerCustomer.mockResolvedValue({
+                userId: 'new-user-1',
+                message: 'Registration successful.',
+                verificationRequired: false,
+                appCode: 'clinic-prod',
+                assignedRoles: ['PATIENT'],
+            });
+            mockReq.accepts = jest.fn((t: string) => t === 'json');
+            oidcService.oidc.interactionResult.mockResolvedValue(
+                'http://localhost:8080/oidc/auth/uid-reg',
+            );
+
+            await controller.registerForInteraction(
+                'uid-reg',
+                {
+                    email: 'patient@clinic.com',
+                    password: 'Str0ngPass!2026',
+                    fullName: 'Sokha Patient',
+                },
+                mockReq,
+                mockRes,
+            );
+
+            expect(authService.registerCustomer).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    email: 'patient@clinic.com',
+                    appCode: 'clinic-prod',
+                }),
+                expect.anything(),
+            );
+            expect(oidcService.oidc.interactionResult).toHaveBeenCalledWith(
+                mockReq,
+                mockRes,
+                { login: { accountId: 'new-user-1', remember: true } },
+                { mergeWithLastSubmission: false },
+            );
+            expect(mockRes.status).toHaveBeenCalledWith(201);
+            expect(mockRes.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    verificationRequired: false,
+                    appCode: 'clinic-prod',
+                    assignedRoles: ['PATIENT'],
+                    redirectTo: 'http://localhost:8080/oidc/auth/uid-reg',
+                }),
             );
         });
     });

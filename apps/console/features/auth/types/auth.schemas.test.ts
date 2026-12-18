@@ -1,6 +1,6 @@
 import test, { describe } from "node:test"
 import assert from "node:assert/strict"
-import { LoginSchema } from "./auth.schemas"
+import { LoginSchema, RegisterSchema } from "./auth.schemas"
 
 describe("features/auth: LoginSchema validation", () => {
   test("accepts valid email and password credentials", () => {
@@ -61,5 +61,39 @@ describe("features/auth: LoginSchema validation", () => {
   test("rejects missing properties entirely", () => {
     const result = LoginSchema.safeParse({})
     assert.strictEqual(result.success, false)
+  })
+})
+
+describe("features/auth: RegisterSchema validation", () => {
+  test("accepts valid registration payload with optional appCode", () => {
+    const result = RegisterSchema.safeParse({
+      fullName: "Sokha Chan",
+      email: "sokha@clinic.local",
+      password: "Str0ngPass!2026",
+      confirmPassword: "Str0ngPass!2026",
+      appCode: "clinic-prod",
+    })
+    assert.strictEqual(result.success, true)
+    if (result.success) {
+      assert.strictEqual(result.data.appCode, "clinic-prod")
+    }
+  })
+
+  test("rejects weak password under 10 chars or mismatched confirmPassword", () => {
+    const weak = RegisterSchema.safeParse({
+      fullName: "Sokha Chan",
+      email: "sokha@clinic.local",
+      password: "short",
+      confirmPassword: "short",
+    })
+    assert.strictEqual(weak.success, false)
+
+    const mismatch = RegisterSchema.safeParse({
+      fullName: "Sokha Chan",
+      email: "sokha@clinic.local",
+      password: "Str0ngPass!2026",
+      confirmPassword: "DifferentPass!2026",
+    })
+    assert.strictEqual(mismatch.success, false)
   })
 })

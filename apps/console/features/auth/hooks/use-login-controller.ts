@@ -6,7 +6,7 @@ import {
   browserSupportsWebAuthn,
   startAuthentication,
 } from "@simplewebauthn/browser"
-import type { PublicAuthMethods } from "@/features/system"
+import type { PublicAppAuthContext, PublicAuthMethods } from "@/features/system"
 import type { PublicOAuthProvider } from "@/features/oauth-providers"
 import { getPublicCoreUrl } from "@/lib/env"
 import { loginAction } from "../server/auth-actions"
@@ -49,6 +49,10 @@ export interface LoginController {
   isResumingSsoView: boolean
   redirectParam: string
   interactionParam: string | null
+  appParam: string | null
+  activeApp: PublicAppAuthContext | null
+  registrationEnabled: boolean
+  registerHref: string
   isUnauthorized: boolean
   isExpired: boolean
   activeLoading: boolean
@@ -79,6 +83,22 @@ export function useLoginController({
   const searchParams = useSearchParams()
   const redirectParam = searchParams.get("redirect") || "/dashboard"
   const interactionParam = searchParams.get("interaction")
+  const rawAppParam = searchParams.get("app")
+  const activeApp = authMethods.app ?? null
+  const appParam = rawAppParam?.trim() || activeApp?.appCode || null
+  const registrationEnabled =
+    activeApp !== null
+      ? activeApp.registrationEnabled
+      : (authMethods.registrationEnabled ?? true)
+  const registerSearch = new URLSearchParams()
+  if (interactionParam) registerSearch.set("interaction", interactionParam)
+  if (appParam) registerSearch.set("app", appParam)
+  if (searchParams.get("redirect")) {
+    registerSearch.set("redirect", searchParams.get("redirect")!)
+  }
+  const registerHref = registerSearch.toString()
+    ? `/register?${registerSearch.toString()}`
+    : "/register"
   const errorParam = searchParams.get("error")
   const errorDescriptionParam = searchParams.get("error_description")
   const switchParam = searchParams.get("switch") === "1"
@@ -352,6 +372,10 @@ export function useLoginController({
     isResumingSsoView,
     redirectParam,
     interactionParam,
+    appParam,
+    activeApp,
+    registrationEnabled,
+    registerHref,
     isUnauthorized,
     isExpired,
     activeLoading,

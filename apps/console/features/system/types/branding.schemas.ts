@@ -283,6 +283,9 @@ export const BrandingSchema = z.object({
   loginTemplate: LoginTemplateSchema.nullable().optional().default("minimal"),
   loginCustomization: LoginCustomizationMapSchema.nullable().optional().default(null),
   allowedDashboardRoles: z.array(z.string()).optional(),
+  allowSelfRegistration: z.boolean().optional(),
+  requireEmailVerificationOnRegister: z.boolean().optional(),
+  defaultRegisterRoles: z.array(z.string()).optional(),
   enableErpHrModules: z.boolean().optional(),
   sidebarGroupRoles: z.record(z.string(), z.array(z.string())).optional(),
 })
@@ -309,6 +312,9 @@ export const UpdateBrandingSchema = z.object({
   loginTemplate: LoginTemplateSchema.nullable().optional(),
   loginCustomization: LoginCustomizationMapSchema.nullable().optional(),
   allowedDashboardRoles: z.array(z.string()).optional(),
+  allowSelfRegistration: z.boolean().optional(),
+  requireEmailVerificationOnRegister: z.boolean().optional(),
+  defaultRegisterRoles: z.array(z.string()).optional(),
   enableErpHrModules: z.boolean().optional(),
   sidebarGroupRoles: z.record(z.string(), z.array(z.string())).optional(),
 })

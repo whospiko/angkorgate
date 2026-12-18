@@ -57,6 +57,15 @@ export class BrandingResponseDto {
     @ApiProperty({ description: 'Allowed role codes permitted to access the administrative dashboard', example: ['ADMIN'], isArray: true })
     allowedDashboardRoles: string[];
 
+    @ApiProperty({ description: 'Whether global self-registration is enabled', default: true })
+    allowSelfRegistration: boolean;
+
+    @ApiProperty({ description: 'Whether email verification is required on global self-registration', default: true })
+    requireEmailVerificationOnRegister: boolean;
+
+    @ApiProperty({ description: 'Default role codes assigned on global self-registration', example: ['CUSTOMER'], isArray: true })
+    defaultRegisterRoles: string[];
+
     @ApiProperty({ description: 'Whether ERP & HR modules are enabled in the console', default: true })
     enableErpHrModules: boolean;
 
@@ -92,6 +101,11 @@ export class BrandingResponseDto {
             allowedDashboardRoles: (config.allowedDashboardRoles && config.allowedDashboardRoles.length > 0)
                 ? config.allowedDashboardRoles
                 : ['ADMIN'],
+            allowSelfRegistration: config.allowSelfRegistration ?? true,
+            requireEmailVerificationOnRegister: config.requireEmailVerificationOnRegister ?? true,
+            defaultRegisterRoles: (config.defaultRegisterRoles && config.defaultRegisterRoles.length > 0)
+                ? config.defaultRegisterRoles
+                : ['CUSTOMER'],
             enableErpHrModules: config.enableErpHrModules ?? true,
             sidebarGroupRoles: config.sidebarGroupRoles ?? {},
             loginTemplate: isValidLoginTemplate(config.loginTemplate)

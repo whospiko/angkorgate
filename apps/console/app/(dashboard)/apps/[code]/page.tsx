@@ -15,6 +15,7 @@ import {
   getAppUsersAction,
 } from "@/features/apps"
 import { resolveClientDetailTab } from "@/features/apps/lib/client-detail.helpers"
+import { getRoles } from "@/features/rbac"
 import { getScopes } from "@/features/scopes"
 
 export const metadata = {
@@ -39,10 +40,11 @@ export default async function AppDetailPage({
   const resolvedSearchParams = searchParams ? await searchParams : undefined
   const defaultTab = resolveClientDetailTab(resolvedSearchParams?.tab)
 
-  const [app, scopes, appUsersRes] = await Promise.all([
+  const [app, scopes, appUsersRes, roles] = await Promise.all([
     getAppByCode(decodedCode),
     getScopes(),
     getAppUsersAction(decodedCode),
+    getRoles().catch(() => []),
   ])
 
   if (!app) {
@@ -105,6 +107,7 @@ export default async function AppDetailPage({
         key={`${app.appCode}:${app.updatedAt ?? ""}`}
         app={app}
         availableScopes={scopes}
+        availableRoles={roles}
         initialAssignedUsers={appUsersRes.success && appUsersRes.data ? appUsersRes.data.users : []}
         initialUsersError={appUsersRes.success ? null : (appUsersRes.message ?? null)}
         defaultTab={defaultTab}

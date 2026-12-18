@@ -5,12 +5,93 @@ import { cookies } from "next/headers"
 import { apiClient, ApiError } from "@/lib/api-client"
 import { shouldUseSecureCookies } from "@/lib/env"
 import { getBranding } from "@/features/system/server/system-actions"
+import { getPublicAuthMethods } from "@/features/system/server/runtime-config-actions"
 import {
   LoginSchema,
+  RegisterSchema,
   type AuthActionResult,
   type AuthSuccessData,
+  type RegisterActionResult,
   type UserSummary,
 } from "../types/auth.schemas"
+
+async function establishSessionAndRedirect(
+  authData: AuthSuccessData,
+  rawRedirect: FormDataEntryValue | null,
+  externalRedirectUrl?: string | null
+): Promise<never> {
+  // Authorize dashboard access based on configured allowed roles (default: ADMIN)
+  let branding = null
+  try {
+    branding = await getBranding()
+  } catch {
+    // Backend fallback
+  }
+
+  const allowedRoles =
+    branding?.allowedDashboardRoles && branding.allowedDashboardRoles.length > 0
+      ? branding.allowedDashboardRoles
+      : ["ADMIN"]
+
+  const userRoles = authData.user?.roles || []
+  const hasAccess = userRoles.some((r) =>
+    allowedRoles.some((allowed) => allowed.toUpperCase() === r.toUpperCase())
+  )
+
+  const cookieStore = await cookies()
+  const isProd = shouldUseSecureCookies()
+
+  cookieStore.set("angkorgate_token", authData.accessToken, {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: "lax",
+    path: "/",
+    maxAge: authData.accessTokenExpiresIn || 900,
+  })
+
+  if (authData.refreshToken) {
+    cookieStore.set("angkorgate_refresh_token", authData.refreshToken, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: "lax",
+      path: "/",
+      maxAge: authData.refreshTokenExpiresIn || 604800,
+    })
+  }
+
+  cookieStore.set("angkorgate_user", JSON.stringify(authData.user), {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: "lax",
+    path: "/",
+    maxAge: authData.refreshTokenExpiresIn || 604800,
+  })
+
+  if (
+    externalRedirectUrl &&
+    /^https?:\/\//i.test(externalRedirectUrl.trim())
+  ) {
+    redirect(externalRedirectUrl.trim())
+  }
+
+  // Non-dashboard users (e.g. CUSTOMER) route to the self-service /account portal.
+  const defaultPath = hasAccess ? "/dashboard" : "/account"
+  let targetPath = defaultPath
+
+  if (
+    typeof rawRedirect === "string" &&
+    rawRedirect.startsWith("/") &&
+    !rawRedirect.startsWith("//")
+  ) {
+    if (!hasAccess && !rawRedirect.startsWith("/account")) {
+      targetPath = "/account"
+    } else {
+      targetPath = rawRedirect
+    }
+  }
+
+  redirect(targetPath)
+}
 
 export async function loginAction(
   _prevState: AuthActionResult | null,
@@ -64,75 +145,106 @@ export async function loginAction(
     }
   }
 
-  // Authorize dashboard access based on configured allowed roles (default: ADMIN)
-  let branding = null
-  try {
-    branding = await getBranding()
-  } catch {
-    // Backend fallback
-  }
+  return await establishSessionAndRedirect(authData, rawRedirect)
+}
 
-  const allowedRoles =
-    branding?.allowedDashboardRoles && branding.allowedDashboardRoles.length > 0
-      ? branding.allowedDashboardRoles
-      : ["ADMIN"]
+export async function registerAction(
+  _prevState: RegisterActionResult | null,
+  formData: FormData
+): Promise<RegisterActionResult> {
+  const rawFullName = formData.get("fullName")
+  const rawEmail = formData.get("email")
+  const rawPassword = formData.get("password")
+  const rawConfirmPassword = formData.get("confirmPassword")
+  const rawAppCode = formData.get("appCode")
+  const rawRedirect = formData.get("redirect")
 
-  const userRoles = authData.user?.roles || []
-  const hasAccess = userRoles.some((r) =>
-    allowedRoles.some((allowed) => allowed.toUpperCase() === r.toUpperCase())
-  )
-
-  const cookieStore = await cookies()
-  const isProd = shouldUseSecureCookies()
-
-  // Access Token cookie
-  cookieStore.set("angkorgate_token", authData.accessToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: authData.accessTokenExpiresIn || 900,
+  const result = RegisterSchema.safeParse({
+    fullName: rawFullName,
+    email: rawEmail,
+    password: rawPassword,
+    confirmPassword: rawConfirmPassword,
+    appCode: typeof rawAppCode === "string" && rawAppCode.trim() ? rawAppCode.trim() : undefined,
   })
 
-  // Refresh Token cookie
-  if (authData.refreshToken) {
-    cookieStore.set("angkorgate_refresh_token", authData.refreshToken, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      maxAge: authData.refreshTokenExpiresIn || 604800,
-    })
-  }
-
-  // User Profile cookie
-  cookieStore.set("angkorgate_user", JSON.stringify(authData.user), {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: authData.refreshTokenExpiresIn || 604800,
-  })
-
-  // Determine destination path:
-  // Non-dashboard users (e.g. CUSTOMER) route to the self-service /account portal.
-  // Dashboard authorized users default to /dashboard or their specified redirect.
-  let defaultPath = hasAccess ? "/dashboard" : "/account"
-  let targetPath = defaultPath
-
-  if (
-    typeof rawRedirect === "string" &&
-    rawRedirect.startsWith("/") &&
-    !rawRedirect.startsWith("//")
-  ) {
-    if (!hasAccess && !rawRedirect.startsWith("/account")) {
-      targetPath = "/account"
-    } else {
-      targetPath = rawRedirect
+  if (!result.success) {
+    const flattened = result.error.flatten()
+    return {
+      success: false,
+      message: "Please correct the highlighted fields.",
+      errors: {
+        fullName: flattened.fieldErrors.fullName,
+        email: flattened.fieldErrors.email,
+        password: flattened.fieldErrors.password,
+        confirmPassword: flattened.fieldErrors.confirmPassword,
+      },
     }
   }
 
-  redirect(targetPath)
+  interface RegisterBackendResponse extends Partial<AuthSuccessData> {
+    message: string
+    userId: string
+    verificationRequired?: boolean
+    appCode?: string | null
+    assignedRoles?: string[]
+  }
+
+  let regData: RegisterBackendResponse
+  try {
+    regData = await apiClient.post<RegisterBackendResponse>("/auth/register", {
+      fullName: result.data.fullName,
+      email: result.data.email,
+      password: result.data.password,
+      ...(result.data.appCode ? { appCode: result.data.appCode } : {}),
+    })
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.message
+        : "An unexpected error occurred while creating your account."
+    return {
+      success: false,
+      message,
+    }
+  }
+
+  // If email verification is disabled for this app/workspace and tokens were issued,
+  // establish the user session immediately and route to the trusted app homeUrl or portal.
+  if (!regData.verificationRequired && regData.accessToken && regData.user) {
+    let trustedAppHomeUrl: string | null = null
+    const targetAppCode = regData.appCode ?? result.data.appCode
+    if (targetAppCode) {
+      try {
+        const methods = await getPublicAuthMethods(targetAppCode)
+        trustedAppHomeUrl = methods.app?.homeUrl ?? null
+      } catch {
+        trustedAppHomeUrl = null
+      }
+    }
+
+    await establishSessionAndRedirect(
+      {
+        accessToken: regData.accessToken,
+        refreshToken: regData.refreshToken || "",
+        accessTokenExpiresIn: regData.accessTokenExpiresIn || 900,
+        refreshTokenExpiresIn: regData.refreshTokenExpiresIn || 604800,
+        user: regData.user,
+      },
+      rawRedirect,
+      trustedAppHomeUrl
+    )
+  }
+
+  return {
+    success: true,
+    verificationRequired: regData.verificationRequired ?? true,
+    message:
+      regData.message ||
+      "Account created! Please check your email to verify your address.",
+    userId: regData.userId,
+    appCode: regData.appCode ?? result.data.appCode ?? null,
+    assignedRoles: regData.assignedRoles,
+  }
 }
 
 export async function logoutAction(): Promise<void> {

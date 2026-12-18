@@ -1,7 +1,9 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { createMockRepository } from '../../test/mocks/repository.mock';
 import { CacheService } from '../cache/cache.service';
+import { RbacService } from '../rbac/services/rbac.service';
 import { ScopesService } from '../scopes/services/scopes.service';
 import { AppsService } from './apps.service';
 import { AppSetting } from './entities/app-setting.entity';
@@ -23,6 +25,9 @@ describe('AppsService', () => {
         assignUserToApp: jest.Mock;
         removeUserFromApp: jest.Mock;
     };
+    let rbac: {
+        findAllRoles: jest.Mock;
+    };
 
     beforeEach(async () => {
         repo = createMockRepository<AppSetting>();
@@ -42,6 +47,13 @@ describe('AppsService', () => {
             assignUserToApp: jest.fn(),
             removeUserFromApp: jest.fn(),
         };
+        rbac = {
+            findAllRoles: jest.fn().mockResolvedValue([
+                { code: 'CUSTOMER' },
+                { code: 'PATIENT' },
+                { code: 'STUDENT' },
+            ]),
+        };
 
         const module = await Test.createTestingModule({
             providers: [
@@ -50,6 +62,7 @@ describe('AppsService', () => {
                 { provide: ScopesService, useValue: scopesService },
                 { provide: CacheService, useValue: cache },
                 { provide: UserAppAccessService, useValue: appAccess },
+                { provide: RbacService, useValue: rbac },
             ],
         }).compile();
 
@@ -197,6 +210,45 @@ describe('AppsService', () => {
             );
             expect(created.rbacMode).toBe('CENTRALIZED');
             expect(await service.getRbacMode('angkorsmile-web')).toBe('CENTRALIZED');
+        });
+    });
+
+    describe('self-registration role & enrollment settings', () => {
+        it('persists defaultRegisterRoles and autoAssignOnRegister after validating roles', async () => {
+            repo.create.mockImplementation((d) => d);
+            repo.save.mockImplementation((d) => Promise.resolve({ id: 'app-reg', ...d }));
+            repo.findOne.mockResolvedValue({
+                id: 'app-reg',
+                appCode: 'clinic-portal',
+                name: 'Clinic Portal',
+                defaultRegisterRoles: ['PATIENT'],
+                autoAssignOnRegister: true,
+            });
+
+            const created = await service.create({
+                appCode: 'clinic-portal',
+                name: 'Clinic Portal',
+                defaultRegisterRoles: ['PATIENT', 'PATIENT'],
+                autoAssignOnRegister: true,
+            });
+
+            expect(repo.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    defaultRegisterRoles: ['PATIENT'],
+                    autoAssignOnRegister: true,
+                }),
+            );
+            expect(created.defaultRegisterRoles).toEqual(['PATIENT']);
+        });
+
+        it('rejects unknown defaultRegisterRoles on create or update', async () => {
+            await expect(
+                service.create({
+                    appCode: 'bad-app',
+                    name: 'Bad App',
+                    defaultRegisterRoles: ['NON_EXISTENT_ROLE'],
+                }),
+            ).rejects.toThrow(BadRequestException);
         });
     });
 });

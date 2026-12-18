@@ -112,6 +112,18 @@ describe("features/apps: Apps Schemas & Redirect URI Simulation", () => {
       assert.strictEqual(enabled.requireAppAssignment, true)
       assert.strictEqual(disabled.requireAppAssignment, false)
     })
+
+    test("accepts defaultRegisterRoles and autoAssignOnRegister in UpdateAppSchema", () => {
+      const updated = UpdateAppSchema.parse({
+        registrationEnabled: true,
+        emailVerificationRequired: false,
+        defaultRegisterRoles: ["PATIENT", "CUSTOMER"],
+        autoAssignOnRegister: true,
+      })
+      assert.deepStrictEqual(updated.defaultRegisterRoles, ["PATIENT", "CUSTOMER"])
+      assert.strictEqual(updated.autoAssignOnRegister, true)
+      assert.strictEqual(updated.emailVerificationRequired, false)
+    })
   })
 
   describe("Redirect URI Matcher Simulator Logic", () => {

@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic"
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ interaction?: string }>
+  searchParams?: Promise<{ interaction?: string; app?: string }>
 }) {
   const status = await getSetupStatus()
 
@@ -24,12 +24,16 @@ export default async function LoginPage({
 
   const resolvedParams = searchParams ? await searchParams : {}
   const interactionUid = resolvedParams?.interaction
+  const appParam = resolvedParams?.app
 
-  const [branding, oauthConfig, authMethods] = await Promise.all([
+  const [branding, authMethods] = await Promise.all([
     getBranding(),
-    getPublicOAuthConfig(),
-    getPublicAuthMethods(),
+    getPublicAuthMethods(appParam, interactionUid),
   ])
+
+  const oauthConfig = await getPublicOAuthConfig(
+    appParam || authMethods.app?.appCode
+  )
 
   let existingOidcSession: {
     email: string | null

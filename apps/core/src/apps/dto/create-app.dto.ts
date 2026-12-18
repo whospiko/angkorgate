@@ -217,6 +217,24 @@ export class CreateAppDto {
     emailVerificationRequired?: boolean;
 
     @ApiPropertyOptional({
+        description: 'Default role codes assigned when a user self-registers via this application (inherits global default if omitted or empty)',
+        example: ['CUSTOMER'],
+        type: [String],
+    })
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    defaultRegisterRoles?: string[];
+
+    @ApiPropertyOptional({
+        description: 'Automatically assign newly registered users into this application access list (user_app_access)',
+        default: true,
+    })
+    @IsOptional()
+    @IsBoolean()
+    autoAssignOnRegister?: boolean;
+
+    @ApiPropertyOptional({
         description: 'Allowed OAuth/OIDC redirect URIs (legacy field, syncs with validRedirectUris)',
         example: ['http://localhost:5173/callback'],
         type: [String],
