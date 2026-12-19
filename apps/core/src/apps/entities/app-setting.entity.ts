@@ -3,6 +3,7 @@ import {
     Column,
     CreateDateColumn,
     Entity,
+    Index,
     JoinTable,
     ManyToMany,
     PrimaryGeneratedColumn,
@@ -14,6 +15,8 @@ export const APP_RBAC_MODES = ['APP_LOCAL', 'CENTRALIZED'] as const;
 export type AppRbacMode = (typeof APP_RBAC_MODES)[number];
 
 @Entity('app_settings')
+@Index('idx_app_settings_tenant', ['tenantId'])
+@Index('idx_app_settings_owner', ['ownerUserId'])
 export class AppSetting {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -106,6 +109,12 @@ export class AppSetting {
     // Multi-tenancy foundation (Keycloak Realm equivalent)
     @Column({ name: 'realm_id', type: 'uuid', default: '00000000-0000-0000-0000-000000000000' })
     realmId: string;
+
+    @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
+    tenantId?: string | null;
+
+    @Column({ name: 'owner_user_id', type: 'uuid', nullable: true })
+    ownerUserId?: string | null;
 
     // Associated Client Scopes
     @ManyToMany(() => Scope, (scope) => scope.apps, { cascade: false })

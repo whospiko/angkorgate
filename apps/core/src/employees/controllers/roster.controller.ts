@@ -18,6 +18,7 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import type { AttendanceSource } from '../entities/attendance-log.entity';
 import { UpdateAttendanceLogDto } from '../dto/attendance-policy.dto';
 import { SchedulesService } from '../services/schedules.service';
@@ -52,11 +53,12 @@ export class RosterController {
         @Query('endDate') endDate?: string,
         @Query('departmentCode') departmentCode?: string,
         @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
         const today = new Date();
         const start = startDate || today.toISOString().slice(0, 10);
         const defaultEnd = new Date(today.getTime() + 6 * 86_400_000).toISOString().slice(0, 10);
-        return this.schedules.getTeamRoster(start, endDate || defaultEnd, departmentCode, appCode);
+        return this.schedules.getTeamRoster(start, endDate || defaultEnd, departmentCode, appCode, actor);
     }
 
     @Get('attendance')
@@ -75,6 +77,7 @@ export class RosterController {
         @Query('endDate') endDate?: string,
         @Query('includeDeleted') includeDeleted?: string,
         @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
         return this.schedules.listAttendance(
             employeeId,
@@ -83,6 +86,7 @@ export class RosterController {
             endDate,
             includeDeleted === 'true',
             appCode,
+            actor,
         );
     }
 
@@ -126,11 +130,12 @@ export class RosterController {
         @Query('endDate') endDate?: string,
         @Query('employeeId') employeeId?: string,
         @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
         const today = new Date();
         const start = startDate || new Date(today.getTime() - 29 * 86_400_000).toISOString().slice(0, 10);
         const end = endDate || today.toISOString().slice(0, 10);
-        return this.schedules.getAttendanceSummary(start, end, employeeId, appCode);
+        return this.schedules.getAttendanceSummary(start, end, employeeId, appCode, actor);
     }
 
     @Get('attendance/timesheet')
@@ -141,8 +146,9 @@ export class RosterController {
         @Query('departmentCode') departmentCode?: string,
         @Query('employeeId') employeeId?: string,
         @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.schedules.getMonthlyTimesheet(month, departmentCode, employeeId, appCode);
+        return this.schedules.getMonthlyTimesheet(month, departmentCode, employeeId, appCode, actor);
     }
 
     @Get('attendance/export')
@@ -153,8 +159,9 @@ export class RosterController {
         @Query('endDate') endDate?: string,
         @Query('employeeId') employeeId?: string,
         @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.schedules.exportAttendanceCsv(startDate, endDate, employeeId, appCode);
+        return this.schedules.exportAttendanceCsv(startDate, endDate, employeeId, appCode, actor);
     }
 
     @Post(':employeeId/attendance/clock-in')

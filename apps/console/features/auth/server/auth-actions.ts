@@ -263,6 +263,7 @@ export async function logoutAction(): Promise<void> {
   cookieStore.delete("angkorgate_refresh_token")
   cookieStore.delete("angkorgate_user")
   cookieStore.delete("angkorgate_session")
+  cookieStore.delete("angkorgate_tenant")
 
   redirect("/login")
 }

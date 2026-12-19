@@ -47,6 +47,8 @@ import { RbacService } from "../../rbac/services/rbac.service";
 import { UserAppAccessService } from "../../apps/user-app-access.service";
 import { SetUserAppsDto } from "../../apps/dto/app-user-access.dto";
 import { AuditService } from "../../audit/services/audit.service";
+import { ActorScope, type ActorRequestContext } from "../../tenants/decorators/actor-scope.decorator";
+import { TenantScopeService } from "../../tenants/tenant-scope.service";
 
 @ApiTags('Users')
 @ApiBearerAuth('bearerAuth')
@@ -72,6 +74,10 @@ export class UsersController {
     @Inject()
     private readonly audit?: AuditService;
 
+    @Optional()
+    @Inject()
+    private readonly tenantScope?: TenantScopeService;
+
     @Post()
     @HttpCode(HttpStatus.CREATED)
     @Permissions('user:write')
@@ -84,8 +90,9 @@ export class UsersController {
     create(
         @Body() dto: CreateUserDto,
         @CurrentUser('id') actorId?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ): Promise<UserResponseDto> {
-        return this.userService.create(dto, actorId);
+        return this.userService.create(dto, actorId, actor);
     }
 
     @Post('invite')
@@ -102,9 +109,10 @@ export class UsersController {
         @Body() dto: InviteUserDto,
         @CurrentUser('id') actorId: string,
         @Req() req: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
         const ctx = extractClientContext(req);
-        return this.userInvitationService.inviteUser(dto, actorId, ctx.ip);
+        return this.userInvitationService.inviteUser(dto, actorId, ctx.ip, actor);
     }
 
     @Get()
@@ -113,8 +121,11 @@ export class UsersController {
     @ApiResponse({ status: 200, description: 'Paginated user list retrieved' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks user:read permission)' })
-    async findAll(@Query() query: QueryUsersDto) {
-        const result = await this.userService.findAll(query);
+    async findAll(
+        @Query() query: QueryUsersDto,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        const result = await this.userService.findAll(query, actor);
         const dataWithRoles = await Promise.all(
             result.data.map(async (u) => {
                 const roles = await this.rbacService.getUserRoleCodes(u.id);
@@ -136,9 +147,10 @@ export class UsersController {
     @ApiResponse({ status: 404, description: 'User not found' })
     async findOne(
         @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
     ): Promise<UserResponseDto> {
         const [user, roles] = await Promise.all([
-            this.userService.findByIdOrFail(id),
+            this.userService.findByIdOrFail(id, actor),
             this.rbacService.getUserRoleCodes(id),
         ]);
         user.roles = roles;
@@ -154,8 +166,11 @@ export class UsersController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks user:read permission)' })
     @ApiResponse({ status: 404, description: 'User not found' })
-    async getRoles(@Param('id', ParseUUIDPipe) id: string): Promise<string[]> {
-        await this.userService.findByIdOrFail(id);
+    async getRoles(
+        @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ): Promise<string[]> {
+        await this.userService.findByIdOrFail(id, actor);
         return this.rbacService.getUserRoleCodes(id);
     }
 
@@ -167,8 +182,20 @@ export class UsersController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks user:read permission)' })
     @ApiResponse({ status: 404, description: 'User not found' })
-    async getApps(@Param('id', ParseUUIDPipe) id: string) {
-        return this.appAccessService.getUserApps(id);
+    async getApps(
+        @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        await this.userService.findByIdOrFail(id, actor);
+        const assigned = await this.appAccessService.getUserApps(id);
+        if (actor && this.tenantScope) {
+            const scope = await this.tenantScope.resolveScope(actor);
+            if (!scope.isPlatformAdmin) {
+                const allowed = new Set(scope.accessibleAppCodes ?? []);
+                return assigned.filter((a) => allowed.has(a.appCode));
+            }
+        }
+        return assigned;
     }
 
     @Put(':id/apps')
@@ -185,10 +212,28 @@ export class UsersController {
         @Body() dto: SetUserAppsDto,
         @CurrentUser('id') actorId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
+        await this.userService.findByIdOrFail(id, actor);
+        let targetAppCodes = dto.appCodes || [];
+        if (actor && this.tenantScope) {
+            const scope = await this.tenantScope.resolveScope(actor);
+            for (const code of targetAppCodes) {
+                this.tenantScope.assertAppCodeWritable(scope, code);
+            }
+            if (!scope.isPlatformAdmin) {
+                // Preserve app assignments outside this actor's scope
+                const managedSet = new Set(scope.accessibleAppCodes ?? []);
+                const current = await this.appAccessService.getUserApps(id);
+                const preserved = current
+                    .map((a) => a.appCode)
+                    .filter((code) => !managedSet.has(code));
+                targetAppCodes = Array.from(new Set([...preserved, ...targetAppCodes]));
+            }
+        }
         const res = await this.appAccessService.setUserApps(
             id,
-            dto.appCodes || [],
+            targetAppCodes,
             actorId ?? null,
         );
         const ctx = req ? extractClientContext(req) : { ip: null };
@@ -218,8 +263,9 @@ export class UsersController {
     update(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: UpdateUserDto,
+        @ActorScope() actor?: ActorRequestContext,
     ): Promise<UserResponseDto> {
-        return this.userService.update(id, dto);
+        return this.userService.update(id, dto, actor);
     }
 
     @Patch(':id/unlock')
@@ -231,8 +277,11 @@ export class UsersController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks user:write permission)' })
     @ApiResponse({ status: 404, description: 'User not found' })
-    unlock(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-        return this.userService.unlock(id);
+    unlock(
+        @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ): Promise<void> {
+        return this.userService.unlock(id, actor);
     }
 
     @Post(':id/reset-password')
@@ -248,8 +297,9 @@ export class UsersController {
     resetPassword(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: AdminResetPasswordDto,
+        @ActorScope() actor?: ActorRequestContext,
     ): Promise<void> {
-        return this.userService.adminResetPassword(id, dto.newPassword, dto.mustChangePassword);
+        return this.userService.adminResetPassword(id, dto.newPassword, dto.mustChangePassword, actor);
     }
 
     @Patch(':id/activate')
@@ -261,8 +311,11 @@ export class UsersController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks user:write permission)' })
     @ApiResponse({ status: 404, description: 'User not found' })
-    activate(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-        return this.userService.setActive(id, true);
+    activate(
+        @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ): Promise<void> {
+        return this.userService.setActive(id, true, actor);
     }
 
     @Patch(':id/deactivate')
@@ -274,8 +327,11 @@ export class UsersController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks user:write permission)' })
     @ApiResponse({ status: 404, description: 'User not found' })
-    deactivate(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-        return this.userService.setActive(id, false);
+    deactivate(
+        @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ): Promise<void> {
+        return this.userService.setActive(id, false, actor);
     }
 
     @Delete(':id')
@@ -287,7 +343,10 @@ export class UsersController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks user:delete permission)' })
     @ApiResponse({ status: 404, description: 'User not found' })
-    remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-        return this.userService.remove(id);
+    remove(
+        @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ): Promise<void> {
+        return this.userService.remove(id, actor);
     }
 }

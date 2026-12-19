@@ -15,6 +15,7 @@ import { EmployeePosition } from './employee-position.entity';
 @Index('idx_departments_code', ['code'])
 @Index('idx_departments_parent', ['parentId'])
 @Index('idx_departments_app_code', ['appCode'])
+@Index('idx_departments_tenant_id', ['tenantId'])
 export class Department {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -27,6 +28,9 @@ export class Department {
 
     @Column({ name: 'app_code', type: 'varchar', length: 50, nullable: true })
     appCode: string | null;
+
+    @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
+    tenantId?: string | null;
 
     @Column({ type: 'text', nullable: true })
     description: string | null;

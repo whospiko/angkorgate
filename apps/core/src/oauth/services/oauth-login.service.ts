@@ -9,6 +9,7 @@ import { AuthService } from '../../auth/services/auth.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { TelegramAlertService } from '../../system/services/telegram-alert.service';
 import { generateSecureToken } from '../../common/utils/crypto.util';
+import { TenantsService } from '../../tenants/tenants.service';
 
 export interface OauthLoginResult {
     userId: string;
@@ -28,6 +29,7 @@ export class OauthLoginService {
         private readonly audit: AuditService,
         private readonly auth: AuthService,
         @Optional() private readonly telegramAlerts?: TelegramAlertService,
+        @Optional() private readonly tenantsService?: TenantsService,
     ) { }
 
     /**
@@ -253,6 +255,20 @@ export class OauthLoginService {
             await this.rbac.assignRoleToUser(user.id, 'CUSTOMER', user.id);
         }
         await this.linkAccount(user.id, profile);
+
+        if (policy.app?.tenantId) {
+            if (typeof this.users.setPrimaryTenant === 'function') {
+                await this.users.setPrimaryTenant(user.id, policy.app.tenantId);
+            }
+            if (this.tenantsService) {
+                await this.tenantsService.ensureMembership(
+                    policy.app.tenantId,
+                    user.id,
+                    'MEMBER',
+                    user.id,
+                );
+            }
+        }
 
         void this.audit.log({
             actorId: user.id,

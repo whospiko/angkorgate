@@ -48,7 +48,7 @@ export const DEFAULT_SIDEBAR_GROUP_ROLES: Record<string, string[]> = {
     identity: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER'],
     directory: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER', 'HR', 'ACCOUNTING', 'RECEPTIONIST'],
     operations: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTING'],
-    hr: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR'],
+    hr: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER', 'HR'],
     api: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER'],
 };
 

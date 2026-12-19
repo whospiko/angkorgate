@@ -1,8 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHmac, randomBytes } from 'node:crypto';
 import { Repository } from 'typeorm';
 import { AuditService } from '../audit/services/audit.service';
+import type { ActorRequestContext } from '../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService } from '../tenants/tenant-scope.service';
 import { WebhookDelivery } from './entities/webhook-delivery.entity';
 import { WebhookEndpoint } from './entities/webhook-endpoint.entity';
 import { CreateWebhookEndpointDto, UpdateWebhookEndpointDto } from './dto/webhooks.dto';
@@ -15,20 +17,60 @@ export class WebhooksService {
         @InjectRepository(WebhookDelivery)
         private readonly deliveryRepo: Repository<WebhookDelivery>,
         private readonly audit: AuditService,
+        @Optional()
+        private readonly tenantScope?: TenantScopeService,
     ) {}
+
+    private async assertEndpointAccess(
+        endpoint: WebhookEndpoint,
+        actor?: ActorRequestContext,
+    ): Promise<void> {
+        if (!actor || !this.tenantScope) return;
+        const scope = await this.tenantScope.resolveScope(actor);
+        if (scope.isPlatformAdmin) {
+            if (scope.tenant && endpoint.tenantId && endpoint.tenantId !== scope.tenant.id) {
+                throw new ForbiddenException('Webhook endpoint belongs to another workspace');
+            }
+            return;
+        }
+        if (!scope.tenant || endpoint.tenantId !== scope.tenant.id) {
+            throw new ForbiddenException('Webhook endpoint belongs to another workspace');
+        }
+    }
 
     signPayload(secret: string, body: string): string {
         return `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
     }
 
-    async listEndpoints(): Promise<WebhookEndpoint[]> {
+    async listEndpoints(actor?: ActorRequestContext): Promise<WebhookEndpoint[]> {
+        if (actor && this.tenantScope) {
+            const scope = await this.tenantScope.resolveScope(actor);
+            if (scope.isPlatformAdmin && !scope.tenant) {
+                return this.endpointRepo.find({ order: { createdAt: 'DESC' } });
+            }
+            if (!scope.tenant) {
+                return [];
+            }
+            return this.endpointRepo.find({
+                where: { tenantId: scope.tenant.id },
+                order: { createdAt: 'DESC' },
+            });
+        }
         return this.endpointRepo.find({ order: { createdAt: 'DESC' } });
     }
 
     async createEndpoint(
         dto: CreateWebhookEndpointDto,
         actorId?: string,
+        actor?: ActorRequestContext,
     ): Promise<WebhookEndpoint> {
+        const scope = actor && this.tenantScope
+            ? await this.tenantScope.resolveScope(actor)
+            : null;
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
         const secret = dto.secret?.trim() || `whsec_${randomBytes(24).toString('hex')}`;
         const saved = await this.endpointRepo.save(
             this.endpointRepo.create({
@@ -37,6 +79,7 @@ export class WebhooksService {
                 secret,
                 events: dto.events,
                 isActive: dto.isActive ?? true,
+                tenantId,
             }),
         );
 
@@ -55,9 +98,11 @@ export class WebhooksService {
         id: string,
         dto: UpdateWebhookEndpointDto,
         actorId?: string,
+        actor?: ActorRequestContext,
     ): Promise<WebhookEndpoint> {
         const endpoint = await this.endpointRepo.findOne({ where: { id } });
         if (!endpoint) throw new NotFoundException(`Webhook endpoint ${id} not found`);
+        await this.assertEndpointAccess(endpoint, actor);
 
         if (dto.name !== undefined) endpoint.name = dto.name.trim();
         if (dto.url !== undefined) endpoint.url = dto.url.trim();
@@ -75,9 +120,14 @@ export class WebhooksService {
         return saved;
     }
 
-    async deleteEndpoint(id: string, actorId?: string): Promise<void> {
+    async deleteEndpoint(
+        id: string,
+        actorId?: string,
+        actor?: ActorRequestContext,
+    ): Promise<void> {
         const endpoint = await this.endpointRepo.findOne({ where: { id } });
         if (!endpoint) throw new NotFoundException(`Webhook endpoint ${id} not found`);
+        await this.assertEndpointAccess(endpoint, actor);
         await this.endpointRepo.delete(id);
         void this.audit.log({
             actorId: actorId ?? null,
@@ -87,7 +137,16 @@ export class WebhooksService {
         });
     }
 
-    async listDeliveries(endpointId: string, limit = 30): Promise<WebhookDelivery[]> {
+    async listDeliveries(
+        endpointId: string,
+        limit = 30,
+        actor?: ActorRequestContext,
+    ): Promise<WebhookDelivery[]> {
+        if (actor && this.tenantScope) {
+            const ep = await this.endpointRepo.findOne({ where: { id: endpointId } });
+            if (!ep) throw new NotFoundException(`Webhook endpoint ${endpointId} not found`);
+            await this.assertEndpointAccess(ep, actor);
+        }
         return this.deliveryRepo.find({
             where: { endpointId },
             order: { createdAt: 'DESC' },
@@ -126,9 +185,10 @@ export class WebhooksService {
         return deliveries;
     }
 
-    async testEndpoint(id: string): Promise<WebhookDelivery> {
+    async testEndpoint(id: string, actor?: ActorRequestContext): Promise<WebhookDelivery> {
         const ep = await this.endpointRepo.findOne({ where: { id } });
         if (!ep) throw new NotFoundException(`Webhook endpoint ${id} not found`);
+        await this.assertEndpointAccess(ep, actor);
 
         const payload = {
             event: 'webhook.test',
@@ -149,11 +209,12 @@ export class WebhooksService {
         return this.dispatchDelivery(delivery, ep);
     }
 
-    async retryDelivery(deliveryId: string): Promise<WebhookDelivery> {
+    async retryDelivery(deliveryId: string, actor?: ActorRequestContext): Promise<WebhookDelivery> {
         const delivery = await this.deliveryRepo.findOne({ where: { id: deliveryId } });
         if (!delivery) throw new NotFoundException(`Webhook delivery ${deliveryId} not found`);
         const ep = await this.endpointRepo.findOne({ where: { id: delivery.endpointId } });
         if (!ep) throw new NotFoundException(`Webhook endpoint ${delivery.endpointId} not found`);
+        await this.assertEndpointAccess(ep, actor);
         return this.dispatchDelivery(delivery, ep);
     }
 

@@ -15,11 +15,16 @@ import { UsersService } from '../../users/services/users.service';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { WebhooksService } from '../../webhooks/webhooks.service';
+import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService, type ResolvedActorScope } from '../../tenants/tenant-scope.service';
 import { normalizePagination } from '../../common/utils/pagination.util';
 import { isSqlite } from '../../common/utils/db-types.util';
 import { buildCsv } from '../../common/utils/csv.util';
 import {
     applyHrAppScopeFilter,
+    applyHrTenantScopeFilter,
+    assertHrRecordAccess,
+    filterRowsByTenantScope,
     isGlobalHrScope,
     normalizeHrAppCode,
 } from '../utils/app-scope.util';
@@ -59,7 +64,14 @@ export class EmployeesService {
         private readonly webhooks?: WebhooksService,
         @Optional()
         private readonly appAccess?: UserAppAccessService,
+        @Optional()
+        private readonly tenantScope?: TenantScopeService,
     ) { }
+
+    private async resolveActorScope(actor?: ActorRequestContext): Promise<ResolvedActorScope | null> {
+        if (!actor || !this.tenantScope) return null;
+        return this.tenantScope.resolveScope(actor);
+    }
 
     private async validateAndSyncAppAccess(
         appCode: string | null,
@@ -73,7 +85,24 @@ export class EmployeesService {
         }
     }
 
-    async create(dto: CreateEmployeeDto, actorId?: string): Promise<EmployeeResponseDto> {
+    async create(
+        dto: CreateEmployeeDto,
+        actorId?: string,
+        actor?: ActorRequestContext,
+    ): Promise<EmployeeResponseDto> {
+        const scope = await this.resolveActorScope(actor);
+        const normalizedAppCode = normalizeHrAppCode(dto.appCode);
+        if (scope && this.tenantScope) {
+            this.tenantScope.assertAppCodeWritable(scope, normalizedAppCode);
+            if (dto.userId) {
+                await this.tenantScope.assertUserManageAccess(scope, dto.userId);
+            }
+        }
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
+
         if (dto.userId) {
             await this.assertUserLinkAvailable(dto.userId);
         }
@@ -82,7 +111,6 @@ export class EmployeesService {
             await this.assertManagerValid(null, dto.managerId);
         }
 
-        const normalizedAppCode = normalizeHrAppCode(dto.appCode);
         await this.validateAndSyncAppAccess(normalizedAppCode, dto.userId, actorId);
 
         const employeeCode = dto.employeeCode?.trim()
@@ -99,6 +127,7 @@ export class EmployeesService {
         const entity = this.repo.create({
             ...dto,
             appCode: normalizedAppCode,
+            tenantId,
             employeeCode,
             userId: dto.userId ?? null,
             managerId: dto.managerId ?? null,
@@ -129,7 +158,7 @@ export class EmployeesService {
         return EmployeeResponseDto.fromEntity(saved);
     }
 
-    async findByIdOrFail(id: string): Promise<EmployeeResponseDto> {
+    async findByIdOrFail(id: string, actor?: ActorRequestContext): Promise<EmployeeResponseDto> {
         const e = await this.repo.findOne({
             where: { id },
             relations: {
@@ -138,17 +167,25 @@ export class EmployeesService {
             },
         });
         if (!e) throw new NotFoundException(`Employee ${id} not found`);
+        const scope = await this.resolveActorScope(actor);
+        assertHrRecordAccess(e, scope);
         return EmployeeResponseDto.fromEntity(e);
     }
 
-    async findByUserId(userId: string): Promise<EmployeeResponseDto | null> {
+    async findByUserId(userId: string, actor?: ActorRequestContext): Promise<EmployeeResponseDto | null> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
         const e = await this.repo.findOne({
             where: { userId },
             relations: {
                 positions: { jobTitle: true, department: true },
             },
         });
-        return e ? EmployeeResponseDto.fromEntity(e) : null;
+        if (!e) return null;
+        assertHrRecordAccess(e, scope);
+        return EmployeeResponseDto.fromEntity(e);
     }
 
     async findByCodeOrFail(code: string): Promise<EmployeeResponseDto> {
@@ -170,8 +207,13 @@ export class EmployeesService {
         search?: string;
         page?: number;
         limit?: number;
+        actor?: ActorRequestContext;
     }) {
         const { page, limit, skip } = normalizePagination(params.page, params.limit);
+        const scope = await this.resolveActorScope(params.actor);
+        if (scope && this.tenantScope && params.appCode && params.appCode.trim() && params.appCode !== 'all' && !isGlobalHrScope(params.appCode)) {
+            this.tenantScope.assertAppCodeWritable(scope, params.appCode);
+        }
 
         const qb = this.repo
             .createQueryBuilder('e')
@@ -187,6 +229,7 @@ export class EmployeesService {
         }
         if (params.departmentCode) qb.andWhere('d.code = :dc', { dc: params.departmentCode });
         if (params.jobTitleCode) qb.andWhere('jt.code = :jc', { jc: params.jobTitleCode });
+        applyHrTenantScopeFilter(qb, 'e', scope);
         applyHrAppScopeFilter(qb, 'e', params.appCode);
         if (params.search && params.search.trim().length > 0) {
             const term = `%${params.search.trim().toLowerCase()}%`;
@@ -211,9 +254,12 @@ export class EmployeesService {
         id: string,
         dto: UpdateEmployeeDto,
         actorId?: string,
+        actor?: ActorRequestContext,
     ): Promise<EmployeeResponseDto> {
+        const scope = await this.resolveActorScope(actor);
         const e = await this.repo.findOne({ where: { id } });
         if (!e) throw new NotFoundException(`Employee ${id} not found`);
+        assertHrRecordAccess(e, scope);
 
         if (dto.managerId !== undefined && dto.managerId !== null) {
             await this.assertManagerValid(id, dto.managerId);
@@ -229,6 +275,9 @@ export class EmployeesService {
         const nextAppCode =
             dto.appCode !== undefined ? normalizeHrAppCode(dto.appCode) : e.appCode;
         if (dto.appCode !== undefined) {
+            if (scope && this.tenantScope) {
+                this.tenantScope.assertAppCodeWritable(scope, nextAppCode);
+            }
             await this.validateAndSyncAppAccess(nextAppCode, e.userId, actorId);
         }
         Object.assign(e, {
@@ -258,8 +307,8 @@ export class EmployeesService {
         return EmployeeResponseDto.fromEntity(saved);
     }
 
-    async getDirectReports(managerId: string): Promise<EmployeeResponseDto[]> {
-        await this.findByIdOrFail(managerId);
+    async getDirectReports(managerId: string, actor?: ActorRequestContext): Promise<EmployeeResponseDto[]> {
+        await this.findByIdOrFail(managerId, actor);
         const rows = await this.repo.find({
             where: { managerId },
             relations: { positions: { jobTitle: true, department: true } },
@@ -268,7 +317,11 @@ export class EmployeesService {
         return rows.map(EmployeeResponseDto.fromEntity);
     }
 
-    async getOrgChart(appCode?: string): Promise<OrgChartNode[]> {
+    async getOrgChart(appCode?: string, actor?: ActorRequestContext): Promise<OrgChartNode[]> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope && appCode && appCode.trim() && appCode !== 'all' && !isGlobalHrScope(appCode)) {
+            this.tenantScope.assertAppCodeWritable(scope, appCode);
+        }
         const trimmed = appCode?.trim();
         const where =
             !trimmed || trimmed === 'all'
@@ -276,11 +329,12 @@ export class EmployeesService {
                 : isGlobalHrScope(trimmed)
                   ? { appCode: IsNull() }
                   : { appCode: trimmed };
-        const rows = await this.repo.find({
+        const rawRows = await this.repo.find({
             ...(where ? { where } : {}),
             relations: { positions: { jobTitle: true, department: true } },
             order: { fullName: 'ASC' },
         });
+        const rows = filterRowsByTenantScope(rawRows, scope);
 
         const nodeMap = new Map<string, OrgChartNode>();
         for (const e of rows) {
@@ -321,12 +375,18 @@ export class EmployeesService {
         id: string,
         userId: string | null,
         actorId?: string,
+        actor?: ActorRequestContext,
     ): Promise<EmployeeResponseDto> {
+        const scope = await this.resolveActorScope(actor);
         const e = await this.repo.findOne({ where: { id } });
         if (!e) throw new NotFoundException(`Employee ${id} not found`);
+        assertHrRecordAccess(e, scope);
 
         const previousUserId = e.userId;
         if (userId && userId !== e.userId) {
+            if (scope && this.tenantScope) {
+                await this.tenantScope.assertUserManageAccess(scope, userId);
+            }
             await this.assertUserLinkAvailable(userId, id);
         }
 
@@ -352,6 +412,7 @@ export class EmployeesService {
         id: string,
         status: string,
         actorId?: string,
+        actor?: ActorRequestContext,
     ): Promise<void> {
         const normalized = status.toUpperCase() as EmploymentStatus;
         if (!ALLOWED_EMPLOYMENT_STATUSES.includes(normalized)) {
@@ -360,8 +421,10 @@ export class EmployeesService {
             );
         }
 
+        const scope = await this.resolveActorScope(actor);
         const existing = await this.repo.findOne({ where: { id } });
         if (!existing) throw new NotFoundException(`Employee ${id} not found`);
+        assertHrRecordAccess(existing, scope);
 
         const prevStatus = existing.employmentStatus;
         const isOffboarding = normalized === 'TERMINATED' || normalized === 'RESIGNED';
@@ -408,9 +471,11 @@ export class EmployeesService {
         });
     }
 
-    async remove(id: string, actorId?: string): Promise<void> {
+    async remove(id: string, actorId?: string, actor?: ActorRequestContext): Promise<void> {
+        const scope = await this.resolveActorScope(actor);
         const existing = await this.repo.findOne({ where: { id } });
         if (!existing) throw new NotFoundException(`Employee ${id} not found`);
+        assertHrRecordAccess(existing, scope);
 
         if (existing.userId) {
             await this.repo.update(id, { userId: null });
@@ -499,6 +564,7 @@ export class EmployeesService {
         departmentId?: string;
         employmentType?: string;
         appCode?: string;
+        actor?: ActorRequestContext;
     }): Promise<{ filename: string; contentType: string; total: number; csv: string }> {
         const { data } = await this.findAll({ ...params, page: 1, limit: 1000 });
         const headers = [
@@ -543,6 +609,7 @@ export class EmployeesService {
         rows: CreateEmployeeDto[],
         skipDuplicates = true,
         actorId?: string,
+        actor?: ActorRequestContext,
     ): Promise<{
         createdCount: number;
         skippedCount: number;
@@ -586,7 +653,7 @@ export class EmployeesService {
             }
 
             try {
-                const created = await this.create(row, actorId);
+                const created = await this.create(row, actorId, actor);
                 createdCodes.push(created.employeeCode);
             } catch (err) {
                 errors.push({

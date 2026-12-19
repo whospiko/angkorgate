@@ -4,6 +4,7 @@ import { UserPermissionOverride } from "./user-permission-override.entity";
 
 @Entity('permissions')
 @Index('idx_permissions_app_code', ['appCode'])
+@Index('idx_permissions_tenant_id', ['tenantId'])
 export class Permission {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -13,6 +14,9 @@ export class Permission {
 
     @Column({ name: 'app_code', type: 'varchar', length: 50, nullable: true })
     appCode: string | null;
+
+    @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
+    tenantId?: string | null;
 
     @Column({ type: 'varchar', length: 50 })
     resource: string; // 'patient'

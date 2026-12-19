@@ -10,6 +10,7 @@ import { User } from '../../users/entities/user.entity';
 import { Scope } from '../../scopes/entities/scope.entity';
 import { AppSetting } from '../../apps/entities/app-setting.entity';
 import { SystemConfig } from '../entities/system-config.entity';
+import { Tenant } from '../../tenants/entities/tenant.entity';
 import { isSqlite } from '../../common/utils/db-types.util';
 import {
     SEED_PERMISSIONS,
@@ -85,15 +86,75 @@ export class DevBootstrapService {
             if (shouldCreateAdmin) {
                 await this.seedDevUsers();
             }
+            await this.ensureDefaultTenantSafely();
             this.printBanner(storage, shouldCreateAdmin);
         } else {
             // Ensure first-party console client, clean removed scopes/permissions, system config, and dev users
             await this.cleanupRemovedCustomerMetadataSafely();
+            await this.ensureDeveloperScopedPermissions();
             await this.seedClientApps();
             await this.ensureSystemConfig(shouldCreateAdmin);
             if (shouldCreateAdmin) {
                 await this.seedDevUsers();
             }
+            await this.ensureDefaultTenantSafely();
+        }
+    }
+
+    private async ensureDefaultTenantSafely(): Promise<void> {
+        try {
+            const tenantRepo = this.dataSource.getRepository(Tenant);
+            const appRepo = this.dataSource.getRepository(AppSetting);
+            let def = await tenantRepo.findOne({ where: { isDefault: true } });
+            if (!def) {
+                def = await tenantRepo.findOne({ where: { slug: 'default' } });
+            }
+            if (!def) {
+                def = await tenantRepo.save(
+                    tenantRepo.create({
+                        slug: 'default',
+                        name: 'Default Workspace',
+                        description:
+                            'Primary platform workspace for system applications and administrators.',
+                        isDefault: true,
+                        isActive: true,
+                    }),
+                );
+            }
+            await appRepo
+                .createQueryBuilder()
+                .update(AppSetting)
+                .set({ tenantId: def.id })
+                .where('tenantId IS NULL')
+                .execute();
+        } catch (err) {
+            this.logger.debug(
+                `[DevBootstrap] Skipping default tenant ensure: ${(err as Error).message}`,
+            );
+        }
+    }
+
+    private async ensureDeveloperScopedPermissions(): Promise<void> {
+        try {
+            const roleRepo = this.dataSource.getRepository(Role);
+            const permRepo = this.dataSource.getRepository(Permission);
+            const rpRepo = this.dataSource.getRepository(RolePermission);
+            const devRole = await roleRepo.findOne({ where: { code: 'DEVELOPER' } });
+            if (!devRole) return;
+            const desiredCodes = SEED_ROLE_PERMISSIONS.DEVELOPER || [];
+            if (desiredCodes.length === 0) return;
+            const perms = await permRepo.find();
+            const existingRps = await rpRepo.find({ where: { roleId: devRole.id } });
+            const existingPermIds = new Set(existingRps.map((x) => x.permissionId));
+            for (const p of perms) {
+                if (desiredCodes.includes(p.code) && !existingPermIds.has(p.id)) {
+                    await rpRepo.save(rpRepo.create({ roleId: devRole.id, permissionId: p.id }));
+                }
+            }
+        } catch (err) {
+            this.logger.debug(
+                `[DevBootstrap] Skipping DEVELOPER permission sync: ${(err as Error).message}`,
+            );
         }
     }
 

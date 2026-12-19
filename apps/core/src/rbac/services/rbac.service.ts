@@ -1,6 +1,7 @@
 import {
     BadRequestException,
     ConflictException,
+    ForbiddenException,
     Injectable,
     NotFoundException,
     Optional,
@@ -20,6 +21,10 @@ import { UpdateRoleDto } from '../dto/update-role.dto';
 import { CreatePermissionDto } from '../dto/create-permission.dto';
 import { ImportRbacBundleDto } from '../dto/rbac-bundle.dto';
 import { CacheService } from '../../cache/cache.service';
+import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService, type ResolvedActorScope } from '../../tenants/tenant-scope.service';
+
+const PLATFORM_RESERVED_ROLE_CODES = new Set(['SUPER_ADMIN', 'ADMIN', 'DEVELOPER']);
 
 @Injectable()
 export class RbacService {
@@ -36,7 +41,84 @@ export class RbacService {
         private readonly overrideRepo: Repository<UserPermissionOverride>,
         @Optional()
         private readonly cache?: CacheService,
+        @Optional()
+        private readonly tenantScope?: TenantScopeService,
     ) { }
+
+    private async resolveActorScope(actor?: ActorRequestContext): Promise<ResolvedActorScope | null> {
+        if (!actor || !this.tenantScope) return null;
+        return this.tenantScope.resolveScope(actor);
+    }
+
+    private isRoleReadableByScope(scope: ResolvedActorScope, role: Role): boolean {
+        if (scope.isPlatformAdmin) {
+            if (!scope.tenant) return true;
+            return !role.tenantId || role.tenantId === scope.tenant.id;
+        }
+        if (PLATFORM_RESERVED_ROLE_CODES.has(role.code.toUpperCase())) {
+            return false;
+        }
+        if (role.appCode) {
+            return Boolean(scope.accessibleAppCodes?.includes(role.appCode));
+        }
+        if (scope.tenant && role.tenantId === scope.tenant.id) {
+            return true;
+        }
+        return !role.tenantId;
+    }
+
+    private assertRoleWritable(scope: ResolvedActorScope, role: Role): void {
+        if (scope.isPlatformAdmin) {
+            if (scope.tenant && role.tenantId && role.tenantId !== scope.tenant.id) {
+                throw new ForbiddenException('Role belongs to another workspace');
+            }
+            return;
+        }
+        if (role.isSystem || PLATFORM_RESERVED_ROLE_CODES.has(role.code.toUpperCase())) {
+            throw new ForbiddenException('System roles cannot be modified');
+        }
+        if (role.appCode) {
+            if (!scope.accessibleAppCodes?.includes(role.appCode)) {
+                throw new ForbiddenException(`You do not have access to role "${role.code}"`);
+            }
+            return;
+        }
+        if (!scope.canManageTenantAll || !scope.tenant || role.tenantId !== scope.tenant.id) {
+            throw new ForbiddenException(`You do not have permission to modify role "${role.code}"`);
+        }
+    }
+
+    private isPermissionReadableByScope(scope: ResolvedActorScope, perm: Permission): boolean {
+        if (scope.isPlatformAdmin) {
+            if (!scope.tenant) return true;
+            return !perm.tenantId || perm.tenantId === scope.tenant.id;
+        }
+        if (perm.appCode) {
+            return Boolean(scope.accessibleAppCodes?.includes(perm.appCode));
+        }
+        if (scope.tenant && perm.tenantId === scope.tenant.id) {
+            return true;
+        }
+        return !perm.tenantId && !perm.code.startsWith('tenant:') && !perm.code.startsWith('system:');
+    }
+
+    private assertPermissionWritable(scope: ResolvedActorScope, perm: Permission): void {
+        if (scope.isPlatformAdmin) {
+            if (scope.tenant && perm.tenantId && perm.tenantId !== scope.tenant.id) {
+                throw new ForbiddenException('Permission belongs to another workspace');
+            }
+            return;
+        }
+        if (perm.appCode) {
+            if (!scope.accessibleAppCodes?.includes(perm.appCode)) {
+                throw new ForbiddenException(`You do not have access to permission "${perm.code}"`);
+            }
+            return;
+        }
+        if (!scope.canManageTenantAll || !scope.tenant || perm.tenantId !== scope.tenant.id) {
+            throw new ForbiddenException(`Global platform permission "${perm.code}" cannot be modified`);
+        }
+    }
 
     /** Public resolution API (effective permissions and roles) */
     async getUserPermissions(userId: string): Promise<string[]> {
@@ -101,52 +183,78 @@ export class RbacService {
     }
 
     /** Role administration */
-    async createRole(dto: CreateRoleDto): Promise<Role> {
+    async createRole(dto: CreateRoleDto, actor?: ActorRequestContext): Promise<Role> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope) {
+            this.tenantScope.assertAppCodeWritable(scope, dto.appCode);
+            if (!scope.isPlatformAdmin) {
+                this.tenantScope.assertRoleAssignableByActor(scope, [dto.code]);
+            }
+        }
         const exists = await this.roleRepo.findOne({ where: { code: dto.code } });
         if (exists) throw new ConflictException(`Role ${dto.code} already exists`);
+
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
 
         const role = this.roleRepo.create({
             code: dto.code,
             appCode: dto.appCode?.trim() || null,
+            tenantId,
             name: dto.name,
             description: dto.description ?? null,
-            isSystem: dto.isSystem ?? false,
+            isSystem: scope && !scope.isPlatformAdmin ? false : (dto.isSystem ?? false),
         });
         const saved = await this.roleRepo.save(role);
 
         if (dto.permissionCodes?.length) {
-            await this.setRolePermissions(saved.id, dto.permissionCodes);
+            await this.setRolePermissions(saved.id, dto.permissionCodes, actor);
         }
-        return this.findRoleByIdOrFail(saved.id);
+        return this.findRoleByIdOrFail(saved.id, actor);
     }
 
-    async findAllRoles(appCode?: string): Promise<Role[]> {
+    async findAllRoles(appCode?: string, actor?: ActorRequestContext): Promise<Role[]> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope && appCode && appCode.trim() && appCode !== '_global' && appCode !== 'global') {
+            this.tenantScope.assertAppCodeWritable(scope, appCode);
+        }
+
+        let rows: Role[];
         if (appCode === '_global' || appCode === 'global') {
-            return this.roleRepo.find({
+            rows = await this.roleRepo.find({
                 where: { appCode: IsNull() },
                 relations: { rolePermissions: { permission: true } },
                 order: { code: 'ASC' },
             });
-        }
-        if (appCode && appCode.trim()) {
-            return this.roleRepo.find({
+        } else if (appCode && appCode.trim()) {
+            rows = await this.roleRepo.find({
                 where: { appCode: appCode.trim() },
                 relations: { rolePermissions: { permission: true } },
                 order: { code: 'ASC' },
             });
+        } else {
+            rows = await this.roleRepo.find({
+                relations: { rolePermissions: { permission: true } },
+                order: { code: 'ASC' },
+            });
         }
-        return this.roleRepo.find({
-            relations: { rolePermissions: { permission: true } },
-            order: { code: 'ASC' },
-        });
+
+        if (!scope) return rows;
+        return rows.filter((r) => this.isRoleReadableByScope(scope, r));
     }
 
-    async findRoleByIdOrFail(id: string): Promise<Role> {
+    async findRoleByIdOrFail(id: string, actor?: ActorRequestContext): Promise<Role> {
         const role = await this.roleRepo.findOne({
             where: { id },
             relations: { rolePermissions: { permission: true } },
         });
         if (!role) throw new NotFoundException(`Role ${id} not found`);
+        const scope = await this.resolveActorScope(actor);
+        if (scope && !this.isRoleReadableByScope(scope, role)) {
+            throw new ForbiddenException('You do not have access to this role');
+        }
         return role;
     }
 
@@ -156,19 +264,30 @@ export class RbacService {
         return role;
     }
 
-    async updateRole(id: string, dto: UpdateRoleDto): Promise<Role> {
+    async updateRole(id: string, dto: UpdateRoleDto, actor?: ActorRequestContext): Promise<Role> {
+        const scope = await this.resolveActorScope(actor);
         const role = await this.findRoleByIdOrFail(id);
+        if (scope) {
+            this.assertRoleWritable(scope, role);
+            if (dto.appCode !== undefined && this.tenantScope) {
+                this.tenantScope.assertAppCodeWritable(scope, dto.appCode);
+            }
+        }
         Object.assign(role, {
             ...dto,
             ...(dto.appCode !== undefined ? { appCode: dto.appCode?.trim() || null } : {}),
         });
         await this.roleRepo.save(role);
         await this.cache?.delByPattern('rbac:*');
-        return this.findRoleByIdOrFail(id);
+        return this.findRoleByIdOrFail(id, actor);
     }
 
-    async deleteRole(id: string): Promise<void> {
+    async deleteRole(id: string, actor?: ActorRequestContext): Promise<void> {
+        const scope = await this.resolveActorScope(actor);
         const role = await this.findRoleByIdOrFail(id);
+        if (scope) {
+            this.assertRoleWritable(scope, role);
+        }
         if (role.isSystem) {
             throw new BadRequestException('Cannot delete a system role');
         }
@@ -176,21 +295,43 @@ export class RbacService {
         await this.cache?.delByPattern('rbac:*');
     }
 
-    async setRolePermissions(roleId: string, permissionCodes: string[]): Promise<void> {
-        const perms = await this.permRepo.find({ where: { code: In(permissionCodes) } });
+    async setRolePermissions(
+        roleId: string,
+        permissionCodes: string[],
+        actor?: ActorRequestContext,
+    ): Promise<void> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope) {
+            const role = await this.findRoleByIdOrFail(roleId);
+            this.assertRoleWritable(scope, role);
+        }
+        const perms = permissionCodes.length
+            ? await this.permRepo.find({ where: { code: In(permissionCodes) } })
+            : [];
         if (perms.length !== permissionCodes.length) {
             const found = perms.map((p) => p.code);
             const missing = permissionCodes.filter((c) => !found.includes(c));
             throw new BadRequestException(`Unknown permissions: ${missing.join(', ')}`);
         }
+        if (scope && !scope.isPlatformAdmin) {
+            const disallowed = perms.filter((p) => !this.isPermissionReadableByScope(scope, p));
+            if (disallowed.length > 0) {
+                throw new ForbiddenException(
+                    `Permissions outside your workspace scope: ${disallowed.map((d) => d.code).join(', ')}`,
+                );
+            }
+        }
         await this.rolePermRepo.delete({ roleId });
-        await this.rolePermRepo.save(
-            perms.map((p) => this.rolePermRepo.create({ roleId, permissionId: p.id })),
-        );
+        if (perms.length > 0) {
+            await this.rolePermRepo.save(
+                perms.map((p) => this.rolePermRepo.create({ roleId, permissionId: p.id })),
+            );
+        }
         await this.cache?.delByPattern('rbac:perms:*');
     }
 
-    async getRolePermissions(roleId: string): Promise<string[]> {
+    async getRolePermissions(roleId: string, actor?: ActorRequestContext): Promise<string[]> {
+        await this.findRoleByIdOrFail(roleId, actor);
         const rows = await this.rolePermRepo
             .createQueryBuilder('rp')
             .innerJoin('rp.permission', 'p')
@@ -201,13 +342,26 @@ export class RbacService {
     }
 
     /** Permission administration */
-    async createPermission(dto: CreatePermissionDto): Promise<Permission> {
+    async createPermission(
+        dto: CreatePermissionDto,
+        actor?: ActorRequestContext,
+    ): Promise<Permission> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope) {
+            this.tenantScope.assertAppCodeWritable(scope, dto.appCode);
+        }
         const exists = await this.permRepo.findOne({ where: { code: dto.code } });
         if (exists) throw new ConflictException(`Permission ${dto.code} already exists`);
 
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
+
         const p = this.permRepo.create({
             code: dto.code,
-            appCode: dto.appCode ?? null,
+            appCode: dto.appCode?.trim() || null,
+            tenantId,
             resource: dto.resource,
             action: dto.action,
             description: dto.description ?? null,
@@ -215,20 +369,37 @@ export class RbacService {
         return this.permRepo.save(p);
     }
 
-    async createPermissionsBulk(items: CreatePermissionDto[]): Promise<{
+    async createPermissionsBulk(
+        items: CreatePermissionDto[],
+        actor?: ActorRequestContext,
+    ): Promise<{
         created: number;
         skipped: number;
         permissions: Permission[];
     }> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope) {
+            for (const item of items) {
+                this.tenantScope.assertAppCodeWritable(scope, item.appCode);
+            }
+        }
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
+
         const codes = items.map((i) => i.code);
-        const existing = await this.permRepo.find({ where: { code: In(codes) } });
+        const existing = codes.length
+            ? await this.permRepo.find({ where: { code: In(codes) } })
+            : [];
         const existingMap = new Map(existing.map((p) => [p.code, p]));
         const toCreate: Permission[] = [];
         for (const item of items) {
             if (!existingMap.has(item.code)) {
                 const entity = this.permRepo.create({
                     code: item.code,
-                    appCode: item.appCode ?? null,
+                    appCode: item.appCode?.trim() || null,
+                    tenantId,
                     resource: item.resource,
                     action: item.action,
                     description: item.description ?? null,
@@ -245,35 +416,52 @@ export class RbacService {
         };
     }
 
-    async findAllPermissions(appCode?: string): Promise<Permission[]> {
+    async findAllPermissions(appCode?: string, actor?: ActorRequestContext): Promise<Permission[]> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope && appCode && appCode.trim() && appCode !== '_global' && appCode !== 'global') {
+            this.tenantScope.assertAppCodeWritable(scope, appCode);
+        }
+
+        let rows: Permission[];
         if (appCode === '_global' || appCode === 'global') {
-            return this.permRepo.find({
+            rows = await this.permRepo.find({
                 where: { appCode: IsNull() },
                 order: { code: 'ASC' },
             });
-        }
-        if (appCode && appCode.trim()) {
-            return this.permRepo.find({
+        } else if (appCode && appCode.trim()) {
+            rows = await this.permRepo.find({
                 where: { appCode: appCode.trim() },
                 order: { code: 'ASC' },
             });
+        } else {
+            rows = await this.permRepo.find({ order: { code: 'ASC' } });
         }
-        return this.permRepo.find({ order: { code: 'ASC' } });
+
+        if (!scope) return rows;
+        return rows.filter((p) => this.isPermissionReadableByScope(scope, p));
     }
 
-    async deletePermission(code: string): Promise<void> {
+    async deletePermission(code: string, actor?: ActorRequestContext): Promise<void> {
+        const scope = await this.resolveActorScope(actor);
         const p = await this.findPermissionByCodeOrFail(code);
+        if (scope) {
+            this.assertPermissionWritable(scope, p);
+        }
         await this.permRepo.delete(p.id);
         await this.cache?.delByPattern('rbac:perms:*');
     }
 
-    async findPermissionByCodeOrFail(code: string): Promise<Permission> {
+    async findPermissionByCodeOrFail(code: string, actor?: ActorRequestContext): Promise<Permission> {
         const p = await this.permRepo.findOne({ where: { code } });
         if (!p) throw new NotFoundException(`Permission ${code} not found`);
+        const scope = await this.resolveActorScope(actor);
+        if (scope && !this.isPermissionReadableByScope(scope, p)) {
+            throw new ForbiddenException('Permission is outside your workspace scope');
+        }
         return p;
     }
 
-    async exportBundle(appCode?: string): Promise<{
+    async exportBundle(appCode?: string, actor?: ActorRequestContext): Promise<{
         version: '1';
         exportedAt: string;
         appCode: string | null;
@@ -294,8 +482,8 @@ export class RbacService {
         }>;
     }> {
         const [permissions, roles] = await Promise.all([
-            this.findAllPermissions(appCode),
-            this.findAllRoles(appCode),
+            this.findAllPermissions(appCode, actor),
+            this.findAllRoles(appCode, actor),
         ]);
 
         const normalizedScope =
@@ -328,7 +516,10 @@ export class RbacService {
         };
     }
 
-    async importBundle(dto: ImportRbacBundleDto): Promise<{
+    async importBundle(
+        dto: ImportRbacBundleDto,
+        actor?: ActorRequestContext,
+    ): Promise<{
         permissionsCreated: number;
         permissionsSkipped: number;
         rolesCreated: number;
@@ -336,6 +527,11 @@ export class RbacService {
         rolesSynced: number;
         skippedSystemRoles: string[];
     }> {
+        const scope = await this.resolveActorScope(actor);
+        const writableTenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
         let permissionsCreated = 0;
         let permissionsSkipped = 0;
         let rolesCreated = 0;
@@ -351,7 +547,10 @@ export class RbacService {
                     uniqueByCode.set(item.code, item);
                 }
             }
-            const permResult = await this.createPermissionsBulk(Array.from(uniqueByCode.values()));
+            const permResult = await this.createPermissionsBulk(
+                Array.from(uniqueByCode.values()),
+                actor,
+            );
             permissionsCreated = permResult.created;
             permissionsSkipped = permResult.skipped + (permItems.length - uniqueByCode.size);
         }
@@ -359,6 +558,12 @@ export class RbacService {
         const updateExistingRoles = dto.updateExistingRoles ?? true;
         for (const roleItem of dto.roles ?? []) {
             const normalizedAppCode = roleItem.appCode?.trim() || null;
+            if (scope && this.tenantScope) {
+                this.tenantScope.assertAppCodeWritable(scope, normalizedAppCode);
+                if (!scope.isPlatformAdmin) {
+                    this.tenantScope.assertRoleAssignableByActor(scope, [roleItem.code]);
+                }
+            }
             const existing = await this.roleRepo.findOne({ where: { code: roleItem.code } });
 
             let targetRole: Role;
@@ -367,6 +572,7 @@ export class RbacService {
                     code: roleItem.code,
                     name: roleItem.name,
                     appCode: normalizedAppCode,
+                    tenantId: writableTenantId,
                     description: roleItem.description ?? null,
                     isSystem: false,
                 });
@@ -376,6 +582,9 @@ export class RbacService {
                 skippedSystemRoles.push(existing.code);
                 continue;
             } else {
+                if (scope) {
+                    this.assertRoleWritable(scope, existing);
+                }
                 targetRole = existing;
                 if (updateExistingRoles) {
                     targetRole.name = roleItem.name;
@@ -390,7 +599,7 @@ export class RbacService {
 
             if (Array.isArray(roleItem.permissions)) {
                 const uniquePerms = Array.from(new Set(roleItem.permissions));
-                await this.setRolePermissions(targetRole.id, uniquePerms);
+                await this.setRolePermissions(targetRole.id, uniquePerms, actor);
                 rolesSynced += 1;
             }
         }
@@ -412,8 +621,17 @@ export class RbacService {
         userId: string,
         roleCode: string,
         assignedBy?: string,
+        actor?: ActorRequestContext,
     ): Promise<void> {
+        const scope = await this.resolveActorScope(actor);
         const role = await this.findRoleByCodeOrFail(roleCode);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+            this.tenantScope.assertRoleAssignableByActor(scope, [role.code]);
+            if (!this.isRoleReadableByScope(scope, role)) {
+                throw new ForbiddenException(`Cannot assign role "${role.code}" outside your workspace`);
+            }
+        }
         const existing = await this.userRoleRepo.findOne({
             where: { userId, roleId: role.id },
         });
@@ -432,12 +650,52 @@ export class RbacService {
         userId: string,
         roleCodes: string[],
         assignedBy?: string,
+        actor?: ActorRequestContext,
     ): Promise<void> {
-        const roles = await this.roleRepo.find({ where: { code: In(roleCodes) } });
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+            this.tenantScope.assertRoleAssignableByActor(scope, roleCodes);
+        }
+        const roles = roleCodes.length
+            ? await this.roleRepo.find({ where: { code: In(roleCodes) } })
+            : [];
         if (roles.length !== roleCodes.length) {
             const found = roles.map((r) => r.code);
             const missing = roleCodes.filter((c) => !found.includes(c));
             throw new BadRequestException(`Unknown roles: ${missing.join(', ')}`);
+        }
+        if (scope && !scope.isPlatformAdmin) {
+            const unauthorized = roles.filter((r) => !this.isRoleReadableByScope(scope, r));
+            if (unauthorized.length > 0) {
+                throw new ForbiddenException(
+                    `Cannot assign role(s) outside your workspace: ${unauthorized.map((r) => r.code).join(', ')}`,
+                );
+            }
+            // Preserve existing roles outside this actor's scope
+            const currentAssignments = await this.userRoleRepo.find({
+                where: { userId },
+                relations: { role: true },
+            });
+            const preservedRoleIds = currentAssignments
+                .filter((ur) => ur.role && !this.isRoleReadableByScope(scope, ur.role))
+                .map((ur) => ur.roleId);
+            const nextRoleIds = Array.from(new Set([...preservedRoleIds, ...roles.map((r) => r.id)]));
+
+            await this.userRoleRepo.delete({ userId });
+            if (nextRoleIds.length > 0) {
+                await this.userRoleRepo.save(
+                    nextRoleIds.map((rid) =>
+                        this.userRoleRepo.create({
+                            userId,
+                            roleId: rid,
+                            assignedBy: assignedBy ?? null,
+                        }),
+                    ),
+                );
+            }
+            await this.cache?.delByPattern(`rbac:*:${userId}`);
+            return;
         }
         await this.userRoleRepo.delete({ userId });
         if (roles.length === 0) {
@@ -456,8 +714,20 @@ export class RbacService {
         await this.cache?.delByPattern(`rbac:*:${userId}`);
     }
 
-    async revokeRoleFromUser(userId: string, roleCode: string): Promise<void> {
+    async revokeRoleFromUser(
+        userId: string,
+        roleCode: string,
+        actor?: ActorRequestContext,
+    ): Promise<void> {
+        const scope = await this.resolveActorScope(actor);
         const role = await this.findRoleByCodeOrFail(roleCode);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+            this.tenantScope.assertRoleAssignableByActor(scope, [role.code]);
+            if (!this.isRoleReadableByScope(scope, role)) {
+                throw new ForbiddenException(`Cannot revoke role "${role.code}" outside your workspace`);
+            }
+        }
         await this.userRoleRepo.delete({ userId, roleId: role.id });
         await this.cache?.delByPattern(`rbac:*:${userId}`);
     }
@@ -467,8 +737,13 @@ export class RbacService {
         userId: string,
         permissionCode: string,
         effect: OverrideEffect,
+        actor?: ActorRequestContext,
     ): Promise<void> {
-        const perm = await this.findPermissionByCodeOrFail(permissionCode);
+        const scope = await this.resolveActorScope(actor);
+        const perm = await this.findPermissionByCodeOrFail(permissionCode, actor);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
         await this.overrideRepo.upsert(
             { userId, permissionId: perm.id, effect },
             ['userId', 'permissionId'],
@@ -479,13 +754,25 @@ export class RbacService {
     async clearUserPermissionOverride(
         userId: string,
         permissionCode: string,
+        actor?: ActorRequestContext,
     ): Promise<void> {
-        const perm = await this.findPermissionByCodeOrFail(permissionCode);
+        const scope = await this.resolveActorScope(actor);
+        const perm = await this.findPermissionByCodeOrFail(permissionCode, actor);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
         await this.overrideRepo.delete({ userId, permissionId: perm.id });
         await this.cache?.delByPattern(`rbac:*:${userId}`);
     }
 
-    async getUserOverrides(userId: string): Promise<Array<{ permissionCode: string; effect: OverrideEffect }>> {
+    async getUserOverrides(
+        userId: string,
+        actor?: ActorRequestContext,
+    ): Promise<Array<{ permissionCode: string; effect: OverrideEffect }>> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
         const rows = await this.overrideRepo
             .createQueryBuilder('o')
             .innerJoin('o.permission', 'p')
@@ -493,5 +780,21 @@ export class RbacService {
             .select(['p.code AS code', 'o.effect AS effect'])
             .getRawMany<{ code: string; effect: OverrideEffect }>();
         return rows.map((r) => ({ permissionCode: r.code, effect: r.effect }));
+    }
+
+    async getUserPermissionsForActor(userId: string, actor?: ActorRequestContext): Promise<string[]> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
+        return this.getUserPermissions(userId);
+    }
+
+    async getUserRoleCodesForActor(userId: string, actor?: ActorRequestContext): Promise<string[]> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
+        return this.getUserRoleCodes(userId);
     }
 }

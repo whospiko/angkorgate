@@ -20,8 +20,10 @@ import { EmployeesService } from './employees.service';
 import { PublicHolidaysService } from './public-holidays.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { WebhooksService } from '../../webhooks/webhooks.service';
+import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService, type ResolvedActorScope } from '../../tenants/tenant-scope.service';
 import { normalizePagination } from '../../common/utils/pagination.util';
-import { applyHrAppScopeFilter } from '../utils/app-scope.util';
+import { applyHrAppScopeFilter, applyHrTenantScopeFilter, isGlobalHrScope } from '../utils/app-scope.util';
 
 const DEFAULT_LEAVE_POLICIES: {
     leaveType: QuotaLeaveType;
@@ -49,7 +51,14 @@ export class LeaveRequestsService {
         private readonly employeeRepo?: Repository<Employee>,
         @Optional()
         private readonly holidays?: PublicHolidaysService,
+        @Optional()
+        private readonly tenantScope?: TenantScopeService,
     ) { }
+
+    private async resolveActorScope(actor?: ActorRequestContext): Promise<ResolvedActorScope | null> {
+        if (!actor || !this.tenantScope) return null;
+        return this.tenantScope.resolveScope(actor);
+    }
 
     /**
      * Counts calendar days in [startDate, endDate] inclusive, excluding any dates in holidayDates.
@@ -97,8 +106,9 @@ export class LeaveRequestsService {
         employeeId: string,
         dto: CreateLeaveRequestDto,
         actorId?: string,
+        actor?: ActorRequestContext,
     ): Promise<LeaveRequest> {
-        const employee = await this.employees.findByIdOrFail(employeeId);
+        const employee = await this.employees.findByIdOrFail(employeeId, actor);
 
         if (dto.startDate > dto.endDate) {
             throw new BadRequestException('Leave startDate cannot be after endDate');
@@ -191,8 +201,8 @@ export class LeaveRequestsService {
         return saved;
     }
 
-    async findByEmployee(employeeId: string): Promise<LeaveRequest[]> {
-        await this.employees.findByIdOrFail(employeeId);
+    async findByEmployee(employeeId: string, actor?: ActorRequestContext): Promise<LeaveRequest[]> {
+        await this.employees.findByIdOrFail(employeeId, actor);
         return this.repo
             .createQueryBuilder('l')
             .leftJoin('l.reviewedBy', 'rev')
@@ -212,8 +222,13 @@ export class LeaveRequestsService {
         appCode?: string;
         page?: number;
         limit?: number;
+        actor?: ActorRequestContext;
     }) {
         const { page, limit, skip } = normalizePagination(params.page, params.limit);
+        const scope = await this.resolveActorScope(params.actor);
+        if (scope && this.tenantScope && params.appCode && params.appCode.trim() && params.appCode !== 'all' && !isGlobalHrScope(params.appCode)) {
+            this.tenantScope.assertAppCodeWritable(scope, params.appCode);
+        }
         const qb = this.repo
             .createQueryBuilder('l')
             .leftJoinAndSelect('l.employee', 'emp')
@@ -231,6 +246,7 @@ export class LeaveRequestsService {
         if (params.assignedApproverId) {
             qb.andWhere('l.assignedApproverId = :aid', { aid: params.assignedApproverId });
         }
+        applyHrTenantScopeFilter(qb, 'emp', scope);
         applyHrAppScopeFilter(qb, 'emp', params.appCode);
 
         qb.orderBy('l.createdAt', 'DESC').skip(skip).take(limit);
@@ -272,9 +288,11 @@ export class LeaveRequestsService {
         id: string,
         dto: ReviewLeaveRequestDto,
         actorId?: string,
+        actor?: ActorRequestContext,
     ): Promise<LeaveRequest> {
         const leave = await this.repo.findOne({ where: { id } });
         if (!leave) throw new NotFoundException(`Leave request ${id} not found`);
+        await this.employees.findByIdOrFail(leave.employeeId, actor);
 
         if (leave.status !== 'PENDING') {
             throw new BadRequestException(
@@ -348,9 +366,10 @@ export class LeaveRequestsService {
         return saved;
     }
 
-    async cancel(id: string, actorId?: string): Promise<LeaveRequest> {
+    async cancel(id: string, actorId?: string, actor?: ActorRequestContext): Promise<LeaveRequest> {
         const leave = await this.repo.findOne({ where: { id } });
         if (!leave) throw new NotFoundException(`Leave request ${id} not found`);
+        await this.employees.findByIdOrFail(leave.employeeId, actor);
 
         if (leave.status === 'CANCELLED' || leave.status === 'REJECTED') {
             throw new BadRequestException(

@@ -36,6 +36,7 @@ import { AppSetting } from './entities/app-setting.entity';
 import { CreateAppDto } from './dto/create-app.dto';
 import { UpdateAppSettingsDto } from './dto/update-app-settings.dto';
 import { SetAppUsersDto } from './dto/app-user-access.dto';
+import { ActorScope, type ActorRequestContext } from '../tenants/decorators/actor-scope.decorator';
 
 const SECRET_MASK = '••••••••';
 
@@ -66,8 +67,8 @@ export class AppsController {
     @ApiResponse({ status: 200, description: 'List of registered applications' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden - requires app:read permission' })
-    async list() {
-        const list = await this.apps.findAll();
+    async list(@ActorScope() actor: ActorRequestContext) {
+        const list = await this.apps.findAll(actor);
         return list.map((app) => this.maskApp(app));
     }
 
@@ -77,8 +78,11 @@ export class AppsController {
     @ApiParam({ name: 'code', description: 'Application code', example: 'clinic-prod' })
     @ApiResponse({ status: 200, description: 'Application settings retrieved successfully' })
     @ApiResponse({ status: 404, description: 'Application not found' })
-    async findOne(@Param('code') code: string) {
-        const app = await this.apps.findByCodeOrFail(code);
+    async findOne(
+        @Param('code') code: string,
+        @ActorScope() actor: ActorRequestContext,
+    ) {
+        const app = await this.apps.findByCodeOrFail(code, actor);
         return this.maskApp(app);
     }
 
@@ -93,9 +97,10 @@ export class AppsController {
         @Param('code') code: string,
         @CurrentUser('id') userId: string,
         @Req() req: Request,
+        @ActorScope() actor: ActorRequestContext,
     ) {
+        const app = await this.apps.findByCodeOrFail(code, actor);
         await this.stepUp?.assertVerified(userId);
-        const app = await this.apps.findByCodeOrFail(code);
         const ctx = extractClientContext(req);
         void this.audit?.log({
             actorId: userId,
@@ -121,8 +126,9 @@ export class AppsController {
         @Body() dto: CreateAppDto,
         @CurrentUser('id') userId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const app = await this.apps.create(dto);
+        const app = await this.apps.create(dto, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: userId ?? null,
@@ -146,8 +152,9 @@ export class AppsController {
         @Body() dto: UpdateAppSettingsDto,
         @CurrentUser('id') userId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const app = await this.apps.update(code, dto);
+        const app = await this.apps.update(code, dto, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: userId ?? null,
@@ -171,8 +178,9 @@ export class AppsController {
         @Param('code') code: string,
         @CurrentUser('id') userId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const res = await this.apps.remove(code);
+        const res = await this.apps.remove(code, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: userId ?? null,
@@ -197,9 +205,10 @@ export class AppsController {
         @Query('gracePeriodHours') gracePeriodHours?: number,
         @CurrentUser('id') userId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
         const hours = gracePeriodHours ? Number(gracePeriodHours) : 24;
-        const res = await this.apps.regenerateSecret(code, hours);
+        const res = await this.apps.regenerateSecret(code, hours, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: userId ?? null,
@@ -222,8 +231,9 @@ export class AppsController {
         @Body('scopeIds') scopeIds: string[],
         @CurrentUser('id') userId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const res = await this.apps.setScopes(code, scopeIds || []);
+        const res = await this.apps.setScopes(code, scopeIds || [], actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: userId ?? null,
@@ -248,8 +258,9 @@ export class AppsController {
         @Query('feature') feature?: 'passwordLogin' | 'oauth' | 'registration',
         @CurrentUser('id') userId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const res = await this.apps.toggleActive(code, feature);
+        const res = await this.apps.toggleActive(code, feature, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: userId ?? null,
@@ -268,8 +279,11 @@ export class AppsController {
     @ApiParam({ name: 'code', description: 'Application code', example: 'clinic-prod' })
     @ApiResponse({ status: 200, description: 'Assigned users retrieved successfully' })
     @ApiResponse({ status: 404, description: 'Application not found' })
-    async listUsers(@Param('code') code: string) {
-        return this.apps.getAppUsers(code);
+    async listUsers(
+        @Param('code') code: string,
+        @ActorScope() actor: ActorRequestContext,
+    ) {
+        return this.apps.getAppUsers(code, actor);
     }
 
     @Put(':code/users')
@@ -284,8 +298,9 @@ export class AppsController {
         @Body() dto: SetAppUsersDto,
         @CurrentUser('id') actorId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const res = await this.apps.setAppUsers(code, dto.userIds || [], actorId ?? null);
+        const res = await this.apps.setAppUsers(code, dto.userIds || [], actorId ?? null, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: actorId ?? null,
@@ -314,8 +329,9 @@ export class AppsController {
         @Param('userId', ParseUUIDPipe) userId: string,
         @CurrentUser('id') actorId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const res = await this.apps.assignUserToApp(code, userId, actorId ?? null);
+        const res = await this.apps.assignUserToApp(code, userId, actorId ?? null, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: actorId ?? null,
@@ -341,8 +357,9 @@ export class AppsController {
         @Param('userId', ParseUUIDPipe) userId: string,
         @CurrentUser('id') actorId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        await this.apps.removeUserFromApp(code, userId);
+        await this.apps.removeUserFromApp(code, userId, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: actorId ?? null,

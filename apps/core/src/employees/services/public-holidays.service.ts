@@ -5,7 +5,14 @@ import { PublicHoliday } from '../entities/public-holiday.entity';
 import { CreatePublicHolidayDto } from '../dto/public-holiday.dto';
 import { AuditService } from '../../audit/services/audit.service';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
-import { filterRowsByAppCode, normalizeHrAppCode } from '../utils/app-scope.util';
+import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService, type ResolvedActorScope } from '../../tenants/tenant-scope.service';
+import {
+    assertHrRecordAccess,
+    filterRowsByAppCode,
+    filterRowsByTenantScope,
+    normalizeHrAppCode,
+} from '../utils/app-scope.util';
 
 @Injectable()
 export class PublicHolidaysService {
@@ -15,19 +22,46 @@ export class PublicHolidaysService {
         private readonly audit: AuditService,
         @Optional()
         private readonly appAccess?: UserAppAccessService,
+        @Optional()
+        private readonly tenantScope?: TenantScopeService,
     ) { }
 
-    async findAll(year?: number, appCode?: string): Promise<PublicHoliday[]> {
+    private async resolveActorScope(actor?: ActorRequestContext): Promise<ResolvedActorScope | null> {
+        if (!actor || !this.tenantScope) return null;
+        return this.tenantScope.resolveScope(actor);
+    }
+
+    async findAll(
+        year?: number,
+        appCode?: string,
+        actor?: ActorRequestContext,
+    ): Promise<PublicHoliday[]> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope && appCode && appCode.trim() && appCode !== 'all' && appCode !== '_global' && appCode !== 'global') {
+            this.tenantScope.assertAppCodeWritable(scope, appCode);
+        }
         const all = await this.repo.find({ order: { date: 'ASC' } });
         const byYear =
             !year || Number.isNaN(year)
                 ? all
                 : all.filter((h) => h.isRecurring || h.date.startsWith(`${year}-`));
-        return filterRowsByAppCode(byYear, appCode);
+        return filterRowsByAppCode(filterRowsByTenantScope(byYear, scope), appCode);
     }
 
-    async create(dto: CreatePublicHolidayDto, actorId?: string): Promise<PublicHoliday> {
+    async create(
+        dto: CreatePublicHolidayDto,
+        actorId?: string,
+        actor?: ActorRequestContext,
+    ): Promise<PublicHoliday> {
+        const scope = await this.resolveActorScope(actor);
         const appCode = normalizeHrAppCode(dto.appCode);
+        if (scope && this.tenantScope) {
+            this.tenantScope.assertAppCodeWritable(scope, appCode);
+        }
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
         if (appCode && this.appAccess) {
             await this.appAccess.validateAppCodes([appCode]);
         }
@@ -38,6 +72,7 @@ export class PublicHolidaysService {
                 description: dto.description?.trim() || null,
                 isRecurring: dto.isRecurring ?? false,
                 appCode,
+                tenantId,
             }),
         );
 
@@ -57,11 +92,17 @@ export class PublicHolidaysService {
         return saved;
     }
 
-    async remove(id: string, actorId?: string): Promise<{ deleted: true; id: string }> {
+    async remove(
+        id: string,
+        actorId?: string,
+        actor?: ActorRequestContext,
+    ): Promise<{ deleted: true; id: string }> {
         const existing = await this.repo.findOne({ where: { id } });
         if (!existing) {
             throw new NotFoundException(`Public holiday ${id} not found`);
         }
+        const scope = await this.resolveActorScope(actor);
+        assertHrRecordAccess(existing, scope);
 
         await this.repo.remove(existing);
 

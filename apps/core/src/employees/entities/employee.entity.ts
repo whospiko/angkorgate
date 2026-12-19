@@ -23,6 +23,7 @@ export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 @Index('idx_employees_status', ['employmentStatus'])
 @Index('idx_employees_manager', ['managerId'])
 @Index('idx_employees_app_code', ['appCode'])
+@Index('idx_employees_tenant_id', ['tenantId'])
 export class Employee {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -36,6 +37,9 @@ export class Employee {
 
     @Column({ name: 'app_code', type: 'varchar', length: 50, nullable: true })
     appCode: string | null;
+
+    @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
+    tenantId?: string | null;
 
     @Column({ name: 'manager_id', type: 'uuid', nullable: true })
     managerId: string | null;

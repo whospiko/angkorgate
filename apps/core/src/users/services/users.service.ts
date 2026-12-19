@@ -21,6 +21,9 @@ import { QueryUsersDto } from '../dto/query-users.dto';
 import { AuditService } from '../../audit/services/audit.service';
 import { normalizePagination } from '../../common/utils/pagination.util';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
+import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService } from '../../tenants/tenant-scope.service';
+import { TenantsService } from '../../tenants/tenants.service';
 import {
     generateDefaultCuteAvatarPath,
     isSafeAvatarUrl,
@@ -35,9 +38,34 @@ export class UsersService {
         private readonly audit: AuditService,
         private readonly dataSource: DataSource,
         @Optional() private readonly appAccess?: UserAppAccessService,
+        @Optional() private readonly tenantScope?: TenantScopeService,
+        @Optional() private readonly tenantsService?: TenantsService,
     ) { }
 
-    async create(dto: CreateUserDto, actorId?: string): Promise<UserResponseDto> {
+    async assertUserAccess(targetUserId: string, actor?: ActorRequestContext): Promise<void> {
+        if (!actor || !this.tenantScope) return;
+        const scope = await this.tenantScope.resolveScope(actor);
+        await this.tenantScope.assertUserManageAccess(scope, targetUserId);
+    }
+
+    async setPrimaryTenant(userId: string, tenantId: string): Promise<void> {
+        await this.userRepo.update(userId, { primaryTenantId: tenantId });
+    }
+
+    async create(
+        dto: CreateUserDto,
+        actorId?: string,
+        actor?: ActorRequestContext,
+    ): Promise<UserResponseDto> {
+        const scope = actor && this.tenantScope
+            ? await this.tenantScope.resolveScope(actor)
+            : null;
+
+        if (dto.appCodes && dto.appCodes.length > 0 && scope && this.tenantScope) {
+            for (const code of dto.appCodes) {
+                this.tenantScope.assertAppCodeWritable(scope, code);
+            }
+        }
         if (dto.appCodes && dto.appCodes.length > 0 && this.appAccess) {
             await this.appAccess.validateAppCodes(dto.appCodes);
         }
@@ -54,6 +82,11 @@ export class UsersService {
             ? dto.password
             : await bcrypt.hash(dto.password, 12);
 
+        const resolvedTenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
+
         const entity = this.userRepo.create({
             email: dto.email ?? null,
             phone: dto.phone ?? null,
@@ -64,9 +97,19 @@ export class UsersService {
             isEmailVerified: dto.isEmailVerified ?? false,
             isPhoneVerified: dto.isPhoneVerified ?? false,
             mustChangePassword: dto.mustChangePassword ?? false,
+            primaryTenantId: resolvedTenantId,
+            createdByUserId: actorId ?? scope?.userId ?? null,
         });
 
         const saved = await this.userRepo.save(entity);
+        if (resolvedTenantId && this.tenantsService) {
+            await this.tenantsService.ensureMembership(
+                resolvedTenantId,
+                saved.id,
+                'MEMBER',
+                actorId ?? scope?.userId ?? null,
+            );
+        }
         if (dto.appCodes && dto.appCodes.length > 0 && this.appAccess) {
             await this.appAccess.setUserApps(saved.id, dto.appCodes, actorId ?? null);
         }
@@ -78,7 +121,10 @@ export class UsersService {
         return user ? UserResponseDto.fromEntity(user) : null;
     }
 
-    async findByIdOrFail(id: string): Promise<UserResponseDto> {
+    async findByIdOrFail(id: string, actor?: ActorRequestContext): Promise<UserResponseDto> {
+        if (actor && this.tenantScope) {
+            await this.assertUserAccess(id, actor);
+        }
         const user = await this.findById(id);
         if (!user) throw new NotFoundException(`User ${id} not found`);
         return user;
@@ -94,15 +140,37 @@ export class UsersService {
         return user ? UserResponseDto.fromEntity(user) : null;
     }
 
-    async findAll(query?: QueryUsersDto): Promise<{
+    async findAll(
+        query?: QueryUsersDto,
+        actor?: ActorRequestContext,
+    ): Promise<{
         data: UserResponseDto[];
         total: number;
         page: number;
         limit: number;
     }> {
         const { page, limit, skip } = normalizePagination(query?.page, query?.limit);
+        const scope = actor && this.tenantScope
+            ? await this.tenantScope.resolveScope(actor)
+            : null;
+
+        const requestedAppCode = query?.appCode?.trim();
+        if (scope && this.tenantScope && requestedAppCode && requestedAppCode !== '_global' && requestedAppCode !== 'global') {
+            this.tenantScope.assertAppCodeWritable(scope, requestedAppCode);
+        }
+
+        const visibleIds =
+            scope && this.tenantScope
+                ? await this.tenantScope.getVisibleUserIds(scope)
+                : null;
+        if (visibleIds !== null && visibleIds.size === 0) {
+            return { data: [], total: 0, page, limit };
+        }
 
         const qb = this.userRepo.createQueryBuilder('u');
+        if (visibleIds !== null) {
+            qb.andWhere('u.id IN (:...visibleIds)', { visibleIds: Array.from(visibleIds) });
+        }
 
         if (query?.search) {
             const term = `%${query.search.toLowerCase()}%`;
@@ -120,7 +188,6 @@ export class UsersService {
             qb.andWhere('u.isEmailVerified = :isEmailVerified', { isEmailVerified: query.isEmailVerified });
         }
 
-        const requestedAppCode = query?.appCode?.trim();
         if (requestedAppCode) {
             if (requestedAppCode === '_global' || requestedAppCode === 'global') {
                 const subQb = qb
@@ -225,7 +292,8 @@ export class UsersService {
         }
     }
 
-    async unlock(id: string): Promise<void> {
+    async unlock(id: string, actor?: ActorRequestContext): Promise<void> {
+        await this.assertUserAccess(id, actor);
         const user = await this.userRepo.findOne({ where: { id } });
         if (!user) throw new NotFoundException(`User ${id} not found`);
 
@@ -243,8 +311,13 @@ export class UsersService {
         });
     }
 
-    async adminResetPassword(id: string, newPassword: string, mustChangePassword = true): Promise<void> {
-        await this.findByIdOrFail(id);
+    async adminResetPassword(
+        id: string,
+        newPassword: string,
+        mustChangePassword = true,
+        actor?: ActorRequestContext,
+    ): Promise<void> {
+        await this.findByIdOrFail(id, actor);
         const passwordHash = await bcrypt.hash(newPassword, 12);
 
         await this.userRepo.update(id, {
@@ -262,7 +335,8 @@ export class UsersService {
         });
     }
 
-    async update(id: string, dto: UpdateUserDto): Promise<UserResponseDto> {
+    async update(id: string, dto: UpdateUserDto, actor?: ActorRequestContext): Promise<UserResponseDto> {
+        await this.assertUserAccess(id, actor);
         const user = await this.userRepo.findOne({ where: { id } });
         if (!user) throw new NotFoundException(`User ${id} not found`);
 
@@ -304,8 +378,8 @@ export class UsersService {
         });
     }
 
-    async setActive(id: string, isActive: boolean): Promise<void> {
-        const before = await this.findByIdOrFail(id);
+    async setActive(id: string, isActive: boolean, actor?: ActorRequestContext): Promise<void> {
+        const before = await this.findByIdOrFail(id, actor);
 
         const result = await this.userRepo.update(id, { isActive });
 
@@ -320,7 +394,8 @@ export class UsersService {
         });
     }
 
-    async remove(id: string): Promise<void> {
+    async remove(id: string, actor?: ActorRequestContext): Promise<void> {
+        await this.assertUserAccess(id, actor);
         const user = await this.userRepo.findOne({ where: { id } });
         if (!user) throw new NotFoundException(`User ${id} not found`);
 

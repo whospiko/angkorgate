@@ -14,7 +14,14 @@ import { SEED_TEMPLATES } from '../seed/default-templates';
 import { JobTitle } from '../entities/job-title.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
-import { applyHrAppScopeFilter, filterRowsByAppCode, normalizeHrAppCode } from '../utils/app-scope.util';
+import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService, type ResolvedActorScope } from '../../tenants/tenant-scope.service';
+import {
+    assertHrRecordAccess,
+    filterRowsByAppCode,
+    filterRowsByTenantScope,
+    normalizeHrAppCode,
+} from '../utils/app-scope.util';
 
 export interface DepartmentTreeNode {
     id: string;
@@ -38,17 +45,37 @@ export class DepartmentsService {
         private readonly audit: AuditService,
         @Optional()
         private readonly appAccess?: UserAppAccessService,
+        @Optional()
+        private readonly tenantScope?: TenantScopeService,
     ) { }
 
-    async create(dto: CreateDepartmentDto, actorId?: string): Promise<Department> {
+    private async resolveActorScope(actor?: ActorRequestContext): Promise<ResolvedActorScope | null> {
+        if (!actor || !this.tenantScope) return null;
+        return this.tenantScope.resolveScope(actor);
+    }
+
+    async create(
+        dto: CreateDepartmentDto,
+        actorId?: string,
+        actor?: ActorRequestContext,
+    ): Promise<Department> {
         const exists = await this.repo.findOne({ where: { code: dto.code } });
         if (exists) throw new ConflictException(`Department ${dto.code} exists`);
+
+        const scope = await this.resolveActorScope(actor);
+        const appCode = normalizeHrAppCode(dto.appCode);
+        if (scope && this.tenantScope) {
+            this.tenantScope.assertAppCodeWritable(scope, appCode);
+        }
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
 
         if (dto.parentId) {
             await this.findByIdOrFail(dto.parentId);
         }
 
-        const appCode = normalizeHrAppCode(dto.appCode);
         if (appCode && this.appAccess) {
             await this.appAccess.validateAppCodes([appCode]);
         }
@@ -57,6 +84,7 @@ export class DepartmentsService {
             this.repo.create({
                 ...dto,
                 appCode,
+                tenantId,
                 parentId: dto.parentId ?? null,
             }),
         );
@@ -77,13 +105,17 @@ export class DepartmentsService {
         return saved;
     }
 
-    async findAll(appCode?: string): Promise<Department[]> {
+    async findAll(appCode?: string, actor?: ActorRequestContext): Promise<Department[]> {
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope && appCode && appCode.trim() && appCode !== 'all' && appCode !== '_global' && appCode !== 'global') {
+            this.tenantScope.assertAppCodeWritable(scope, appCode);
+        }
         const all = await this.repo.find({ order: { code: 'ASC' } });
-        return filterRowsByAppCode(all, appCode);
+        return filterRowsByAppCode(filterRowsByTenantScope(all, scope), appCode);
     }
 
-    async getTree(appCode?: string): Promise<DepartmentTreeNode[]> {
-        const all = await this.findAll(appCode);
+    async getTree(appCode?: string, actor?: ActorRequestContext): Promise<DepartmentTreeNode[]> {
+        const all = await this.findAll(appCode, actor);
         const nodeMap = new Map<string, DepartmentTreeNode>();
 
         for (const d of all) {
@@ -117,14 +149,22 @@ export class DepartmentsService {
         return d;
     }
 
-    async findByCodeOrFail(code: string): Promise<Department> {
+    async findByCodeOrFail(code: string, actor?: ActorRequestContext): Promise<Department> {
         const d = await this.repo.findOne({ where: { code } });
         if (!d) throw new NotFoundException(`Department ${code} not found`);
+        const scope = await this.resolveActorScope(actor);
+        assertHrRecordAccess(d, scope);
         return d;
     }
 
-    async update(code: string, dto: UpdateDepartmentDto, actorId?: string): Promise<Department> {
-        const d = await this.findByCodeOrFail(code);
+    async update(
+        code: string,
+        dto: UpdateDepartmentDto,
+        actorId?: string,
+        actor?: ActorRequestContext,
+    ): Promise<Department> {
+        const scope = await this.resolveActorScope(actor);
+        const d = await this.findByCodeOrFail(code, actor);
 
         if (dto.parentId !== undefined && dto.parentId !== null) {
             await this.assertNoCycle(d.id, dto.parentId);
@@ -139,8 +179,13 @@ export class DepartmentsService {
         };
         const nextAppCode =
             dto.appCode !== undefined ? normalizeHrAppCode(dto.appCode) : d.appCode;
-        if (dto.appCode !== undefined && nextAppCode && this.appAccess) {
-            await this.appAccess.validateAppCodes([nextAppCode]);
+        if (dto.appCode !== undefined) {
+            if (scope && this.tenantScope) {
+                this.tenantScope.assertAppCodeWritable(scope, nextAppCode);
+            }
+            if (nextAppCode && this.appAccess) {
+                await this.appAccess.validateAppCodes([nextAppCode]);
+            }
         }
         Object.assign(d, {
             ...dto,
@@ -160,8 +205,8 @@ export class DepartmentsService {
         return saved;
     }
 
-    async remove(code: string, actorId?: string): Promise<void> {
-        const d = await this.findByCodeOrFail(code);
+    async remove(code: string, actorId?: string, actor?: ActorRequestContext): Promise<void> {
+        const d = await this.findByCodeOrFail(code, actor);
         await this.repo.delete(d.id);
 
         void this.audit.log({
@@ -177,11 +222,20 @@ export class DepartmentsService {
         template: string,
         actorId?: string,
         appCode?: string,
+        actor?: ActorRequestContext,
     ): Promise<{ departments: number; jobTitles: number }> {
         const tpl = SEED_TEMPLATES[template];
         if (!tpl) throw new NotFoundException(`Unknown template '${template}'`);
 
+        const scope = await this.resolveActorScope(actor);
         const normalizedAppCode = normalizeHrAppCode(appCode);
+        if (scope && this.tenantScope) {
+            this.tenantScope.assertAppCodeWritable(scope, normalizedAppCode);
+        }
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
         if (normalizedAppCode && this.appAccess) {
             await this.appAccess.validateAppCodes([normalizedAppCode]);
         }
@@ -192,7 +246,7 @@ export class DepartmentsService {
             const exists = await this.repo.findOne({ where: { code: dept.code } });
             if (!exists) {
                 await this.repo.save(
-                    this.repo.create({ ...dept, appCode: normalizedAppCode }),
+                    this.repo.create({ ...dept, appCode: normalizedAppCode, tenantId }),
                 );
                 d++;
             }
@@ -202,7 +256,7 @@ export class DepartmentsService {
             const exists = await this.jobTitleRepo.findOne({ where: { code: job.code } });
             if (!exists) {
                 await this.jobTitleRepo.save(
-                    this.jobTitleRepo.create({ ...job, appCode: normalizedAppCode }),
+                    this.jobTitleRepo.create({ ...job, appCode: normalizedAppCode, tenantId }),
                 );
                 j++;
             }

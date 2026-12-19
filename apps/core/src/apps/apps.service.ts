@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { AppSetting, type AppRbacMode } from './entities/app-setting.entity';
 import { CreateAppDto } from './dto/create-app.dto';
 import { UpdateAppSettingsDto } from './dto/update-app-settings.dto';
@@ -8,6 +8,8 @@ import { CacheService } from '../cache/cache.service';
 import { generateHexSecret } from '../common/utils/crypto.util';
 import { ScopesService } from '../scopes/services/scopes.service';
 import { RbacService } from '../rbac/services/rbac.service';
+import type { ActorRequestContext } from '../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService, type ResolvedActorScope } from '../tenants/tenant-scope.service';
 import {
     AppUsersResponseDto,
     AssignAppUserResultDto,
@@ -26,10 +28,45 @@ export class AppsService {
         private readonly appAccess?: UserAppAccessService,
         @Optional()
         private readonly rbac?: RbacService,
+        @Optional()
+        private readonly tenantScope?: TenantScopeService,
     ) { }
 
-    async findAll(): Promise<AppSetting[]> {
+    private async resolveActorScope(actor?: ActorRequestContext): Promise<ResolvedActorScope | null> {
+        if (!actor || !this.tenantScope) return null;
+        return this.tenantScope.resolveScope(actor);
+    }
+
+    async findAll(actor?: ActorRequestContext): Promise<AppSetting[]> {
+        const scope = await this.resolveActorScope(actor);
+        if (!scope || (scope.isPlatformAdmin && !scope.tenant)) {
+            return this.repo.find({
+                relations: { allowedScopes: true },
+                order: { appCode: 'ASC' },
+            });
+        }
+
+        if (scope.isPlatformAdmin && scope.tenant) {
+            return this.repo.find({
+                where: { tenantId: scope.tenant.id },
+                relations: { allowedScopes: true },
+                order: { appCode: 'ASC' },
+            });
+        }
+
+        if (scope.tenant) {
+            const where = scope.canManageTenantAll
+                ? { tenantId: scope.tenant.id, appCode: Not('angkorgate-console') }
+                : { tenantId: scope.tenant.id, ownerUserId: scope.userId, appCode: Not('angkorgate-console') };
+            return this.repo.find({
+                where,
+                relations: { allowedScopes: true },
+                order: { appCode: 'ASC' },
+            });
+        }
+
         return this.repo.find({
+            where: { ownerUserId: scope.userId, appCode: Not('angkorgate-console') },
             relations: { allowedScopes: true },
             order: { appCode: 'ASC' },
         });
@@ -47,9 +84,13 @@ export class AppsService {
         return fetcher();
     }
 
-    async findByCodeOrFail(code: string): Promise<AppSetting> {
+    async findByCodeOrFail(code: string, actor?: ActorRequestContext): Promise<AppSetting> {
         const a = await this.findByCode(code);
         if (!a) throw new NotFoundException(`App ${code} not found`);
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope) {
+            this.tenantScope.assertAppAccess(scope, a);
+        }
         return a;
     }
 
@@ -92,7 +133,8 @@ export class AppsService {
         return cleaned;
     }
 
-    async create(dto: CreateAppDto): Promise<AppSetting> {
+    async create(dto: CreateAppDto, actor?: ActorRequestContext): Promise<AppSetting> {
+        const scope = await this.resolveActorScope(actor);
         const isPublic = dto.isPublicClient ?? false;
         let clientSecret: string | null = null;
         if (!isPublic) {
@@ -109,6 +151,14 @@ export class AppsService {
         const defaultRegisterRoles = await this.normalizeAndValidateRegisterRoles(
             dto.defaultRegisterRoles,
         );
+        if (scope && this.tenantScope && defaultRegisterRoles.length > 0) {
+            this.tenantScope.assertRoleAssignableByActor(scope, defaultRegisterRoles);
+        }
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
+        const ownerUserId = scope?.userId || null;
 
         // Resolve scopes: use explicitly provided scopeIds or default system scopes
         let scopes = [];
@@ -123,6 +173,8 @@ export class AppsService {
             appCode: dto.appCode,
             name: dto.name,
             description: dto.description ?? null,
+            tenantId,
+            ownerUserId,
             clientSecret: clientSecret,
             rootUrl: dto.rootUrl ?? null,
             homeUrl: dto.homeUrl ?? null,
@@ -152,11 +204,12 @@ export class AppsService {
         if (saved.appCode) {
             await this.cache?.del(`apps:${saved.appCode}`);
         }
-        return this.findByCodeOrFail(saved.appCode);
+        return this.findByCodeOrFail(saved.appCode, actor);
     }
 
-    async update(code: string, dto: UpdateAppSettingsDto): Promise<AppSetting> {
-        const app = await this.findByCodeOrFail(code);
+    async update(code: string, dto: UpdateAppSettingsDto, actor?: ActorRequestContext): Promise<AppSetting> {
+        const scope = await this.resolveActorScope(actor);
+        const app = await this.findByCodeOrFail(code, actor);
 
         // Handle Public vs Confidential transition
         if (dto.isPublicClient !== undefined) {
@@ -205,9 +258,13 @@ export class AppsService {
         if (dto.registrationEnabled !== undefined) app.registrationEnabled = dto.registrationEnabled;
         if (dto.emailVerificationRequired !== undefined) app.emailVerificationRequired = dto.emailVerificationRequired;
         if (dto.defaultRegisterRoles !== undefined) {
-            app.defaultRegisterRoles = await this.normalizeAndValidateRegisterRoles(
+            const normalizedRoles = await this.normalizeAndValidateRegisterRoles(
                 dto.defaultRegisterRoles,
             );
+            if (scope && this.tenantScope && normalizedRoles.length > 0) {
+                this.tenantScope.assertRoleAssignableByActor(scope, normalizedRoles);
+            }
+            app.defaultRegisterRoles = normalizedRoles;
         }
         if (dto.autoAssignOnRegister !== undefined) {
             app.autoAssignOnRegister = dto.autoAssignOnRegister;
@@ -226,11 +283,11 @@ export class AppsService {
 
         await this.repo.save(app);
         await this.cache?.del(`apps:${code}`);
-        return this.findByCodeOrFail(code);
+        return this.findByCodeOrFail(code, actor);
     }
 
-    async remove(code: string): Promise<void> {
-        const app = await this.findByCodeOrFail(code);
+    async remove(code: string, actor?: ActorRequestContext): Promise<void> {
+        const app = await this.findByCodeOrFail(code, actor);
         await this.repo.delete(app.id);
         await this.cache?.del(`apps:${code}`);
     }
@@ -242,13 +299,14 @@ export class AppsService {
     async regenerateSecret(
         code: string,
         gracePeriodHours: number = 24,
+        actor?: ActorRequestContext,
     ): Promise<{
         appCode: string;
         clientSecret: string;
         secondaryClientSecret?: string | null;
         secondarySecretExpiresAt?: Date | null;
     }> {
-        const app = await this.findByCodeOrFail(code);
+        const app = await this.findByCodeOrFail(code, actor);
         if (app.isPublicClient) {
             app.isPublicClient = false;
         }
@@ -273,19 +331,20 @@ export class AppsService {
         };
     }
 
-    async setScopes(code: string, scopeIds: string[]): Promise<AppSetting> {
-        const app = await this.findByCodeOrFail(code);
+    async setScopes(code: string, scopeIds: string[], actor?: ActorRequestContext): Promise<AppSetting> {
+        const app = await this.findByCodeOrFail(code, actor);
         app.allowedScopes = await this.scopesService.findByIds(scopeIds);
         await this.repo.save(app);
         await this.cache?.del(`apps:${code}`);
-        return this.findByCodeOrFail(code);
+        return this.findByCodeOrFail(code, actor);
     }
 
     async toggleActive(
         code: string,
         feature: 'passwordLogin' | 'oauth' | 'registration' = 'passwordLogin',
+        actor?: ActorRequestContext,
     ): Promise<AppSetting> {
-        const app = await this.findByCodeOrFail(code);
+        const app = await this.findByCodeOrFail(code, actor);
         if (feature === 'oauth') {
             app.oauthEnabled = !app.oauthEnabled;
         } else if (feature === 'registration') {
@@ -345,7 +404,8 @@ export class AppsService {
         return this.appAccess.hasAccess(app.id, userId);
     }
 
-    async getAppUsers(appCode: string): Promise<AppUsersResponseDto> {
+    async getAppUsers(appCode: string, actor?: ActorRequestContext): Promise<AppUsersResponseDto> {
+        await this.findByCodeOrFail(appCode, actor);
         if (!this.appAccess) {
             throw new NotFoundException(`App ${appCode} access service unavailable`);
         }
@@ -356,7 +416,15 @@ export class AppsService {
         appCode: string,
         userIds: string[],
         actorId?: string | null,
+        actor?: ActorRequestContext,
     ): Promise<AppUsersResponseDto> {
+        const scope = await this.resolveActorScope(actor);
+        await this.findByCodeOrFail(appCode, actor);
+        if (scope && this.tenantScope) {
+            for (const uid of userIds) {
+                await this.tenantScope.assertUserManageAccess(scope, uid);
+            }
+        }
         if (!this.appAccess) {
             throw new NotFoundException(`App ${appCode} access service unavailable`);
         }
@@ -367,14 +435,29 @@ export class AppsService {
         appCode: string,
         userId: string,
         actorId?: string | null,
+        actor?: ActorRequestContext,
     ): Promise<AssignAppUserResultDto> {
+        const scope = await this.resolveActorScope(actor);
+        await this.findByCodeOrFail(appCode, actor);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
         if (!this.appAccess) {
             throw new NotFoundException(`App ${appCode} access service unavailable`);
         }
         return this.appAccess.assignUserToApp(appCode, userId, actorId);
     }
 
-    async removeUserFromApp(appCode: string, userId: string): Promise<void> {
+    async removeUserFromApp(
+        appCode: string,
+        userId: string,
+        actor?: ActorRequestContext,
+    ): Promise<void> {
+        const scope = await this.resolveActorScope(actor);
+        await this.findByCodeOrFail(appCode, actor);
+        if (scope && this.tenantScope) {
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
         if (!this.appAccess) {
             throw new NotFoundException(`App ${appCode} access service unavailable`);
         }

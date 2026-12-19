@@ -27,6 +27,7 @@ import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuditService } from '../../audit/services/audit.service';
 import { extractClientContext } from '../../auth/utils/client-context.util';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { ApiKeysService, ResourceSchemaMeta } from '../services/api-keys.service';
 import { CreateApiKeyDto } from '../dto/create-api-key.dto';
 import { UpdateApiKeyDto } from '../dto/update-api-key.dto';
@@ -57,10 +58,11 @@ export class ApiKeysController {
     @Permissions('apikey:read')
     @ApiOperation({ summary: 'List all generated API keys' })
     @ApiResponse({ status: 200, type: [ApiKeyResponseDto] })
-    findAll(@CurrentUser('roles') roles: string[], @CurrentUser('id') userId: string) {
-        // If user is not full ADMIN, filter by their own userId
-        const isFullAdmin = roles && roles.includes('ADMIN');
-        return this.apiKeysService.findAll(isFullAdmin ? undefined : userId);
+    findAll(
+        @CurrentUser('id') userId: string,
+        @ActorScope() actor: ActorRequestContext,
+    ) {
+        return this.apiKeysService.findAll(userId, actor);
     }
 
     @Get(':id')
@@ -69,8 +71,11 @@ export class ApiKeysController {
     @ApiParam({ name: 'id', description: 'API Key UUID' })
     @ApiResponse({ status: 200, type: ApiKeyResponseDto })
     @ApiResponse({ status: 404, description: 'API Key not found' })
-    findOne(@Param('id', ParseUUIDPipe) id: string) {
-        return this.apiKeysService.findByIdOrFail(id);
+    findOne(
+        @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor: ActorRequestContext,
+    ) {
+        return this.apiKeysService.findByIdOrFail(id, actor);
     }
 
     @Post()
@@ -83,8 +88,9 @@ export class ApiKeysController {
         @Body() dto: CreateApiKeyDto,
         @CurrentUser('id') userId: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const created = await this.apiKeysService.create(dto, userId);
+        const created = await this.apiKeysService.create(dto, userId, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: userId,
@@ -108,8 +114,9 @@ export class ApiKeysController {
         @Body() dto: UpdateApiKeyDto,
         @CurrentUser('id') userId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const updated = await this.apiKeysService.update(id, dto);
+        const updated = await this.apiKeysService.update(id, dto, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: userId ?? null,
@@ -132,8 +139,9 @@ export class ApiKeysController {
         @Param('id', ParseUUIDPipe) id: string,
         @CurrentUser('id') userId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const revoked = await this.apiKeysService.revoke(id);
+        const revoked = await this.apiKeysService.revoke(id, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: userId ?? null,
@@ -155,8 +163,9 @@ export class ApiKeysController {
         @Param('id', ParseUUIDPipe) id: string,
         @CurrentUser('id') userId?: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const res = await this.apiKeysService.remove(id);
+        const res = await this.apiKeysService.remove(id, actor);
         const ctx = req ? extractClientContext(req) : { ip: null };
         void this.audit?.log({
             actorId: userId ?? null,

@@ -21,6 +21,7 @@ import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { LeaveRequestsService } from '../services/leave-requests.service';
 import {
     CreateLeaveRequestDto,
@@ -45,16 +46,20 @@ export class LeaveRequestsController {
         @Param('employeeId', ParseUUIDPipe) employeeId: string,
         @Body() dto: CreateLeaveRequestDto,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.leaves.create(employeeId, dto, actorId);
+        return this.leaves.create(employeeId, dto, actorId, actor);
     }
 
     @Get('employees/:employeeId/leave-requests')
     @Permissions('employee:read')
     @ApiOperation({ summary: 'List leave requests for a specific employee' })
     @ApiParam({ name: 'employeeId', description: 'Employee UUID' })
-    listByEmployee(@Param('employeeId', ParseUUIDPipe) employeeId: string) {
-        return this.leaves.findByEmployee(employeeId);
+    listByEmployee(
+        @Param('employeeId', ParseUUIDPipe) employeeId: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.leaves.findByEmployee(employeeId, actor);
     }
 
     @Get('employees/:employeeId/leave-balance')
@@ -86,6 +91,7 @@ export class LeaveRequestsController {
         @Query('appCode') appCode?: string,
         @Query('page') page?: string,
         @Query('limit') limit?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
         return this.leaves.findAll({
             status,
@@ -93,6 +99,7 @@ export class LeaveRequestsController {
             appCode,
             page: page ? parseInt(page, 10) : undefined,
             limit: limit ? parseInt(limit, 10) : undefined,
+            actor,
         });
     }
 
@@ -104,8 +111,9 @@ export class LeaveRequestsController {
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: ReviewLeaveRequestDto,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.leaves.review(id, dto, actorId);
+        return this.leaves.review(id, dto, actorId, actor);
     }
 
     @Patch('leave-requests/:id/cancel')
@@ -115,8 +123,9 @@ export class LeaveRequestsController {
     cancel(
         @Param('id', ParseUUIDPipe) id: string,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.leaves.cancel(id, actorId);
+        return this.leaves.cancel(id, actorId, actor);
     }
 
     @Get('leave-policies')

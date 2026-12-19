@@ -34,7 +34,7 @@ export const DEFAULT_SIDEBAR_GROUP_ROLES: Record<string, string[]> = {
     "ACCOUNTING",
     "RECEPTIONIST",
   ],
-  operations: ["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTING"],
+  operations: ["SUPER_ADMIN", "ADMIN", "DEVELOPER", "MANAGER", "ACCOUNTING"],
   hr: ["SUPER_ADMIN", "ADMIN", "MANAGER", "HR"],
   api: ["SUPER_ADMIN", "ADMIN", "DEVELOPER"],
 }
@@ -74,6 +74,7 @@ export interface NavSubItemConfig {
   url: string
   badge?: number | string
   requiredPermissions?: string[]
+  requiredRoles?: string[]
 }
 
 export interface NavGroupConfig<TIcon = unknown> {
@@ -91,6 +92,19 @@ export interface SecondaryNavItemConfig<TIcon = unknown> {
   url: string
   icon: TIcon
   requiredPermissions?: string[]
+  requiredRoles?: string[]
+}
+
+export function hasAnyRole(userRoles: string[], requiredRoles?: string[]): boolean {
+  if (!requiredRoles || requiredRoles.length === 0) {
+    return true
+  }
+  const normalizedUser = userRoles.map((r) => r.trim().toUpperCase())
+  if (normalizedUser.includes("SUPER_ADMIN")) {
+    return true
+  }
+  const allowedSet = new Set(requiredRoles.map((r) => r.trim().toUpperCase()))
+  return normalizedUser.some((r) => allowedSet.has(r))
 }
 
 export function hasAnyPermission(
@@ -143,8 +157,10 @@ export function filterNavGroups<TIcon>(
     })
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) =>
-        hasAnyPermission(options.userPermissions, item.requiredPermissions)
+      items: group.items.filter(
+        (item) =>
+          hasAnyPermission(options.userPermissions, item.requiredPermissions) &&
+          hasAnyRole(options.userRoles, item.requiredRoles)
       ),
     }))
     .filter((group) => group.items.length > 0)
@@ -152,9 +168,12 @@ export function filterNavGroups<TIcon>(
 
 export function filterSecondaryNavItems<TIcon>(
   items: SecondaryNavItemConfig<TIcon>[],
-  userPermissions: string[]
+  userPermissions: string[],
+  userRoles: string[] = []
 ): SecondaryNavItemConfig<TIcon>[] {
-  return items.filter((item) =>
-    hasAnyPermission(userPermissions, item.requiredPermissions)
+  return items.filter(
+    (item) =>
+      hasAnyPermission(userPermissions, item.requiredPermissions) &&
+      hasAnyRole(userRoles, item.requiredRoles)
   )
 }

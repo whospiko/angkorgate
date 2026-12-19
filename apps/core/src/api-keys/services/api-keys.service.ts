@@ -2,6 +2,7 @@ import {
     ForbiddenException,
     Injectable,
     NotFoundException,
+    Optional,
     UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -14,6 +15,8 @@ import {
     ApiKeyCreatedResponseDto,
     ApiKeyResponseDto,
 } from '../dto/api-key-response.dto';
+import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService } from '../../tenants/tenant-scope.service';
 
 export interface ResourceFieldMeta {
     name: string;
@@ -37,7 +40,29 @@ export class ApiKeysService {
     constructor(
         @InjectRepository(ApiKey)
         private readonly repo: Repository<ApiKey>,
+        @Optional()
+        private readonly tenantScope?: TenantScopeService,
     ) { }
+
+    private async assertKeyAccess(key: ApiKey, actor?: ActorRequestContext): Promise<void> {
+        if (!actor || !this.tenantScope) return;
+        const scope = await this.tenantScope.resolveScope(actor);
+        if (scope.isPlatformAdmin) {
+            if (scope.tenant && key.tenantId && key.tenantId !== scope.tenant.id) {
+                throw new ForbiddenException('API key belongs to another workspace');
+            }
+            return;
+        }
+        if (scope.tenant && key.tenantId && key.tenantId !== scope.tenant.id) {
+            throw new ForbiddenException('API key belongs to another workspace');
+        }
+        if (key.appCode && !scope.accessibleAppCodes?.includes(key.appCode)) {
+            throw new ForbiddenException('API key is bound to an application you do not control');
+        }
+        if (!scope.canManageTenantAll && key.userId !== scope.userId) {
+            throw new ForbiddenException('You can only manage your own API keys');
+        }
+    }
 
     /**
      * Introspection catalog of business resources exposed for API Key integrations
@@ -94,7 +119,22 @@ export class ApiKeysService {
         ];
     }
 
-    async create(dto: CreateApiKeyDto, userId: string): Promise<ApiKeyCreatedResponseDto> {
+    async create(
+        dto: CreateApiKeyDto,
+        userId: string,
+        actor?: ActorRequestContext,
+    ): Promise<ApiKeyCreatedResponseDto> {
+        const scope = actor && this.tenantScope
+            ? await this.tenantScope.resolveScope(actor)
+            : null;
+        if (scope && this.tenantScope && dto.appCode) {
+            this.tenantScope.assertAppCodeWritable(scope, dto.appCode);
+        }
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
+
         const env = dto.environment || 'live';
         // 32 random bytes = 64 hex characters
         const randomHex = crypto.randomBytes(32).toString('hex');
@@ -126,6 +166,7 @@ export class ApiKeysService {
             lastFour,
             userId,
             appCode: dto.appCode || null,
+            tenantId,
             status: 'ACTIVE',
             allowedResources,
             allowedMethods,
@@ -144,12 +185,26 @@ export class ApiKeysService {
         };
     }
 
-    async findAll(userId?: string): Promise<ApiKeyResponseDto[]> {
+    async findAll(userId?: string, actor?: ActorRequestContext): Promise<ApiKeyResponseDto[]> {
         const query = this.repo.createQueryBuilder('k')
             .leftJoinAndSelect('k.user', 'u')
             .orderBy('k.created_at', 'DESC');
 
-        if (userId) {
+        if (actor && this.tenantScope) {
+            const scope = await this.tenantScope.resolveScope(actor);
+            if (scope.isPlatformAdmin) {
+                if (scope.tenant) {
+                    query.andWhere('k.tenant_id = :tenantId', { tenantId: scope.tenant.id });
+                }
+            } else {
+                if (scope.tenant) {
+                    query.andWhere('k.tenant_id = :tenantId', { tenantId: scope.tenant.id });
+                }
+                if (!scope.canManageTenantAll) {
+                    query.andWhere('k.user_id = :ownerUserId', { ownerUserId: scope.userId });
+                }
+            }
+        } else if (userId) {
             query.where('k.user_id = :userId', { userId });
         }
 
@@ -157,18 +212,24 @@ export class ApiKeysService {
         return keys.map((k) => this.toResponseDto(k));
     }
 
-    async findByIdOrFail(id: string): Promise<ApiKeyResponseDto> {
+    async findByIdOrFail(id: string, actor?: ActorRequestContext): Promise<ApiKeyResponseDto> {
         const key = await this.repo.findOne({
             where: { id },
             relations: { user: true },
         });
         if (!key) throw new NotFoundException(`API key with ID ${id} not found`);
+        await this.assertKeyAccess(key, actor);
         return this.toResponseDto(key);
     }
 
-    async update(id: string, dto: UpdateApiKeyDto): Promise<ApiKeyResponseDto> {
+    async update(
+        id: string,
+        dto: UpdateApiKeyDto,
+        actor?: ActorRequestContext,
+    ): Promise<ApiKeyResponseDto> {
         const key = await this.repo.findOne({ where: { id } });
         if (!key) throw new NotFoundException(`API key with ID ${id} not found`);
+        await this.assertKeyAccess(key, actor);
 
         if (dto.name !== undefined) key.name = dto.name;
         if (dto.status !== undefined) key.status = dto.status;
@@ -183,15 +244,17 @@ export class ApiKeysService {
         return this.toResponseDto(saved);
     }
 
-    async revoke(id: string): Promise<ApiKeyResponseDto> {
-        return this.update(id, { status: 'REVOKED' });
+    async revoke(id: string, actor?: ActorRequestContext): Promise<ApiKeyResponseDto> {
+        return this.update(id, { status: 'REVOKED' }, actor);
     }
 
-    async remove(id: string): Promise<void> {
-        const res = await this.repo.delete(id);
-        if (res.affected === 0) {
+    async remove(id: string, actor?: ActorRequestContext): Promise<void> {
+        const key = await this.repo.findOne({ where: { id } });
+        if (!key) {
             throw new NotFoundException(`API key with ID ${id} not found`);
         }
+        await this.assertKeyAccess(key, actor);
+        await this.repo.delete(id);
     }
 
     /**
@@ -281,6 +344,7 @@ export class ApiKeysService {
             userId: entity.userId,
             userEmail: entity.user?.email || undefined,
             appCode: entity.appCode,
+            tenantId: entity.tenantId ?? null,
             status: entity.status,
             allowedResources: entity.allowedResources || [],
             allowedMethods: entity.allowedMethods || {},

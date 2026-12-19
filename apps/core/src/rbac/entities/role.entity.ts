@@ -5,6 +5,7 @@ import { UserRole } from "./user-role.entity";
 
 @Entity("roles")
 @Index('idx_roles_app_code', ['appCode'])
+@Index('idx_roles_tenant_id', ['tenantId'])
 export class Role {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -14,6 +15,9 @@ export class Role {
 
     @Column({ name: 'app_code', type: 'varchar', length: 50, nullable: true })
     appCode: string | null;
+
+    @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
+    tenantId?: string | null;
 
     @Column({
         type: "varchar",

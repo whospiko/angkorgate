@@ -17,6 +17,9 @@ import { RbacService } from '../../rbac/services/rbac.service';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
 import { generateDefaultCuteAvatarPath } from '../../common/utils/cute-avatar.util';
+import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService } from '../../tenants/tenant-scope.service';
+import { TenantsService } from '../../tenants/tenants.service';
 import { InviteUserDto } from '../dto/invite-user.dto';
 import { UserResponseDto } from '../dto/user-response.dto';
 import { User } from '../entities/user.entity';
@@ -49,19 +52,41 @@ export class UserInvitationService {
         private readonly dataSource: DataSource,
         @Optional() private readonly runtimeConfig?: RuntimeConfigService,
         @Optional() private readonly appAccess?: UserAppAccessService,
+        @Optional() private readonly tenantScope?: TenantScopeService,
+        @Optional() private readonly tenantsService?: TenantsService,
     ) {}
 
     async inviteUser(
         dto: InviteUserDto,
         invitedById?: string | null,
         ipAddress?: string | null,
+        actor?: ActorRequestContext,
     ): Promise<InviteUserResult> {
+        const scope = actor && this.tenantScope
+            ? await this.tenantScope.resolveScope(actor)
+            : null;
+
+        if (scope && this.tenantScope) {
+            if (dto.roles && dto.roles.length > 0) {
+                this.tenantScope.assertRoleAssignableByActor(scope, dto.roles);
+            }
+            if (dto.appCodes && dto.appCodes.length > 0) {
+                for (const code of dto.appCodes) {
+                    this.tenantScope.assertAppCodeWritable(scope, code);
+                }
+            }
+        }
+
         if (dto.appCodes && dto.appCodes.length > 0 && this.appAccess) {
             await this.appAccess.validateAppCodes(dto.appCodes);
         }
 
         const email = dto.email.trim().toLowerCase();
         const expiresInHours = dto.expiresInHours ?? DEFAULT_INVITE_EXPIRY_HOURS;
+        const resolvedTenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
 
         const existing = await this.userRepo
             .createQueryBuilder('u')
@@ -75,6 +100,9 @@ export class UserInvitationService {
 
         let user: User;
         if (existing) {
+            if (scope && this.tenantScope) {
+                await this.tenantScope.assertUserManageAccess(scope, existing.id);
+            }
             user = existing;
         } else {
             const placeholderHash = await bcrypt.hash(generateSecureToken(32), 10);
@@ -88,7 +116,18 @@ export class UserInvitationService {
                     isEmailVerified: false,
                     isPhoneVerified: false,
                     mustChangePassword: false,
+                    primaryTenantId: resolvedTenantId,
+                    createdByUserId: invitedById ?? scope?.userId ?? null,
                 }),
+            );
+        }
+
+        if (resolvedTenantId && this.tenantsService) {
+            await this.tenantsService.ensureMembership(
+                resolvedTenantId,
+                user.id,
+                'MEMBER',
+                invitedById ?? scope?.userId ?? null,
             );
         }
 

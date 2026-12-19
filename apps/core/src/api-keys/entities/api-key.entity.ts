@@ -18,6 +18,7 @@ export type ApiKeyStatus = 'ACTIVE' | 'REVOKED' | 'EXPIRED';
 @Index('idx_api_keys_hash', ['keyHash'], { unique: true })
 @Index('idx_api_keys_user', ['userId'])
 @Index('idx_api_keys_status', ['status'])
+@Index('idx_api_keys_tenant_id', ['tenantId'])
 export class ApiKey {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -43,6 +44,9 @@ export class ApiKey {
 
     @Column({ name: 'app_code', type: 'varchar', length: 50, nullable: true })
     appCode: string | null;
+
+    @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
+    tenantId?: string | null;
 
     @ManyToOne(() => AppSetting, { onDelete: 'SET NULL', nullable: true })
     @JoinColumn({ name: 'app_code', referencedColumnName: 'appCode' })

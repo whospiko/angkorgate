@@ -21,6 +21,7 @@ import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { PublicHolidaysService } from '../services/public-holidays.service';
 import { CreatePublicHolidayDto } from '../dto/public-holiday.dto';
 
@@ -37,8 +38,12 @@ export class PublicHolidaysController {
     @ApiQuery({ name: 'year', required: false, description: 'Optional year filter (e.g. 2026)' })
     @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
     @ApiResponse({ status: 200, description: 'List of public holidays' })
-    findAll(@Query('year') year?: string, @Query('appCode') appCode?: string) {
-        return this.holidays.findAll(year ? parseInt(year, 10) : undefined, appCode);
+    findAll(
+        @Query('year') year?: string,
+        @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.holidays.findAll(year ? parseInt(year, 10) : undefined, appCode, actor);
     }
 
     @Post()
@@ -48,8 +53,9 @@ export class PublicHolidaysController {
     create(
         @Body() dto: CreatePublicHolidayDto,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.holidays.create(dto, actorId);
+        return this.holidays.create(dto, actorId, actor);
     }
 
     @Delete(':id')
@@ -60,7 +66,8 @@ export class PublicHolidaysController {
     remove(
         @Param('id', ParseUUIDPipe) id: string,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.holidays.remove(id, actorId);
+        return this.holidays.remove(id, actorId, actor);
     }
 }

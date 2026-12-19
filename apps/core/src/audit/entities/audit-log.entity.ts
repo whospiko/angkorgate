@@ -9,12 +9,16 @@ import {
 
 @Entity('audit_logs')
 @Index('idx_audit_entity', ['entity', 'entityId'])
+@Index('idx_audit_logs_tenant_id', ['tenantId'])
 export class AuditLog {
     @PrimaryGeneratedColumn('increment', colIdIncrement())
     id: string;
 
     @Column({ name: 'actor_id', type: 'uuid', nullable: true })
     actorId: string | null;
+
+    @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
+    tenantId?: string | null;
 
     @Column({ type: 'varchar', length: 100 })
     action: string; // 'patient.create', 'user.disable', 'role.assign'

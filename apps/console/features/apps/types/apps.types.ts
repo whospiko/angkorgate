@@ -9,6 +9,8 @@ export interface AppSetting {
   appCode: string
   name: string
   description?: string | null
+  tenantId?: string | null
+  ownerUserId?: string | null
   clientSecret?: string | null
   hasClientSecret?: boolean
   secondaryClientSecret?: string | null

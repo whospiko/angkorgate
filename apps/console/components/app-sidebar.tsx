@@ -55,8 +55,12 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
     isActive: true,
     items: [
       {
-        title: "Tenant overview",
+        title: "Workspace overview",
         url: "/dashboard",
+      },
+      {
+        title: "Workspaces & tenants",
+        url: "/tenants",
       },
     ],
   },
@@ -86,6 +90,7 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
         title: "External providers",
         url: "/oauth-providers",
         requiredPermissions: ["oauth:read"],
+        requiredRoles: ["SUPER_ADMIN", "ADMIN"],
       },
       {
         title: "OIDC discovery",
@@ -125,16 +130,19 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
         title: "Company branding & login",
         url: "/settings/content",
         requiredPermissions: ["app:write"],
+        requiredRoles: ["SUPER_ADMIN", "ADMIN"],
       },
       {
         title: "Authentication & env",
         url: "/settings/environment",
         requiredPermissions: ["app:write"],
+        requiredRoles: ["SUPER_ADMIN", "ADMIN"],
       },
       {
         title: "Dev outbox",
         url: "/settings/dev-inbox",
         requiredPermissions: ["app:read"],
+        requiredRoles: ["SUPER_ADMIN", "ADMIN"],
       },
     ],
   },
@@ -205,12 +213,14 @@ const NAV_SECONDARY_ITEMS: SecondaryNavItemConfig<React.ReactNode>[] = [
     url: "/system/health",
     icon: <RiServerLine className="size-4" />,
     requiredPermissions: ["app:read"],
+    requiredRoles: ["SUPER_ADMIN", "ADMIN"],
   },
   {
     title: "Cache metrics",
     url: "/system/cache",
     icon: <RiRadarLine className="size-4" />,
     requiredPermissions: ["app:read"],
+    requiredRoles: ["SUPER_ADMIN", "ADMIN"],
   },
 ]
 
@@ -279,10 +289,10 @@ export function AppSidebar({
   ])
 
   const navSecondary = React.useMemo(() => {
-    const items = filterSecondaryNavItems(NAV_SECONDARY_ITEMS, userPermissions)
+    const items = filterSecondaryNavItems(NAV_SECONDARY_ITEMS, userPermissions, userRoles)
     if (portalMeta.includeSecondaryHealth) return items
     return items.filter((item) => item.url === "/account")
-  }, [portalMeta.includeSecondaryHealth, userPermissions])
+  }, [portalMeta.includeSecondaryHealth, userPermissions, userRoles])
 
   const displayUser = {
     name: currentUser?.fullName || currentUser?.email?.split("@")[0] || "Administrator",

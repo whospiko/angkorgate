@@ -11,6 +11,7 @@ import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { DepartmentsService } from '../services/departments.service';
 import { CreateDepartmentDto } from '../dto/create-department.dto';
 import { UpdateDepartmentDto } from '../dto/update-department.dto';
@@ -32,8 +33,9 @@ export class DepartmentsController {
     create(
         @Body() dto: CreateDepartmentDto,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor: ActorRequestContext,
     ) {
-        return this.departments.create(dto, actorId);
+        return this.departments.create(dto, actorId, actor);
     }
 
     @Get()
@@ -43,8 +45,11 @@ export class DepartmentsController {
     @ApiResponse({ status: 200, description: 'List of departments' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
-    findAll(@Query('appCode') appCode?: string) {
-        return this.departments.findAll(appCode);
+    findAll(
+        @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.departments.findAll(appCode, actor);
     }
 
     @Get('tree')
@@ -52,8 +57,11 @@ export class DepartmentsController {
     @ApiOperation({ summary: 'Get hierarchical department tree' })
     @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
     @ApiResponse({ status: 200, description: 'Nested department hierarchy' })
-    getTree(@Query('appCode') appCode?: string) {
-        return this.departments.getTree(appCode);
+    getTree(
+        @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.departments.getTree(appCode, actor);
     }
 
     @Get(':code')
@@ -64,8 +72,11 @@ export class DepartmentsController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     @ApiResponse({ status: 404, description: 'Department not found' })
-    findOne(@Param('code') code: string) {
-        return this.departments.findByCodeOrFail(code);
+    findOne(
+        @Param('code') code: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.departments.findByCodeOrFail(code, actor);
     }
 
     @Patch(':code')
@@ -81,8 +92,9 @@ export class DepartmentsController {
         @Param('code') code: string,
         @Body() dto: UpdateDepartmentDto,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.departments.update(code, dto, actorId);
+        return this.departments.update(code, dto, actorId, actor);
     }
 
     @Delete(':code')
@@ -97,8 +109,9 @@ export class DepartmentsController {
     remove(
         @Param('code') code: string,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.departments.remove(code, actorId);
+        return this.departments.remove(code, actorId, actor);
     }
 
     @Post('seed/:template')
@@ -113,7 +126,8 @@ export class DepartmentsController {
         @Param('template') template: string,
         @CurrentUser('id') actorId: string,
         @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.departments.seedFromTemplate(template, actorId, appCode);
+        return this.departments.seedFromTemplate(template, actorId, appCode, actor);
     }
 }

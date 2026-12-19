@@ -84,7 +84,13 @@ export const SEED_ROLE_PERMISSIONS: Record<string, string[]> = {
         'apikey:write',
         'apikey:delete',
         'user:read',
+        'user:write',
+        'role:read',
+        'role:write',
+        'permission:read',
+        'permission:write',
         'employee:read',
+        'employee:write',
         'audit:read',
     ],
     MANAGER: [

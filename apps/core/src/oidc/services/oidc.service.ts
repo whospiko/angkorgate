@@ -15,6 +15,7 @@ import type { AppRbacMode } from '../../apps/entities/app-setting.entity';
 import { OauthProvider } from '../../oauth/entities/oauth-provider.entity';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import { Employee } from '../../employees/entities/employee.entity';
+import { Tenant } from '../../tenants/entities/tenant.entity';
 import { buildCuteAvatarPath, resolveAvatarUrl } from '../../common/utils/cute-avatar.util';
 
 const OIDC_SETTINGS_CODE = '_oidc_settings';
@@ -99,8 +100,27 @@ export class OidcService implements OnModuleInit {
                 const roles = await this.rbacService.getUserRoleCodes(id);
                 const permissions = await this.rbacService.getUserPermissions(id);
                 const clientId = token?.clientId || ctx?.oidc?.client?.clientId;
-                const rbacMode = await this.resolveClientRbacMode(clientId);
+                const clientApp = clientId ? await this.appsService.findByCode(clientId) : null;
+                const rbacMode: AppRbacMode = clientApp?.rbacMode === 'CENTRALIZED' ? 'CENTRALIZED' : 'APP_LOCAL';
                 const dataSource = this.dataSource;
+                let tenantClaim: { id: string; slug: string; name: string } | null = null;
+                const tenantIdToResolve = clientApp?.tenantId ?? user.primaryTenantId ?? null;
+                if (tenantIdToResolve && dataSource) {
+                    try {
+                        const tenantRow = await dataSource
+                            .getRepository(Tenant)
+                            .findOne({ where: { id: tenantIdToResolve } });
+                        if (tenantRow) {
+                            tenantClaim = {
+                                id: tenantRow.id,
+                                slug: tenantRow.slug,
+                                name: tenantRow.name,
+                            };
+                        }
+                    } catch {
+                        // Ignore when DataSource is mocked
+                    }
+                }
 
                 return {
                     accountId: id,
@@ -149,10 +169,19 @@ export class OidcService implements OnModuleInit {
                             shouldIncludeAll ||
                             scopeList.includes('roles') ||
                             scopeList.includes('permissions') ||
-                            scopeList.includes('profile')
+                            scopeList.includes('profile') ||
+                            scopeList.includes('tenant')
                         ) {
                             claimsObj.rbac_mode = rbacMode;
                             claimsObj['https://angkorgate.com/rbac_mode'] = rbacMode;
+                            if (clientId) {
+                                claimsObj.app_code = clientId;
+                            }
+                            if (tenantClaim) {
+                                claimsObj.tenant_id = tenantClaim.id;
+                                claimsObj.tenant_slug = tenantClaim.slug;
+                                claimsObj['https://angkorgate.com/tenant'] = tenantClaim;
+                            }
                         }
 
                         if (
@@ -213,6 +242,10 @@ export class OidcService implements OnModuleInit {
                     'https://angkorgate.com/permissions',
                     'rbac_mode',
                     'https://angkorgate.com/rbac_mode',
+                    'app_code',
+                    'tenant_id',
+                    'tenant_slug',
+                    'https://angkorgate.com/tenant',
                 ],
                 roles: [
                     'roles',
@@ -227,6 +260,16 @@ export class OidcService implements OnModuleInit {
                     'https://angkorgate.com/permissions',
                     'rbac_mode',
                     'https://angkorgate.com/rbac_mode',
+                    'app_code',
+                    'tenant_id',
+                    'tenant_slug',
+                    'https://angkorgate.com/tenant',
+                ],
+                tenant: [
+                    'tenant_id',
+                    'tenant_slug',
+                    'https://angkorgate.com/tenant',
+                    'app_code',
                 ],
                 'hr:employee': ['employee', 'https://angkorgate.com/employee'],
             },

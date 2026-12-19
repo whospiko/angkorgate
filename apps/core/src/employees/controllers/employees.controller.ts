@@ -27,6 +27,7 @@ import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
 import { FieldProjectionInterceptor } from '../../common/interceptors/field-projection.interceptor';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { EmployeesService } from '../services/employees.service';
 import { CreateEmployeeDto } from '../dto/create-employee.dto';
 import { UpdateEmployeeDto } from '../dto/update-employee.dto';
@@ -54,8 +55,9 @@ export class EmployeesController {
     create(
         @Body() dto: CreateEmployeeDto,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor: ActorRequestContext,
     ) {
-        return this.employees.create(dto, actorId);
+        return this.employees.create(dto, actorId, actor);
     }
 
     @Get()
@@ -79,6 +81,7 @@ export class EmployeesController {
         @Query('search') search?: string,
         @Query('page') page?: string,
         @Query('limit') limit?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
         return this.employees.findAll({
             status,
@@ -88,6 +91,7 @@ export class EmployeesController {
             search,
             page: page ? parseInt(page, 10) : undefined,
             limit: limit ? parseInt(limit, 10) : undefined,
+            actor,
         });
     }
 
@@ -96,8 +100,11 @@ export class EmployeesController {
     @ApiOperation({ summary: 'Get hierarchical employee reporting org chart' })
     @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
     @ApiResponse({ status: 200, description: 'Nested employee org chart' })
-    getOrgChart(@Query('appCode') appCode?: string) {
-        return this.employees.getOrgChart(appCode);
+    getOrgChart(
+        @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.employees.getOrgChart(appCode, actor);
     }
 
     @Get('export')
@@ -109,8 +116,9 @@ export class EmployeesController {
         @Query('departmentId') departmentId?: string,
         @Query('employmentType') employmentType?: string,
         @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.employees.exportCsv({ search, status, departmentId, employmentType, appCode });
+        return this.employees.exportCsv({ search, status, departmentId, employmentType, appCode, actor });
     }
 
     @Post('import')
@@ -119,8 +127,9 @@ export class EmployeesController {
     importBulk(
         @Body() dto: BulkImportEmployeesDto,
         @CurrentUser('id') actorId?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.employees.importBulk(dto.rows, dto.skipDuplicates ?? true, actorId);
+        return this.employees.importBulk(dto.rows, dto.skipDuplicates ?? true, actorId, actor);
     }
 
     @Get('by-user/:userId')
@@ -128,8 +137,11 @@ export class EmployeesController {
     @ApiOperation({ summary: 'Get employee profile linked to a user account UUID' })
     @ApiParam({ name: 'userId', description: 'User account UUID' })
     @ApiResponse({ status: 200, description: 'Employee profile or null if unlinked', type: EmployeeResponseDto })
-    async findByUserId(@Param('userId', ParseUUIDPipe) userId: string) {
-        return this.employees.findByUserId(userId);
+    async findByUserId(
+        @Param('userId', ParseUUIDPipe) userId: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.employees.findByUserId(userId, actor);
     }
 
     @Get(':id')
@@ -140,8 +152,11 @@ export class EmployeesController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks employee:read permission)' })
     @ApiResponse({ status: 404, description: 'Employee not found' })
-    findOne(@Param('id', ParseUUIDPipe) id: string) {
-        return this.employees.findByIdOrFail(id);
+    findOne(
+        @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.employees.findByIdOrFail(id, actor);
     }
 
     @Get(':id/direct-reports')
@@ -149,8 +164,11 @@ export class EmployeesController {
     @ApiOperation({ summary: 'List direct reports for a manager employee' })
     @ApiParam({ name: 'id', description: 'Manager Employee UUID' })
     @ApiResponse({ status: 200, description: 'List of direct reports', type: [EmployeeResponseDto] })
-    getDirectReports(@Param('id', ParseUUIDPipe) id: string) {
-        return this.employees.getDirectReports(id);
+    getDirectReports(
+        @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.employees.getDirectReports(id, actor);
     }
 
     @Patch(':id')
@@ -166,8 +184,9 @@ export class EmployeesController {
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: UpdateEmployeeDto,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.employees.update(id, dto, actorId);
+        return this.employees.update(id, dto, actorId, actor);
     }
 
     @Patch(':id/user')
@@ -179,8 +198,9 @@ export class EmployeesController {
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: LinkEmployeeUserDto,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.employees.linkUser(id, dto.userId ?? null, actorId);
+        return this.employees.linkUser(id, dto.userId ?? null, actorId, actor);
     }
 
     @Patch(':id/status/:status')
@@ -198,8 +218,9 @@ export class EmployeesController {
         @Param('id', ParseUUIDPipe) id: string,
         @Param('status') status: string,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.employees.setStatus(id, status, actorId);
+        return this.employees.setStatus(id, status, actorId, actor);
     }
 
     @Delete(':id')
@@ -214,7 +235,8 @@ export class EmployeesController {
     remove(
         @Param('id', ParseUUIDPipe) id: string,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.employees.remove(id, actorId);
+        return this.employees.remove(id, actorId, actor);
     }
 }

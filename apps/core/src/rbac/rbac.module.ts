@@ -1,5 +1,6 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ApiKeysModule } from '../api-keys/api-keys.module';
 import { Role } from './entities/role.entity';
 import { Permission } from './entities/permission.entity';
 import { RolePermission } from './entities/role-permission.entity';
@@ -14,6 +15,7 @@ import { RolesController } from './controllers/roles.controller';
 
 @Module({
     imports: [
+        forwardRef(() => ApiKeysModule),
         TypeOrmModule.forFeature([
             Role,
             Permission,

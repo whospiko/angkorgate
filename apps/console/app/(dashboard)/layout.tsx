@@ -6,6 +6,11 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { getApps } from "@/features/apps"
 import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
 import { getLeaveRequests } from "@/features/employees"
+import {
+  getActiveTenantCookie,
+  getTenants,
+  TenantProvider,
+} from "@/features/tenants"
 import type { ConnectedAppItem } from "@/lib/portals"
 import {
   getSetupStatus,
@@ -33,12 +38,15 @@ export default async function DashboardLayout({
     redirect("/login?unauthorized=1")
   }
 
-  const [branding, maintenanceStatus, userPermissions, allApps] = await Promise.all([
-    getBranding(),
-    getMaintenanceModeAction(),
-    getCurrentUserPermissions(),
-    getApps().catch(() => []),
-  ])
+  const [branding, maintenanceStatus, userPermissions, allApps, tenants, activeTenantId] =
+    await Promise.all([
+      getBranding(),
+      getMaintenanceModeAction(),
+      getCurrentUserPermissions(),
+      getApps().catch(() => []),
+      getTenants(),
+      getActiveTenantCookie(),
+    ])
 
   const connectedApps: ConnectedAppItem[] = allApps
     .filter(
@@ -67,6 +75,10 @@ export default async function DashboardLayout({
       : ["ADMIN"]
 
   const userRoles = currentUser.roles || []
+  const isPlatformAdmin = userRoles.some((r) => {
+    const upper = r.toUpperCase()
+    return upper === "SUPER_ADMIN" || upper === "ADMIN"
+  })
   const hasAccess = userRoles.some((r) =>
     allowedRoles.some((allowed) => allowed.toUpperCase() === r.toUpperCase())
   )
@@ -77,11 +89,16 @@ export default async function DashboardLayout({
 
   return (
     <BrandingProvider initialBranding={branding}>
-      <PortalProvider
-        connectedApps={connectedApps}
-        userRoles={userRoles}
-        userPermissions={userPermissions}
+      <TenantProvider
+        initialTenants={tenants}
+        initialActiveTenantId={activeTenantId}
+        isPlatformAdmin={isPlatformAdmin}
       >
+        <PortalProvider
+          connectedApps={connectedApps}
+          userRoles={userRoles}
+          userPermissions={userPermissions}
+        >
         <div className="[--header-height:calc(--spacing(12))] min-h-svh flex flex-col">
         <SidebarProvider className="flex flex-col flex-1">
           <SiteHeader />
@@ -109,7 +126,8 @@ export default async function DashboardLayout({
           <CommandPalette initialMaintenanceMode={maintenanceStatus.maintenanceMode} />
         </SidebarProvider>
         </div>
-      </PortalProvider>
+        </PortalProvider>
+      </TenantProvider>
     </BrandingProvider>
   )
 }

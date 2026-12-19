@@ -48,6 +48,14 @@ async function request<T>(
     if (storedToken) {
       headers.set("Authorization", `Bearer ${storedToken}`)
     }
+    const storedTenant =
+      document.cookie
+        .split("; ")
+        .find((row) => row.startsWith("angkorgate_tenant="))
+        ?.split("=")[1] || localStorage.getItem("angkorgate_tenant")
+    if (storedTenant && !headers.has("X-Tenant-Id")) {
+      headers.set("X-Tenant-Id", decodeURIComponent(storedTenant))
+    }
   } else {
     try {
       const { cookies, headers: getNextHeaders } = await import("next/headers")
@@ -55,6 +63,10 @@ async function request<T>(
       const token = cookieStore.get("angkorgate_token")?.value
       if (token) {
         headers.set("Authorization", `Bearer ${token}`)
+      }
+      const activeTenant = cookieStore.get("angkorgate_tenant")?.value?.trim()
+      if (activeTenant && !headers.has("X-Tenant-Id")) {
+        headers.set("X-Tenant-Id", activeTenant)
       }
       const reqHeaders = await getNextHeaders()
       const ua = reqHeaders.get("user-agent")

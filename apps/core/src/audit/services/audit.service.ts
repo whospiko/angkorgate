@@ -1,16 +1,19 @@
-import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, FindOptionsWhere, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { AuditLog } from '../entities/audit-log.entity';
 import { AuditLogResponseDto, PaginatedAuditLogsDto } from '../dto/audit-log-response.dto';
 import { normalizePagination } from '../../common/utils/pagination.util';
 import { TelegramAlertService } from '../../system/services/telegram-alert.service';
+import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService } from '../../tenants/tenant-scope.service';
 
 export interface AuditEvent {
     actorId?: string | null;
     action: string;
     entity: string;
     entityId?: string | null;
+    tenantId?: string | null;
     oldValue?: Record<string, unknown> | null;
     newValue?: Record<string, unknown> | null;
     ipAddress?: string | null;
@@ -26,6 +29,8 @@ export class AuditService {
         private readonly logRepo: Repository<AuditLog>,
         @Optional()
         private readonly telegramAlerts?: TelegramAlertService,
+        @Optional()
+        private readonly tenantScope?: TenantScopeService,
     ) { }
 
     /**
@@ -55,6 +60,7 @@ export class AuditService {
                         action: event.action,
                         entity: event.entity,
                         entityId: event.entityId ?? null,
+                        tenantId: event.tenantId ?? null,
                         oldValue: event.oldValue ?? null,
                         newValue: event.newValue ?? null,
                         ipAddress: event.ipAddress ?? null,
@@ -127,6 +133,27 @@ export class AuditService {
         return this.log(event);
     }
 
+    private async resolveAuditScopeFilter(actor?: ActorRequestContext): Promise<{
+        restricted: boolean;
+        tenantId: string | null;
+        visibleUserIds: string[];
+    }> {
+        if (!actor || !this.tenantScope) {
+            return { restricted: false, tenantId: null, visibleUserIds: [] };
+        }
+        const scope = await this.tenantScope.resolveScope(actor);
+        if (scope.isPlatformAdmin && !scope.tenant) {
+            return { restricted: false, tenantId: null, visibleUserIds: [] };
+        }
+        const visibleSet = await this.tenantScope.getVisibleUserIds(scope);
+        const visibleUserIds = visibleSet ? Array.from(visibleSet) : [];
+        return {
+            restricted: true,
+            tenantId: scope.tenant?.id ?? null,
+            visibleUserIds,
+        };
+    }
+
     /** Audit log query and retrieval API */
     async query(params: {
         actorId?: string;
@@ -137,25 +164,50 @@ export class AuditService {
         to?: Date;
         page?: number;
         limit?: number;
+        actor?: ActorRequestContext;
     }): Promise<PaginatedAuditLogsDto> {
         const { page, limit, skip } = normalizePagination(params.page, params.limit);
+        const scopeFilter = await this.resolveAuditScopeFilter(params.actor);
 
-        const where: FindOptionsWhere<AuditLog> = {};
-        if (params.actorId) where.actorId = params.actorId;
-        if (params.entity) where.entity = params.entity;
-        if (params.entityId) where.entityId = params.entityId;
-        if (params.action) where.action = params.action;
-        if (params.from && params.to) where.createdAt = Between(params.from, params.to);
-        else if (params.from) {
-            where.createdAt = Between(params.from, new Date());
+        if (
+            scopeFilter.restricted &&
+            !scopeFilter.tenantId &&
+            scopeFilter.visibleUserIds.length === 0
+        ) {
+            return { data: [], total: 0, page, limit };
         }
 
-        const [rows, total] = await this.logRepo.findAndCount({
-            where,
-            order: { createdAt: 'DESC' },
-            skip,
-            take: limit,
-        });
+        const qb = this.logRepo.createQueryBuilder('a');
+        if (params.actorId) qb.andWhere('a.actorId = :actorId', { actorId: params.actorId });
+        if (params.entity) qb.andWhere('a.entity = :entity', { entity: params.entity });
+        if (params.entityId) qb.andWhere('a.entityId = :entityId', { entityId: params.entityId });
+        if (params.action) qb.andWhere('a.action = :action', { action: params.action });
+        if (params.from && params.to) {
+            qb.andWhere('a.createdAt BETWEEN :from AND :to', { from: params.from, to: params.to });
+        } else if (params.from) {
+            qb.andWhere('a.createdAt BETWEEN :from AND :to', { from: params.from, to: new Date() });
+        }
+
+        if (scopeFilter.restricted) {
+            if (scopeFilter.tenantId && scopeFilter.visibleUserIds.length > 0) {
+                qb.andWhere(
+                    '(a.tenantId = :auditTenantId OR (a.tenantId IS NULL AND a.actorId IN (:...visibleActorIds)))',
+                    {
+                        auditTenantId: scopeFilter.tenantId,
+                        visibleActorIds: scopeFilter.visibleUserIds,
+                    },
+                );
+            } else if (scopeFilter.tenantId) {
+                qb.andWhere('a.tenantId = :auditTenantId', { auditTenantId: scopeFilter.tenantId });
+            } else {
+                qb.andWhere('a.actorId IN (:...visibleActorIds)', {
+                    visibleActorIds: scopeFilter.visibleUserIds,
+                });
+            }
+        }
+
+        qb.orderBy('a.createdAt', 'DESC').skip(skip).take(limit);
+        const [rows, total] = await qb.getManyAndCount();
 
         return {
             data: rows.map(AuditLogResponseDto.fromEntity),
@@ -168,26 +220,57 @@ export class AuditService {
     async findByEntity(
         entity: string,
         entityId: string,
+        actor?: ActorRequestContext,
     ): Promise<AuditLogResponseDto[]> {
-        const rows = await this.logRepo.find({
-            where: { entity, entityId },
-            order: { createdAt: 'DESC' },
-        });
-        return rows.map(AuditLogResponseDto.fromEntity);
+        const res = await this.query({ entity, entityId, page: 1, limit: 100, actor });
+        return res.data;
     }
 
-    async getDistinctActions(): Promise<string[]> {
-        const rows = await this.logRepo
+    async getDistinctActions(actor?: ActorRequestContext): Promise<string[]> {
+        const scopeFilter = await this.resolveAuditScopeFilter(actor);
+        if (
+            scopeFilter.restricted &&
+            !scopeFilter.tenantId &&
+            scopeFilter.visibleUserIds.length === 0
+        ) {
+            return [];
+        }
+        const qb = this.logRepo
             .createQueryBuilder('a')
             .select('DISTINCT a.action', 'action')
-            .orderBy('action', 'ASC')
-            .getRawMany<{ action: string }>();
+            .orderBy('action', 'ASC');
+        if (scopeFilter.restricted) {
+            if (scopeFilter.tenantId && scopeFilter.visibleUserIds.length > 0) {
+                qb.andWhere(
+                    '(a.tenantId = :auditTenantId OR (a.tenantId IS NULL AND a.actorId IN (:...visibleActorIds)))',
+                    {
+                        auditTenantId: scopeFilter.tenantId,
+                        visibleActorIds: scopeFilter.visibleUserIds,
+                    },
+                );
+            } else if (scopeFilter.tenantId) {
+                qb.andWhere('a.tenantId = :auditTenantId', { auditTenantId: scopeFilter.tenantId });
+            } else {
+                qb.andWhere('a.actorId IN (:...visibleActorIds)', {
+                    visibleActorIds: scopeFilter.visibleUserIds,
+                });
+            }
+        }
+        const rows = await qb.getRawMany<{ action: string }>();
         return rows.map((r) => r.action);
     }
 
-    async findById(id: string): Promise<AuditLogResponseDto> {
+    async findById(id: string, actor?: ActorRequestContext): Promise<AuditLogResponseDto> {
         const log = await this.logRepo.findOne({ where: { id } });
         if (!log) throw new NotFoundException(`Audit log ${id} not found`);
+        const scopeFilter = await this.resolveAuditScopeFilter(actor);
+        if (scopeFilter.restricted) {
+            const tenantMatches = Boolean(scopeFilter.tenantId && log.tenantId === scopeFilter.tenantId);
+            const actorMatches = Boolean(log.actorId && scopeFilter.visibleUserIds.includes(log.actorId));
+            if (!tenantMatches && !(log.tenantId === null && actorMatches)) {
+                throw new ForbiddenException('Audit log is outside your workspace scope');
+            }
+        }
         return AuditLogResponseDto.fromEntity(log);
     }
 }

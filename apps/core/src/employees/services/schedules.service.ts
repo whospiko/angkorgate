@@ -18,10 +18,16 @@ import { EmployeesService } from './employees.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { WebhooksService } from '../../webhooks/webhooks.service';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
+import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService, type ResolvedActorScope } from '../../tenants/tenant-scope.service';
 import { buildCsv } from '../../common/utils/csv.util';
 import {
     applyHrAppScopeFilter,
+    applyHrTenantScopeFilter,
+    assertHrRecordAccess,
     filterRowsByAppCode,
+    filterRowsByTenantScope,
+    isGlobalHrScope,
     normalizeHrAppCode,
 } from '../utils/app-scope.util';
 
@@ -48,7 +54,14 @@ export class SchedulesService {
         private readonly webhooks?: WebhooksService,
         @Optional()
         private readonly appAccess?: UserAppAccessService,
+        @Optional()
+        private readonly tenantScope?: TenantScopeService,
     ) { }
+
+    private async resolveActorScope(actor?: ActorRequestContext): Promise<ResolvedActorScope | null> {
+        if (!actor || !this.tenantScope) return null;
+        return this.tenantScope.resolveScope(actor);
+    }
 
     async create(dto: CreateScheduleDto, actorId?: string): Promise<WorkSchedule> {
         await this.employees.findByIdOrFail(dto.employeeId);
@@ -603,12 +616,17 @@ export class SchedulesService {
         endDate?: string,
         includeDeleted = false,
         appCode?: string,
+        actor?: ActorRequestContext,
     ): Promise<AttendanceLog[]> {
         if (!this.attendanceRepo) return [];
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope && appCode && appCode.trim() && appCode !== 'all' && !isGlobalHrScope(appCode)) {
+            this.tenantScope.assertAppCodeWritable(scope, appCode);
+        }
         const qb = this.attendanceRepo
             .createQueryBuilder('a')
             .leftJoin('a.employee', 'emp')
-            .addSelect(['emp.id', 'emp.employeeCode', 'emp.fullName', 'emp.appCode'])
+            .addSelect(['emp.id', 'emp.employeeCode', 'emp.fullName', 'emp.appCode', 'emp.tenantId'])
             .orderBy('a.clockInAt', 'DESC')
             .take(Math.min(Math.max(limit, 1), 200));
 
@@ -621,6 +639,7 @@ export class SchedulesService {
         if (employeeId) {
             qb.andWhere('a.employeeId = :eid', { eid: employeeId });
         }
+        applyHrTenantScopeFilter(qb, 'emp', scope);
         applyHrAppScopeFilter(qb, 'emp', appCode);
         if (startDate) {
             qb.andWhere('a.clockInAt >= :fromTs', { fromTs: new Date(`${startDate}T00:00:00Z`) });
@@ -774,6 +793,7 @@ export class SchedulesService {
         departmentCode?: string,
         employeeId?: string,
         appCode?: string,
+        actor?: ActorRequestContext,
     ) {
         const targetMonth =
             month && /^\d{4}-\d{2}$/.test(month)
@@ -790,12 +810,13 @@ export class SchedulesService {
             departmentCode,
             appCode,
             limit: 200,
+            actor,
         });
         const employees = employeeId
             ? employeesRes.data.filter((e) => e.id === employeeId)
             : employeesRes.data;
 
-        const logs = await this.listAttendance(employeeId, 1000, startDate, endDate, false, appCode);
+        const logs = await this.listAttendance(employeeId, 1000, startDate, endDate, false, appCode, actor);
         const approvedLeaves = this.leaveRepo
             ? await this.leaveRepo.find({ where: { status: 'APPROVED' } })
             : [];
@@ -882,8 +903,9 @@ export class SchedulesService {
         endDate: string,
         employeeId?: string,
         appCode?: string,
+        actor?: ActorRequestContext,
     ) {
-        const logs = await this.listAttendance(employeeId, 200, startDate, endDate, false, appCode);
+        const logs = await this.listAttendance(employeeId, 200, startDate, endDate, false, appCode, actor);
         let onTimeCount = 0;
         let lateCount = 0;
         let totalLateMinutes = 0;
@@ -913,8 +935,9 @@ export class SchedulesService {
         endDate?: string,
         employeeId?: string,
         appCode?: string,
+        actor?: ActorRequestContext,
     ) {
-        const logs = await this.listAttendance(employeeId, 200, startDate, endDate, false, appCode);
+        const logs = await this.listAttendance(employeeId, 200, startDate, endDate, false, appCode, actor);
         const headers = [
             'employeeCode',
             'fullName',
@@ -950,6 +973,7 @@ export class SchedulesService {
         endDate: string,
         departmentCode?: string,
         appCode?: string,
+        actor?: ActorRequestContext,
     ) {
         if (startDate > endDate) {
             throw new BadRequestException('startDate cannot be after endDate');
@@ -971,6 +995,7 @@ export class SchedulesService {
             appCode,
             page: 1,
             limit: 200,
+            actor,
         });
         const activeEmployees = allEmployees.filter((e) => e.employmentStatus !== 'TERMINATED');
         const empIds = activeEmployees.map((e) => e.id);
@@ -1090,23 +1115,32 @@ export class SchedulesService {
 
     // ─── Dynamic Attendance Policies ───────────────────────────────────────────
 
-    async listAttendancePolicies(appCode?: string): Promise<AttendancePolicy[]> {
+    async listAttendancePolicies(
+        appCode?: string,
+        actor?: ActorRequestContext,
+    ): Promise<AttendancePolicy[]> {
         if (!this.policyRepo) {
             return [];
+        }
+        const scope = await this.resolveActorScope(actor);
+        if (scope && this.tenantScope && appCode && appCode.trim() && appCode !== 'all' && !isGlobalHrScope(appCode)) {
+            this.tenantScope.assertAppCodeWritable(scope, appCode);
         }
         const all = await this.policyRepo.find({
             order: { isDefault: 'DESC', createdAt: 'ASC' },
         });
-        return filterRowsByAppCode(all, appCode);
+        return filterRowsByAppCode(filterRowsByTenantScope(all, scope), appCode);
     }
 
     async createAttendancePolicy(
         dto: CreateAttendancePolicyDto,
         actorId?: string,
+        actor?: ActorRequestContext,
     ): Promise<AttendancePolicy> {
         if (!this.policyRepo) {
             throw new BadRequestException('Attendance policy repository is not configured');
         }
+        const scope = await this.resolveActorScope(actor);
         const sessions = this.validateAndSortSessions(dto.sessions);
         const requireGeofence = dto.requireGeofence ?? false;
         const officeLatitude = dto.officeLatitude ?? null;
@@ -1117,6 +1151,13 @@ export class SchedulesService {
             );
         }
         const appCode = normalizeHrAppCode(dto.appCode);
+        if (scope && this.tenantScope) {
+            this.tenantScope.assertAppCodeWritable(scope, appCode);
+        }
+        const tenantId =
+            scope && this.tenantScope
+                ? await this.tenantScope.resolveWritableTenantId(scope)
+                : null;
         if (appCode && this.appAccess) {
             await this.appAccess.validateAppCodes([appCode]);
         }
@@ -1128,6 +1169,7 @@ export class SchedulesService {
                 name: dto.name.trim(),
                 departmentId: dto.departmentId ?? null,
                 appCode,
+                tenantId,
                 isDefault: dto.isDefault ?? false,
                 graceMinutes: dto.graceMinutes ?? 5,
                 earlyLeaveGraceMinutes: dto.earlyLeaveGraceMinutes ?? 5,
@@ -1155,6 +1197,7 @@ export class SchedulesService {
         id: string,
         dto: UpdateAttendancePolicyDto,
         actorId?: string,
+        actor?: ActorRequestContext,
     ): Promise<AttendancePolicy> {
         if (!this.policyRepo) {
             throw new BadRequestException('Attendance policy repository is not configured');
@@ -1163,6 +1206,8 @@ export class SchedulesService {
         if (!existing) {
             throw new NotFoundException(`Attendance policy "${id}" not found`);
         }
+        const scope = await this.resolveActorScope(actor);
+        assertHrRecordAccess(existing, scope);
 
         const nextSessions = dto.sessions
             ? this.validateAndSortSessions(dto.sessions)
@@ -1182,8 +1227,13 @@ export class SchedulesService {
 
         const nextAppCode =
             dto.appCode !== undefined ? normalizeHrAppCode(dto.appCode) : existing.appCode ?? null;
-        if (dto.appCode !== undefined && nextAppCode && this.appAccess) {
-            await this.appAccess.validateAppCodes([nextAppCode]);
+        if (dto.appCode !== undefined) {
+            if (scope && this.tenantScope) {
+                this.tenantScope.assertAppCodeWritable(scope, nextAppCode);
+            }
+            if (nextAppCode && this.appAccess) {
+                await this.appAccess.validateAppCodes([nextAppCode]);
+            }
         }
 
         if (nextDefault && nextActive) {
@@ -1226,7 +1276,11 @@ export class SchedulesService {
         return saved;
     }
 
-    async deleteAttendancePolicy(id: string, actorId?: string): Promise<{ deleted: true }> {
+    async deleteAttendancePolicy(
+        id: string,
+        actorId?: string,
+        actor?: ActorRequestContext,
+    ): Promise<{ deleted: true }> {
         if (!this.policyRepo) {
             throw new BadRequestException('Attendance policy repository is not configured');
         }
@@ -1234,6 +1288,8 @@ export class SchedulesService {
         if (!existing) {
             throw new NotFoundException(`Attendance policy "${id}" not found`);
         }
+        const scope = await this.resolveActorScope(actor);
+        assertHrRecordAccess(existing, scope);
         await this.policyRepo.delete(id);
         void this.audit.log({
             actorId: actorId ?? null,

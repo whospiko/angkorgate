@@ -11,6 +11,7 @@ import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { JobTitlesService } from '../services/job-titles.service';
 import { CreateJobTitleDto } from '../dto/create-job-title.dto';
 import { UpdateJobTitleDto } from '../dto/update-job-title.dto';
@@ -32,8 +33,9 @@ export class JobTitlesController {
     create(
         @Body() dto: CreateJobTitleDto,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor: ActorRequestContext,
     ) {
-        return this.jobTitles.create(dto, actorId);
+        return this.jobTitles.create(dto, actorId, actor);
     }
 
     @Get()
@@ -44,8 +46,12 @@ export class JobTitlesController {
     @ApiResponse({ status: 200, description: 'List of job titles' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
-    findAll(@Query('category') category?: string, @Query('appCode') appCode?: string) {
-        return this.jobTitles.findAll(category, appCode);
+    findAll(
+        @Query('category') category?: string,
+        @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.jobTitles.findAll(category, appCode, actor);
     }
 
     @Get(':code')
@@ -56,8 +62,11 @@ export class JobTitlesController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     @ApiResponse({ status: 404, description: 'Job title not found' })
-    findOne(@Param('code') code: string) {
-        return this.jobTitles.findByCodeOrFail(code);
+    findOne(
+        @Param('code') code: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.jobTitles.findByCodeOrFail(code, actor);
     }
 
     @Patch(':code')
@@ -73,8 +82,9 @@ export class JobTitlesController {
         @Param('code') code: string,
         @Body() dto: UpdateJobTitleDto,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.jobTitles.update(code, dto, actorId);
+        return this.jobTitles.update(code, dto, actorId, actor);
     }
 
     @Delete(':code')
@@ -89,7 +99,8 @@ export class JobTitlesController {
     remove(
         @Param('code') code: string,
         @CurrentUser('id') actorId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        return this.jobTitles.remove(code, actorId);
+        return this.jobTitles.remove(code, actorId, actor);
     }
 }

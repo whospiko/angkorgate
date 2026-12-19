@@ -4,11 +4,13 @@ import {
     CreateDateColumn,
     DeleteDateColumn,
     Entity,
+    Index,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from 'typeorm';
 
 @Entity('users')
+@Index('idx_users_primary_tenant', ['primaryTenantId'])
 export class User {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -48,6 +50,12 @@ export class User {
 
     @Column({ name: 'must_change_password', type: 'boolean', default: false })
     mustChangePassword: boolean;
+
+    @Column({ name: 'primary_tenant_id', type: 'uuid', nullable: true })
+    primaryTenantId?: string | null;
+
+    @Column({ name: 'created_by_user_id', type: 'uuid', nullable: true })
+    createdByUserId?: string | null;
 
     @CreateDateColumn({ name: 'created_at', type: colTimestamptz() })
     createdAt: Date;

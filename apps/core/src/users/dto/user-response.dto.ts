@@ -48,6 +48,12 @@ export class UserResponseDto {
     @ApiPropertyOptional({ description: 'Linked social OAuth provider codes', example: ['google', 'telegram'], isArray: true })
     oauthProviders?: string[];
 
+    @ApiPropertyOptional({ description: 'Primary workspace tenant UUID', nullable: true })
+    primaryTenantId?: string | null;
+
+    @ApiPropertyOptional({ description: 'UUID of creator user', nullable: true })
+    createdByUserId?: string | null;
+
     @ApiProperty({ description: 'Account creation timestamp', example: '2026-11-21T10:00:00.000Z' })
     createdAt: Date;
 
@@ -68,6 +74,8 @@ export class UserResponseDto {
         dto.mustChangePassword = user.mustChangePassword;
         dto.failedAttempts = user.failedAttempts ?? 0;
         dto.lockedUntil = user.lockedUntil ?? null;
+        dto.primaryTenantId = user.primaryTenantId ?? null;
+        dto.createdByUserId = user.createdByUserId ?? null;
         dto.createdAt = user.createdAt;
         dto.updatedAt = user.updatedAt;
         return dto;

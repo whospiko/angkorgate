@@ -23,6 +23,8 @@ import { SystemModule } from './system/system.module';
 import { RuntimeConfigModule } from './system/runtime-config.module';
 import { ApiKeysModule } from './api-keys/api-keys.module';
 import { AppContextMiddleware } from './apps/middleware/app-context.middleware';
+import { TenantsModule } from './tenants/tenants.module';
+import { TenantContextMiddleware } from './tenants/middleware/tenant-context.middleware';
 import { OauthConfigService } from './oauth/services/oauth-config.service';
 import { DevBootstrapService } from './system/services/dev-bootstrap.service';
 import { isSqlite } from './common/utils/db-types.util';
@@ -84,6 +86,7 @@ import { MaintenanceMiddleware } from './system/middleware/maintenance.middlewar
     RuntimeConfigModule,
     SystemModule,
     ApiKeysModule,
+    TenantsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
@@ -101,6 +104,7 @@ export class AppModule implements NestModule, OnApplicationBootstrap {
 
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(RequestIdMiddleware).forRoutes('*');
+    consumer.apply(TenantContextMiddleware).forRoutes('*');
     consumer.apply(AppContextMiddleware).forRoutes('*');
     consumer.apply(MaintenanceMiddleware).forRoutes('*');
   }

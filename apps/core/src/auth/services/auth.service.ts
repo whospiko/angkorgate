@@ -43,6 +43,7 @@ import { AppSetting } from '../../apps/entities/app-setting.entity';
 import { SystemConfig } from '../../system/entities/system-config.entity';
 import { Role } from '../../rbac/entities/role.entity';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
+import { TenantsService } from '../../tenants/tenants.service';
 import { parseUserAgent } from '../utils/user-agent.util';
 import {
     buildCuteAvatarPath,
@@ -110,6 +111,8 @@ export class AuthService {
         private readonly roleRepo?: Repository<Role>,
         @Optional()
         private readonly appAccess?: UserAppAccessService,
+        @Optional()
+        private readonly tenantsService?: TenantsService,
     ) { }
 
     async hashPassword(plain: string): Promise<string> {
@@ -367,10 +370,18 @@ export class AuthService {
         const systemConfig = this.systemConfigRepo
             ? await this.systemConfigRepo.findOne({ where: { id: 'default' } })
             : null;
+        const tenant =
+            app?.tenantId && this.tenantsService
+                ? await this.tenantsService.findByRef(app.tenantId)
+                : null;
 
-        const registrationEnabled = app
-            ? app.registrationEnabled
-            : (systemConfig?.allowSelfRegistration ?? true);
+        const workspaceAllowsRegister = tenant
+            ? Boolean(tenant.isActive && tenant.allowSelfRegistration)
+            : true;
+        const registrationEnabled = Boolean(
+            workspaceAllowsRegister &&
+                (app ? app.registrationEnabled : (systemConfig?.allowSelfRegistration ?? true)),
+        );
         const emailVerificationRequired = app
             ? app.emailVerificationRequired
             : (systemConfig?.requireEmailVerificationOnRegister ?? true);
@@ -484,6 +495,21 @@ export class AuthService {
             policy.app && policy.autoAssignOnRegister ? policy.app.appCode : null,
             rolesToAssign,
         );
+
+        // 2b. Enroll user into the target app's Tenant Workspace
+        if (policy.app?.tenantId) {
+            if (typeof this.users.setPrimaryTenant === 'function') {
+                await this.users.setPrimaryTenant(user.id, policy.app.tenantId);
+            }
+            if (this.tenantsService) {
+                await this.tenantsService.ensureMembership(
+                    policy.app.tenantId,
+                    user.id,
+                    'MEMBER',
+                    user.id,
+                );
+            }
+        }
 
         void this.audit.log({
             actorId: user.id,

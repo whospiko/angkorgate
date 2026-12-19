@@ -10,6 +10,7 @@ import {
     Post,
     Query,
     Req,
+    UseGuards,
 } from '@nestjs/common';
 import {
     ApiBearerAuth,
@@ -22,6 +23,10 @@ import {
 import type { Request } from 'express';
 import { AuditService } from '../../audit/services/audit.service';
 import { extractClientContext } from '../../auth/utils/client-context.util';
+import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
+import { PermissionsGuard } from '../guards/permissions.guard';
+import { Permissions } from '../decorators/permissions.decorator';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { RbacService } from '../services/rbac.service';
 import { BulkCreatePermissionsDto, CreatePermissionDto } from '../dto/create-permission.dto';
 import { ImportRbacBundleDto } from '../dto/rbac-bundle.dto';
@@ -29,6 +34,7 @@ import { OverridePermissionDto } from '../dto/override-permission.dto';
 
 @ApiTags('RBAC - Permissions')
 @ApiBearerAuth('bearerAuth')
+@UseGuards(UnifiedAuthGuard, PermissionsGuard)
 @Controller('rbac')
 export class PermissionsController {
     constructor(
@@ -43,13 +49,18 @@ export class PermissionsController {
     }
 
     @Post('permissions')
+    @Permissions('permission:write')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new permission' })
     @ApiResponse({ status: 201, description: 'Permission created successfully' })
     @ApiResponse({ status: 400, description: 'Validation error' })
     @ApiResponse({ status: 409, description: 'Permission code already exists' })
-    async create(@Body() dto: CreatePermissionDto, @Req() req?: Request) {
-        const created = await this.rbac.createPermission(dto);
+    async create(
+        @Body() dto: CreatePermissionDto,
+        @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        const created = await this.rbac.createPermission(dto, actor);
         const { actorId, ipAddress } = this.extractActor(req);
         void this.audit?.log({
             actorId,
@@ -68,11 +79,16 @@ export class PermissionsController {
     }
 
     @Post('permissions/bulk')
+    @Permissions('permission:write')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Bulk create permissions idempotently (skips already-existing codes)' })
     @ApiResponse({ status: 201, description: 'Bulk permission creation summary returned' })
-    async createBulk(@Body() dto: BulkCreatePermissionsDto, @Req() req?: Request) {
-        const result = await this.rbac.createPermissionsBulk(dto.permissions);
+    async createBulk(
+        @Body() dto: BulkCreatePermissionsDto,
+        @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        const result = await this.rbac.createPermissionsBulk(dto.permissions, actor);
         const { actorId, ipAddress } = this.extractActor(req);
         void this.audit?.log({
             actorId,
@@ -86,21 +102,30 @@ export class PermissionsController {
     }
 
     @Get('permissions')
+    @Permissions('permission:read')
     @ApiOperation({ summary: 'List all permissions (optionally filtered by appCode)' })
     @ApiQuery({ name: 'appCode', required: false, description: 'Filter by appCode (use _global for platform-level permissions)' })
     @ApiResponse({ status: 200, description: 'List of permissions' })
-    findAll(@Query('appCode') appCode?: string) {
-        return this.rbac.findAllPermissions(appCode);
+    findAll(
+        @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.rbac.findAllPermissions(appCode, actor);
     }
 
     @Delete('permissions/:code')
+    @Permissions('permission:write')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a permission by code' })
     @ApiParam({ name: 'code', description: 'Permission code (e.g. clinic:patients:read)' })
     @ApiResponse({ status: 204, description: 'Permission deleted' })
     @ApiResponse({ status: 404, description: 'Permission not found' })
-    async removePermission(@Param('code') code: string, @Req() req?: Request) {
-        await this.rbac.deletePermission(code);
+    async removePermission(
+        @Param('code') code: string,
+        @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        await this.rbac.deletePermission(code, actor);
         const { actorId, ipAddress } = this.extractActor(req);
         void this.audit?.log({
             actorId,
@@ -112,19 +137,28 @@ export class PermissionsController {
     }
 
     @Get('export')
+    @Permissions('permission:read')
     @ApiOperation({ summary: 'Export RBAC roles & permissions as portable JSON bundle' })
     @ApiQuery({ name: 'appCode', required: false, description: 'Filter export by appCode (use _global for platform-level only)' })
     @ApiResponse({ status: 200, description: 'RBAC JSON bundle returned' })
-    exportBundle(@Query('appCode') appCode?: string) {
-        return this.rbac.exportBundle(appCode);
+    exportBundle(
+        @Query('appCode') appCode?: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.rbac.exportBundle(appCode, actor);
     }
 
     @Post('import')
+    @Permissions('permission:write')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Import RBAC permissions and custom roles idempotently from JSON' })
     @ApiResponse({ status: 200, description: 'RBAC JSON bundle imported' })
-    async importBundle(@Body() dto: ImportRbacBundleDto, @Req() req?: Request) {
-        const result = await this.rbac.importBundle(dto);
+    async importBundle(
+        @Body() dto: ImportRbacBundleDto,
+        @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        const result = await this.rbac.importBundle(dto, actor);
         const { actorId, ipAddress } = this.extractActor(req);
         void this.audit?.log({
             actorId,
@@ -138,48 +172,70 @@ export class PermissionsController {
     }
 
     @Get('permissions/:code')
+    @Permissions('permission:read')
     @ApiOperation({ summary: 'Get single permission details by code' })
     @ApiParam({ name: 'code', description: 'Permission code (e.g. user:read)' })
     @ApiResponse({ status: 200, description: 'Permission details' })
     @ApiResponse({ status: 404, description: 'Permission not found' })
-    findByCode(@Param('code') code: string) {
-        return this.rbac.findPermissionByCodeOrFail(code);
+    findByCode(
+        @Param('code') code: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.rbac.findPermissionByCodeOrFail(code, actor);
     }
 
     @Get('users/:userId/permissions')
+    @Permissions('user:read')
     @ApiOperation({ summary: 'Get all effective permissions for a user' })
     @ApiParam({ name: 'userId', description: 'User UUID' })
     @ApiResponse({ status: 200, description: 'List of effective permissions for the user' })
-    userPermissions(@Param('userId') userId: string) {
-        return this.rbac.getUserPermissions(userId);
+    userPermissions(
+        @Param('userId') userId: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.rbac.getUserPermissionsForActor(userId, actor);
     }
 
     @Get('users/:userId/roles')
+    @Permissions('user:read')
     @ApiOperation({ summary: 'Get all role codes assigned to a user' })
     @ApiParam({ name: 'userId', description: 'User UUID' })
     @ApiResponse({ status: 200, description: 'List of assigned role codes' })
-    userRoles(@Param('userId') userId: string) {
-        return this.rbac.getUserRoleCodes(userId);
+    userRoles(
+        @Param('userId') userId: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.rbac.getUserRoleCodesForActor(userId, actor);
     }
 
     @Get('overrides/:userId')
+    @Permissions('permission:read')
     @ApiOperation({ summary: 'Get all permission overrides for a user' })
     @ApiParam({ name: 'userId', description: 'User UUID' })
     @ApiResponse({ status: 200, description: 'List of user permission overrides' })
-    getUserOverrides(@Param('userId') userId: string) {
-        return this.rbac.getUserOverrides(userId);
+    getUserOverrides(
+        @Param('userId') userId: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.rbac.getUserOverrides(userId, actor);
     }
 
     @Post('overrides')
+    @Permissions('permission:write')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Set user-specific permission override (GRANT or REVOKE)' })
     @ApiResponse({ status: 204, description: 'Permission override set successfully' })
     @ApiResponse({ status: 404, description: 'User or permission not found' })
-    async setOverride(@Body() dto: OverridePermissionDto, @Req() req?: Request) {
+    async setOverride(
+        @Body() dto: OverridePermissionDto,
+        @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
         const res = await this.rbac.setUserPermissionOverride(
             dto.userId,
             dto.permissionCode,
             dto.effect,
+            actor,
         );
         const { actorId, ipAddress } = this.extractActor(req);
         void this.audit?.log({
@@ -194,6 +250,7 @@ export class PermissionsController {
     }
 
     @Delete('overrides')
+    @Permissions('permission:write')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Clear a user-specific permission override' })
     @ApiQuery({ name: 'userId', description: 'User UUID' })
@@ -203,8 +260,9 @@ export class PermissionsController {
         @Query('userId') userId: string,
         @Query('permissionCode') permissionCode: string,
         @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
-        const res = await this.rbac.clearUserPermissionOverride(userId, permissionCode);
+        const res = await this.rbac.clearUserPermissionOverride(userId, permissionCode, actor);
         const { actorId, ipAddress } = this.extractActor(req);
         void this.audit?.log({
             actorId,

@@ -13,6 +13,7 @@ import {
 import { AppLauncherMenu, portalIcon, usePortal } from "@/components/portal-context"
 import { SearchForm } from "@/components/search-form"
 import { CommandPaletteHelpButton } from "@/features/command-palette"
+import { TenantSwitcher } from "@/features/tenants"
 import { useBranding } from "@/features/system"
 import {
   Breadcrumb,
@@ -33,7 +34,8 @@ import {
 import { cn } from "@/lib/utils"
 
 const routeTitles: Record<string, string> = {
-  "/dashboard": "Tenant overview",
+  "/dashboard": "Workspace overview",
+  "/tenants": "Workspaces & tenants",
   "/apps": "App registrations",
   "/users": "All users",
   "/rbac": "Roles & admins",
@@ -108,6 +110,7 @@ export function SiteHeader() {
             orientation="vertical"
             className="mx-1 hidden data-vertical:h-4 data-vertical:self-auto sm:block"
           />
+          <TenantSwitcher />
         </div>
 
         <div className="flex min-w-0 flex-1 items-center justify-center px-1 sm:px-4">

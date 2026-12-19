@@ -17,6 +17,7 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import {
   CreateAttendancePolicyDto,
   UpdateAttendancePolicyDto,
@@ -53,8 +54,11 @@ export class AttendancePoliciesController {
   @Get()
   @Permissions('employee:read')
   @ApiOperation({ summary: 'List dynamic attendance check-in/out policies' })
-  list(@Query('appCode') appCode?: string) {
-    return this.schedules.listAttendancePolicies(appCode);
+  list(
+    @Query('appCode') appCode?: string,
+    @ActorScope() actor?: ActorRequestContext,
+  ) {
+    return this.schedules.listAttendancePolicies(appCode, actor);
   }
 
   @Post()
@@ -63,8 +67,9 @@ export class AttendancePoliciesController {
   create(
     @Body() dto: CreateAttendancePolicyDto,
     @CurrentUser('id') actorId: string,
+    @ActorScope() actor?: ActorRequestContext,
   ) {
-    return this.schedules.createAttendancePolicy(dto, actorId);
+    return this.schedules.createAttendancePolicy(dto, actorId, actor);
   }
 
   @Patch(':id')
@@ -74,8 +79,9 @@ export class AttendancePoliciesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAttendancePolicyDto,
     @CurrentUser('id') actorId: string,
+    @ActorScope() actor?: ActorRequestContext,
   ) {
-    return this.schedules.updateAttendancePolicy(id, dto, actorId);
+    return this.schedules.updateAttendancePolicy(id, dto, actorId, actor);
   }
 
   @Delete(':id')
@@ -84,7 +90,8 @@ export class AttendancePoliciesController {
   remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('id') actorId: string,
+    @ActorScope() actor?: ActorRequestContext,
   ) {
-    return this.schedules.deleteAttendancePolicy(id, actorId);
+    return this.schedules.deleteAttendancePolicy(id, actorId, actor);
   }
 }

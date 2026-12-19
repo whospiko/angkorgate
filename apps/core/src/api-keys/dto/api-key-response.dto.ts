@@ -25,6 +25,9 @@ export class ApiKeyResponseDto {
     @ApiPropertyOptional()
     appCode: string | null;
 
+    @ApiPropertyOptional()
+    tenantId?: string | null;
+
     @ApiProperty({ enum: ['ACTIVE', 'REVOKED', 'EXPIRED'] })
     status: string;
 

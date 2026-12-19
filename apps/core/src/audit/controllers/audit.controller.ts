@@ -19,6 +19,7 @@ import { AuditService } from '../services/audit.service';
 import { PaginatedAuditLogsDto, AuditLogResponseDto } from '../dto/audit-log-response.dto';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 
 @ApiTags('Audit')
 @ApiBearerAuth('bearerAuth')
@@ -50,6 +51,7 @@ export class AuditController {
         @Query('to') to?: string,
         @Query('page') page?: string,
         @Query('limit') limit?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ): Promise<PaginatedAuditLogsDto> {
         return this.audit.query({
             actorId,
@@ -60,6 +62,7 @@ export class AuditController {
             to: to ? new Date(to) : undefined,
             page: page ? parseInt(page, 10) : undefined,
             limit: limit ? parseInt(limit, 10) : undefined,
+            actor,
         });
     }
 
@@ -74,8 +77,9 @@ export class AuditController {
     byEntity(
         @Param('entity') entity: string,
         @Param('entityId', ParseUUIDPipe) entityId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ): Promise<AuditLogResponseDto[]> {
-        return this.audit.findByEntity(entity, entityId);
+        return this.audit.findByEntity(entity, entityId, actor);
     }
 
     @Get('actions')
@@ -84,8 +88,8 @@ export class AuditController {
     @ApiResponse({ status: 200, description: 'List of action types', type: [String] })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
-    actions(): Promise<string[]> {
-        return this.audit.getDistinctActions();
+    actions(@ActorScope() actor?: ActorRequestContext): Promise<string[]> {
+        return this.audit.getDistinctActions(actor);
     }
 
     @Get(':id')
@@ -96,7 +100,10 @@ export class AuditController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     @ApiResponse({ status: 404, description: 'Audit log not found' })
-    findById(@Param('id', ParseUUIDPipe) id: string): Promise<AuditLogResponseDto> {
-        return this.audit.findById(id);
+    findById(
+        @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ): Promise<AuditLogResponseDto> {
+        return this.audit.findById(id, actor);
     }
 }
