@@ -10,6 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.7.1] - 2026-12-19
+
+### Added
+- **Per-App Scoping Across HR & Organization Portal**:
+  - **HR Schema & Migration (`apps/core`)**: Added nullable `app_code` (`VARCHAR(50) NULL`) columns and indexes across `employees`, `departments`, `job_titles`, `public_holidays`, and `attendance_policies` via migration `1700000044000-AddAppCodeToHrEntities.ts` (`null` preserves Shared / Platform Global records with zero breaking changes).
+  - **Core Filtering, Quota & User-App Sync (`apps/core`)**: Added shared `app-scope.util.ts` helpers (`normalizeHrAppCode`, `isGlobalHrScope`, `filterRowsByAppCode`, `applyHrAppScopeFilter`) and `appCode` support across `EmployeesService`/`Controller` (list, org chart `/employees/org-chart`, CSV export, create/update/link user syncing `UserAppAccessService`), `DepartmentsService`/`Controller` (list, tree, template seeding `?appCode=`), `JobTitlesService`/`Controller`, `PublicHolidaysService`/`Controller` (combining `Global` + app-specific holidays in `getHolidayDateSet`), `LeaveRequestsService`/`Controller`, `SchedulesService`/`RosterController` (team roster, attendance logs, summary, CSV export, monthly timesheet), and `AttendancePoliciesController` (per-app default policy resolution and fallback).
+  - **OIDC Claim (`apps/core`)**: Included `appCode` inside the `hr:employee` OIDC `employee` claim.
+  - **Console HR Application Scope UI (`apps/console`)**: Added the Entra sharp-flat `HrAppScopeBar` (`Target Application:` switcher for `All Apps`, `Shared / Global`, and registered App Clients with cross-links to `/users`, `/rbac`, and `/apps/[code]`), `HrAppScopeSelect`, and `HrAppScopeBadge` across `/employees`, `/attendance`, `CreateEmployeeDialog`, `EditEmployeeDialog`, `DepartmentsManager`, `JobTitlesManager`, `PublicHolidaysManager`, `AttendanceManager`, and `UserInfoTab` (`Assign as Staff`), plus a `Staff & HR` shortcut in `/apps/[code]`.
+
+---
+
 ## [0.7.0] - 2026-12-19
 
 ### Added
