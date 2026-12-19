@@ -3,14 +3,20 @@ import { getCoreApiUrl, shouldUseSecureCookies } from "@/lib/env"
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
+  "/tenants",
   "/apps",
   "/users",
   "/rbac",
   "/oauth-providers",
   "/audit",
   "/employees",
+  "/attendance",
+  "/api-keys",
+  "/webhooks",
+  "/api-explorer",
   "/oidc",
   "/settings",
+  "/system",
 ]
 
 function isAccessTokenValid(token?: string): boolean {

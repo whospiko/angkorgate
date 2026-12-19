@@ -8,6 +8,7 @@ import {
 import { EntraPageHeader } from "@/components/entra-page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { requirePlatformAdmin } from "@/features/auth"
 import { CacheMetricsView, getCacheStatus } from "@/features/system"
 
 export const metadata: Metadata = {
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic"
 
 export default async function CacheMetricsPage() {
+  await requirePlatformAdmin()
   const cache = await getCacheStatus()
 
   return (

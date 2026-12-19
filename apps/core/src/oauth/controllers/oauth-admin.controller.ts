@@ -23,6 +23,10 @@ import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
+import { RolesGuard } from '../../rbac/guards/roles.guard';
+import { Roles } from '../../rbac/decorators/roles.decorator';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService } from '../../tenants/tenant-scope.service';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { StepUpService } from '../../auth/services/step-up.service';
 import { AuditService } from '../../audit/services/audit.service';
@@ -50,6 +54,7 @@ export class OauthAdminController {
         @Optional() private readonly accounts?: OauthAccountsService,
         @Optional() private readonly stepUp?: StepUpService,
         @Optional() private readonly audit?: AuditService,
+        @Optional() private readonly tenantScope?: TenantScopeService,
     ) { }
 
     private maskProvider(p: OauthProvider) {
@@ -71,7 +76,14 @@ export class OauthAdminController {
     @Permissions('oauth:read')
     @ApiOperation({ summary: 'List social identity accounts linked to a user' })
     @ApiResponse({ status: 200, description: 'Linked social accounts for the user' })
-    listUserAccounts(@Param('userId') userId: string) {
+    async listUserAccounts(
+        @Param('userId') userId: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        if (actor && this.tenantScope) {
+            const scope = await this.tenantScope.resolveScope(actor);
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
         return this.accounts?.listByUser(userId) ?? [];
     }
 
@@ -83,11 +95,18 @@ export class OauthAdminController {
     async unlinkUserAccount(
         @Param('userId') userId: string,
         @Param('provider') provider: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
+        if (actor && this.tenantScope) {
+            const scope = await this.tenantScope.resolveScope(actor);
+            await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
         await this.accounts?.unlink(userId, provider.toLowerCase());
     }
 
     @Get('settings')
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('oauth:read')
     @ApiOperation({ summary: 'Get global OAuth federation settings (DB-managed)' })
     @ApiResponse({ status: 200, description: 'Global OAuth settings' })
@@ -100,6 +119,8 @@ export class OauthAdminController {
     }
 
     @Patch('settings')
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('oauth:write')
     @ApiOperation({ summary: 'Update global OAuth federation settings without editing .env or restarting' })
     @ApiResponse({ status: 200, description: 'Global OAuth settings updated' })
@@ -127,6 +148,8 @@ export class OauthAdminController {
     }
 
     @Get()
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('oauth:read')
     @ApiOperation({ summary: 'List all configured OAuth providers (secrets masked)' })
     @ApiResponse({ status: 200, description: 'List of all OAuth providers' })
@@ -138,6 +161,8 @@ export class OauthAdminController {
     }
 
     @Get(':code')
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('oauth:read')
     @ApiOperation({ summary: 'Get details of a single OAuth identity provider (secrets masked)' })
     @ApiParam({ name: 'code', description: 'Provider code (e.g. google, github, discord, microsoft, telegram)' })
@@ -151,6 +176,8 @@ export class OauthAdminController {
     }
 
     @Get(':code/reveal-secret')
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('oauth:read')
     @ApiOperation({ summary: 'Reveal client secret or bot token for an OAuth provider (requires step-up verification)' })
     @ApiParam({ name: 'code', description: 'Provider code (e.g. google, github, discord, microsoft, telegram)' })
@@ -182,6 +209,8 @@ export class OauthAdminController {
     }
 
     @Post()
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('oauth:write')
     @ApiOperation({ summary: 'Register a new OAuth identity provider' })
     @ApiResponse({ status: 201, description: 'Provider registered successfully' })
@@ -207,6 +236,8 @@ export class OauthAdminController {
     }
 
     @Patch(':code')
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('oauth:write')
     @ApiOperation({ summary: 'Update an existing OAuth provider configuration' })
     @ApiParam({ name: 'code', description: 'Provider code (e.g. google, github, discord, microsoft, telegram)' })
@@ -234,6 +265,8 @@ export class OauthAdminController {
     }
 
     @Patch(':code/toggle')
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @HttpCode(HttpStatus.NO_CONTENT)
     @Permissions('oauth:write')
     @ApiOperation({ summary: 'Toggle an OAuth provider active state' })
@@ -259,6 +292,8 @@ export class OauthAdminController {
     }
 
     @Delete(':code')
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @HttpCode(HttpStatus.NO_CONTENT)
     @Permissions('oauth:write')
     @ApiOperation({ summary: 'Remove an OAuth provider configuration' })

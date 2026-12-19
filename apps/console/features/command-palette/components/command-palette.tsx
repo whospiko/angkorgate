@@ -96,8 +96,10 @@ function getStaticIcon(entry: StaticCommandEntry): React.ReactNode {
 
 export function CommandPalette({
   initialMaintenanceMode = false,
+  isPlatformAdmin = false,
 }: {
   initialMaintenanceMode?: boolean
+  isPlatformAdmin?: boolean
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -258,8 +260,8 @@ export function CommandPalette({
   )
 
   const filteredStatic = React.useMemo(
-    () => filterStaticCommands(STATIC_COMMAND_ENTRIES, query),
-    [query]
+    () => filterStaticCommands(STATIC_COMMAND_ENTRIES, query, isPlatformAdmin),
+    [query, isPlatformAdmin]
   )
 
   const rows: PaletteRow[] = React.useMemo(() => {

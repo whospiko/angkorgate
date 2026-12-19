@@ -13,7 +13,7 @@ import {
 import { AppLauncherMenu, portalIcon, usePortal } from "@/components/portal-context"
 import { SearchForm } from "@/components/search-form"
 import { CommandPaletteHelpButton } from "@/features/command-palette"
-import { TenantSwitcher } from "@/features/tenants"
+import { TenantSwitcher, useTenantContext } from "@/features/tenants"
 import { useBranding } from "@/features/system"
 import {
   Breadcrumb,
@@ -74,6 +74,7 @@ const emptySubscribe = () => () => {}
 export function SiteHeader() {
   const { toggleSidebar } = useSidebar()
   const { branding } = useBranding()
+  const { isPlatformAdmin } = useTenantContext()
   const { resolvedTheme, setTheme } = useTheme()
   const mounted = React.useSyncExternalStore(
     emptySubscribe,
@@ -142,25 +143,27 @@ export function SiteHeader() {
             </TooltipContent>
           </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Link
-                  href="/system/health"
-                  aria-label="Core API Health"
-                  className={cn(
-                    buttonVariants({ variant: "ghost", size: "icon" }),
-                    "h-8 w-8 shrink-0 rounded-none text-muted-foreground hover:text-foreground"
-                  )}
-                />
-              }
-            >
-              <RiHeartPulseLine className="size-4" />
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="font-mono text-xs">
-              Core API Health
-            </TooltipContent>
-          </Tooltip>
+          {isPlatformAdmin && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href="/system/health"
+                    aria-label="Core API Health"
+                    className={cn(
+                      buttonVariants({ variant: "ghost", size: "icon" }),
+                      "h-8 w-8 shrink-0 rounded-none text-muted-foreground hover:text-foreground"
+                    )}
+                  />
+                }
+              >
+                <RiHeartPulseLine className="size-4" />
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="font-mono text-xs">
+                Core API Health
+              </TooltipContent>
+            </Tooltip>
+          )}
 
           <CommandPaletteHelpButton />
         </div>

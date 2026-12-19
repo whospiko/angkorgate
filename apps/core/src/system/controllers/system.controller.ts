@@ -46,6 +46,8 @@ import { UpdateBrandingDto } from '../dto/update-branding.dto';
 import { BrandingResponseDto } from '../dto/branding-response.dto';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
+import { RolesGuard } from '../../rbac/guards/roles.guard';
+import { Roles } from '../../rbac/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { type AuthenticatedUser, type JwtPayload } from '../../auth/interfaces/jwt-payload.interface';
 import { extractClientContext } from '../../auth/utils/client-context.util';
@@ -172,7 +174,8 @@ export class SystemController {
     }
 
     @Patch('branding')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Update application branding and content management settings' })
@@ -185,7 +188,8 @@ export class SystemController {
     }
 
     @Get('runtime-config')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:read')
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Retrieve live runtime environment settings (secrets masked)' })
@@ -195,7 +199,8 @@ export class SystemController {
     }
 
     @Get('runtime-config/:key/reveal')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:read')
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Reveal a single runtime secret value (requires recent step-up verification)' })
@@ -221,7 +226,8 @@ export class SystemController {
     }
 
     @Patch('runtime-config')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Update live runtime environment settings without restarting' })
@@ -245,7 +251,8 @@ export class SystemController {
     }
 
     @Post('runtime-config/test-mail')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
@@ -261,7 +268,8 @@ export class SystemController {
     }
 
     @Post('runtime-config/test-sms')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
@@ -275,7 +283,8 @@ export class SystemController {
     }
 
     @Post('runtime-config/test-telegram')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
@@ -285,7 +294,8 @@ export class SystemController {
     }
 
     @Get('kubernetes-secret')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:read')
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Get masked Kubernetes Secret link status and detected cluster hints' })
@@ -294,7 +304,8 @@ export class SystemController {
     }
 
     @Post('kubernetes-secret/test')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
@@ -304,7 +315,8 @@ export class SystemController {
     }
 
     @Put('kubernetes-secret')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
@@ -333,7 +345,8 @@ export class SystemController {
     }
 
     @Post('kubernetes-secret/sync')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
@@ -360,7 +373,8 @@ export class SystemController {
     }
 
     @Get('dev-outbox')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:read')
     @ApiBearerAuth()
     @ApiOperation({ summary: 'List captured console Email and SMS messages (Magic Links & OTPs)' })
@@ -373,7 +387,8 @@ export class SystemController {
     }
 
     @Delete('dev-outbox')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
@@ -392,7 +407,8 @@ export class SystemController {
     }
 
     @Post('cache/purge')
-    @UseGuards(AuthGuard('jwt'), PermissionsGuard)
+    @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()

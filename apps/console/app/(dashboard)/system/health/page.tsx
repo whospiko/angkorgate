@@ -9,6 +9,7 @@ import {
 import { EntraPageHeader } from "@/components/entra-page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { requirePlatformAdmin } from "@/features/auth"
 import {
   CoreHealthView,
   getCacheStatus,
@@ -25,6 +26,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic"
 
 export default async function CoreHealthPage() {
+  await requirePlatformAdmin()
   const [health, cache, maintenance] = await Promise.all([
     getSystemHealth(),
     getCacheStatus(),

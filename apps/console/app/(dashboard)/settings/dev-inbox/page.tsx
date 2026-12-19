@@ -8,11 +8,13 @@ import {
 import { EntraPageHeader } from "@/components/entra-page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { requirePlatformAdmin } from "@/features/auth"
 import { DevOutboxViewer, getDevOutboxAction } from "@/features/system"
 
 export const dynamic = "force-dynamic"
 
 export default async function DevInboxPage() {
+  await requirePlatformAdmin()
   const res = await getDevOutboxAction()
   const messages = res.messages ?? []
   const emailCount = messages.filter((m) => m.channel === "email").length

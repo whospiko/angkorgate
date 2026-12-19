@@ -8,6 +8,7 @@ import request from 'supertest';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OidcService } from '../oidc/services/oidc.service';
 import { PermissionsGuard } from '../rbac/guards/permissions.guard';
+import { RolesGuard } from '../rbac/guards/roles.guard';
 import { OauthAdminController } from './controllers/oauth-admin.controller';
 import { OauthAuthController } from './controllers/oauth-auth.controller';
 import { OauthAccount } from './entities/oauth-account.entity';
@@ -225,6 +226,8 @@ describe('Pluggable Social Identity Hub (NestJS HTTP Integration)', () => {
                 },
             })
             .overrideGuard(PermissionsGuard)
+            .useValue({ canActivate: () => true })
+            .overrideGuard(RolesGuard)
             .useValue({ canActivate: () => true })
             .compile();
 

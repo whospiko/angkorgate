@@ -116,14 +116,19 @@ export default async function DashboardLayout({
                     <span>
                       Maintenance Mode is active — public registration and OAuth/OIDC flows are paused.
                     </span>
-                    <span className="font-semibold">⌘K to toggle</span>
+                    {isPlatformAdmin && (
+                      <span className="font-semibold">⌘K to toggle</span>
+                    )}
                   </div>
                 )}
                 {children}
               </div>
             </SidebarInset>
           </div>
-          <CommandPalette initialMaintenanceMode={maintenanceStatus.maintenanceMode} />
+          <CommandPalette
+            initialMaintenanceMode={maintenanceStatus.maintenanceMode}
+            isPlatformAdmin={isPlatformAdmin}
+          />
         </SidebarProvider>
         </div>
         </PortalProvider>

@@ -8,6 +8,7 @@ import {
 import { EntraPageHeader } from "@/components/entra-page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { requirePlatformAdmin } from "@/features/auth"
 import {
   getRuntimeConfigAction,
   RuntimeConfigForm,
@@ -16,6 +17,7 @@ import {
 export const dynamic = "force-dynamic"
 
 export default async function EnvironmentSettingsPage() {
+  await requirePlatformAdmin()
   const res = await getRuntimeConfigAction()
   const settings = res.settings ?? []
   const categoriesCount = new Set(settings.map((s) => s.category)).size

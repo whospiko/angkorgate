@@ -15,6 +15,8 @@ import {
   RiShieldUserLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import type { Role } from "@/features/rbac/types/rbac.types"
+import { useTenantContext } from "@/features/tenants"
 import type { User } from "../types/users.types"
 import { UsersTable } from "./users-table"
 import { CreateUserDialog } from "./create-user-dialog"
@@ -24,6 +26,7 @@ interface UsersDirectoryViewProps {
   users: User[]
   totalUsers: number
   apps?: AppSetting[]
+  roles?: Role[]
   initialAppFilter?: string
 }
 
@@ -31,8 +34,10 @@ export function UsersDirectoryView({
   users,
   totalUsers,
   apps = [],
+  roles = [],
   initialAppFilter = "all",
 }: UsersDirectoryViewProps) {
+  const { isPlatformAdmin } = useTenantContext()
   const [selectedApp, setSelectedApp] = useState<string>(initialAppFilter || "all")
 
   const syncUrlParams = (nextApp: string) => {
@@ -117,8 +122,8 @@ export function UsersDirectoryView({
         ]}
         actions={
           <>
-            <InviteUserDialog apps={apps} defaultAppCodes={scopedAppCodes} />
-            <CreateUserDialog apps={apps} defaultAppCodes={scopedAppCodes} />
+            <InviteUserDialog apps={apps} availableRoles={roles} defaultAppCodes={scopedAppCodes} />
+            <CreateUserDialog apps={apps} availableRoles={roles} defaultAppCodes={scopedAppCodes} />
           </>
         }
         commandBar={
@@ -132,15 +137,17 @@ export function UsersDirectoryView({
               <RiShieldUserLine className="mr-1.5 size-3.5" />
               Roles &amp; admins
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 rounded-none text-xs"
-              render={<Link href="/oauth-providers" />}
-            >
-              <RiGlobalLine className="mr-1.5 size-3.5" />
-              OAuth providers
-            </Button>
+            {isPlatformAdmin && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 rounded-none text-xs"
+                render={<Link href="/oauth-providers" />}
+              >
+                <RiGlobalLine className="mr-1.5 size-3.5" />
+                OAuth providers
+              </Button>
+            )}
           </>
         }
       />

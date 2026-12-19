@@ -19,16 +19,20 @@ import {
   RiCheckDoubleLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import type { Role } from "@/features/rbac/types/rbac.types"
 import { inviteUserAction } from "../server/users-actions"
+import { pickDefaultUserRole, resolveUserRoleOptions } from "../lib/role-options"
 import { AppAccessMultiSelect } from "./app-access-multi-select"
 
 interface InviteUserDialogProps {
   apps?: AppSetting[]
+  availableRoles?: Role[]
   defaultAppCodes?: string[]
 }
 
 export function InviteUserDialog({
   apps,
+  availableRoles,
   defaultAppCodes = [],
 }: InviteUserDialogProps = {}) {
   const [open, setOpen] = useState(false)
@@ -37,13 +41,18 @@ export function InviteUserDialog({
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
   const [email, setEmail] = useState("")
-  const [role, setRole] = useState("DOCTOR")
   const [expiresInHours, setExpiresInHours] = useState(72)
   const [appCodes, setAppCodes] = useState<string[]>(defaultAppCodes)
+  const roleOptions = resolveUserRoleOptions(availableRoles, appCodes)
+  const [role, setRole] = useState(() => pickDefaultUserRole(roleOptions))
+  const effectiveRole = roleOptions.some((o) => o.code === role)
+    ? role
+    : pickDefaultUserRole(roleOptions)
 
   const resetForm = () => {
     setEmail("")
-    setRole("DOCTOR")
+    const nextOpts = resolveUserRoleOptions(availableRoles, defaultAppCodes)
+    setRole(pickDefaultUserRole(nextOpts))
     setExpiresInHours(72)
     setAppCodes(defaultAppCodes)
     setError(null)
@@ -54,6 +63,8 @@ export function InviteUserDialog({
     setOpen(next)
     if (next) {
       setAppCodes(defaultAppCodes)
+      const nextOpts = resolveUserRoleOptions(availableRoles, defaultAppCodes)
+      setRole(pickDefaultUserRole(nextOpts))
       setError(null)
       setSuccessMsg(null)
     } else {
@@ -69,7 +80,7 @@ export function InviteUserDialog({
 
     const res = await inviteUserAction({
       email,
-      roles: [role],
+      roles: [effectiveRole],
       appCodes: appCodes.length > 0 ? appCodes : undefined,
       expiresInHours,
     })
@@ -138,14 +149,14 @@ export function InviteUserDialog({
               <select
                 id="invite-role"
                 className="h-9 w-full rounded-none border border-input bg-background/90 px-3 py-1.5 font-mono text-xs text-foreground shadow-none outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 dark:bg-black/25"
-                value={role}
+                value={effectiveRole}
                 onChange={(e) => setRole(e.target.value)}
               >
-                <option value="DOCTOR">DOCTOR</option>
-                <option value="RECEPTIONIST">RECEPTIONIST</option>
-                <option value="ACCOUNTANT">ACCOUNTANT</option>
-                <option value="ADMIN">ADMIN (Full Access)</option>
-                <option value="CUSTOMER">CUSTOMER</option>
+                {roleOptions.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 

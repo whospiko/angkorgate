@@ -9,6 +9,7 @@ import {
 import { EntraPageHeader } from "@/components/entra-page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { requirePlatformAdmin } from "@/features/auth"
 import { getBranding, ContentManagementForm } from "@/features/system"
 import { getRoles } from "@/features/rbac"
 
@@ -20,6 +21,7 @@ export const metadata = {
 }
 
 export default async function ContentManagementPage() {
+  await requirePlatformAdmin()
   const [branding, roles] = await Promise.all([
     getBranding(),
     getRoles(),

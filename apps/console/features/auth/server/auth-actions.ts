@@ -287,6 +287,22 @@ export async function getCurrentUser(): Promise<UserSummary | null> {
 }
 
 /**
+ * Enforces that the caller is an authenticated platform administrator (SUPER_ADMIN or ADMIN).
+ * Redirects unauthenticated visitors to /login and non-admin console users to /forbidden.
+ */
+export async function requirePlatformAdmin(): Promise<UserSummary> {
+  const user = await getCurrentUser()
+  if (!user) {
+    redirect("/login?unauthorized=1")
+  }
+  const roles = (user.roles || []).map((r) => r.trim().toUpperCase())
+  if (!roles.includes("SUPER_ADMIN") && !roles.includes("ADMIN")) {
+    redirect("/forbidden")
+  }
+  return user
+}
+
+/**
  * Fetches the effective RBAC permission codes for the currently authenticated user.
  */
 export async function getCurrentUserPermissions(): Promise<string[]> {

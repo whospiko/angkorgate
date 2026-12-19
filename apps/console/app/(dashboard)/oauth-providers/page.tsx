@@ -3,6 +3,7 @@ import { EntraPageHeader } from "@/components/entra-page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { RiGlobalLine, RiShieldKeyholeLine } from "@remixicon/react"
+import { requirePlatformAdmin } from "@/features/auth"
 import {
   getOAuthProviders,
   getOAuthSettings,
@@ -16,6 +17,7 @@ export const metadata = {
 }
 
 export default async function OAuthProvidersPage() {
+  await requirePlatformAdmin()
   const [providers, settings] = await Promise.all([
     getOAuthProviders(),
     getOAuthSettings(),

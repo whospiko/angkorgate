@@ -15,16 +15,20 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RiUserAddLine, RiLoader4Line } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import type { Role } from "@/features/rbac/types/rbac.types"
 import { createUserAction } from "../server/users-actions"
+import { pickDefaultUserRole, resolveUserRoleOptions } from "../lib/role-options"
 import { AppAccessMultiSelect } from "./app-access-multi-select"
 
 interface CreateUserDialogProps {
   apps?: AppSetting[]
+  availableRoles?: Role[]
   defaultAppCodes?: string[]
 }
 
 export function CreateUserDialog({
   apps,
+  availableRoles,
   defaultAppCodes = [],
 }: CreateUserDialogProps = {}) {
   const [open, setOpen] = useState(false)
@@ -33,13 +37,19 @@ export function CreateUserDialog({
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [role, setRole] = useState("ADMIN")
   const [appCodes, setAppCodes] = useState<string[]>(defaultAppCodes)
+  const roleOptions = resolveUserRoleOptions(availableRoles, appCodes)
+  const [role, setRole] = useState(() => pickDefaultUserRole(roleOptions))
+  const effectiveRole = roleOptions.some((o) => o.code === role)
+    ? role
+    : pickDefaultUserRole(roleOptions)
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
     if (next) {
       setAppCodes(defaultAppCodes)
+      const nextOpts = resolveUserRoleOptions(availableRoles, defaultAppCodes)
+      setRole(pickDefaultUserRole(nextOpts))
       setError(null)
     } else {
       setError(null)
@@ -55,7 +65,7 @@ export function CreateUserDialog({
     const res = await createUserAction({
       email,
       password,
-      roles: [role],
+      roles: [effectiveRole],
       appCodes: appCodes.length > 0 ? appCodes : undefined,
       isActive: true,
       isEmailVerified: true,
@@ -127,14 +137,14 @@ export function CreateUserDialog({
               <select
                 id="user-role"
                 className="w-full h-9 rounded-none border border-input bg-background/90 dark:bg-black/25 px-3 py-1.5 font-mono text-xs text-foreground shadow-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 outline-none"
-                value={role}
+                value={effectiveRole}
                 onChange={(e) => setRole(e.target.value)}
               >
-                <option value="ADMIN">ADMIN (Full Access)</option>
-                <option value="DOCTOR">DOCTOR</option>
-                <option value="RECEPTIONIST">RECEPTIONIST</option>
-                <option value="ACCOUNTANT">ACCOUNTANT</option>
-                <option value="CUSTOMER">CUSTOMER</option>
+                {roleOptions.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 

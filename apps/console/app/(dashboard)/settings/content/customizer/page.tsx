@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import { requirePlatformAdmin } from "@/features/auth"
 import { getPublicOAuthConfig } from "@/features/oauth-providers"
 import {
   getBranding,
@@ -15,6 +16,7 @@ export const metadata = {
 }
 
 export default async function LoginCustomizerPage() {
+  await requirePlatformAdmin()
   const [branding, oauthConfig, authMethods] = await Promise.all([
     getBranding(),
     getPublicOAuthConfig().catch(() => ({

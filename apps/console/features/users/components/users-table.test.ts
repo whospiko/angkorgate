@@ -4,6 +4,7 @@ import React from "react"
 import ReactDOMServer from "react-dom/server"
 import { UsersTable } from "./users-table"
 import { UsersDirectoryView } from "./users-directory-view"
+import { pickDefaultUserRole, resolveUserRoleOptions } from "../lib/role-options"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -142,5 +143,23 @@ describe("features/users: UsersTable & DropdownMenu rendering", () => {
     assert.ok(html.includes("clinic-app"))
     assert.ok(!html.includes("admin@angkorgate.local"))
     assert.ok(html.includes("Assigned Only"))
+  })
+
+  test("resolveUserRoleOptions surfaces all live RBAC roles including DEVELOPER, HR, MANAGER, and app roles", () => {
+    const options = resolveUserRoleOptions(
+      [
+        { id: "1", code: "DEVELOPER", name: "Developer", appCode: null, isSystem: true },
+        { id: "2", code: "HR", name: "Human Resources", appCode: null, isSystem: true },
+        { id: "3", code: "CLINIC_DOCTOR", name: "Clinic Doctor", appCode: "clinic-app", isSystem: false },
+        { id: "4", code: "HOTEL_RECEPTION", name: "Hotel Reception", appCode: "hotel-app", isSystem: false },
+      ],
+      ["clinic-app"]
+    )
+
+    assert.deepEqual(
+      options.map((o) => o.code),
+      ["DEVELOPER", "HR", "CLINIC_DOCTOR"]
+    )
+    assert.equal(pickDefaultUserRole(options), "DEVELOPER")
   })
 })

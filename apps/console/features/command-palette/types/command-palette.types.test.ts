@@ -33,4 +33,15 @@ describe("CommandPalette types & filtering", () => {
     const all = filterStaticCommands(STATIC_COMMAND_ENTRIES, "   ")
     assert.equal(all.length, STATIC_COMMAND_ENTRIES.length)
   })
+
+  it("hides platform-admin-only commands and settings routes from non-platform-admins", () => {
+    const devCommands = filterStaticCommands(STATIC_COMMAND_ENTRIES, "", false)
+    assert.equal(
+      devCommands.some((e) => e.platformAdminOnly === true),
+      false
+    )
+    assert.ok(devCommands.some((e) => e.id === "nav:tenants"))
+    assert.ok(devCommands.some((e) => e.id === "nav:apps"))
+    assert.ok(devCommands.some((e) => e.id === "nav:audit"))
+  })
 })

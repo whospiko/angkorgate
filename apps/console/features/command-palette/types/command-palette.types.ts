@@ -40,6 +40,7 @@ export interface StaticCommandEntry {
   keywords: string[]
   href?: string
   actionId?: "create-api-key" | "toggle-maintenance" | "purge-cache" | "open-help"
+  platformAdminOnly?: boolean
 }
 
 export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
@@ -59,6 +60,7 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "Pause or resume public registration and OAuth/OIDC flows",
     keywords: ["maintenance", "mode", "toggle", "pause", "503", "system"],
     actionId: "toggle-maintenance",
+    platformAdminOnly: true,
   },
   {
     id: "action:purge-cache",
@@ -67,6 +69,7 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "Flush all cached keys in Redis and in-memory store",
     keywords: ["purge", "redis", "cache", "flush", "clear", "reset"],
     actionId: "purge-cache",
+    platformAdminOnly: true,
   },
   {
     id: "action:open-help",
@@ -77,6 +80,14 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     actionId: "open-help",
   },
   // Direct Navigation
+  {
+    id: "nav:tenants",
+    group: "navigation",
+    title: "Workspaces & Tenants",
+    subtitle: "Create, switch, and manage isolated tenant workspaces and members",
+    keywords: ["tenants", "workspaces", "teams", "organizations"],
+    href: "/tenants",
+  },
   {
     id: "nav:apps",
     group: "navigation",
@@ -100,6 +111,7 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "Configure SMTP, SMS, passkeys, JWT TTLs, and maintenance mode",
     keywords: ["settings", "environment", "smtp", "sms", "config", "maintenance"],
     href: "/settings/environment",
+    platformAdminOnly: true,
   },
   {
     id: "nav:settings-content",
@@ -108,6 +120,7 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "Customize app name, logos, support email, and dashboard roles",
     keywords: ["settings", "content", "branding", "logo", "theme"],
     href: "/settings/content",
+    platformAdminOnly: true,
   },
   {
     id: "nav:settings-dev-inbox",
@@ -116,6 +129,7 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "Inspect captured magic links, email OTPs, and SMS codes",
     keywords: ["settings", "dev", "outbox", "inbox", "otp", "magic"],
     href: "/settings/dev-inbox",
+    platformAdminOnly: true,
   },
   {
     id: "nav:users",
@@ -172,6 +186,7 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "Configure Google, GitHub, Discord, and custom OAuth providers",
     keywords: ["oauth", "providers", "social", "google", "github"],
     href: "/oauth-providers",
+    platformAdminOnly: true,
   },
   {
     id: "nav:oidc",
@@ -196,6 +211,7 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "Inspect live Core API readiness, status, and maintenance gate",
     keywords: ["health", "core", "api", "status", "probe", "uptime"],
     href: "/system/health",
+    platformAdminOnly: true,
   },
   {
     id: "nav:system-cache",
@@ -204,6 +220,7 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "View Redis & in-memory cache status and purge keys",
     keywords: ["cache", "redis", "metrics", "keys", "prefix"],
     href: "/system/cache",
+    platformAdminOnly: true,
   },
   {
     id: "nav:api-explorer",
@@ -225,11 +242,15 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
 
 export function filterStaticCommands(
   entries: StaticCommandEntry[],
-  rawQuery: string
+  rawQuery: string,
+  isPlatformAdmin = true
 ): StaticCommandEntry[] {
+  const scoped = isPlatformAdmin
+    ? entries
+    : entries.filter((entry) => !entry.platformAdminOnly)
   const q = rawQuery.trim().toLowerCase()
-  if (!q) return entries
-  return entries.filter((entry) => {
+  if (!q) return scoped
+  return scoped.filter((entry) => {
     if (entry.title.toLowerCase().includes(q)) return true
     if (entry.subtitle.toLowerCase().includes(q)) return true
     return entry.keywords.some((kw) => kw.toLowerCase().includes(q))
