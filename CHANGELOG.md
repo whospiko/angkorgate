@@ -10,6 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.7.0] - 2026-12-19
+
+### Added
+- **Configurable Self-Registration with Per-App Roles & Auto-Enrollment**:
+  - **User & Policy Schema (`apps/core`)**: Added `users.full_name` (`User.fullName`), `app_settings.default_register_roles`, `app_settings.auto_assign_on_register`, and global `system_configs` settings (`allow_self_registration`, `require_email_verification_on_register`, `default_register_roles`) via PostgreSQL migration `1700000043000-AddRegistrationConfigAndUserFullName.ts`.
+  - **App-Scoped Registration & Role Assignment (`apps/core`)**: Updated `POST /auth/register` (making `dateOfBirth` optional and adding `appCode` / `X-App-Code` context) to enforce per-app or global registration policy, assign configured role(s) (`app.defaultRegisterRoles` with global fallback to `CUSTOMER`), automatically enroll new users in `user_app_access` when `autoAssignOnRegister` is enabled, and issue tokens immediately when `emailVerificationRequired` is disabled.
+  - **OIDC & Federated Sign-Up Flow (`apps/core`)**: Added `GET /oidc/interaction/:uid/public`, `POST /oidc/interaction/:uid/register`, and `screen_hint=signup` / `prompt=create` handling on `GET /oidc/interaction/:uid`; updated social OAuth auto-registration to respect app/global registration policy and enroll users into the requesting application.
+  - **Hosted Sign-Up & Email Verification UI (`apps/console`)**: Added `/register` (`RegisterForm`), `/verify-email` (`VerifyEmailCard`), and `"Create an account"` links on `/login` preserving `?interaction=` and `?app=` context, plus resend-verification support.
+  - **Admin Configuration UI (`apps/console`)**: Added **Section 4: Self-Registration & Default Role Assignment** in `/apps/[code]` (`registrationEnabled`, `emailVerificationRequired`, `autoAssignOnRegister`, `defaultRegisterRoles` picker across app-scoped and global roles, and copyable `/register?app=<appCode>` URL) and global **Self-Registration & Default Role Policy** controls in `/settings/content`.
+  - **SDK Support (`@angkorgate/sdk`, `@angkorgate/react`)**: Updated `RegisterInput` (`dateOfBirth?`, `appCode?`), exported `CoreRegisterResponse`, and added `screenHint` (`"login" | "signup"`) support to `buildAuthorizationUrl`.
+
+---
+
 ## [0.6.5] - 2026-12-18
 
 ### Changed
