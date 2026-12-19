@@ -53,6 +53,7 @@ export function UserInfoTab({
     new Date().toISOString().slice(0, 10)
   )
   const [staffType, setStaffType] = useState<EmploymentType>("FULL_TIME")
+  const [staffAppCode, setStaffAppCode] = useState(user.appCodes?.[0] || "")
   const [assigningStaff, setAssigningStaff] = useState(false)
   const [assignStaffFeedback, setAssignStaffFeedback] = useState<{
     type: "ok" | "err"
@@ -199,7 +200,7 @@ export function UserInfoTab({
               )}
 
               {showAssignStaff && (
-                <div className="grid grid-cols-1 gap-3 pt-2 border-t border-border/40 sm:grid-cols-4 items-end">
+                <div className="grid grid-cols-1 gap-3 pt-2 border-t border-border/40 sm:grid-cols-5 items-end">
                   <div className="space-y-1 sm:col-span-2">
                     <Label className="font-mono text-[11px]">Full Name *</Label>
                     <Input
@@ -231,7 +232,22 @@ export function UserInfoTab({
                       <option value="INTERN">INTERN</option>
                     </select>
                   </div>
-                  <div className="sm:col-span-4 flex justify-end">
+                  <div className="space-y-1">
+                    <Label className="font-mono text-[11px]">App Scope</Label>
+                    <select
+                      value={staffAppCode}
+                      onChange={(e) => setStaffAppCode(e.target.value)}
+                      className="h-8 w-full rounded-none border border-input bg-background px-2 font-mono text-xs"
+                    >
+                      <option value="">Shared / Global</option>
+                      {(user.appCodes || []).map((code) => (
+                        <option key={code} value={code}>
+                          {code}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-5 flex justify-end">
                     <Button
                       type="button"
                       size="sm"
@@ -244,6 +260,7 @@ export function UserInfoTab({
                           fullName: staffFullName.trim(),
                           hireDate: staffHireDate || undefined,
                           employmentType: staffType,
+                          appCode: staffAppCode || null,
                           userId: user.id,
                         })
                         setAssigningStaff(false)

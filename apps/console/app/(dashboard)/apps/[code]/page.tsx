@@ -6,8 +6,11 @@ import { Button } from "@/components/ui/button"
 import {
   RiApps2Line,
   RiArrowLeftLine,
+  RiContactsBook2Line,
   RiGlobalLine,
+  RiGroupLine,
   RiShieldKeyholeLine,
+  RiShieldUserLine,
 } from "@remixicon/react"
 import {
   ClientDetailView,
@@ -91,15 +94,44 @@ export default async function AppDetailPage({
           { label: "Redirect URIs", value: String(redirectCount), mono: true },
         ]}
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-none"
-            render={<Link href="/apps" />}
-          >
-            <RiArrowLeftLine className="mr-1.5 size-4" />
-            All apps
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-none font-mono text-xs"
+              render={<Link href={`/users?app=${encodeURIComponent(app.appCode)}`} />}
+            >
+              <RiGroupLine className="mr-1.5 size-3.5" />
+              Users
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-none font-mono text-xs"
+              render={<Link href={`/rbac?app=${encodeURIComponent(app.appCode)}`} />}
+            >
+              <RiShieldUserLine className="mr-1.5 size-3.5" />
+              Roles
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-none font-mono text-xs"
+              render={<Link href={`/employees?app=${encodeURIComponent(app.appCode)}`} />}
+            >
+              <RiContactsBook2Line className="mr-1.5 size-3.5" />
+              Staff &amp; HR
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-none"
+              render={<Link href="/apps" />}
+            >
+              <RiArrowLeftLine className="mr-1.5 size-4" />
+              All apps
+            </Button>
+          </div>
         }
       />
 

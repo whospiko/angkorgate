@@ -30,6 +30,8 @@ import {
   RiLoader4Line,
 } from "@remixicon/react"
 import type { JobTitle } from "../types/employees.types"
+import type { AppSetting } from "@/features/apps/types/apps.types"
+import { HrAppScopeBadge, HrAppScopeSelect } from "./hr-app-scope-bar"
 import {
   createJobTitleAction,
   updateJobTitleAction,
@@ -38,14 +40,21 @@ import {
 
 interface JobTitlesManagerProps {
   jobTitles: JobTitle[]
+  apps?: AppSetting[]
+  defaultAppCode?: string
 }
 
-export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
+export function JobTitlesManager({
+  jobTitles,
+  apps = [],
+  defaultAppCode = "",
+}: JobTitlesManagerProps) {
   const [categoryFilter, setCategoryFilter] = useState("")
 
   const [createOpen, setCreateOpen] = useState(false)
   const [createCode, setCreateCode] = useState("")
   const [createName, setCreateName] = useState("")
+  const [createAppCode, setCreateAppCode] = useState(defaultAppCode)
   const [createCategory, setCreateCategory] = useState("")
   const [createDesc, setCreateDesc] = useState("")
   const [createLoading, setCreateLoading] = useState(false)
@@ -53,6 +62,7 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
 
   const [editJt, setEditJt] = useState<JobTitle | null>(null)
   const [editName, setEditName] = useState("")
+  const [editAppCode, setEditAppCode] = useState("")
   const [editCategory, setEditCategory] = useState("")
   const [editDesc, setEditDesc] = useState("")
   const [editLoading, setEditLoading] = useState(false)
@@ -81,6 +91,7 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
     const res = await createJobTitleAction({
       code: createCode.trim().toUpperCase(),
       name: createName.trim(),
+      appCode: createAppCode || null,
       category: createCategory.trim().toUpperCase() || undefined,
       description: createDesc.trim() || undefined,
     })
@@ -90,6 +101,7 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
       setCreateOpen(false)
       setCreateCode("")
       setCreateName("")
+      setCreateAppCode(defaultAppCode)
       setCreateCategory("")
       setCreateDesc("")
     } else {
@@ -105,6 +117,7 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
 
     const res = await updateJobTitleAction(editJt.code, {
       name: editName.trim(),
+      appCode: editAppCode || null,
       category: editCategory.trim().toUpperCase() || undefined,
       description: editDesc.trim() || undefined,
     })
@@ -220,6 +233,16 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
                   </div>
 
                   <div className="grid gap-1.5">
+                    <Label htmlFor="jt-app">Application Scope</Label>
+                    <HrAppScopeSelect
+                      id="jt-app"
+                      value={createAppCode}
+                      onChange={setCreateAppCode}
+                      apps={apps}
+                    />
+                  </div>
+
+                  <div className="grid gap-1.5">
                     <Label htmlFor="jt-desc">Description</Label>
                     <Input
                       id="jt-desc"
@@ -278,6 +301,7 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
               <TableRow className="bg-muted/30">
                 <TableHead className="font-mono text-xs">Code</TableHead>
                 <TableHead className="font-mono text-xs">Title Name</TableHead>
+                <TableHead className="font-mono text-xs">App</TableHead>
                 <TableHead className="font-mono text-xs">Category</TableHead>
                 <TableHead className="font-mono text-xs">Description</TableHead>
                 <TableHead className="font-mono text-xs text-right">Actions</TableHead>
@@ -288,6 +312,9 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
                 <TableRow key={jt.code} className="font-mono text-xs">
                   <TableCell className="font-bold text-primary">{jt.code}</TableCell>
                   <TableCell className="font-sans text-sm font-medium">{jt.name}</TableCell>
+                  <TableCell>
+                    <HrAppScopeBadge appCode={jt.appCode} />
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="font-mono text-[10px]">
                       {jt.category || "GENERAL"}
@@ -304,6 +331,7 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
                         onClick={() => {
                           setEditJt(jt)
                           setEditName(jt.name)
+                          setEditAppCode(jt.appCode || "")
                           setEditCategory(jt.category || "")
                           setEditDesc(jt.description || "")
                         }}
@@ -359,6 +387,16 @@ export function JobTitlesManager({ jobTitles }: JobTitlesManagerProps) {
                     placeholder="e.g. MEDICAL, FINANCE, HR"
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value)}
+                  />
+                </div>
+
+                <div className="grid gap-1.5">
+                  <Label htmlFor="edit-jt-app">Application Scope</Label>
+                  <HrAppScopeSelect
+                    id="edit-jt-app"
+                    value={editAppCode}
+                    onChange={setEditAppCode}
+                    apps={apps}
                   />
                 </div>
 

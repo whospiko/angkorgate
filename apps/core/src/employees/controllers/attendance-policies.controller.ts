@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -52,8 +53,8 @@ export class AttendancePoliciesController {
   @Get()
   @Permissions('employee:read')
   @ApiOperation({ summary: 'List dynamic attendance check-in/out policies' })
-  list() {
-    return this.schedules.listAttendancePolicies();
+  list(@Query('appCode') appCode?: string) {
+    return this.schedules.listAttendancePolicies(appCode);
   }
 
   @Post()

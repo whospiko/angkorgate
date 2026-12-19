@@ -29,6 +29,8 @@ import {
   RiLoader4Line,
 } from "@remixicon/react"
 import type { Department } from "../types/employees.types"
+import type { AppSetting } from "@/features/apps/types/apps.types"
+import { HrAppScopeBadge, HrAppScopeSelect } from "./hr-app-scope-bar"
 import {
   createDepartmentAction,
   updateDepartmentAction,
@@ -37,12 +39,19 @@ import {
 
 interface DepartmentsManagerProps {
   departments: Department[]
+  apps?: AppSetting[]
+  defaultAppCode?: string
 }
 
-export function DepartmentsManager({ departments }: DepartmentsManagerProps) {
+export function DepartmentsManager({
+  departments,
+  apps = [],
+  defaultAppCode = "",
+}: DepartmentsManagerProps) {
   const [createOpen, setCreateOpen] = useState(false)
   const [createCode, setCreateCode] = useState("")
   const [createName, setCreateName] = useState("")
+  const [createAppCode, setCreateAppCode] = useState(defaultAppCode)
   const [createDesc, setCreateDesc] = useState("")
   const [createParentId, setCreateParentId] = useState("")
   const [createLoading, setCreateLoading] = useState(false)
@@ -50,6 +59,7 @@ export function DepartmentsManager({ departments }: DepartmentsManagerProps) {
 
   const [editDept, setEditDept] = useState<Department | null>(null)
   const [editName, setEditName] = useState("")
+  const [editAppCode, setEditAppCode] = useState("")
   const [editDesc, setEditDesc] = useState("")
   const [editParentId, setEditParentId] = useState("")
   const [editLoading, setEditLoading] = useState(false)
@@ -67,6 +77,7 @@ export function DepartmentsManager({ departments }: DepartmentsManagerProps) {
     const res = await createDepartmentAction({
       code: createCode.trim().toUpperCase(),
       name: createName.trim(),
+      appCode: createAppCode || null,
       description: createDesc.trim() || undefined,
       parentId: createParentId || null,
     })
@@ -76,6 +87,7 @@ export function DepartmentsManager({ departments }: DepartmentsManagerProps) {
       setCreateOpen(false)
       setCreateCode("")
       setCreateName("")
+      setCreateAppCode(defaultAppCode)
       setCreateDesc("")
       setCreateParentId("")
     } else {
@@ -90,6 +102,7 @@ export function DepartmentsManager({ departments }: DepartmentsManagerProps) {
 
     const res = await updateDepartmentAction(editDept.code, {
       name: editName.trim(),
+      appCode: editAppCode || null,
       description: editDesc.trim() || undefined,
       parentId: editParentId || null,
     })
@@ -175,6 +188,16 @@ export function DepartmentsManager({ departments }: DepartmentsManagerProps) {
                   </div>
 
                   <div className="grid gap-1.5">
+                    <Label htmlFor="dept-app">Application Scope</Label>
+                    <HrAppScopeSelect
+                      id="dept-app"
+                      value={createAppCode}
+                      onChange={setCreateAppCode}
+                      apps={apps}
+                    />
+                  </div>
+
+                  <div className="grid gap-1.5">
                     <Label htmlFor="dept-desc">Description</Label>
                     <Input
                       id="dept-desc"
@@ -256,6 +279,7 @@ export function DepartmentsManager({ departments }: DepartmentsManagerProps) {
               <TableRow className="bg-muted/30">
                 <TableHead className="font-mono text-xs">Department Code</TableHead>
                 <TableHead className="font-mono text-xs">Department Name</TableHead>
+                <TableHead className="font-mono text-xs">App</TableHead>
                 <TableHead className="font-mono text-xs">Description</TableHead>
                 <TableHead className="font-mono text-xs text-right">Actions</TableHead>
               </TableRow>
@@ -265,6 +289,9 @@ export function DepartmentsManager({ departments }: DepartmentsManagerProps) {
                 <TableRow key={d.code} className="font-mono text-xs">
                   <TableCell className="font-bold text-primary">{d.code}</TableCell>
                   <TableCell className="font-sans text-sm font-medium">{d.name}</TableCell>
+                  <TableCell>
+                    <HrAppScopeBadge appCode={d.appCode} />
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{d.description || "—"}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
@@ -274,6 +301,7 @@ export function DepartmentsManager({ departments }: DepartmentsManagerProps) {
                         onClick={() => {
                           setEditDept(d)
                           setEditName(d.name)
+                          setEditAppCode(d.appCode || "")
                           setEditDesc(d.description || "")
                           setEditParentId(d.parentId || "")
                         }}
@@ -318,6 +346,16 @@ export function DepartmentsManager({ departments }: DepartmentsManagerProps) {
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
                     required
+                  />
+                </div>
+
+                <div className="grid gap-1.5">
+                  <Label htmlFor="edit-dept-app">Application Scope</Label>
+                  <HrAppScopeSelect
+                    id="edit-dept-app"
+                    value={editAppCode}
+                    onChange={setEditAppCode}
+                    apps={apps}
                   />
                 </div>
 

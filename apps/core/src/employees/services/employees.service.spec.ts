@@ -250,4 +250,61 @@ describe('EmployeesService', () => {
         );
         expect(users.setActive).toHaveBeenCalledWith('user-1', false);
     });
+
+    it('validates appCode and syncs user_app_access when creating scoped staff', async () => {
+        const appAccess = {
+            validateAppCodes: jest.fn().mockResolvedValue([{ appCode: 'clinic-app' }]),
+            assignUserToApp: jest.fn().mockResolvedValue({ assigned: true }),
+        };
+        const scopedService = new EmployeesService(
+            repo as never,
+            users as never,
+            audit as never,
+            undefined,
+            appAccess as never,
+        );
+        repo.findOne.mockResolvedValue(null);
+        repo.create.mockImplementation((d) => d);
+        repo.save.mockImplementation(async (d) => ({
+            id: 'e2',
+            employmentStatus: 'ACTIVE',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            ...d,
+        }));
+
+        const created = await scopedService.create(
+            {
+                employeeCode: 'EMP-0100',
+                fullName: 'Dr. Dara',
+                userId: 'user-9',
+                appCode: ' clinic-app ',
+            },
+            'admin-1',
+        );
+
+        expect(created.appCode).toBe('clinic-app');
+        expect(appAccess.validateAppCodes).toHaveBeenCalledWith(['clinic-app']);
+        expect(appAccess.assignUserToApp).toHaveBeenCalledWith('clinic-app', 'user-9', 'admin-1');
+    });
+
+    it('filters findAll by appCode and _global scope', async () => {
+        const qb = {
+            leftJoinAndSelect: jest.fn().mockReturnThis(),
+            andWhere: jest.fn().mockReturnThis(),
+            orderBy: jest.fn().mockReturnThis(),
+            skip: jest.fn().mockReturnThis(),
+            take: jest.fn().mockReturnThis(),
+            getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+        };
+        repo.createQueryBuilder.mockReturnValue(qb as never);
+
+        await service.findAll({ appCode: 'clinic-app' });
+        expect(qb.andWhere).toHaveBeenCalledWith('e.appCode = :hrAppCode', {
+            hrAppCode: 'clinic-app',
+        });
+
+        await service.findAll({ appCode: '_global' });
+        expect(qb.andWhere).toHaveBeenCalledWith('e.appCode IS NULL');
+    });
 });

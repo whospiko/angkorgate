@@ -22,6 +22,7 @@ export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 @Entity('employees')
 @Index('idx_employees_status', ['employmentStatus'])
 @Index('idx_employees_manager', ['managerId'])
+@Index('idx_employees_app_code', ['appCode'])
 export class Employee {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -32,6 +33,9 @@ export class Employee {
     @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
     @JoinColumn({ name: 'user_id' })
     user: User | null;
+
+    @Column({ name: 'app_code', type: 'varchar', length: 50, nullable: true })
+    appCode: string | null;
 
     @Column({ name: 'manager_id', type: 'uuid', nullable: true })
     managerId: string | null;

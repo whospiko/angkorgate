@@ -20,6 +20,8 @@ import {
   RiLoader4Line,
 } from "@remixicon/react"
 import type { PublicHoliday } from "../types/employees.types"
+import type { AppSetting } from "@/features/apps/types/apps.types"
+import { HrAppScopeBadge, HrAppScopeSelect } from "./hr-app-scope-bar"
 import {
   createPublicHolidayAction,
   deletePublicHolidayAction,
@@ -27,12 +29,19 @@ import {
 
 interface PublicHolidaysManagerProps {
   holidays: PublicHoliday[]
+  apps?: AppSetting[]
+  defaultAppCode?: string
 }
 
-export function PublicHolidaysManager({ holidays }: PublicHolidaysManagerProps) {
+export function PublicHolidaysManager({
+  holidays,
+  apps = [],
+  defaultAppCode = "",
+}: PublicHolidaysManagerProps) {
   const router = useRouter()
   const [date, setDate] = useState("")
   const [name, setName] = useState("")
+  const [appCode, setAppCode] = useState(defaultAppCode)
   const [description, setDescription] = useState("")
   const [isRecurring, setIsRecurring] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -48,6 +57,7 @@ export function PublicHolidaysManager({ holidays }: PublicHolidaysManagerProps) 
     const res = await createPublicHolidayAction({
       date,
       name: name.trim(),
+      appCode: appCode || null,
       description: description.trim() || undefined,
       isRecurring,
     })
@@ -60,6 +70,7 @@ export function PublicHolidaysManager({ holidays }: PublicHolidaysManagerProps) 
 
     setDate("")
     setName("")
+    setAppCode(defaultAppCode)
     setDescription("")
     setIsRecurring(false)
     router.refresh()
@@ -110,13 +121,20 @@ export function PublicHolidaysManager({ holidays }: PublicHolidaysManagerProps) 
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="h-8 text-xs font-mono sm:col-span-4"
+          className="h-8 text-xs font-mono sm:col-span-3"
+        />
+        <HrAppScopeSelect
+          value={appCode}
+          onChange={setAppCode}
+          apps={apps}
+          globalLabel="Global (All Apps)"
+          className="h-8 w-full rounded-none border border-input bg-background/90 dark:bg-black/25 px-2 text-xs font-mono text-foreground outline-none sm:col-span-2"
         />
         <Input
           placeholder="Description (optional)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="h-8 text-xs font-mono sm:col-span-3"
+          className="h-8 text-xs font-mono sm:col-span-2"
         />
         <label className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground sm:col-span-2 cursor-pointer select-none">
           <input
@@ -157,6 +175,7 @@ export function PublicHolidaysManager({ holidays }: PublicHolidaysManagerProps) 
               <TableRow className="bg-muted/30 font-mono text-[11px] uppercase tracking-wider">
                 <TableHead>Date</TableHead>
                 <TableHead>Holiday Name</TableHead>
+                <TableHead>App</TableHead>
                 <TableHead>Description</TableHead>
                 <TableHead>Recurrence</TableHead>
                 <TableHead className="text-right">Action</TableHead>
@@ -167,6 +186,9 @@ export function PublicHolidaysManager({ holidays }: PublicHolidaysManagerProps) 
                 <TableRow key={h.id} className="font-mono text-xs">
                   <TableCell className="font-semibold text-foreground">{h.date}</TableCell>
                   <TableCell className="text-foreground">{h.name}</TableCell>
+                  <TableCell>
+                    <HrAppScopeBadge appCode={h.appCode} />
+                  </TableCell>
                   <TableCell className="text-muted-foreground">
                     {h.description || "—"}
                   </TableCell>

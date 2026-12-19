@@ -3,12 +3,14 @@ import {
     Column,
     CreateDateColumn,
     Entity,
+    Index,
     OneToMany,
     PrimaryGeneratedColumn,
 } from 'typeorm';
 import { EmployeePosition } from './employee-position.entity';
 
 @Entity('job_titles')
+@Index('idx_job_titles_app_code', ['appCode'])
 export class JobTitle {
     @PrimaryGeneratedColumn('uuid')
     id: string;
@@ -25,6 +27,9 @@ export class JobTitle {
     /** Which app/industry this title belongs to — helps filter seeds */
     @Column({ type: 'varchar', length: 50, nullable: true })
     category: string | null; // 'CLINIC', 'HOTEL', 'POS', 'GENERAL'
+
+    @Column({ name: 'app_code', type: 'varchar', length: 50, nullable: true })
+    appCode: string | null;
 
     @Column({ name: 'is_active', type: 'boolean', default: true })
     isActive: boolean;

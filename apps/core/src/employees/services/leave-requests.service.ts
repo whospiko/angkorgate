@@ -21,6 +21,7 @@ import { PublicHolidaysService } from './public-holidays.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { WebhooksService } from '../../webhooks/webhooks.service';
 import { normalizePagination } from '../../common/utils/pagination.util';
+import { applyHrAppScopeFilter } from '../utils/app-scope.util';
 
 const DEFAULT_LEAVE_POLICIES: {
     leaveType: QuotaLeaveType;
@@ -132,8 +133,11 @@ export class LeaveRequestsService {
                 const summary = await this.getBalanceSummary(employeeId, year);
                 const bal = summary.items.find((i) => i.leaveType === dto.leaveType);
                 const holidayDates =
-                    (await this.holidays?.getHolidayDateSet(dto.startDate, dto.endDate)) ??
-                    new Set<string>();
+                    (await this.holidays?.getHolidayDateSet(
+                        dto.startDate,
+                        dto.endDate,
+                        employee.appCode,
+                    )) ?? new Set<string>();
                 const requestedDays = this.countEffectiveLeaveDays(
                     dto.startDate,
                     dto.endDate,
@@ -205,6 +209,7 @@ export class LeaveRequestsService {
         status?: string;
         employeeId?: string;
         assignedApproverId?: string;
+        appCode?: string;
         page?: number;
         limit?: number;
     }) {
@@ -226,6 +231,7 @@ export class LeaveRequestsService {
         if (params.assignedApproverId) {
             qb.andWhere('l.assignedApproverId = :aid', { aid: params.assignedApproverId });
         }
+        applyHrAppScopeFilter(qb, 'emp', params.appCode);
 
         qb.orderBy('l.createdAt', 'DESC').skip(skip).take(limit);
 
@@ -283,9 +289,18 @@ export class LeaveRequestsService {
 
         let effectiveDays: number | undefined;
         if (dto.decision === 'APPROVED') {
+            const employeeForLeave = this.employeeRepo
+                ? await this.employeeRepo.findOne({
+                      where: { id: leave.employeeId },
+                      select: { id: true, appCode: true },
+                  })
+                : null;
             const holidayDates =
-                (await this.holidays?.getHolidayDateSet(leave.startDate, leave.endDate)) ??
-                new Set<string>();
+                (await this.holidays?.getHolidayDateSet(
+                    leave.startDate,
+                    leave.endDate,
+                    employeeForLeave?.appCode,
+                )) ?? new Set<string>();
             effectiveDays = this.countEffectiveLeaveDays(
                 leave.startDate,
                 leave.endDate,

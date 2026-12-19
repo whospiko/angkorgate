@@ -26,6 +26,7 @@ export const CreateDepartmentSchema = z.object({
     .toUpperCase()
     .regex(CODE_REGEX, "Code must be UPPER_SNAKE_CASE (2-50 chars, starting with A-Z)"),
   name: z.string().trim().min(1, "Department name is required").max(100),
+  appCode: z.string().trim().max(50).nullable().optional(),
   description: z.string().trim().optional().or(z.literal("")),
   parentId: z.string().uuid().nullable().optional(),
   isActive: z.boolean().optional(),
@@ -40,6 +41,7 @@ export const CreateJobTitleSchema = z.object({
     .toUpperCase()
     .regex(CODE_REGEX, "Code must be UPPER_SNAKE_CASE (2-50 chars, starting with A-Z)"),
   name: z.string().trim().min(1, "Job title name is required").max(100),
+  appCode: z.string().trim().max(50).nullable().optional(),
   category: z.string().trim().max(50).optional().or(z.literal("")),
   description: z.string().trim().optional().or(z.literal("")),
   isActive: z.boolean().optional(),
@@ -84,6 +86,7 @@ export const CreateEmployeeSchema = z.object({
     .or(z.literal("")),
   employmentType: EmploymentTypeSchema.optional().default("FULL_TIME"),
   managerId: z.string().uuid("Manager ID must be a valid UUID").nullable().optional(),
+  appCode: z.string().trim().max(50).nullable().optional(),
 })
 
 export const UpdateEmployeeSchema = CreateEmployeeSchema.omit({
@@ -174,6 +177,7 @@ export const CreateScheduleOverrideSchema = z.object({
 export const CreatePublicHolidaySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
   name: z.string().trim().min(1, "Holiday name is required").max(150),
+  appCode: z.string().trim().max(50).nullable().optional(),
   description: z.string().trim().max(500).optional().or(z.literal("")),
   isRecurring: z.boolean().optional(),
 })

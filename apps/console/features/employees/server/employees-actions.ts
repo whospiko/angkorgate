@@ -58,6 +58,15 @@ import {
   CreatePublicHolidaySchema,
 } from "../types/employees.schemas"
 
+function normalizeAppCodePayload(value?: string | null): string | null | undefined {
+  if (value === undefined) return undefined
+  const trimmed = value?.trim()
+  if (!trimmed || trimmed === "all" || trimmed === "_global" || trimmed === "global") {
+    return null
+  }
+  return trimmed
+}
+
 function cleanOptionalStrings<T extends object>(obj: T): T {
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(obj)) {
@@ -72,11 +81,21 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
+function appendAppCodeParam(params: URLSearchParams, appCode?: string): void {
+  const trimmed = appCode?.trim()
+  if (trimmed && trimmed !== "all") {
+    params.set("appCode", trimmed)
+  }
+}
+
 // --- Departments ---
 
-export async function getDepartments(): Promise<Department[]> {
+export async function getDepartments(appCode?: string): Promise<Department[]> {
   try {
-    const res = await apiClient.get<Department[]>("/departments")
+    const params = new URLSearchParams()
+    appendAppCodeParam(params, appCode)
+    const qs = params.toString() ? `?${params.toString()}` : ""
+    const res = await apiClient.get<Department[]>(`/departments${qs}`)
     return Array.isArray(res) ? res : []
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 401) {
@@ -86,18 +105,24 @@ export async function getDepartments(): Promise<Department[]> {
   }
 }
 
-export async function getDepartmentTree(): Promise<DepartmentTreeNode[]> {
+export async function getDepartmentTree(appCode?: string): Promise<DepartmentTreeNode[]> {
   try {
-    const res = await apiClient.get<DepartmentTreeNode[]>("/departments/tree")
+    const params = new URLSearchParams()
+    appendAppCodeParam(params, appCode)
+    const qs = params.toString() ? `?${params.toString()}` : ""
+    const res = await apiClient.get<DepartmentTreeNode[]>(`/departments/tree${qs}`)
     return Array.isArray(res) ? res : []
   } catch {
     return []
   }
 }
 
-export async function getOrgChart(): Promise<OrgChartNode[]> {
+export async function getOrgChart(appCode?: string): Promise<OrgChartNode[]> {
   try {
-    const res = await apiClient.get<OrgChartNode[]>("/employees/org-chart")
+    const params = new URLSearchParams()
+    appendAppCodeParam(params, appCode)
+    const qs = params.toString() ? `?${params.toString()}` : ""
+    const res = await apiClient.get<OrgChartNode[]>(`/employees/org-chart${qs}`)
     return Array.isArray(res) ? res : []
   } catch {
     return []
@@ -111,7 +136,10 @@ export async function createDepartmentAction(
     const parsed = CreateDepartmentSchema.parse(data)
     const created = await apiClient.post<Department>(
       "/departments",
-      cleanOptionalStrings(parsed)
+      cleanOptionalStrings({
+        ...parsed,
+        appCode: normalizeAppCodePayload(parsed.appCode) ?? undefined,
+      })
     )
     revalidatePath("/employees")
     return { success: true, data: created }
@@ -126,9 +154,13 @@ export async function updateDepartmentAction(
 ): Promise<{ success: boolean; message?: string }> {
   try {
     const parsed = UpdateDepartmentSchema.parse(data)
+    const payload = cleanOptionalStrings(parsed)
+    if (parsed.appCode !== undefined) {
+      ;(payload as Record<string, unknown>).appCode = normalizeAppCodePayload(parsed.appCode)
+    }
     await apiClient.patch(
       `/departments/${encodeURIComponent(code)}`,
-      cleanOptionalStrings(parsed)
+      payload
     )
     revalidatePath("/employees")
     return { success: true }
@@ -151,12 +183,13 @@ export async function deleteDepartmentAction(
 
 // --- Job Titles ---
 
-export async function getJobTitles(category?: string): Promise<JobTitle[]> {
+export async function getJobTitles(category?: string, appCode?: string): Promise<JobTitle[]> {
   try {
-    const url = category
-      ? `/job-titles?category=${encodeURIComponent(category)}`
-      : "/job-titles"
-    const res = await apiClient.get<JobTitle[]>(url)
+    const params = new URLSearchParams()
+    if (category) params.set("category", category)
+    appendAppCodeParam(params, appCode)
+    const qs = params.toString() ? `?${params.toString()}` : ""
+    const res = await apiClient.get<JobTitle[]>(`/job-titles${qs}`)
     return Array.isArray(res) ? res : []
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 401) {
@@ -173,7 +206,10 @@ export async function createJobTitleAction(
     const parsed = CreateJobTitleSchema.parse(data)
     const created = await apiClient.post<JobTitle>(
       "/job-titles",
-      cleanOptionalStrings(parsed)
+      cleanOptionalStrings({
+        ...parsed,
+        appCode: normalizeAppCodePayload(parsed.appCode) ?? undefined,
+      })
     )
     revalidatePath("/employees")
     return { success: true, data: created }
@@ -188,9 +224,13 @@ export async function updateJobTitleAction(
 ): Promise<{ success: boolean; message?: string }> {
   try {
     const parsed = UpdateJobTitleSchema.parse(data)
+    const payload = cleanOptionalStrings(parsed)
+    if (parsed.appCode !== undefined) {
+      ;(payload as Record<string, unknown>).appCode = normalizeAppCodePayload(parsed.appCode)
+    }
     await apiClient.patch(
       `/job-titles/${encodeURIComponent(code)}`,
-      cleanOptionalStrings(parsed)
+      payload
     )
     revalidatePath("/employees")
     return { success: true }
@@ -217,6 +257,7 @@ export async function getEmployees(query?: {
   status?: string
   departmentCode?: string
   jobTitleCode?: string
+  appCode?: string
   search?: string
   page?: number
   limit?: number
@@ -226,6 +267,7 @@ export async function getEmployees(query?: {
     if (query?.status) params.set("status", query.status)
     if (query?.departmentCode) params.set("departmentCode", query.departmentCode)
     if (query?.jobTitleCode) params.set("jobTitleCode", query.jobTitleCode)
+    appendAppCodeParam(params, query?.appCode)
     if (query?.search) params.set("search", query.search)
     if (query?.page) params.set("page", query.page.toString())
     if (query?.limit) params.set("limit", query.limit.toString())
@@ -265,6 +307,7 @@ export async function exportEmployeesCsvAction(query?: {
   status?: string
   departmentId?: string
   employmentType?: string
+  appCode?: string
 }): Promise<{
   success: boolean
   data?: { filename: string; contentType: string; total: number; csv: string }
@@ -276,6 +319,7 @@ export async function exportEmployeesCsvAction(query?: {
     if (query?.status) params.set("status", query.status)
     if (query?.departmentId) params.set("departmentId", query.departmentId)
     if (query?.employmentType) params.set("employmentType", query.employmentType)
+    appendAppCodeParam(params, query?.appCode)
     const qs = params.toString() ? `?${params.toString()}` : ""
     const data = await apiClient.get<{
       filename: string
@@ -304,6 +348,11 @@ export async function createEmployeeAction(
     const parsed = CreateEmployeeSchema.parse(input)
     let targetUserId = parsed.userId || undefined
 
+    const normalizedAppCode =
+      parsed.appCode && parsed.appCode !== "all" && parsed.appCode !== "_global"
+        ? parsed.appCode.trim()
+        : undefined
+
     // Provision a new login user only when explicitly requested
     if (!targetUserId && parsed.provisionUser) {
       const userRes = await createUserAction({
@@ -314,6 +363,7 @@ export async function createEmployeeAction(
           parsed.provisionUser.roles && parsed.provisionUser.roles.length > 0
             ? parsed.provisionUser.roles
             : ["ASSISTANT"],
+        appCodes: normalizedAppCode ? [normalizedAppCode] : undefined,
         isActive: true,
         isEmailVerified: true,
         mustChangePassword: true,
@@ -330,6 +380,7 @@ export async function createEmployeeAction(
 
     const payload = cleanOptionalStrings({
       fullName: parsed.fullName,
+      appCode: parsed.appCode === null ? null : normalizedAppCode,
       gender: parsed.gender,
       dateOfBirth: parsed.dateOfBirth,
       nationalId: parsed.nationalId,
@@ -359,6 +410,9 @@ export async function updateEmployeeAction(
   try {
     const parsed = UpdateEmployeeSchema.parse(data)
     const payload = cleanOptionalStrings(parsed)
+    if (parsed.appCode !== undefined) {
+      ;(payload as Record<string, unknown>).appCode = normalizeAppCodePayload(parsed.appCode)
+    }
 
     await apiClient.patch(`/employees/${encodeURIComponent(id)}`, payload)
     revalidatePath("/employees")
@@ -649,11 +703,13 @@ export async function deleteScheduleOverrideAction(
 export async function getLeaveRequests(query?: {
   status?: string
   employeeId?: string
+  appCode?: string
 }): Promise<LeaveRequest[]> {
   try {
     const params = new URLSearchParams()
     if (query?.status) params.set("status", query.status)
     if (query?.employeeId) params.set("employeeId", query.employeeId)
+    appendAppCodeParam(params, query?.appCode)
     const qs = params.toString() ? `?${params.toString()}` : ""
     const res = await apiClient.get<LeaveRequest[] | { data?: LeaveRequest[] }>(
       `/leave-requests${qs}`
@@ -776,9 +832,15 @@ export async function getEmployeeLeaveBalance(
 
 // --- Public Holidays ---
 
-export async function getPublicHolidays(year?: number): Promise<PublicHoliday[]> {
+export async function getPublicHolidays(
+  year?: number,
+  appCode?: string
+): Promise<PublicHoliday[]> {
   try {
-    const qs = year ? `?year=${encodeURIComponent(String(year))}` : ""
+    const params = new URLSearchParams()
+    if (year) params.set("year", String(year))
+    appendAppCodeParam(params, appCode)
+    const qs = params.toString() ? `?${params.toString()}` : ""
     const res = await apiClient.get<PublicHoliday[]>(`/employees/holidays${qs}`)
     return Array.isArray(res) ? res : []
   } catch {
@@ -793,7 +855,10 @@ export async function createPublicHolidayAction(
     const parsed = CreatePublicHolidaySchema.parse(data)
     const created = await apiClient.post<PublicHoliday>(
       "/employees/holidays",
-      cleanOptionalStrings(parsed)
+      cleanOptionalStrings({
+        ...parsed,
+        appCode: normalizeAppCodePayload(parsed.appCode) ?? undefined,
+      })
     )
     revalidatePath("/employees")
     return { success: true, data: created }
@@ -818,12 +883,14 @@ export async function getTeamRosterAction(query?: {
   startDate?: string
   endDate?: string
   departmentCode?: string
+  appCode?: string
 }): Promise<TeamRosterData> {
   try {
     const params = new URLSearchParams()
     if (query?.startDate) params.set("startDate", query.startDate)
     if (query?.endDate) params.set("endDate", query.endDate)
     if (query?.departmentCode) params.set("departmentCode", query.departmentCode)
+    appendAppCodeParam(params, query?.appCode)
     const qs = params.toString() ? `?${params.toString()}` : ""
     const res = await apiClient.get<TeamRosterData>(`/employees/roster${qs}`)
     return res ?? { startDate: "", endDate: "", dates: [], employees: [] }
@@ -834,12 +901,14 @@ export async function getTeamRosterAction(query?: {
 
 export async function getAttendanceLogsAction(
   employeeId?: string,
-  includeDeleted = false
+  includeDeleted = false,
+  appCode?: string
 ): Promise<AttendanceLog[]> {
   try {
     const params = new URLSearchParams()
     if (employeeId) params.set("employeeId", employeeId)
     if (includeDeleted) params.set("includeDeleted", "true")
+    appendAppCodeParam(params, appCode)
     const qs = params.toString() ? `?${params.toString()}` : ""
     const res = await apiClient.get<AttendanceLog[]>(`/employees/attendance${qs}`)
     return Array.isArray(res) ? res : []
@@ -883,12 +952,14 @@ export async function getAttendanceSummaryAction(query?: {
   startDate?: string
   endDate?: string
   employeeId?: string
+  appCode?: string
 }): Promise<AttendanceSummary | null> {
   try {
     const params = new URLSearchParams()
     if (query?.startDate) params.set("startDate", query.startDate)
     if (query?.endDate) params.set("endDate", query.endDate)
     if (query?.employeeId) params.set("employeeId", query.employeeId)
+    appendAppCodeParam(params, query?.appCode)
     const qs = params.toString() ? `?${params.toString()}` : ""
     return await apiClient.get<AttendanceSummary>(`/employees/attendance/summary${qs}`)
   } catch {
@@ -900,6 +971,7 @@ export async function exportAttendanceCsvAction(query?: {
   startDate?: string
   endDate?: string
   employeeId?: string
+  appCode?: string
 }): Promise<{
   success: boolean
   data?: { filename: string; contentType: string; total: number; csv: string }
@@ -910,6 +982,7 @@ export async function exportAttendanceCsvAction(query?: {
     if (query?.startDate) params.set("startDate", query.startDate)
     if (query?.endDate) params.set("endDate", query.endDate)
     if (query?.employeeId) params.set("employeeId", query.employeeId)
+    appendAppCodeParam(params, query?.appCode)
     const qs = params.toString() ? `?${params.toString()}` : ""
     const data = await apiClient.get<{
       filename: string
@@ -965,9 +1038,12 @@ export async function getAttendanceClientIpAction(): Promise<string | null> {
   }
 }
 
-export async function getAttendancePoliciesAction(): Promise<AttendancePolicy[]> {
+export async function getAttendancePoliciesAction(appCode?: string): Promise<AttendancePolicy[]> {
   try {
-    const res = await apiClient.get<AttendancePolicy[]>("/attendance-policies")
+    const params = new URLSearchParams()
+    appendAppCodeParam(params, appCode)
+    const qs = params.toString() ? `?${params.toString()}` : ""
+    const res = await apiClient.get<AttendancePolicy[]>(`/attendance-policies${qs}`)
     return Array.isArray(res) ? res : []
   } catch {
     return []
@@ -1051,12 +1127,14 @@ export async function updateAttendanceLogAction(
 
 export async function getAttendanceTimesheetAction(
   month?: string,
-  departmentCode?: string
+  departmentCode?: string,
+  appCode?: string
 ): Promise<AttendanceTimesheetResult | null> {
   try {
     const params = new URLSearchParams()
     if (month) params.set("month", month)
     if (departmentCode) params.set("departmentCode", departmentCode)
+    appendAppCodeParam(params, appCode)
     const qs = params.toString() ? `?${params.toString()}` : ""
     return await apiClient.get<AttendanceTimesheetResult>(
       `/employees/attendance/timesheet${qs}`

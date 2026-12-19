@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { usePathname, useRouter } from "next/navigation"
 import {
   RiAddLine,
   RiCalendarCheckLine,
@@ -72,7 +73,9 @@ import type {
   Department,
   Employee,
 } from "../types/employees.types"
+import type { AppSetting } from "@/features/apps/types/apps.types"
 import { GpsMapPicker } from "./gps-map-picker"
+import { HrAppScopeBadge, HrAppScopeBar, HrAppScopeSelect } from "./hr-app-scope-bar"
 
 interface AttendanceManagerProps {
   initialPolicies: AttendancePolicy[]
@@ -80,6 +83,8 @@ interface AttendanceManagerProps {
   initialSummary: AttendanceSummary | null
   employees: Employee[]
   departments: Department[]
+  apps?: AppSetting[]
+  initialAppFilter?: string
 }
 
 const PRESETS: Record<string, { name: string; sessions: AttendanceSessionRule[] }> = {
@@ -105,7 +110,12 @@ export function AttendanceManager({
   initialSummary,
   employees,
   departments,
+  apps = [],
+  initialAppFilter = "all",
 }: AttendanceManagerProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const [selectedApp, setSelectedApp] = React.useState(initialAppFilter || "all")
   const [policies, setPolicies] = React.useState<AttendancePolicy[]>(initialPolicies)
   const [logs, setLogs] = React.useState<AttendanceLog[]>(initialLogs)
   const [summary, setSummary] = React.useState<AttendanceSummary | null>(initialSummary)
@@ -113,11 +123,16 @@ export function AttendanceManager({
   const [isPending, startTransition] = React.useTransition()
   const [activeTab, setActiveTab] = React.useState<string>("live")
 
+  const activeAppScope = selectedApp !== "all" ? selectedApp : undefined
+  const activeCreateDefaultApp =
+    selectedApp !== "all" && selectedApp !== "_global" ? selectedApp : ""
+
   // Policy Builder Modal State
   const [editingPolicyId, setEditingPolicyId] = React.useState<string | null>(null)
   const [showBuilder, setShowBuilder] = React.useState(false)
   const [policyName, setPolicyName] = React.useState(PRESETS.SPLIT.name)
   const [departmentId, setDepartmentId] = React.useState("")
+  const [policyAppCode, setPolicyAppCode] = React.useState(activeCreateDefaultApp)
   const [graceMinutes, setGraceMinutes] = React.useState(5)
   const [earlyLeaveGraceMinutes, setEarlyLeaveGraceMinutes] = React.useState(5)
   const [isDefault, setIsDefault] = React.useState(true)
@@ -169,6 +184,7 @@ export function AttendanceManager({
     setPolicyName(preset.name)
     setSessions(preset.sessions.map((s) => ({ ...s })))
     setDepartmentId("")
+    setPolicyAppCode(activeCreateDefaultApp)
     setGraceMinutes(5)
     setEarlyLeaveGraceMinutes(5)
     setIsDefault(policies.length === 0)
@@ -195,6 +211,7 @@ export function AttendanceManager({
     setEditingPolicyId(policy.id)
     setPolicyName(policy.name)
     setDepartmentId(policy.departmentId ?? "")
+    setPolicyAppCode(policy.appCode ?? "")
     setGraceMinutes(policy.graceMinutes ?? 5)
     setEarlyLeaveGraceMinutes(policy.earlyLeaveGraceMinutes ?? 5)
     setIsDefault(policy.isDefault)
@@ -224,13 +241,22 @@ export function AttendanceManager({
     includeDel = showDeleted
   ) => {
     const [nextPolicies, nextLogs, nextSummary] = await Promise.all([
-      getAttendancePoliciesAction(),
-      getAttendanceLogsAction(empFilter || undefined, includeDel),
-      getAttendanceSummaryAction(empFilter ? { employeeId: empFilter } : undefined),
+      getAttendancePoliciesAction(activeAppScope),
+      getAttendanceLogsAction(empFilter || undefined, includeDel, activeAppScope),
+      getAttendanceSummaryAction({
+        ...(empFilter ? { employeeId: empFilter } : {}),
+        appCode: activeAppScope,
+      }),
     ])
     setPolicies(nextPolicies)
     setLogs(nextLogs)
     setSummary(nextSummary)
+  }
+
+  const handleSelectApp = (nextApp: string) => {
+    setSelectedApp(nextApp)
+    const qs = nextApp && nextApp !== "all" ? `?app=${encodeURIComponent(nextApp)}` : ""
+    router.push(`${pathname}${qs}`)
   }
 
   const handleConfirmDeleteLog = (logId: string) => {
@@ -306,7 +332,7 @@ export function AttendanceManager({
 
   const handleLoadTimesheet = (month = timesheetMonth, dept = timesheetDept) => {
     startTransition(async () => {
-      const data = await getAttendanceTimesheetAction(month, dept || undefined)
+      const data = await getAttendanceTimesheetAction(month, dept || undefined, activeAppScope)
       setTimesheet(data)
     })
   }
@@ -408,6 +434,7 @@ export function AttendanceManager({
       const payload = {
         name: policyName.trim(),
         departmentId: departmentId || null,
+        appCode: policyAppCode || null,
         isDefault,
         graceMinutes: Number(graceMinutes) || 0,
         earlyLeaveGraceMinutes: Number(earlyLeaveGraceMinutes) || 0,
@@ -479,9 +506,10 @@ export function AttendanceManager({
 
   const handleExportCsv = () => {
     startTransition(async () => {
-      const res = await exportAttendanceCsvAction(
-        filterEmpId ? { employeeId: filterEmpId } : undefined
-      )
+      const res = await exportAttendanceCsvAction({
+        ...(filterEmpId ? { employeeId: filterEmpId } : {}),
+        appCode: activeAppScope,
+      })
       if (!res.success || !res.data) {
         setBanner({ type: "err", text: res.message || "Export failed" })
         return
@@ -515,6 +543,14 @@ export function AttendanceManager({
           New Policy
         </Button>
       </div>
+
+      <HrAppScopeBar
+        apps={apps}
+        selectedApp={selectedApp}
+        onSelectApp={handleSelectApp}
+        scopeLabel="attendance policies, logs, and timesheets"
+        activeCount={logs.length}
+      />
 
       {banner && (
         <div
@@ -972,6 +1008,7 @@ export function AttendanceManager({
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-1">
+                            <HrAppScopeBadge appCode={pol.appCode} />
                             {pol.isDefault && (
                               <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px]">
                                 Default
@@ -1219,6 +1256,16 @@ export function AttendanceManager({
                     onChange={(e) => setPolicyName(e.target.value)}
                     placeholder="e.g. Clinic Split Shift (2x)"
                     required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Application Scope</Label>
+                  <HrAppScopeSelect
+                    value={policyAppCode}
+                    onChange={setPolicyAppCode}
+                    apps={apps}
+                    className={`${selectClass} h-9 w-full`}
                   />
                 </div>
 

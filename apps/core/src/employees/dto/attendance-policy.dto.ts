@@ -45,6 +45,14 @@ export class CreateAttendancePolicyDto {
   departmentId?: string | null;
 
   @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined && v !== '')
+  @IsString()
+  @Matches(/^[a-z][a-z0-9-]{1,49}$/, {
+    message: 'appCode must be lowercase kebab-case (e.g. clinic-app)',
+  })
+  appCode?: string | null;
+
+  @IsOptional()
   @IsBoolean()
   isDefault?: boolean;
 
@@ -111,6 +119,14 @@ export class UpdateAttendancePolicyDto {
   @IsOptional()
   @IsUUID()
   departmentId?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined && v !== '')
+  @IsString()
+  @Matches(/^[a-z][a-z0-9-]{1,49}$/, {
+    message: 'appCode must be lowercase kebab-case (e.g. clinic-app)',
+  })
+  appCode?: string | null;
 
   @IsOptional()
   @IsBoolean()

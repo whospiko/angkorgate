@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import {
     ApiBearerAuth,
     ApiOperation,
     ApiParam,
+    ApiQuery,
     ApiResponse,
     ApiTags,
 } from '@nestjs/swagger';
@@ -38,19 +39,21 @@ export class DepartmentsController {
     @Get()
     @Permissions('employee:read')
     @ApiOperation({ summary: 'List all departments' })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
     @ApiResponse({ status: 200, description: 'List of departments' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
-    findAll() {
-        return this.departments.findAll();
+    findAll(@Query('appCode') appCode?: string) {
+        return this.departments.findAll(appCode);
     }
 
     @Get('tree')
     @Permissions('employee:read')
     @ApiOperation({ summary: 'Get hierarchical department tree' })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
     @ApiResponse({ status: 200, description: 'Nested department hierarchy' })
-    getTree() {
-        return this.departments.getTree();
+    getTree(@Query('appCode') appCode?: string) {
+        return this.departments.getTree(appCode);
     }
 
     @Get(':code')
@@ -102,13 +105,15 @@ export class DepartmentsController {
     @Permissions('employee:write')
     @ApiOperation({ summary: 'Seed standard department hierarchy from predefined template' })
     @ApiParam({ name: 'template', description: 'Industry template (e.g. clinic, hotel, pos)' })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Optional application client code to tag seeded units' })
     @ApiResponse({ status: 201, description: 'Departments seeded successfully' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     async seed(
         @Param('template') template: string,
         @CurrentUser('id') actorId: string,
+        @Query('appCode') appCode?: string,
     ) {
-        return this.departments.seedFromTemplate(template, actorId);
+        return this.departments.seedFromTemplate(template, actorId, appCode);
     }
 }

@@ -180,6 +180,7 @@ export class OidcService implements OnModuleInit {
                                     const employeeClaim = {
                                         id: employee.id,
                                         employeeCode: employee.employeeCode,
+                                        appCode: employee.appCode ?? null,
                                         employmentStatus: employee.employmentStatus,
                                         employmentType: employee.employmentType,
                                         fullName: employee.fullName,

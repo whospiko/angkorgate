@@ -46,15 +46,17 @@ export class RosterController {
     @ApiQuery({ name: 'startDate', required: false, example: '2026-12-01' })
     @ApiQuery({ name: 'endDate', required: false, example: '2026-12-07' })
     @ApiQuery({ name: 'departmentCode', required: false })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
     getRoster(
         @Query('startDate') startDate?: string,
         @Query('endDate') endDate?: string,
         @Query('departmentCode') departmentCode?: string,
+        @Query('appCode') appCode?: string,
     ) {
         const today = new Date();
         const start = startDate || today.toISOString().slice(0, 10);
         const defaultEnd = new Date(today.getTime() + 6 * 86_400_000).toISOString().slice(0, 10);
-        return this.schedules.getTeamRoster(start, endDate || defaultEnd, departmentCode);
+        return this.schedules.getTeamRoster(start, endDate || defaultEnd, departmentCode, appCode);
     }
 
     @Get('attendance')
@@ -65,12 +67,14 @@ export class RosterController {
     @ApiQuery({ name: 'startDate', required: false })
     @ApiQuery({ name: 'endDate', required: false })
     @ApiQuery({ name: 'includeDeleted', required: false })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by employee application client code (_global for shared)' })
     listAttendance(
         @Query('employeeId') employeeId?: string,
         @Query('limit') limit?: string,
         @Query('startDate') startDate?: string,
         @Query('endDate') endDate?: string,
         @Query('includeDeleted') includeDeleted?: string,
+        @Query('appCode') appCode?: string,
     ) {
         return this.schedules.listAttendance(
             employeeId,
@@ -78,6 +82,7 @@ export class RosterController {
             startDate,
             endDate,
             includeDeleted === 'true',
+            appCode,
         );
     }
 
@@ -120,11 +125,12 @@ export class RosterController {
         @Query('startDate') startDate?: string,
         @Query('endDate') endDate?: string,
         @Query('employeeId') employeeId?: string,
+        @Query('appCode') appCode?: string,
     ) {
         const today = new Date();
         const start = startDate || new Date(today.getTime() - 29 * 86_400_000).toISOString().slice(0, 10);
         const end = endDate || today.toISOString().slice(0, 10);
-        return this.schedules.getAttendanceSummary(start, end, employeeId);
+        return this.schedules.getAttendanceSummary(start, end, employeeId, appCode);
     }
 
     @Get('attendance/timesheet')
@@ -134,8 +140,9 @@ export class RosterController {
         @Query('month') month?: string,
         @Query('departmentCode') departmentCode?: string,
         @Query('employeeId') employeeId?: string,
+        @Query('appCode') appCode?: string,
     ) {
-        return this.schedules.getMonthlyTimesheet(month, departmentCode, employeeId);
+        return this.schedules.getMonthlyTimesheet(month, departmentCode, employeeId, appCode);
     }
 
     @Get('attendance/export')
@@ -145,8 +152,9 @@ export class RosterController {
         @Query('startDate') startDate?: string,
         @Query('endDate') endDate?: string,
         @Query('employeeId') employeeId?: string,
+        @Query('appCode') appCode?: string,
     ) {
-        return this.schedules.exportAttendanceCsv(startDate, endDate, employeeId);
+        return this.schedules.exportAttendanceCsv(startDate, endDate, employeeId, appCode);
     }
 
     @Post(':employeeId/attendance/clock-in')

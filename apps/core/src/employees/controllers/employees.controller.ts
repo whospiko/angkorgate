@@ -64,6 +64,7 @@ export class EmployeesController {
     @ApiQuery({ name: 'status', required: false, enum: ['ACTIVE', 'ON_LEAVE', 'RESIGNED', 'TERMINATED'], description: 'Filter by employment status' })
     @ApiQuery({ name: 'departmentCode', required: false, description: 'Filter by department code' })
     @ApiQuery({ name: 'jobTitleCode', required: false, description: 'Filter by job title code' })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
     @ApiQuery({ name: 'search', required: false, description: 'Search by full name, employeeCode, or phone' })
     @ApiQuery({ name: 'page', required: false, example: '1', description: 'Page number' })
     @ApiQuery({ name: 'limit', required: false, example: '20', description: 'Items per page' })
@@ -74,6 +75,7 @@ export class EmployeesController {
         @Query('status') status?: string,
         @Query('departmentCode') departmentCode?: string,
         @Query('jobTitleCode') jobTitleCode?: string,
+        @Query('appCode') appCode?: string,
         @Query('search') search?: string,
         @Query('page') page?: string,
         @Query('limit') limit?: string,
@@ -82,6 +84,7 @@ export class EmployeesController {
             status,
             departmentCode,
             jobTitleCode,
+            appCode,
             search,
             page: page ? parseInt(page, 10) : undefined,
             limit: limit ? parseInt(limit, 10) : undefined,
@@ -91,9 +94,10 @@ export class EmployeesController {
     @Get('org-chart')
     @Permissions('employee:read')
     @ApiOperation({ summary: 'Get hierarchical employee reporting org chart' })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
     @ApiResponse({ status: 200, description: 'Nested employee org chart' })
-    getOrgChart() {
-        return this.employees.getOrgChart();
+    getOrgChart(@Query('appCode') appCode?: string) {
+        return this.employees.getOrgChart(appCode);
     }
 
     @Get('export')
@@ -104,8 +108,9 @@ export class EmployeesController {
         @Query('status') status?: string,
         @Query('departmentId') departmentId?: string,
         @Query('employmentType') employmentType?: string,
+        @Query('appCode') appCode?: string,
     ) {
-        return this.employees.exportCsv({ search, status, departmentId, employmentType });
+        return this.employees.exportCsv({ search, status, departmentId, employmentType, appCode });
     }
 
     @Post('import')

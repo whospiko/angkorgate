@@ -17,24 +17,36 @@ import {
   getEmployees,
 } from "@/features/employees"
 
+import { getApps } from "@/features/apps"
 import { requireErpHrAccess } from "@/lib/module-guards"
 
 export const metadata = {
   title: "Attendance & Policies | AngkorGate",
 }
 
-export default async function AttendancePage() {
+interface AttendancePageProps {
+  searchParams?: Promise<{
+    app?: string
+  }>
+}
+
+export default async function AttendancePage({ searchParams }: AttendancePageProps) {
   await requireErpHrAccess({
     allowedSections: ["hr"],
     requiredPermission: "employee:read",
   })
 
-  const [policies, logs, summary, employeesData, departments] = await Promise.all([
-    getAttendancePoliciesAction(),
-    getAttendanceLogsAction(),
-    getAttendanceSummaryAction(),
-    getEmployees({ limit: 100 }),
-    getDepartments(),
+  const params = (await searchParams) || {}
+  const selectedApp = params.app?.trim() || "all"
+  const appScopeParam = selectedApp !== "all" ? selectedApp : undefined
+
+  const [policies, logs, summary, employeesData, departments, apps] = await Promise.all([
+    getAttendancePoliciesAction(appScopeParam),
+    getAttendanceLogsAction(undefined, false, appScopeParam),
+    getAttendanceSummaryAction({ appCode: appScopeParam }),
+    getEmployees({ appCode: appScopeParam, limit: 100 }),
+    getDepartments(appScopeParam),
+    getApps(),
   ])
 
   const activePoliciesCount = policies.filter((p) => p.isActive).length
@@ -64,7 +76,15 @@ export default async function AttendancePage() {
             <Button
               variant="outline"
               size="xs"
-              render={<Link href="/employees" />}
+              render={
+                <Link
+                  href={
+                    appScopeParam
+                      ? `/employees?app=${encodeURIComponent(appScopeParam)}`
+                      : "/employees"
+                  }
+                />
+              }
               className="rounded-none border-border bg-card font-mono text-xs shadow-none"
             >
               <RiContactsBook2Line className="size-3.5" />
@@ -73,7 +93,15 @@ export default async function AttendancePage() {
             <Button
               variant="outline"
               size="xs"
-              render={<Link href="/employees?tab=roster" />}
+              render={
+                <Link
+                  href={
+                    appScopeParam
+                      ? `/employees?tab=roster&app=${encodeURIComponent(appScopeParam)}`
+                      : "/employees?tab=roster"
+                  }
+                />
+              }
               className="rounded-none border-border bg-card font-mono text-xs shadow-none"
             >
               <RiUserLine className="size-3.5" />
@@ -82,7 +110,15 @@ export default async function AttendancePage() {
             <Button
               variant="outline"
               size="xs"
-              render={<Link href="/employees?tab=leaves" />}
+              render={
+                <Link
+                  href={
+                    appScopeParam
+                      ? `/employees?tab=leaves&app=${encodeURIComponent(appScopeParam)}`
+                      : "/employees?tab=leaves"
+                  }
+                />
+              }
               className="rounded-none border-border bg-card font-mono text-xs shadow-none"
             >
               <RiFileList3Line className="size-3.5" />
@@ -94,11 +130,14 @@ export default async function AttendancePage() {
 
       <div className="[&>div>div:first-child>div:first-child]:hidden [&>div>div:first-child]:justify-end [&>div>div:first-child]:border [&>div>div:first-child]:border-border [&>div>div:first-child]:bg-card [&>div>div:first-child]:px-3 [&>div>div:first-child]:py-2">
         <AttendanceManager
+          key={selectedApp}
           initialPolicies={policies}
           initialLogs={logs}
           initialSummary={summary}
           employees={employeesData.items}
           departments={departments}
+          apps={apps}
+          initialAppFilter={selectedApp}
         />
       </div>
     </div>

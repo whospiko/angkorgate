@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf } from 'class-validator';
 
 export class CreateDepartmentDto {
     @ApiProperty({
@@ -43,4 +43,17 @@ export class CreateDepartmentDto {
     @IsOptional()
     @IsBoolean()
     isActive?: boolean;
+
+    @ApiPropertyOptional({
+        description: 'Optional application client code this department belongs to (null for shared/global)',
+        example: 'clinic-app',
+        nullable: true,
+    })
+    @IsOptional()
+    @ValidateIf((_, v) => v !== null && v !== undefined && v !== '')
+    @IsString()
+    @Matches(/^[a-z][a-z0-9-]{1,49}$/, {
+        message: 'appCode must be lowercase kebab-case (e.g. clinic-app)',
+    })
+    appCode?: string | null;
 }

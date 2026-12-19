@@ -25,6 +25,7 @@ import {
 } from "@/features/employees"
 
 import { requireErpHrAccess } from "@/lib/module-guards"
+import { getApps } from "@/features/apps"
 import { getRoles } from "@/features/rbac"
 import { getUsers } from "@/features/users"
 
@@ -35,6 +36,7 @@ export const metadata = {
 interface EmployeesPageProps {
   searchParams?: Promise<{
     tab?: string
+    app?: string
     search?: string
     status?: string
     departmentCode?: string
@@ -56,28 +58,32 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
   })
 
   const page = params.page ? Math.max(1, parseInt(params.page, 10) || 1) : 1
+  const selectedApp = params.app?.trim() || "all"
+  const appScopeParam = selectedApp !== "all" ? selectedApp : undefined
 
-  const [departments, departmentTree, orgChart, leaveRequests, leavePolicies, publicHolidays, initialRoster, initialAttendance, jobTitles, employeesData, expiringDocuments, roles, usersData] = await Promise.all([
-    getDepartments(),
-    getDepartmentTree(),
-    getOrgChart(),
-    getLeaveRequests(),
+  const [departments, departmentTree, orgChart, leaveRequests, leavePolicies, publicHolidays, initialRoster, initialAttendance, jobTitles, employeesData, expiringDocuments, roles, usersData, apps] = await Promise.all([
+    getDepartments(appScopeParam),
+    getDepartmentTree(appScopeParam),
+    getOrgChart(appScopeParam),
+    getLeaveRequests({ appCode: appScopeParam }),
     getLeavePolicies(),
-    getPublicHolidays(),
-    getTeamRosterAction(),
-    getAttendanceLogsAction(),
-    getJobTitles(),
+    getPublicHolidays(undefined, appScopeParam),
+    getTeamRosterAction({ appCode: appScopeParam }),
+    getAttendanceLogsAction(undefined, false, appScopeParam),
+    getJobTitles(undefined, appScopeParam),
     getEmployees({
       search: params.search,
       status: params.status,
       departmentCode: params.departmentCode,
       jobTitleCode: params.jobTitleCode,
+      appCode: appScopeParam,
       page,
       limit: 20,
     }),
     getExpiringEmployeeDocuments(30),
     getRoles(),
     getUsers({ page: 1, limit: 100 }),
+    getApps(),
   ])
 
   const pendingLeavesCount = leaveRequests.filter(
@@ -119,7 +125,15 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
             <Button
               variant="outline"
               size="xs"
-              render={<Link href="/employees" />}
+              render={
+                <Link
+                  href={
+                    appScopeParam
+                      ? `/employees?app=${encodeURIComponent(appScopeParam)}`
+                      : "/employees"
+                  }
+                />
+              }
               className="rounded-none border-border bg-card font-mono text-xs shadow-none"
             >
               <RiContactsBook2Line className="size-3.5" />
@@ -128,7 +142,15 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
             <Button
               variant="outline"
               size="xs"
-              render={<Link href="/employees?tab=departments" />}
+              render={
+                <Link
+                  href={
+                    appScopeParam
+                      ? `/employees?tab=departments&app=${encodeURIComponent(appScopeParam)}`
+                      : "/employees?tab=departments"
+                  }
+                />
+              }
               className="rounded-none border-border bg-card font-mono text-xs shadow-none"
             >
               <RiCommunityLine className="size-3.5" />
@@ -137,7 +159,15 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
             <Button
               variant="outline"
               size="xs"
-              render={<Link href="/employees?tab=roster" />}
+              render={
+                <Link
+                  href={
+                    appScopeParam
+                      ? `/employees?tab=roster&app=${encodeURIComponent(appScopeParam)}`
+                      : "/employees?tab=roster"
+                  }
+                />
+              }
               className="rounded-none border-border bg-card font-mono text-xs shadow-none"
             >
               <RiUserLine className="size-3.5" />
@@ -146,7 +176,15 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
             <Button
               variant="outline"
               size="xs"
-              render={<Link href="/employees?tab=leaves" />}
+              render={
+                <Link
+                  href={
+                    appScopeParam
+                      ? `/employees?tab=leaves&app=${encodeURIComponent(appScopeParam)}`
+                      : "/employees?tab=leaves"
+                  }
+                />
+              }
               className="rounded-none border-border bg-card font-mono text-xs shadow-none"
             >
               <RiFileList3Line className="size-3.5" />
@@ -155,7 +193,15 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
             <Button
               variant="outline"
               size="xs"
-              render={<Link href="/attendance" />}
+              render={
+                <Link
+                  href={
+                    appScopeParam
+                      ? `/attendance?app=${encodeURIComponent(appScopeParam)}`
+                      : "/attendance"
+                  }
+                />
+              }
               className="rounded-none border-border bg-card font-mono text-xs shadow-none"
             >
               <RiCalendarCheckLine className="size-3.5" />
@@ -166,6 +212,7 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
       />
 
       <EmployeesOverview
+        key={selectedApp}
         departments={departments}
         departmentTree={departmentTree}
         orgChart={orgChart}
@@ -187,6 +234,8 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
         initialTab={params.tab || "staff"}
         roles={roles}
         users={usersData.items}
+        apps={apps}
+        initialAppFilter={selectedApp}
       />
     </div>
   )

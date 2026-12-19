@@ -16,10 +16,13 @@ import { RiLoader4Line } from "@remixicon/react"
 import { updateEmployeeAction } from "../server/employees-actions"
 import { UpdateEmployeeSchema } from "../types/employees.schemas"
 import type { Employee, EmployeeGender, EmploymentType } from "../types/employees.types"
+import type { AppSetting } from "@/features/apps/types/apps.types"
+import { HrAppScopeSelect } from "./hr-app-scope-bar"
 
 interface EditEmployeeDialogProps {
   employee: Employee
   employees?: Employee[]
+  apps?: AppSetting[]
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -27,6 +30,7 @@ interface EditEmployeeDialogProps {
 export function EditEmployeeDialog({
   employee,
   employees = [],
+  apps = [],
   open,
   onOpenChange,
 }: EditEmployeeDialogProps) {
@@ -48,6 +52,7 @@ export function EditEmployeeDialog({
     employee.employmentType || "FULL_TIME"
   )
   const [managerId, setManagerId] = useState(employee.managerId || "")
+  const [appCode, setAppCode] = useState(employee.appCode || "")
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -63,6 +68,7 @@ export function EditEmployeeDialog({
       hireDate: hireDate || undefined,
       employmentType,
       managerId: managerId || null,
+      appCode: appCode || null,
     })
 
     if (!parsed.success) {
@@ -81,6 +87,7 @@ export function EditEmployeeDialog({
       hireDate: parsed.data.hireDate || undefined,
       employmentType: parsed.data.employmentType,
       managerId: parsed.data.managerId ?? null,
+      appCode: parsed.data.appCode ?? null,
     })
 
     setLoading(false)
@@ -217,6 +224,16 @@ export function EditEmployeeDialog({
                 id="edit-emp-addr"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
+              />
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit-emp-app">Application Scope</Label>
+              <HrAppScopeSelect
+                id="edit-emp-app"
+                value={appCode}
+                onChange={setAppCode}
+                apps={apps}
               />
             </div>
           </div>

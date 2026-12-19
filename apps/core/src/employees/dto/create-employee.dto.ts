@@ -5,7 +5,9 @@ import {
     IsOptional,
     IsString,
     IsUUID,
+    Matches,
     MaxLength,
+    ValidateIf,
 } from 'class-validator';
 
 export class CreateEmployeeDto {
@@ -113,4 +115,17 @@ export class CreateEmployeeDto {
     @IsOptional()
     @IsUUID()
     managerId?: string | null;
+
+    @ApiPropertyOptional({
+        description: 'Optional application client code this staff member belongs to (null for shared/global)',
+        example: 'clinic-app',
+        nullable: true,
+    })
+    @IsOptional()
+    @ValidateIf((_, v) => v !== null && v !== undefined && v !== '')
+    @IsString()
+    @Matches(/^[a-z][a-z0-9-]{1,49}$/, {
+        message: 'appCode must be lowercase kebab-case (e.g. clinic-app)',
+    })
+    appCode?: string | null;
 }

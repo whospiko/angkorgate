@@ -18,7 +18,9 @@ import { createEmployeeAction } from "../server/employees-actions"
 import { CreateEmployeeSchema } from "../types/employees.schemas"
 import type { Employee, EmployeeGender, EmploymentType } from "../types/employees.types"
 import type { Role } from "@/features/rbac/types/rbac.types"
+import type { AppSetting } from "@/features/apps/types/apps.types"
 import { UserSelect, type User } from "@/features/users"
+import { HrAppScopeSelect } from "./hr-app-scope-bar"
 
 type AccountMode = "none" | "existing" | "new"
 
@@ -26,10 +28,14 @@ export function CreateEmployeeDialog({
   employees = [],
   roles = [],
   users = [],
+  apps = [],
+  defaultAppCode = "",
 }: {
   employees?: Employee[]
   roles?: Role[]
   users?: User[]
+  apps?: AppSetting[]
+  defaultAppCode?: string
 }) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -45,10 +51,12 @@ export function CreateEmployeeDialog({
   const [hireDate, setHireDate] = useState(new Date().toISOString().split("T")[0])
   const [employmentType, setEmploymentType] = useState<EmploymentType>("FULL_TIME")
   const [managerId, setManagerId] = useState("")
+  const [appCode, setAppCode] = useState(defaultAppCode)
 
   const staffRoles = roles
-    .map((r) => ({ code: r.code, name: r.name }))
+    .map((r) => ({ code: r.code, name: r.name, appCode: r.appCode }))
     .filter((r) => r.code !== "CUSTOMER")
+    .filter((r) => !appCode || !r.appCode || r.appCode === appCode)
   const roleOptions =
     staffRoles.length > 0
       ? staffRoles
@@ -86,6 +94,7 @@ export function CreateEmployeeDialog({
       hireDate: hireDate || undefined,
       employmentType,
       managerId: managerId || null,
+      appCode: appCode || null,
       userId: accountMode === "existing" ? existingUserId.trim() : undefined,
       provisionUser:
         accountMode === "new"
@@ -187,6 +196,16 @@ export function CreateEmployeeDialog({
             </div>
 
             <div className="grid gap-1.5">
+              <Label htmlFor="emp-app-code">Application Scope</Label>
+              <HrAppScopeSelect
+                id="emp-app-code"
+                value={appCode}
+                onChange={setAppCode}
+                apps={apps}
+              />
+            </div>
+
+            <div className="grid gap-1.5">
               <Label htmlFor="emp-account-mode">Login Account Linking</Label>
               <select
                 id="emp-account-mode"
@@ -213,6 +232,9 @@ export function CreateEmployeeDialog({
                     setExistingUserId(val)
                     if (picked && !fullName.trim() && picked.fullName) {
                       setFullName(picked.fullName)
+                    }
+                    if (!appCode && picked?.appCodes?.length === 1) {
+                      setAppCode(picked.appCodes[0])
                     }
                   }}
                   placeholder="Select user account..."

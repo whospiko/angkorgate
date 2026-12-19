@@ -6,6 +6,7 @@ export interface Department {
   id?: string
   code: string
   name: string
+  appCode?: string | null
   description?: string | null
   parentId?: string | null
   isActive?: boolean
@@ -20,6 +21,7 @@ export interface DepartmentTreeNode extends Department {
 export interface OrgChartNode {
   id: string
   employeeCode: string
+  appCode?: string | null
   fullName: string
   employmentStatus: EmploymentStatus
   employmentType: EmploymentType
@@ -37,6 +39,7 @@ export interface JobTitle {
   id?: string
   code: string
   name: string
+  appCode?: string | null
   category?: string | null
   description?: string | null
   isActive?: boolean
@@ -129,6 +132,7 @@ export interface AttendancePolicy {
   id: string
   name: string
   departmentId?: string | null
+  appCode?: string | null
   isDefault: boolean
   graceMinutes: number
   earlyLeaveGraceMinutes: number
@@ -147,6 +151,7 @@ export interface AttendancePolicy {
 export interface CreateAttendancePolicyInput {
   name: string
   departmentId?: string | null
+  appCode?: string | null
   isDefault?: boolean
   graceMinutes?: number
   earlyLeaveGraceMinutes?: number
@@ -229,6 +234,7 @@ export interface PublicHoliday {
   id: string
   date: string
   name: string
+  appCode?: string | null
   description?: string | null
   isRecurring: boolean
   createdAt?: string
@@ -238,6 +244,7 @@ export interface PublicHoliday {
 export interface CreatePublicHolidayInput {
   date: string
   name: string
+  appCode?: string | null
   description?: string
   isRecurring?: boolean
 }
@@ -274,6 +281,7 @@ export interface LeaveRequest {
 export interface Employee {
   id: string
   userId?: string | null
+  appCode?: string | null
   employeeCode: string
   fullName: string
   gender?: EmployeeGender | null
@@ -306,6 +314,7 @@ export interface PaginatedEmployees {
 export interface CreateDepartmentInput {
   code: string
   name: string
+  appCode?: string | null
   description?: string
   parentId?: string | null
   isActive?: boolean
@@ -313,6 +322,7 @@ export interface CreateDepartmentInput {
 
 export interface UpdateDepartmentInput {
   name?: string
+  appCode?: string | null
   description?: string
   parentId?: string | null
   isActive?: boolean
@@ -321,6 +331,7 @@ export interface UpdateDepartmentInput {
 export interface CreateJobTitleInput {
   code: string
   name: string
+  appCode?: string | null
   category?: string
   description?: string
   isActive?: boolean
@@ -328,6 +339,7 @@ export interface CreateJobTitleInput {
 
 export interface UpdateJobTitleInput {
   name?: string
+  appCode?: string | null
   category?: string
   description?: string
   isActive?: boolean
@@ -335,6 +347,7 @@ export interface UpdateJobTitleInput {
 
 export interface CreateEmployeeInput {
   userId?: string | null
+  appCode?: string | null
   provisionUser?: {
     email: string
     password: string
@@ -355,6 +368,7 @@ export interface CreateEmployeeInput {
 
 export interface UpdateEmployeeInput {
   fullName?: string
+  appCode?: string | null
   gender?: EmployeeGender
   dateOfBirth?: string
   nationalId?: string

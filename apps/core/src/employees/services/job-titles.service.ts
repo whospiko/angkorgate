@@ -1,10 +1,12 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { JobTitle } from '../entities/job-title.entity';
 import { CreateJobTitleDto } from '../dto/create-job-title.dto';
 import { UpdateJobTitleDto } from '../dto/update-job-title.dto';
 import { AuditService } from '../../audit/services/audit.service';
+import { UserAppAccessService } from '../../apps/user-app-access.service';
+import { applyHrAppScopeFilter, filterRowsByAppCode, normalizeHrAppCode } from '../utils/app-scope.util';
 
 @Injectable()
 export class JobTitlesService {
@@ -12,29 +14,46 @@ export class JobTitlesService {
         @InjectRepository(JobTitle)
         private readonly repo: Repository<JobTitle>,
         private readonly audit: AuditService,
+        @Optional()
+        private readonly appAccess?: UserAppAccessService,
     ) { }
 
     async create(dto: CreateJobTitleDto, actorId?: string): Promise<JobTitle> {
         const exists = await this.repo.findOne({ where: { code: dto.code } });
         if (exists) throw new ConflictException(`Job title ${dto.code} exists`);
-        const saved = await this.repo.save(this.repo.create(dto));
+        const appCode = normalizeHrAppCode(dto.appCode);
+        if (appCode && this.appAccess) {
+            await this.appAccess.validateAppCodes([appCode]);
+        }
+        const saved = await this.repo.save(
+            this.repo.create({
+                ...dto,
+                appCode,
+            }),
+        );
 
         void this.audit.log({
             actorId: actorId ?? null,
             action: 'job_title.create',
             entity: 'job_title',
             entityId: saved.id,
-            newValue: { code: saved.code, name: saved.name, category: saved.category },
+            newValue: {
+                code: saved.code,
+                name: saved.name,
+                category: saved.category,
+                appCode: saved.appCode,
+            },
         });
 
         return saved;
     }
 
-    findAll(category?: string): Promise<JobTitle[]> {
-        return this.repo.find({
+    async findAll(category?: string, appCode?: string): Promise<JobTitle[]> {
+        const rows = await this.repo.find({
             where: category ? { category } : {},
             order: { code: 'ASC' },
         });
+        return filterRowsByAppCode(rows, appCode);
     }
 
     async findByCodeOrFail(code: string): Promise<JobTitle> {
@@ -45,8 +64,21 @@ export class JobTitlesService {
 
     async update(code: string, dto: UpdateJobTitleDto, actorId?: string): Promise<JobTitle> {
         const j = await this.findByCodeOrFail(code);
-        const oldValue = { name: j.name, category: j.category, isActive: j.isActive };
-        Object.assign(j, dto);
+        const oldValue = {
+            name: j.name,
+            category: j.category,
+            appCode: j.appCode,
+            isActive: j.isActive,
+        };
+        const nextAppCode =
+            dto.appCode !== undefined ? normalizeHrAppCode(dto.appCode) : j.appCode;
+        if (dto.appCode !== undefined && nextAppCode && this.appAccess) {
+            await this.appAccess.validateAppCodes([nextAppCode]);
+        }
+        Object.assign(j, {
+            ...dto,
+            ...(dto.appCode !== undefined ? { appCode: nextAppCode } : {}),
+        });
         const saved = await this.repo.save(j);
 
         void this.audit.log({

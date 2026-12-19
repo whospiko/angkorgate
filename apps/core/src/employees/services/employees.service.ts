@@ -6,17 +6,23 @@ import {
     Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { Employee, EmploymentStatus, EmploymentType } from '../entities/employee.entity';
 import { CreateEmployeeDto } from '../dto/create-employee.dto';
 import { UpdateEmployeeDto } from '../dto/update-employee.dto';
 import { EmployeeResponseDto } from '../dto/employee-response.dto';
 import { UsersService } from '../../users/services/users.service';
+import { UserAppAccessService } from '../../apps/user-app-access.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { WebhooksService } from '../../webhooks/webhooks.service';
 import { normalizePagination } from '../../common/utils/pagination.util';
 import { isSqlite } from '../../common/utils/db-types.util';
 import { buildCsv } from '../../common/utils/csv.util';
+import {
+    applyHrAppScopeFilter,
+    isGlobalHrScope,
+    normalizeHrAppCode,
+} from '../utils/app-scope.util';
 
 const ALLOWED_EMPLOYMENT_STATUSES: ReadonlyArray<EmploymentStatus> = [
     'ACTIVE',
@@ -28,6 +34,7 @@ const ALLOWED_EMPLOYMENT_STATUSES: ReadonlyArray<EmploymentStatus> = [
 export interface OrgChartNode {
     id: string;
     employeeCode: string;
+    appCode: string | null;
     fullName: string;
     employmentStatus: EmploymentStatus;
     employmentType: EmploymentType;
@@ -50,7 +57,21 @@ export class EmployeesService {
         private readonly audit: AuditService,
         @Optional()
         private readonly webhooks?: WebhooksService,
+        @Optional()
+        private readonly appAccess?: UserAppAccessService,
     ) { }
+
+    private async validateAndSyncAppAccess(
+        appCode: string | null,
+        userId?: string | null,
+        actorId?: string,
+    ): Promise<void> {
+        if (!appCode || !this.appAccess) return;
+        await this.appAccess.validateAppCodes([appCode]);
+        if (userId) {
+            await this.appAccess.assignUserToApp(appCode, userId, actorId ?? null);
+        }
+    }
 
     async create(dto: CreateEmployeeDto, actorId?: string): Promise<EmployeeResponseDto> {
         if (dto.userId) {
@@ -60,6 +81,9 @@ export class EmployeesService {
         if (dto.managerId) {
             await this.assertManagerValid(null, dto.managerId);
         }
+
+        const normalizedAppCode = normalizeHrAppCode(dto.appCode);
+        await this.validateAndSyncAppAccess(normalizedAppCode, dto.userId, actorId);
 
         const employeeCode = dto.employeeCode?.trim()
             ? dto.employeeCode.trim().toUpperCase()
@@ -74,6 +98,7 @@ export class EmployeesService {
 
         const entity = this.repo.create({
             ...dto,
+            appCode: normalizedAppCode,
             employeeCode,
             userId: dto.userId ?? null,
             managerId: dto.managerId ?? null,
@@ -86,7 +111,11 @@ export class EmployeesService {
             action: 'employee.create',
             entity: 'employee',
             entityId: saved.id,
-            newValue: { employeeCode: saved.employeeCode, fullName: saved.fullName },
+            newValue: {
+                employeeCode: saved.employeeCode,
+                fullName: saved.fullName,
+                appCode: saved.appCode,
+            },
         });
 
         void this.webhooks?.emitEvent('employee.onboarded', {
@@ -137,6 +166,7 @@ export class EmployeesService {
         status?: string;
         departmentCode?: string;
         jobTitleCode?: string;
+        appCode?: string;
         search?: string;
         page?: number;
         limit?: number;
@@ -157,6 +187,7 @@ export class EmployeesService {
         }
         if (params.departmentCode) qb.andWhere('d.code = :dc', { dc: params.departmentCode });
         if (params.jobTitleCode) qb.andWhere('jt.code = :jc', { jc: params.jobTitleCode });
+        applyHrAppScopeFilter(qb, 'e', params.appCode);
         if (params.search && params.search.trim().length > 0) {
             const term = `%${params.search.trim().toLowerCase()}%`;
             qb.andWhere(
@@ -192,9 +223,18 @@ export class EmployeesService {
             fullName: e.fullName,
             phone: e.phone,
             managerId: e.managerId,
+            appCode: e.appCode,
             employmentType: e.employmentType,
         };
-        Object.assign(e, dto);
+        const nextAppCode =
+            dto.appCode !== undefined ? normalizeHrAppCode(dto.appCode) : e.appCode;
+        if (dto.appCode !== undefined) {
+            await this.validateAndSyncAppAccess(nextAppCode, e.userId, actorId);
+        }
+        Object.assign(e, {
+            ...dto,
+            ...(dto.appCode !== undefined ? { appCode: nextAppCode } : {}),
+        });
         const saved = await this.repo.save(e);
 
         void this.audit.log({
@@ -228,8 +268,16 @@ export class EmployeesService {
         return rows.map(EmployeeResponseDto.fromEntity);
     }
 
-    async getOrgChart(): Promise<OrgChartNode[]> {
+    async getOrgChart(appCode?: string): Promise<OrgChartNode[]> {
+        const trimmed = appCode?.trim();
+        const where =
+            !trimmed || trimmed === 'all'
+                ? undefined
+                : isGlobalHrScope(trimmed)
+                  ? { appCode: IsNull() }
+                  : { appCode: trimmed };
         const rows = await this.repo.find({
+            ...(where ? { where } : {}),
             relations: { positions: { jobTitle: true, department: true } },
             order: { fullName: 'ASC' },
         });
@@ -241,6 +289,7 @@ export class EmployeesService {
             nodeMap.set(e.id, {
                 id: e.id,
                 employeeCode: e.employeeCode,
+                appCode: e.appCode ?? null,
                 fullName: e.fullName,
                 employmentStatus: e.employmentStatus,
                 employmentType: e.employmentType ?? 'FULL_TIME',
@@ -283,6 +332,9 @@ export class EmployeesService {
 
         e.userId = userId;
         const saved = await this.repo.save(e);
+        if (userId && e.appCode) {
+            await this.validateAndSyncAppAccess(e.appCode, userId, actorId);
+        }
 
         void this.audit.log({
             actorId: actorId ?? null,
@@ -446,10 +498,12 @@ export class EmployeesService {
         status?: string;
         departmentId?: string;
         employmentType?: string;
+        appCode?: string;
     }): Promise<{ filename: string; contentType: string; total: number; csv: string }> {
         const { data } = await this.findAll({ ...params, page: 1, limit: 1000 });
         const headers = [
             'employeeCode',
+            'appCode',
             'fullName',
             'employmentStatus',
             'employmentType',
@@ -464,6 +518,7 @@ export class EmployeesService {
                 emp.positions?.find((p) => p.isPrimary) ?? emp.positions?.[0];
             return [
                 emp.employeeCode,
+                emp.appCode ?? '',
                 emp.fullName,
                 emp.employmentStatus,
                 emp.employmentType,

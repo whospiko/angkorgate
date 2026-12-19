@@ -73,4 +73,20 @@ describe('PublicHolidaysService', () => {
         repo.findOne.mockResolvedValue(null);
         await expect(service.remove('missing')).rejects.toThrow(NotFoundException);
     });
+
+    it('filters holiday listing strictly by appCode while combining global + app holidays in getHolidayDateSet', async () => {
+        repo.find.mockResolvedValue([
+            { id: 'h1', date: '2026-04-14', name: 'KNY Global', appCode: null, isRecurring: false },
+            { id: 'h2', date: '2026-05-01', name: 'Clinic Training Day', appCode: 'clinic-app', isRecurring: false },
+            { id: 'h3', date: '2026-06-01', name: 'Hotel Inventory Day', appCode: 'hotel-app', isRecurring: false },
+        ] as never);
+
+        const clinicListed = await service.findAll(undefined, 'clinic-app');
+        expect(clinicListed.map((h) => h.id)).toEqual(['h2']);
+
+        const clinicDateSet = await service.getHolidayDateSet('2026-04-01', '2026-06-30', 'clinic-app');
+        expect(clinicDateSet.has('2026-04-14')).toBe(true);
+        expect(clinicDateSet.has('2026-05-01')).toBe(true);
+        expect(clinicDateSet.has('2026-06-01')).toBe(false);
+    });
 });

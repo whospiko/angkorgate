@@ -35,9 +35,10 @@ export class PublicHolidaysController {
     @Permissions('employee:read')
     @ApiOperation({ summary: 'List public holidays' })
     @ApiQuery({ name: 'year', required: false, description: 'Optional year filter (e.g. 2026)' })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
     @ApiResponse({ status: 200, description: 'List of public holidays' })
-    findAll(@Query('year') year?: string) {
-        return this.holidays.findAll(year ? parseInt(year, 10) : undefined);
+    findAll(@Query('year') year?: string, @Query('appCode') appCode?: string) {
+        return this.holidays.findAll(year ? parseInt(year, 10) : undefined, appCode);
     }
 
     @Post()

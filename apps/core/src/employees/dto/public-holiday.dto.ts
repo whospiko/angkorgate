@@ -6,6 +6,7 @@ import {
     IsString,
     Matches,
     MaxLength,
+    ValidateIf,
 } from 'class-validator';
 
 export class CreatePublicHolidayDto {
@@ -30,4 +31,17 @@ export class CreatePublicHolidayDto {
     @IsOptional()
     @IsBoolean()
     isRecurring?: boolean;
+
+    @ApiPropertyOptional({
+        description: 'Optional application client code this holiday applies to (null for global/all apps)',
+        example: 'clinic-app',
+        nullable: true,
+    })
+    @IsOptional()
+    @ValidateIf((_, v) => v !== null && v !== undefined && v !== '')
+    @IsString()
+    @Matches(/^[a-z][a-z0-9-]{1,49}$/, {
+        message: 'appCode must be lowercase kebab-case (e.g. clinic-app)',
+    })
+    appCode?: string | null;
 }

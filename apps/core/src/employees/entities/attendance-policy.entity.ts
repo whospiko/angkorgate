@@ -17,6 +17,7 @@ export interface AttendanceSessionRule {
 @Entity('attendance_policies')
 @Index(['departmentId', 'isActive'])
 @Index(['isDefault', 'isActive'])
+@Index('idx_attendance_policies_app_code', ['appCode'])
 export class AttendancePolicy {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -26,6 +27,9 @@ export class AttendancePolicy {
 
   @Column({ name: 'department_id', type: 'uuid', nullable: true })
   departmentId: string | null;
+
+  @Column({ name: 'app_code', type: 'varchar', length: 50, nullable: true })
+  appCode: string | null;
 
   @Column({ name: 'is_default', type: 'boolean', default: false })
   isDefault: boolean;

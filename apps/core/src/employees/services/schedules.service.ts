@@ -17,7 +17,13 @@ import {
 import { EmployeesService } from './employees.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { WebhooksService } from '../../webhooks/webhooks.service';
+import { UserAppAccessService } from '../../apps/user-app-access.service';
 import { buildCsv } from '../../common/utils/csv.util';
+import {
+    applyHrAppScopeFilter,
+    filterRowsByAppCode,
+    normalizeHrAppCode,
+} from '../utils/app-scope.util';
 
 @Injectable()
 export class SchedulesService {
@@ -40,6 +46,8 @@ export class SchedulesService {
         private readonly policyRepo?: Repository<AttendancePolicy>,
         @Optional()
         private readonly webhooks?: WebhooksService,
+        @Optional()
+        private readonly appAccess?: UserAppAccessService,
     ) { }
 
     async create(dto: CreateScheduleDto, actorId?: string): Promise<WorkSchedule> {
@@ -594,12 +602,13 @@ export class SchedulesService {
         startDate?: string,
         endDate?: string,
         includeDeleted = false,
+        appCode?: string,
     ): Promise<AttendanceLog[]> {
         if (!this.attendanceRepo) return [];
         const qb = this.attendanceRepo
             .createQueryBuilder('a')
             .leftJoin('a.employee', 'emp')
-            .addSelect(['emp.id', 'emp.employeeCode', 'emp.fullName'])
+            .addSelect(['emp.id', 'emp.employeeCode', 'emp.fullName', 'emp.appCode'])
             .orderBy('a.clockInAt', 'DESC')
             .take(Math.min(Math.max(limit, 1), 200));
 
@@ -612,6 +621,7 @@ export class SchedulesService {
         if (employeeId) {
             qb.andWhere('a.employeeId = :eid', { eid: employeeId });
         }
+        applyHrAppScopeFilter(qb, 'emp', appCode);
         if (startDate) {
             qb.andWhere('a.clockInAt >= :fromTs', { fromTs: new Date(`${startDate}T00:00:00Z`) });
         }
@@ -763,6 +773,7 @@ export class SchedulesService {
         month?: string,
         departmentCode?: string,
         employeeId?: string,
+        appCode?: string,
     ) {
         const targetMonth =
             month && /^\d{4}-\d{2}$/.test(month)
@@ -777,13 +788,14 @@ export class SchedulesService {
 
         const employeesRes = await this.employees.findAll({
             departmentCode,
+            appCode,
             limit: 200,
         });
         const employees = employeeId
             ? employeesRes.data.filter((e) => e.id === employeeId)
             : employeesRes.data;
 
-        const logs = await this.listAttendance(employeeId, 1000, startDate, endDate);
+        const logs = await this.listAttendance(employeeId, 1000, startDate, endDate, false, appCode);
         const approvedLeaves = this.leaveRepo
             ? await this.leaveRepo.find({ where: { status: 'APPROVED' } })
             : [];
@@ -865,8 +877,13 @@ export class SchedulesService {
         };
     }
 
-    async getAttendanceSummary(startDate: string, endDate: string, employeeId?: string) {
-        const logs = await this.listAttendance(employeeId, 200, startDate, endDate);
+    async getAttendanceSummary(
+        startDate: string,
+        endDate: string,
+        employeeId?: string,
+        appCode?: string,
+    ) {
+        const logs = await this.listAttendance(employeeId, 200, startDate, endDate, false, appCode);
         let onTimeCount = 0;
         let lateCount = 0;
         let totalLateMinutes = 0;
@@ -891,8 +908,13 @@ export class SchedulesService {
         };
     }
 
-    async exportAttendanceCsv(startDate?: string, endDate?: string, employeeId?: string) {
-        const logs = await this.listAttendance(employeeId, 200, startDate, endDate);
+    async exportAttendanceCsv(
+        startDate?: string,
+        endDate?: string,
+        employeeId?: string,
+        appCode?: string,
+    ) {
+        const logs = await this.listAttendance(employeeId, 200, startDate, endDate, false, appCode);
         const headers = [
             'employeeCode',
             'fullName',
@@ -923,7 +945,12 @@ export class SchedulesService {
         };
     }
 
-    async getTeamRoster(startDate: string, endDate: string, departmentCode?: string) {
+    async getTeamRoster(
+        startDate: string,
+        endDate: string,
+        departmentCode?: string,
+        appCode?: string,
+    ) {
         if (startDate > endDate) {
             throw new BadRequestException('startDate cannot be after endDate');
         }
@@ -941,6 +968,7 @@ export class SchedulesService {
 
         const { data: allEmployees } = await this.employees.findAll({
             departmentCode,
+            appCode,
             page: 1,
             limit: 200,
         });
@@ -1062,13 +1090,14 @@ export class SchedulesService {
 
     // ─── Dynamic Attendance Policies ───────────────────────────────────────────
 
-    async listAttendancePolicies(): Promise<AttendancePolicy[]> {
+    async listAttendancePolicies(appCode?: string): Promise<AttendancePolicy[]> {
         if (!this.policyRepo) {
             return [];
         }
-        return this.policyRepo.find({
+        const all = await this.policyRepo.find({
             order: { isDefault: 'DESC', createdAt: 'ASC' },
         });
+        return filterRowsByAppCode(all, appCode);
     }
 
     async createAttendancePolicy(
@@ -1087,13 +1116,18 @@ export class SchedulesService {
                 'officeLatitude and officeLongitude are required when requireGeofence is enabled',
             );
         }
+        const appCode = normalizeHrAppCode(dto.appCode);
+        if (appCode && this.appAccess) {
+            await this.appAccess.validateAppCodes([appCode]);
+        }
         if (dto.isDefault && dto.isActive !== false) {
-            await this.clearDefaultPolicies();
+            await this.clearDefaultPolicies(undefined, appCode);
         }
         const saved = await this.policyRepo.save(
             this.policyRepo.create({
                 name: dto.name.trim(),
                 departmentId: dto.departmentId ?? null,
+                appCode,
                 isDefault: dto.isDefault ?? false,
                 graceMinutes: dto.graceMinutes ?? 5,
                 earlyLeaveGraceMinutes: dto.earlyLeaveGraceMinutes ?? 5,
@@ -1146,8 +1180,14 @@ export class SchedulesService {
             );
         }
 
+        const nextAppCode =
+            dto.appCode !== undefined ? normalizeHrAppCode(dto.appCode) : existing.appCode ?? null;
+        if (dto.appCode !== undefined && nextAppCode && this.appAccess) {
+            await this.appAccess.validateAppCodes([nextAppCode]);
+        }
+
         if (nextDefault && nextActive) {
-            await this.clearDefaultPolicies(id);
+            await this.clearDefaultPolicies(id, nextAppCode);
         }
 
         const saved = await this.policyRepo.save({
@@ -1155,6 +1195,7 @@ export class SchedulesService {
             name: dto.name !== undefined ? dto.name.trim() : existing.name,
             departmentId:
                 dto.departmentId !== undefined ? dto.departmentId : existing.departmentId,
+            appCode: nextAppCode,
             isDefault: nextDefault,
             graceMinutes: dto.graceMinutes ?? existing.graceMinutes,
             earlyLeaveGraceMinutes:
@@ -1205,6 +1246,7 @@ export class SchedulesService {
     }
 
     async resolveAttendancePolicyForEmployee(employee: {
+        appCode?: string | null;
         primaryDepartmentId?: string | null;
         positions?: Array<{ isPrimary?: boolean; departmentId?: string | null }>;
     }): Promise<AttendancePolicy | null> {
@@ -1224,6 +1266,25 @@ export class SchedulesService {
             if (deptPolicy) {
                 return deptPolicy;
             }
+        }
+
+        const empAppCode = normalizeHrAppCode(employee.appCode);
+        if (empAppCode) {
+            const appDefault = await this.policyRepo.findOne({
+                where: { appCode: empAppCode, isDefault: true, isActive: true },
+                order: { updatedAt: 'DESC' },
+            });
+            if (appDefault) {
+                return appDefault;
+            }
+        }
+
+        const globalDefault = await this.policyRepo.findOne({
+            where: { appCode: IsNull(), isDefault: true, isActive: true },
+            order: { updatedAt: 'DESC' },
+        });
+        if (globalDefault) {
+            return globalDefault;
         }
 
         const defaultPolicy = await this.policyRepo.findOne({
@@ -1263,9 +1324,17 @@ export class SchedulesService {
         return sorted;
     }
 
-    private async clearDefaultPolicies(exceptId?: string): Promise<void> {
+    private async clearDefaultPolicies(
+        exceptId?: string,
+        appCode?: string | null,
+    ): Promise<void> {
         if (!this.policyRepo) return;
-        const defaults = await this.policyRepo.find({ where: { isDefault: true } });
+        const normalizedAppCode = normalizeHrAppCode(appCode);
+        const defaults = await this.policyRepo.find({
+            where: normalizedAppCode
+                ? { isDefault: true, appCode: normalizedAppCode }
+                : { isDefault: true, appCode: IsNull() },
+        });
         for (const p of defaults) {
             if (p.id !== exceptId) {
                 await this.policyRepo.update(p.id, { isDefault: false });

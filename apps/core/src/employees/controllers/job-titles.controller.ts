@@ -38,13 +38,14 @@ export class JobTitlesController {
 
     @Get()
     @Permissions('employee:read')
-    @ApiOperation({ summary: 'List job titles with optional category filtering' })
+    @ApiOperation({ summary: 'List job titles with optional category or appCode filtering' })
     @ApiQuery({ name: 'category', required: false, description: 'Filter by category (CLINIC, HOTEL, POS, GENERAL)' })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
     @ApiResponse({ status: 200, description: 'List of job titles' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
-    findAll(@Query('category') category?: string) {
-        return this.jobTitles.findAll(category);
+    findAll(@Query('category') category?: string, @Query('appCode') appCode?: string) {
+        return this.jobTitles.findAll(category, appCode);
     }
 
     @Get(':code')

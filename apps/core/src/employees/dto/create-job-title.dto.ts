@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
 
 export class CreateJobTitleDto {
     @ApiProperty({
@@ -45,4 +45,17 @@ export class CreateJobTitleDto {
     @IsOptional()
     @IsBoolean()
     isActive?: boolean;
+
+    @ApiPropertyOptional({
+        description: 'Optional application client code this job title belongs to (null for shared/global)',
+        example: 'clinic-app',
+        nullable: true,
+    })
+    @IsOptional()
+    @ValidateIf((_, v) => v !== null && v !== undefined && v !== '')
+    @IsString()
+    @Matches(/^[a-z][a-z0-9-]{1,49}$/, {
+        message: 'appCode must be lowercase kebab-case (e.g. clinic-app)',
+    })
+    appCode?: string | null;
 }

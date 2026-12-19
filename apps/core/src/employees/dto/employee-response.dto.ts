@@ -46,6 +46,9 @@ export class EmployeeResponseDto {
     @ApiProperty({ description: 'Employment contract type', example: 'FULL_TIME' })
     employmentType: string;
 
+    @ApiPropertyOptional({ description: 'Optional application client code (null for shared/global)', example: 'clinic-app', nullable: true })
+    appCode: string | null;
+
     @ApiPropertyOptional({ description: 'Direct manager Employee UUID', nullable: true })
     managerId: string | null;
 
@@ -90,6 +93,7 @@ export class EmployeeResponseDto {
         dto.employmentStatus = e.employmentStatus;
         dto.employmentType = e.employmentType ?? 'FULL_TIME';
         dto.managerId = e.managerId ?? null;
+        dto.appCode = e.appCode ?? null;
         dto.annualLeaveQuota = e.annualLeaveQuota ?? 18;
         dto.sickLeaveQuota = e.sickLeaveQuota ?? 10;
         dto.usedAnnualDays = e.usedAnnualDays ?? 0;

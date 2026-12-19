@@ -71,6 +71,8 @@ import { LeaveQueueManager } from "./leave-queue-manager"
 import { PublicHolidaysManager } from "./public-holidays-manager"
 import type { Role } from "@/features/rbac/types/rbac.types"
 import type { User } from "@/features/users/types/users.types"
+import type { AppSetting } from "@/features/apps/types/apps.types"
+import { HrAppScopeBadge, HrAppScopeBar } from "./hr-app-scope-bar"
 
 interface EmployeesOverviewProps {
   departments: Department[]
@@ -86,6 +88,8 @@ interface EmployeesOverviewProps {
   employees: Employee[]
   roles?: Role[]
   users?: User[]
+  apps?: AppSetting[]
+  initialAppFilter?: string
   total?: number
   page?: number
   limit?: number
@@ -110,6 +114,8 @@ export function EmployeesOverview({
   employees,
   roles = [],
   users = [],
+  apps = [],
+  initialAppFilter = "all",
   total = employees.length,
   page = 1,
   limit = 20,
@@ -131,15 +137,30 @@ export function EmployeesOverview({
   const [statusFilter, setStatusFilter] = useState(initialStatus)
   const [deptFilter, setDeptFilter] = useState(initialDepartment)
   const [jtFilter, setJtFilter] = useState(initialJobTitle)
+  const [selectedApp, setSelectedApp] = useState(initialAppFilter || "all")
+  const [activeTab, setActiveTab] = useState(initialTab || "staff")
 
   const totalPages = Math.max(1, Math.ceil(total / limit))
   const usersById = new Map(users.map((u) => [u.id, u]))
+  const activeAppScope = selectedApp !== "all" ? selectedApp : undefined
+  const activeCreateDefaultApp =
+    selectedApp !== "all" && selectedApp !== "_global" ? selectedApp : ""
+
+  const extraAppCodes = Array.from(
+    new Set([
+      ...employees.map((e) => e.appCode).filter((c): c is string => Boolean(c)),
+      ...departments.map((d) => d.appCode).filter((c): c is string => Boolean(c)),
+      ...jobTitles.map((jt) => jt.appCode).filter((c): c is string => Boolean(c)),
+      ...publicHolidays.map((h) => h.appCode).filter((c): c is string => Boolean(c)),
+    ])
+  )
 
   const pushFilters = (next: {
     search?: string
     status?: string
     departmentCode?: string
     jobTitleCode?: string
+    app?: string
     page?: number
   }) => {
     const params = new URLSearchParams()
@@ -147,8 +168,11 @@ export function EmployeesOverview({
     const st = next.status !== undefined ? next.status : statusFilter
     const d = next.departmentCode !== undefined ? next.departmentCode : deptFilter
     const j = next.jobTitleCode !== undefined ? next.jobTitleCode : jtFilter
+    const appVal = next.app !== undefined ? next.app : selectedApp
     const p = next.page !== undefined ? next.page : 1
 
+    if (activeTab && activeTab !== "staff") params.set("tab", activeTab)
+    if (appVal && appVal !== "all") params.set("app", appVal)
     if (s.trim()) params.set("search", s.trim())
     if (st) params.set("status", st)
     if (d) params.set("departmentCode", d)
@@ -157,6 +181,13 @@ export function EmployeesOverview({
 
     const qs = params.toString()
     router.push(qs ? `${pathname}?${qs}` : pathname)
+  }
+
+  const handleAppChange = (nextApp: string) => {
+    setSelectedApp(nextApp)
+    setDeptFilter("")
+    setJtFilter("")
+    pushFilters({ app: nextApp, departmentCode: "", jobTitleCode: "", page: 1 })
   }
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -169,7 +200,11 @@ export function EmployeesOverview({
     setStatusFilter("")
     setDeptFilter("")
     setJtFilter("")
-    router.push(pathname)
+    const params = new URLSearchParams()
+    if (activeTab && activeTab !== "staff") params.set("tab", activeTab)
+    if (selectedApp && selectedApp !== "all") params.set("app", selectedApp)
+    const qs = params.toString()
+    router.push(qs ? `${pathname}?${qs}` : pathname)
   }
 
   const handleDelete = async (emp: Employee) => {
@@ -197,6 +232,15 @@ export function EmployeesOverview({
 
   return (
     <div className="space-y-6">
+      <HrAppScopeBar
+        apps={apps}
+        selectedApp={selectedApp}
+        onSelectApp={handleAppChange}
+        scopeLabel="staff, departments, job titles, leaves, and holidays"
+        activeCount={total}
+        extraCodes={extraAppCodes}
+      />
+
       {expiringDocuments.length > 0 && (
         <div className="rounded-none border border-amber-500/40 bg-amber-500/10 p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -306,7 +350,11 @@ export function EmployeesOverview({
       </div>
 
       {/* Main Tabs Navigation */}
-      <Tabs key={initialTab} defaultValue={initialTab} className="space-y-4 min-w-0 w-full">
+      <Tabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="space-y-4 min-w-0 w-full"
+      >
         <TabsList className="font-mono text-xs flex-wrap h-auto max-w-full">
           <TabsTrigger value="staff">Staff Directory ({total})</TabsTrigger>
           <TabsTrigger value="roster">Team Roster</TabsTrigger>
@@ -335,6 +383,7 @@ export function EmployeesOverview({
                 const res = await exportEmployeesCsvAction({
                   search: searchText || undefined,
                   status: statusFilter || undefined,
+                  appCode: activeAppScope,
                 })
                 if (res.success && res.data) {
                   downloadCsvFile(res.data.filename, res.data.csv)
@@ -344,7 +393,13 @@ export function EmployeesOverview({
               <RiDownload2Line className="mr-1.5 size-4" /> Export CSV
             </Button>
             <BulkImportEmployeesDialog />
-            <CreateEmployeeDialog employees={employees} roles={roles} users={users} />
+            <CreateEmployeeDialog
+              employees={employees}
+              roles={roles}
+              users={users}
+              apps={apps}
+              defaultAppCode={activeCreateDefaultApp}
+            />
           </div>
 
           {/* Search & Filters Toolbar */}
@@ -454,6 +509,7 @@ export function EmployeesOverview({
                 <TableHeader>
                   <TableRow className="bg-muted/30">
                     <TableHead className="font-mono text-xs">Employee</TableHead>
+                    <TableHead className="font-mono text-xs">App</TableHead>
                     <TableHead className="font-mono text-xs">Position / Dept</TableHead>
                     <TableHead className="font-mono text-xs">Status</TableHead>
                     <TableHead className="font-mono text-xs">Contact</TableHead>
@@ -487,6 +543,9 @@ export function EmployeesOverview({
                               </div>
                             </div>
                           </div>
+                        </TableCell>
+                        <TableCell>
+                          <HrAppScopeBadge appCode={emp.appCode} />
                         </TableCell>
                         <TableCell className="text-[11px]">
                           {primaryPos ? (
@@ -652,17 +711,29 @@ export function EmployeesOverview({
 
         {/* Tab 4: Public Holidays */}
         <TabsContent value="holidays">
-          <PublicHolidaysManager holidays={publicHolidays} />
+          <PublicHolidaysManager
+            holidays={publicHolidays}
+            apps={apps}
+            defaultAppCode={activeCreateDefaultApp}
+          />
         </TabsContent>
 
         {/* Tab 4: Departments */}
         <TabsContent value="departments">
-          <DepartmentsManager departments={departments} />
+          <DepartmentsManager
+            departments={departments}
+            apps={apps}
+            defaultAppCode={activeCreateDefaultApp}
+          />
         </TabsContent>
 
         {/* Tab 3: Job Titles */}
         <TabsContent value="job-titles">
-          <JobTitlesManager jobTitles={jobTitles} />
+          <JobTitlesManager
+            jobTitles={jobTitles}
+            apps={apps}
+            defaultAppCode={activeCreateDefaultApp}
+          />
         </TabsContent>
       </Tabs>
 
@@ -686,6 +757,7 @@ export function EmployeesOverview({
           key={selectedEditEmployee.id}
           employee={selectedEditEmployee}
           employees={employees}
+          apps={apps}
           open={Boolean(selectedEditEmployee)}
           onOpenChange={(open) => !open && setSelectedEditEmployee(null)}
         />

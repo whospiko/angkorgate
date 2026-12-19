@@ -77,17 +77,20 @@ export class LeaveRequestsController {
     @ApiOperation({ summary: 'List all leave requests (HR queue)' })
     @ApiQuery({ name: 'status', required: false, enum: ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] })
     @ApiQuery({ name: 'employeeId', required: false })
+    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by employee application client code (_global for shared)' })
     @ApiQuery({ name: 'page', required: false })
     @ApiQuery({ name: 'limit', required: false })
     findAll(
         @Query('status') status?: string,
         @Query('employeeId') employeeId?: string,
+        @Query('appCode') appCode?: string,
         @Query('page') page?: string,
         @Query('limit') limit?: string,
     ) {
         return this.leaves.findAll({
             status,
             employeeId,
+            appCode,
             page: page ? parseInt(page, 10) : undefined,
             limit: limit ? parseInt(limit, 10) : undefined,
         });

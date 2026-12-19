@@ -73,4 +73,18 @@ describe('DepartmentsService', () => {
             'Circular department hierarchy is not allowed',
         );
     });
+
+    it('filters departments by appCode and _global scope', async () => {
+        deptRepo.find.mockResolvedValue([
+            { id: 'd1', code: 'HQ', name: 'Headquarters', appCode: null },
+            { id: 'd2', code: 'ORTHO', name: 'Orthopedics', appCode: 'clinic-app' },
+            { id: 'd3', code: 'HOUSEKEEPING', name: 'Housekeeping', appCode: 'hotel-app' },
+        ] as never);
+
+        const clinicOnly = await service.findAll('clinic-app');
+        expect(clinicOnly.map((d) => d.code)).toEqual(['ORTHO']);
+
+        const globalOnly = await service.findAll('_global');
+        expect(globalOnly.map((d) => d.code)).toEqual(['HQ']);
+    });
 });
