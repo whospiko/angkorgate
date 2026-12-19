@@ -85,7 +85,7 @@ export class UserInvitationService {
         const expiresInHours = dto.expiresInHours ?? DEFAULT_INVITE_EXPIRY_HOURS;
         const resolvedTenantId =
             scope && this.tenantScope
-                ? await this.tenantScope.resolveWritableTenantId(scope)
+                ? this.tenantScope.resolveUserProvisioningTenantId(scope)
                 : null;
 
         const existing = await this.userRepo

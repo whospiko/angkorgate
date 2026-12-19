@@ -19,6 +19,7 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@ne
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AppSetting } from '../../apps/entities/app-setting.entity';
+import { Tenant } from '../../tenants/entities/tenant.entity';
 import { type Request } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { SystemService } from '../services/system.service';
@@ -145,14 +146,30 @@ export class SystemController {
             }
         }
 
+        let tenant: Tenant | null = null;
+        if (app?.tenantId && this.dataSource) {
+            try {
+                tenant = await this.dataSource
+                    .getRepository(Tenant)
+                    .findOne({ where: { id: app.tenantId } });
+            } catch {
+                tenant = null;
+            }
+        }
+        const workspaceAllowsRegister = tenant
+            ? Boolean(tenant.isActive) && tenant.allowSelfRegistration !== false
+            : true;
+        const effectiveRegistrationEnabled = Boolean(
+            workspaceAllowsRegister &&
+                (app ? app.registrationEnabled : branding.allowSelfRegistration),
+        );
+
         return {
             passkeyEnabled: this.runtimeConfig.getBoolean('WEBAUTHN_ENABLED', false),
             magicLinkEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_MAGIC_LINK_ENABLED', false),
             emailOtpEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_EMAIL_OTP_ENABLED', false),
             smsOtpEnabled: this.runtimeConfig.getBoolean('PASSWORDLESS_SMS_OTP_ENABLED', false),
-            registrationEnabled: app
-                ? app.registrationEnabled
-                : branding.allowSelfRegistration,
+            registrationEnabled: effectiveRegistrationEnabled,
             emailVerificationRequired: app
                 ? app.emailVerificationRequired
                 : branding.requireEmailVerificationOnRegister,
@@ -163,7 +180,7 @@ export class SystemController {
                       description: app.description ?? null,
                       homeUrl: app.homeUrl ?? app.rootUrl ?? null,
                       passwordLoginEnabled: app.passwordLoginEnabled,
-                      registrationEnabled: app.registrationEnabled,
+                      registrationEnabled: effectiveRegistrationEnabled,
                       emailVerificationRequired: app.emailVerificationRequired,
                       oauthEnabled: app.oauthEnabled,
                       enabledProviders: app.enabledProviders ?? [],

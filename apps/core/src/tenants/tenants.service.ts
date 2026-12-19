@@ -348,10 +348,15 @@ export class TenantsService {
         roles: string[],
     ): Promise<TenantMemberView[]> {
         const tenant = await this.findByRefOrFail(idOrSlug);
-        await this.assertTenantMemberOrOwner(tenant, actorId, roles);
+        const actorMemberRole = await this.assertTenantMemberOrOwner(tenant, actorId, roles);
+        const canViewAll =
+            this.isPlatformAdmin(roles) ||
+            actorMemberRole === 'OWNER' ||
+            actorMemberRole === 'ADMIN' ||
+            (!tenant.isDefault && actorMemberRole === 'DEVELOPER');
 
         const members = await this.memberRepo.find({
-            where: { tenantId: tenant.id },
+            where: canViewAll ? { tenantId: tenant.id } : { tenantId: tenant.id, userId: actorId },
             relations: { user: true },
             order: { createdAt: 'ASC' },
         });

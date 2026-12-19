@@ -109,6 +109,7 @@ export function TenantsManager({ tenants, currentUserId }: TenantsManagerProps) 
       setCreateName("")
       setCreateSlug("")
       setCreateDesc("")
+      setCreateAllowReg(true)
       await switchTenant(res.tenant.id)
     } finally {
       setCreateSaving(false)
@@ -346,12 +347,22 @@ export function TenantsManager({ tenants, currentUserId }: TenantsManagerProps) 
                     {tenant.appCount ?? 0} apps · {tenant.memberCount ?? 0} members
                   </TableCell>
                   <TableCell>
-                    <Badge
-                      variant={tenant.isActive ? "default" : "destructive"}
-                      className="rounded-none font-mono text-[10px]"
-                    >
-                      {tenant.isActive ? "ACTIVE" : "DISABLED"}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        variant={tenant.isActive ? "default" : "destructive"}
+                        className="rounded-none font-mono text-[10px]"
+                      >
+                        {tenant.isActive ? "ACTIVE" : "DISABLED"}
+                      </Badge>
+                      {tenant.allowSelfRegistration === false && (
+                        <Badge
+                          variant="outline"
+                          className="rounded-none border-amber-500/40 font-mono text-[10px] text-amber-600 dark:text-amber-400"
+                        >
+                          SIGN-UP OFF
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="inline-flex items-center gap-1">
@@ -467,9 +478,9 @@ export function TenantsManager({ tenants, currentUserId }: TenantsManagerProps) 
             </div>
             <div className="flex items-center justify-between rounded-none border border-border/60 p-3">
               <div>
-                <div className="text-xs font-medium">Allow Self-Registration</div>
+                <div className="text-xs font-medium">Allow App Self-Registration</div>
                 <div className="font-mono text-[10px] text-muted-foreground">
-                  Controls signup across apps in this workspace
+                  When off, blocks customer sign-up across all apps in this workspace
                 </div>
               </div>
               <Switch checked={createAllowReg} onCheckedChange={setCreateAllowReg} />
@@ -535,9 +546,9 @@ export function TenantsManager({ tenants, currentUserId }: TenantsManagerProps) 
             </div>
             <div className="flex items-center justify-between rounded-none border border-border/60 p-3">
               <div>
-                <div className="text-xs font-medium">Allow Self-Registration</div>
+                <div className="text-xs font-medium">Allow App Self-Registration</div>
                 <div className="font-mono text-[10px] text-muted-foreground">
-                  Enable customer sign-up for apps inside this workspace
+                  When off, blocks customer sign-up for all apps inside this workspace
                 </div>
               </div>
               <Switch checked={editAllowReg} onCheckedChange={setEditAllowReg} />

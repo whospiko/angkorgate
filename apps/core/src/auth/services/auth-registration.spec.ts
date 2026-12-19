@@ -15,6 +15,7 @@ import { Role } from '../../rbac/entities/role.entity';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { SystemConfig } from '../../system/entities/system-config.entity';
 import { UsersService } from '../../users/services/users.service';
+import { TenantsService } from '../../tenants/tenants.service';
 import { EmailVerificationToken } from '../entities/email-verification-token.entity';
 import { LoginAttempt } from '../entities/login-attempt.entity';
 import { PasswordResetToken } from '../entities/password-reset-token.entity';
@@ -34,6 +35,7 @@ describe('AuthService - Configurable App-Scoped Self-Registration', () => {
     let evtRepo: ReturnType<typeof createMockRepository>;
     let refreshRepo: ReturnType<typeof createMockRepository>;
     let appAccess: { assignUserToApp: jest.Mock };
+    let tenantsService: { findByRef: jest.Mock; ensureMembership: jest.Mock };
 
     beforeEach(async () => {
         users = {
@@ -79,6 +81,10 @@ describe('AuthService - Configurable App-Scoped Self-Registration', () => {
             }),
         };
 
+        tenantsService = {
+            findByRef: jest.fn().mockResolvedValue(null),
+            ensureMembership: jest.fn().mockResolvedValue(undefined),
+        };
         const module = await Test.createTestingModule({
             providers: [
                 AuthService,
@@ -110,6 +116,7 @@ describe('AuthService - Configurable App-Scoped Self-Registration', () => {
                 { provide: getRepositoryToken(SystemConfig), useValue: systemConfigRepo },
                 { provide: getRepositoryToken(Role), useValue: roleRepo },
                 { provide: UserAppAccessService, useValue: appAccess },
+                { provide: TenantsService, useValue: tenantsService },
             ],
         }).compile();
 
@@ -256,5 +263,79 @@ describe('AuthService - Configurable App-Scoped Self-Registration', () => {
                 {},
             ),
         ).rejects.toThrow(NotFoundException);
+    });
+
+    it('allows registration when workspace allowSelfRegistration is null (inherit app policy) and enrolls user in tenant', async () => {
+        appRepo.findOne.mockResolvedValue({
+            id: 'app-sokha',
+            appCode: 'sokha-pos',
+            name: 'sokha-pos',
+            tenantId: 'tenant-sokha',
+            registrationEnabled: true,
+            emailVerificationRequired: false,
+            defaultRegisterRoles: ['CASHIER'],
+            autoAssignOnRegister: true,
+        });
+        tenantsService.findByRef.mockResolvedValue({
+            id: 'tenant-sokha',
+            slug: 'sokha-labs',
+            isActive: true,
+            allowSelfRegistration: null,
+            requireEmailVerification: null,
+        });
+        roleRepo.find.mockResolvedValue([{ id: 'r-cashier', code: 'CASHIER' }]);
+        users.setPrimaryTenant = jest.fn().mockResolvedValue(undefined);
+
+        const res = await service.registerCustomer(
+            {
+                email: 'cashier@sokha.com',
+                password: 'Str0ngPass!2026',
+                fullName: 'Sokha Cashier',
+                appCode: 'sokha-pos',
+            },
+            {},
+        );
+
+        expect(res.userId).toBe('new-user-1');
+        expect(res.assignedRoles).toEqual(['CASHIER']);
+        expect(tenantsService.ensureMembership).toHaveBeenCalledWith(
+            'tenant-sokha',
+            'new-user-1',
+            'MEMBER',
+            'new-user-1',
+        );
+    });
+
+    it('blocks registration when workspace explicitly sets allowSelfRegistration=false', async () => {
+        appRepo.findOne.mockResolvedValue({
+            id: 'app-sokha',
+            appCode: 'sokha-pos',
+            name: 'sokha-pos',
+            tenantId: 'tenant-sokha',
+            registrationEnabled: true,
+            emailVerificationRequired: false,
+            defaultRegisterRoles: ['CASHIER'],
+            autoAssignOnRegister: true,
+        });
+        tenantsService.findByRef.mockResolvedValue({
+            id: 'tenant-sokha',
+            slug: 'sokha-labs',
+            name: 'Sokha Labs',
+            isActive: true,
+            allowSelfRegistration: false,
+            requireEmailVerification: null,
+        });
+
+        await expect(
+            service.registerCustomer(
+                {
+                    email: 'blocked@sokha.com',
+                    password: 'Str0ngPass!2026',
+                    fullName: 'Blocked',
+                    appCode: 'sokha-pos',
+                },
+                {},
+            ),
+        ).rejects.toThrow('Self-registration is disabled at workspace level for "Sokha Labs"');
     });
 });

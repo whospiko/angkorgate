@@ -186,4 +186,52 @@ describe('TenantsService & TenantScopeService', () => {
             tenantsService.remove('default-id', 'admin-1', ['SUPER_ADMIN']),
         ).rejects.toThrow(BadRequestException);
     });
+
+    it('isolates visible user IDs so a MEMBER/DEVELOPER does not see sibling developers in shared workspace', async () => {
+        const defaultWs = {
+            id: 'ws-default',
+            slug: 'default',
+            name: 'Default Workspace',
+            isDefault: true,
+            isActive: true,
+            ownerUserId: 'admin-1',
+            memberRole: 'MEMBER',
+        };
+        const qb = {
+            where: jest.fn().mockReturnThis(),
+            orWhere: jest.fn().mockReturnThis(),
+            orderBy: jest.fn().mockReturnThis(),
+            addOrderBy: jest.fn().mockReturnThis(),
+            getMany: jest.fn().mockResolvedValue([defaultWs]),
+        };
+        tenantRepo.createQueryBuilder.mockReturnValue(qb);
+        memberRepo.find.mockResolvedValue([
+            { tenantId: 'ws-default', userId: 'sokha-id', role: 'MEMBER' },
+        ]);
+        appRepo.find.mockResolvedValue([]);
+        userRepo.find.mockResolvedValue([]);
+        const roleQb = {
+            innerJoin: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            andWhere: jest.fn().mockReturnThis(),
+            select: jest.fn().mockReturnThis(),
+            getMany: jest.fn().mockResolvedValue([]),
+        };
+        userRoleRepo.createQueryBuilder.mockReturnValue(roleQb);
+
+        const scope = await scopeService.resolveScope({
+            userId: 'sokha-id',
+            roles: ['DEVELOPER'],
+            tenantRef: 'ws-default',
+        });
+
+        memberRepo.find.mockClear();
+        const visible = await scopeService.getVisibleUserIds(scope);
+        expect(visible).not.toBeNull();
+        expect(visible!.has('sokha-id')).toBe(true);
+        expect(visible!.has('dara-id')).toBe(false);
+        expect(visible!.has('admin-1')).toBe(false);
+        // memberRepo.find must NOT be called inside getVisibleUserIds for non-OWNER/non-ADMIN members
+        expect(memberRepo.find).not.toHaveBeenCalled();
+    });
 });

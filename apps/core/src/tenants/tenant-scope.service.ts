@@ -220,6 +220,11 @@ export class TenantScopeService {
         }
     }
 
+    /** Resolves optional tenantId to assign when creating/inviting a user (only stamps when inside an explicit workspace). */
+    resolveUserProvisioningTenantId(scope: ResolvedActorScope): string | null {
+        return scope.tenant?.id ?? null;
+    }
+
     /** Computes visible user IDs for scoped actors (`null` = unrestricted Platform Admin global view). */
     async getVisibleUserIds(scope: ResolvedActorScope): Promise<Set<string> | null> {
         if (scope.isPlatformAdmin && !scope.tenant) {
@@ -229,7 +234,11 @@ export class TenantScopeService {
         const visible = new Set<string>();
         if (scope.userId) visible.add(scope.userId);
 
-        if (scope.tenant) {
+        // Only Workspace OWNER / ADMIN (or Platform Admin scoped to a workspace)
+        // can enumerate all workspace members & primary-tenant users.
+        // Non-owner DEVELOPER / MEMBER users only see themselves, users they created,
+        // and users assigned to apps they own.
+        if (scope.tenant && scope.canManageTenantAll) {
             const [members, tenantUsers] = await Promise.all([
                 this.memberRepo.find({
                     where: { tenantId: scope.tenant.id },

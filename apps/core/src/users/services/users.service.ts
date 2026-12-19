@@ -84,7 +84,7 @@ export class UsersService {
 
         const resolvedTenantId =
             scope && this.tenantScope
-                ? await this.tenantScope.resolveWritableTenantId(scope)
+                ? this.tenantScope.resolveUserProvisioningTenantId(scope)
                 : null;
 
         const entity = this.userRepo.create({

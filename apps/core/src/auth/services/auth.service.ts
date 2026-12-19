@@ -44,6 +44,7 @@ import { SystemConfig } from '../../system/entities/system-config.entity';
 import { Role } from '../../rbac/entities/role.entity';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
 import { TenantsService } from '../../tenants/tenants.service';
+import { Tenant } from '../../tenants/entities/tenant.entity';
 import { parseUserAgent } from '../utils/user-agent.util';
 import {
     buildCuteAvatarPath,
@@ -353,6 +354,7 @@ export class AuthService {
         preloadedApp?: AppSetting | null,
     ): Promise<{
         app: AppSetting | null;
+        tenant: Tenant | null;
         registrationEnabled: boolean;
         emailVerificationRequired: boolean;
         roles: string[];
@@ -376,7 +378,7 @@ export class AuthService {
                 : null;
 
         const workspaceAllowsRegister = tenant
-            ? Boolean(tenant.isActive && tenant.allowSelfRegistration)
+            ? Boolean(tenant.isActive) && tenant.allowSelfRegistration !== false
             : true;
         const registrationEnabled = Boolean(
             workspaceAllowsRegister &&
@@ -384,7 +386,9 @@ export class AuthService {
         );
         const emailVerificationRequired = app
             ? app.emailVerificationRequired
-            : (systemConfig?.requireEmailVerificationOnRegister ?? true);
+            : (tenant?.requireEmailVerification ??
+              systemConfig?.requireEmailVerificationOnRegister ??
+              true);
         const autoAssignOnRegister = app ? (app.autoAssignOnRegister ?? true) : false;
 
         const candidateRoles =
@@ -414,6 +418,7 @@ export class AuthService {
 
         return {
             app,
+            tenant,
             registrationEnabled,
             emailVerificationRequired,
             roles,
@@ -469,6 +474,16 @@ export class AuthService {
         );
 
         if (!policy.registrationEnabled) {
+            if (policy.tenant && !policy.tenant.isActive) {
+                throw new ForbiddenException(
+                    `Workspace "${policy.tenant.name || policy.tenant.slug}" is inactive; self-registration is disabled.`,
+                );
+            }
+            if (policy.tenant && policy.tenant.allowSelfRegistration === false) {
+                throw new ForbiddenException(
+                    `Self-registration is disabled at workspace level for "${policy.tenant.name || policy.tenant.slug}". Enable "Allow Self-Registration" in Workspaces.`,
+                );
+            }
             throw new ForbiddenException(
                 policy.app
                     ? `Self-registration is disabled for "${policy.app.name}".`
