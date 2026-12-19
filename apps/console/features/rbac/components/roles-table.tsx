@@ -131,91 +131,123 @@ export function RolesTable({
         </div>
       )}
 
-      {/* Search & Summary Bar */}
-      <div className="rounded-none border border-border/50 bg-card p-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 items-center gap-2">
-          <div className="relative flex-1 max-w-md">
-            <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Search roles by code, name, or description..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 font-mono text-xs"
-            />
-          </div>
-          {search && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
-              onClick={() => setSearch("")}
-            >
-              <RiRestartLine className="mr-1 size-3.5" />
-              Reset
-            </Button>
-          )}
-        </div>
-        <div className="font-mono text-xs text-muted-foreground shrink-0">
-          Showing <strong className="text-foreground">{filteredRoles.length}</strong> of{" "}
-          <strong className="text-foreground">{roles.length}</strong> roles
-        </div>
-      </div>
-
       {filteredRoles.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-10 text-center bg-card">
-          <RiShieldKeyholeLine className="size-10 text-muted-foreground/60 mb-3" />
-          <h3 className="font-heading text-base font-semibold">
-            {selectedAppName
-              ? `No Dedicated Roles for ${selectedAppName}`
-              : search
-                ? "No Matching Roles"
-                : "No Roles Defined"}
-          </h3>
-          <p className="font-mono text-xs text-muted-foreground max-w-lg mt-1.5 leading-relaxed">
-            {selectedAppName
-              ? `App "${selectedApp}" does not have custom roles yet. Built-in system roles live under Platform Global. Click "+ Create Role" in the header to add app-specific roles for ${selectedApp}.`
-              : search
-                ? "No roles match your search query."
-                : "Create roles to bundle granular permissions across users and services."}
-          </p>
-          {(selectedApp !== "all" || search) && (
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <Card className="overflow-hidden rounded-none border-border/50 bg-card shadow-none">
+          <div className="border-b border-border/50 bg-muted/20 px-4 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-1 items-center gap-2">
+              <div className="relative flex-1 max-w-md">
+                <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search roles by code, name, or description..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-9 h-9 font-mono text-xs bg-background"
+                />
+              </div>
               {search && (
                 <Button
-                  variant="outline"
+                  type="button"
+                  variant="ghost"
                   size="sm"
+                  className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
                   onClick={() => setSearch("")}
-                  className="font-mono text-xs"
                 >
-                  Clear Search
-                </Button>
-              )}
-              {selectedApp !== "_global" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleAppChange("_global")}
-                  className="font-mono text-xs"
-                >
-                  View Platform Global Roles
-                </Button>
-              )}
-              {selectedApp !== "all" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleAppChange("all")}
-                  className="font-mono text-xs"
-                >
-                  Show All Apps
+                  <RiRestartLine className="mr-1 size-3.5" />
+                  Reset
                 </Button>
               )}
             </div>
-          )}
-        </div>
+            <div className="font-mono text-xs text-muted-foreground shrink-0">
+              Showing <strong className="text-foreground">0</strong> of{" "}
+              <strong className="text-foreground">{roles.length}</strong> roles
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center justify-center p-10 text-center">
+            <RiShieldKeyholeLine className="size-10 text-muted-foreground/60 mb-3" />
+            <h3 className="font-heading text-base font-semibold">
+              {selectedAppName
+                ? `No Dedicated Roles for ${selectedAppName}`
+                : search
+                  ? "No Matching Roles"
+                  : "No Roles Defined"}
+            </h3>
+            <p className="font-mono text-xs text-muted-foreground max-w-lg mt-1.5 leading-relaxed">
+              {selectedAppName
+                ? `App "${selectedApp}" does not have custom roles yet. Built-in directory roles live under Platform Global. Click "+ Create Role" above to define roles specifically for ${selectedApp}.`
+                : search
+                  ? "No roles match your search query."
+                  : "Create roles to bundle granular permissions across users and services."}
+            </p>
+            {(selectedApp !== "all" || search) && (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {search && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSearch("")}
+                    className="font-mono text-xs"
+                  >
+                    Clear Search
+                  </Button>
+                )}
+                {selectedApp !== "_global" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleAppChange("_global")}
+                    className="font-mono text-xs"
+                  >
+                    View Platform Global Roles
+                  </Button>
+                )}
+                {selectedApp !== "all" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleAppChange("all")}
+                    className="font-mono text-xs"
+                  >
+                    Show All Apps
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        </Card>
       ) : (
         <Card className="overflow-hidden rounded-none border-border/50 bg-card shadow-none">
+          {/* Integrated Search Header */}
+          <div className="border-b border-border/50 bg-muted/20 px-4 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-1 items-center gap-2">
+              <div className="relative flex-1 max-w-md">
+                <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search roles by code, name, or description..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-9 h-9 font-mono text-xs bg-background"
+                />
+              </div>
+              {search && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+                  onClick={() => setSearch("")}
+                >
+                  <RiRestartLine className="mr-1 size-3.5" />
+                  Reset
+                </Button>
+              )}
+            </div>
+            <div className="font-mono text-xs text-muted-foreground shrink-0">
+              Showing <strong className="text-foreground">{filteredRoles.length}</strong> of{" "}
+              <strong className="text-foreground">{roles.length}</strong> roles
+            </div>
+          </div>
+
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">
@@ -234,8 +266,8 @@ export function RolesTable({
 
                 return (
                   <TableRow key={r.id} className="font-mono text-xs hover:bg-muted/20">
-                    <TableCell className="whitespace-normal align-top max-w-md">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    <TableCell className="whitespace-normal max-w-md">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge
                           variant="outline"
                           className={`font-mono text-[11px] font-semibold ${
@@ -252,19 +284,19 @@ export function RolesTable({
                         {r.isSystem && (
                           <span
                             title="System-protected role cannot be deleted"
-                            className="inline-flex items-center gap-1 rounded-none bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                            className="inline-flex items-center gap-1 rounded-none bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground"
                           >
                             <RiLockLine className="size-3" />
                             System
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 font-sans text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                      <p className="mt-1 font-sans text-xs text-muted-foreground leading-relaxed">
                         {r.description || "No description provided"}
                       </p>
                     </TableCell>
 
-                    <TableCell className="align-top">
+                    <TableCell>
                       {r.appCode ? (
                         <button
                           type="button"
@@ -298,15 +330,15 @@ export function RolesTable({
                       )}
                     </TableCell>
 
-                    <TableCell className="whitespace-normal align-top">
-                      <div className="flex flex-col items-start gap-1.5">
+                    <TableCell className="whitespace-normal">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <RolePermissionsDialog
                           role={r}
                           allPermissions={permissions}
                           trigger={
                             <button
                               type="button"
-                              className="inline-flex items-center gap-1.5 rounded-none border border-border/50 bg-muted/40 px-2.5 py-1 font-mono text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted hover:text-foreground cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-none border border-border/60 bg-muted/40 px-2.5 py-1 font-mono text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted hover:text-foreground cursor-pointer"
                             >
                               <RiKey2Line className="size-3.5 text-primary" />
                               <span>
@@ -316,7 +348,7 @@ export function RolesTable({
                           }
                         />
                         {permCount > 0 ? (
-                          <div className="flex flex-wrap items-center gap-1">
+                          <>
                             {perms.slice(0, 2).map((code) => (
                               <span
                                 key={code}
@@ -330,16 +362,16 @@ export function RolesTable({
                                 +{permCount - 2} more
                               </span>
                             )}
-                          </div>
+                          </>
                         ) : (
                           <span className="font-mono text-[10px] text-muted-foreground/70">
-                            Self-service / minimal access
+                            Self-service account only
                           </span>
                         )}
                       </div>
                     </TableCell>
 
-                    <TableCell className="align-top text-right">
+                    <TableCell className="text-right">
                       <div className="inline-flex items-center justify-end gap-1">
                         <EditRoleDialog role={r} apps={apps} />
                         <Button

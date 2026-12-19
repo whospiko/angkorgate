@@ -102,9 +102,11 @@ export function filterRbacPermissions(
   permissions: Permission[],
   selectedApp = "all",
   selectedResource = "all",
-  search = ""
+  search = "",
+  selectedAction = "all"
 ): Permission[] {
   const q = search.trim().toLowerCase()
+  const actionFilter = selectedAction.trim().toLowerCase()
   return permissions.filter((p) => {
     const matchApp =
       selectedApp === "all"
@@ -114,6 +116,7 @@ export function filterRbacPermissions(
           : p.appCode === selectedApp
     if (!matchApp) return false
     if (selectedResource !== "all" && p.resource !== selectedResource) return false
+    if (actionFilter !== "all" && p.action.toLowerCase() !== actionFilter) return false
     if (!q) return true
     return (
       p.code.toLowerCase().includes(q) ||

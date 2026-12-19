@@ -36,11 +36,12 @@ describe("features/rbac: rbac-view.helpers", () => {
     )
   })
 
-  test("filterRbacRoles and filterRbacPermissions respect app scope, resource, and query", () => {
+  test("filterRbacRoles and filterRbacPermissions respect app scope, resource, action, and query", () => {
     assert.equal(filterRbacRoles(sampleRoles, "_global").length, 1)
     assert.equal(filterRbacRoles(sampleRoles, "sokha-pos").length, 1)
     assert.equal(filterRbacRoles(sampleRoles, "all", "cash").length, 1)
     assert.equal(filterRbacPermissions(samplePermissions, "sokha-pos", "pos").length, 1)
     assert.equal(filterRbacPermissions(samplePermissions, "_global", "all", "users:read").length, 1)
+    assert.equal(filterRbacPermissions(samplePermissions, "all", "all", "", "write").length, 1)
   })
 })

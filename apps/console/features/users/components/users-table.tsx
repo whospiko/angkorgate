@@ -164,6 +164,75 @@ export function UsersTable({
     { id: "unverified", label: "Unverified" },
   ]
 
+  const toolbarHeader = (
+    <div className="border-b border-border/50 bg-muted/20 px-4 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-1 flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[220px] max-w-md">
+          <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+          <Input
+            placeholder="Search name, email, phone, role, or app..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 h-9 font-mono text-xs bg-background"
+          />
+        </div>
+
+        <div className="flex items-center border border-border/60 bg-background p-0.5">
+          {statusTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-2.5 h-8 rounded-none font-mono text-[11px] transition-colors cursor-pointer ${
+                statusFilter === tab.id
+                  ? "bg-primary text-primary-foreground font-semibold"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <select
+          aria-label="Filter by role"
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value)}
+          className="h-9 rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
+        >
+          <option value="all">All Roles</option>
+          {roleOptions.map((role) => (
+            <option key={role} value={role}>
+              {role}
+            </option>
+          ))}
+        </select>
+
+        {hasActiveFilters && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => {
+              setSearch("")
+              setStatusFilter("all")
+              setRoleFilter("all")
+            }}
+          >
+            <RiRestartLine className="mr-1 size-3.5" />
+            Reset
+          </Button>
+        )}
+      </div>
+
+      <div className="font-mono text-xs text-muted-foreground shrink-0">
+        Showing <strong className="text-foreground">{filteredUsers.length}</strong> of{" "}
+        <strong className="text-foreground">{users.length}</strong> users
+      </div>
+    </div>
+  )
+
   return (
     <div className="space-y-4">
       {/* Standalone App Scope Filter Pills (hidden when controlled by UsersDirectoryView) */}
@@ -192,159 +261,94 @@ export function UsersTable({
         </div>
       )}
 
-      {/* Search, Status & Role Filter Toolbar */}
-      <div className="rounded-none border border-border/50 bg-card p-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[220px] max-w-md">
-            <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Search name, email, phone, role, or app..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 font-mono text-xs"
-            />
-          </div>
+      {/* Unified Directory Card */}
+      <Card className="overflow-hidden rounded-none border-border/50 bg-card shadow-none">
+        {toolbarHeader}
 
-          <div className="flex items-center border border-border/50 bg-muted/20 p-0.5">
-            {statusTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-2.5 h-8 rounded-none font-mono text-[11px] transition-colors cursor-pointer ${
-                  statusFilter === tab.id
-                    ? "bg-primary text-primary-foreground font-semibold"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <select
-            aria-label="Filter by role"
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="h-9 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 font-mono text-xs text-foreground outline-none"
-          >
-            <option value="all">All Roles</option>
-            {roleOptions.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
-
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
-              onClick={() => {
-                setSearch("")
-                setStatusFilter("all")
-                setRoleFilter("all")
-              }}
-            >
-              <RiRestartLine className="mr-1 size-3.5" />
-              Reset
-            </Button>
-          )}
-        </div>
-
-        <div className="font-mono text-xs text-muted-foreground shrink-0">
-          Showing <strong className="text-foreground">{filteredUsers.length}</strong> of{" "}
-          <strong className="text-foreground">{users.length}</strong> users
-        </div>
-      </div>
-
-      {filteredUsers.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-10 text-center bg-card">
-          <RiUserLine className="size-10 text-muted-foreground/60 mb-3" />
-          <h3 className="font-heading text-base font-semibold">
-            {selectedAppLabel
-              ? `No Users Assigned to ${selectedAppLabel}`
-              : hasActiveFilters
-                ? "No Matching Users"
-                : "No Users Found"}
-          </h3>
-          <p className="font-mono text-xs text-muted-foreground max-w-lg mt-1.5 leading-relaxed">
-            {selectedAppLabel ? (
-              selectedAppMeta?.requireAppAssignment ? (
-                <>
-                  Application <code className="text-foreground">{selectedApp}</code> is set to{" "}
-                  <strong className="text-foreground">Assigned Only</strong>, and no users are
-                  assigned yet. Assign accounts via &quot;Create User&quot;, &quot;Invite User&quot;,
-                  or the App&apos;s Users tab.
-                </>
+        {filteredUsers.length === 0 ? (
+          <div className="flex flex-col items-center justify-center p-10 text-center">
+            <RiUserLine className="size-10 text-muted-foreground/60 mb-3" />
+            <h3 className="font-heading text-base font-semibold">
+              {selectedAppLabel
+                ? `No Users Assigned to ${selectedAppLabel}`
+                : hasActiveFilters
+                  ? "No Matching Users"
+                  : "No Users Found"}
+            </h3>
+            <p className="font-mono text-xs text-muted-foreground max-w-lg mt-1.5 leading-relaxed">
+              {selectedAppLabel ? (
+                selectedAppMeta?.requireAppAssignment ? (
+                  <>
+                    Application <code className="text-foreground">{selectedApp}</code> is set to{" "}
+                    <strong className="text-foreground">Assigned Only</strong>, and no users are
+                    assigned yet. Assign accounts via &quot;Create User&quot;, &quot;Invite User&quot;,
+                    or the App&apos;s Users tab.
+                  </>
+                ) : (
+                  <>
+                    No users have an explicit per-app assignment for{" "}
+                    <code className="text-foreground">{selectedApp}</code> yet. Since it allows{" "}
+                    <strong className="text-foreground">All Active Users</strong>, any Global account
+                    can currently sign in.
+                  </>
+                )
+              ) : hasActiveFilters ? (
+                "No users matched your active search, status, or role filter."
               ) : (
-                <>
-                  No users have an explicit per-app assignment for{" "}
-                  <code className="text-foreground">{selectedApp}</code> yet. Since it allows{" "}
-                  <strong className="text-foreground">All Active Users</strong>, any Global account
-                  can currently sign in.
-                </>
-              )
-            ) : hasActiveFilters ? (
-              "No users matched your active search, status, or role filter."
-            ) : (
-              "No users registered in AngkorGate Core yet."
+                "No users registered in AngkorGate Core yet."
+              )}
+            </p>
+            {(selectedApp !== "all" || hasActiveFilters) && (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {hasActiveFilters && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSearch("")
+                      setStatusFilter("all")
+                      setRoleFilter("all")
+                    }}
+                    className="font-mono text-xs"
+                  >
+                    Clear Filters
+                  </Button>
+                )}
+                {selectedApp !== "_global" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleAppChange("_global")}
+                    className="font-mono text-xs"
+                  >
+                    View Global / Unassigned
+                  </Button>
+                )}
+                {selectedApp !== "all" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleAppChange("all")}
+                    className="font-mono text-xs"
+                  >
+                    Show All Users
+                  </Button>
+                )}
+                {selectedAppLabel && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="font-mono text-xs"
+                    render={<Link href={`/apps/${encodeURIComponent(selectedApp)}?tab=users`} />}
+                  >
+                    Assign Users in {selectedApp}
+                    <RiExternalLinkLine className="ml-1.5 size-3" />
+                  </Button>
+                )}
+              </div>
             )}
-          </p>
-          {(selectedApp !== "all" || hasActiveFilters) && (
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {hasActiveFilters && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSearch("")
-                    setStatusFilter("all")
-                    setRoleFilter("all")
-                  }}
-                  className="font-mono text-xs"
-                >
-                  Clear Filters
-                </Button>
-              )}
-              {selectedApp !== "_global" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleAppChange("_global")}
-                  className="font-mono text-xs"
-                >
-                  View Global / Unassigned
-                </Button>
-              )}
-              {selectedApp !== "all" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleAppChange("all")}
-                  className="font-mono text-xs"
-                >
-                  Show All Users
-                </Button>
-              )}
-              {selectedAppLabel && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="font-mono text-xs"
-                  render={<Link href={`/apps/${encodeURIComponent(selectedApp)}?tab=users`} />}
-                >
-                  Assign Users in {selectedApp}
-                  <RiExternalLinkLine className="ml-1.5 size-3" />
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-      ) : (
-        <Card className="overflow-hidden rounded-none border-border/50 bg-card shadow-none">
+          </div>
+        ) : (
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">
@@ -365,7 +369,9 @@ export function UsersTable({
                     ? u.email || u.phone
                     : u.email && u.phone
                       ? u.phone
-                      : u.id.slice(0, 12) + "…"
+                      : !u.email && !u.phone
+                        ? `#${u.id.slice(0, 8)}`
+                        : null
                 const rolesList = u.roles && u.roles.length > 0 ? u.roles : ["CUSTOMER"]
 
                 return (
@@ -386,9 +392,11 @@ export function UsersTable({
                           >
                             {displayName}
                           </Link>
-                          <div className="font-mono text-[11px] text-muted-foreground truncate max-w-[240px]">
-                            {secondaryIdentity}
-                          </div>
+                          {secondaryIdentity && (
+                            <div className="font-mono text-[11px] text-muted-foreground truncate max-w-[240px]">
+                              {secondaryIdentity}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </TableCell>
@@ -575,8 +583,8 @@ export function UsersTable({
               })}
             </TableBody>
           </Table>
-        </Card>
-      )}
+        )}
+      </Card>
     </div>
   )
 }
