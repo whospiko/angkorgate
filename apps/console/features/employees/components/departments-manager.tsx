@@ -269,7 +269,7 @@ export function DepartmentsManager({
           <RiCommunityLine className="size-8 text-muted-foreground/60 mb-2" />
           <h4 className="font-heading text-sm font-semibold">No Departments Configured</h4>
           <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
-            Click &quot;Seed Clinic&quot;, &quot;Seed Hotel&quot;, &quot;Seed POS&quot;, or &quot;Add Department&quot; above to initialize organizational units.
+            Click &quot;Add Department&quot; above to initialize your first organizational unit.
           </p>
         </div>
       ) : (

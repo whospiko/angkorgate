@@ -1,8 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
+import { cn } from "cn"
 import {
   Table,
   TableBody,
@@ -13,9 +14,8 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,33 +24,39 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  RiUserLine,
-  RiCommunityLine,
-  RiSuitcaseLine,
-  RiMoreLine,
-  RiEyeLine,
-  RiEditLine,
-  RiDeleteBinLine,
-  RiSearchLine,
-  RiCloseLine,
-  RiUserFollowLine,
+  RiAlertLine,
   RiArrowLeftSLine,
   RiArrowRightSLine,
-  RiAlertLine,
+  RiCalendar2Line,
+  RiCalendarEventLine,
+  RiCloseLine,
+  RiCommunityLine,
+  RiContactsBook2Line,
+  RiDeleteBinLine,
+  RiDownload2Line,
+  RiEditLine,
+  RiEyeLine,
+  RiFileList3Line,
   RiFileTextLine,
+  RiMoreLine,
+  RiNodeTree,
+  RiSearchLine,
+  RiSuitcaseLine,
+  RiUserFollowLine,
+  RiUserLine,
 } from "@remixicon/react"
 import type {
+  AttendanceLog,
   Department,
   DepartmentTreeNode,
-  OrgChartNode,
-  JobTitle,
   Employee,
-  LeaveRequest,
+  ExpiringEmployeeDocument,
+  JobTitle,
   LeavePolicy,
+  LeaveRequest,
+  OrgChartNode,
   PublicHoliday,
   TeamRosterData,
-  AttendanceLog,
-  ExpiringEmployeeDocument,
 } from "../types/employees.types"
 import {
   deleteEmployeeAction,
@@ -58,7 +64,6 @@ import {
 } from "../server/employees-actions"
 import { downloadCsvFile } from "@/lib/csv-download"
 import { UserAvatar } from "@/components/user-avatar"
-import { RiDownload2Line } from "@remixicon/react"
 import { CreateEmployeeDialog } from "./create-employee-dialog"
 import { BulkImportEmployeesDialog } from "./bulk-import-employees-dialog"
 import { EditEmployeeDialog } from "./edit-employee-dialog"
@@ -73,6 +78,11 @@ import type { Role } from "@/features/rbac/types/rbac.types"
 import type { User } from "@/features/users/types/users.types"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import { HrAppScopeBadge, HrAppScopeBar } from "./hr-app-scope-bar"
+import {
+  buildEmployeesUrl,
+  resolveEmployeesTab,
+  type EmployeesTab,
+} from "../lib/employees-nav.helpers"
 
 interface EmployeesOverviewProps {
   departments: Department[]
@@ -98,6 +108,37 @@ interface EmployeesOverviewProps {
   initialDepartment?: string
   initialJobTitle?: string
   initialTab?: string
+}
+
+interface NavGroupItem {
+  id: EmployeesTab
+  label: string
+  subtitle: string
+  badge?: string
+  highlightAmber?: boolean
+}
+
+function TabIcon({ tab, active }: { tab: EmployeesTab; active?: boolean }) {
+  const cls = cn(
+    "size-4 shrink-0",
+    active ? "text-primary" : "text-muted-foreground"
+  )
+  switch (tab) {
+    case "staff":
+      return <RiContactsBook2Line className={cls} />
+    case "roster":
+      return <RiCalendar2Line className={cls} />
+    case "org-chart":
+      return <RiNodeTree className={cls} />
+    case "leaves":
+      return <RiFileList3Line className={cls} />
+    case "holidays":
+      return <RiCalendarEventLine className={cls} />
+    case "departments":
+      return <RiCommunityLine className={cls} />
+    case "job-titles":
+      return <RiSuitcaseLine className={cls} />
+  }
 }
 
 export function EmployeesOverview({
@@ -138,13 +179,20 @@ export function EmployeesOverview({
   const [deptFilter, setDeptFilter] = useState(initialDepartment)
   const [jtFilter, setJtFilter] = useState(initialJobTitle)
   const [selectedApp, setSelectedApp] = useState(initialAppFilter || "all")
-  const [activeTab, setActiveTab] = useState(initialTab || "staff")
+  const [activeTab, setActiveTab] = useState<EmployeesTab>(() =>
+    resolveEmployeesTab(initialTab)
+  )
+
+  useEffect(() => {
+    setActiveTab(resolveEmployeesTab(initialTab))
+  }, [initialTab])
 
   const totalPages = Math.max(1, Math.ceil(total / limit))
   const usersById = new Map(users.map((u) => [u.id, u]))
   const activeAppScope = selectedApp !== "all" ? selectedApp : undefined
   const activeCreateDefaultApp =
     selectedApp !== "all" && selectedApp !== "_global" ? selectedApp : ""
+  const pendingLeavesCount = leaveRequests.filter((l) => l.status === "PENDING").length
 
   const extraAppCodes = Array.from(
     new Set([
@@ -162,25 +210,34 @@ export function EmployeesOverview({
     jobTitleCode?: string
     app?: string
     page?: number
+    tab?: EmployeesTab
   }) => {
-    const params = new URLSearchParams()
-    const s = next.search !== undefined ? next.search : searchText
-    const st = next.status !== undefined ? next.status : statusFilter
-    const d = next.departmentCode !== undefined ? next.departmentCode : deptFilter
-    const j = next.jobTitleCode !== undefined ? next.jobTitleCode : jtFilter
-    const appVal = next.app !== undefined ? next.app : selectedApp
-    const p = next.page !== undefined ? next.page : 1
+    const url = buildEmployeesUrl(pathname || "/employees", {
+      tab: next.tab ?? activeTab,
+      app: next.app !== undefined ? next.app : selectedApp,
+      search: next.search !== undefined ? next.search : searchText,
+      status: next.status !== undefined ? next.status : statusFilter,
+      departmentCode: next.departmentCode !== undefined ? next.departmentCode : deptFilter,
+      jobTitleCode: next.jobTitleCode !== undefined ? next.jobTitleCode : jtFilter,
+      page: next.page !== undefined ? next.page : 1,
+    })
+    router.push(url)
+  }
 
-    if (activeTab && activeTab !== "staff") params.set("tab", activeTab)
-    if (appVal && appVal !== "all") params.set("app", appVal)
-    if (s.trim()) params.set("search", s.trim())
-    if (st) params.set("status", st)
-    if (d) params.set("departmentCode", d)
-    if (j) params.set("jobTitleCode", j)
-    if (p > 1) params.set("page", String(p))
-
-    const qs = params.toString()
-    router.push(qs ? `${pathname}?${qs}` : pathname)
+  const handleTabSelect = (nextTab: EmployeesTab) => {
+    setActiveTab(nextTab)
+    if (typeof window !== "undefined") {
+      const nextUrl = buildEmployeesUrl(pathname || "/employees", {
+        tab: nextTab,
+        app: selectedApp,
+        search: searchText,
+        status: statusFilter,
+        departmentCode: deptFilter,
+        jobTitleCode: jtFilter,
+        page,
+      })
+      window.history.replaceState(null, "", nextUrl)
+    }
   }
 
   const handleAppChange = (nextApp: string) => {
@@ -200,11 +257,12 @@ export function EmployeesOverview({
     setStatusFilter("")
     setDeptFilter("")
     setJtFilter("")
-    const params = new URLSearchParams()
-    if (activeTab && activeTab !== "staff") params.set("tab", activeTab)
-    if (selectedApp && selectedApp !== "all") params.set("app", selectedApp)
-    const qs = params.toString()
-    router.push(qs ? `${pathname}?${qs}` : pathname)
+    router.push(
+      buildEmployeesUrl(pathname || "/employees", {
+        tab: activeTab,
+        app: selectedApp,
+      })
+    )
   }
 
   const handleDelete = async (emp: Employee) => {
@@ -230,8 +288,71 @@ export function EmployeesOverview({
     initialSearch || initialStatus || initialDepartment || initialJobTitle
   )
 
+  const navGroups: { title: string; items: NavGroupItem[] }[] = [
+    {
+      title: "People",
+      items: [
+        {
+          id: "staff",
+          label: "Staff Directory",
+          subtitle: "Profiles & accounts",
+          badge: String(total),
+        },
+        {
+          id: "roster",
+          label: "Team Roster",
+          subtitle: "Weekly shifts",
+          badge: "7d",
+        },
+        {
+          id: "org-chart",
+          label: "Org Chart",
+          subtitle: "Reporting hierarchy",
+        },
+      ],
+    },
+    {
+      title: "Time Off",
+      items: [
+        {
+          id: "leaves",
+          label: "Leave Queue",
+          subtitle: "Approvals & balances",
+          badge: String(pendingLeavesCount),
+          highlightAmber: pendingLeavesCount > 0,
+        },
+        {
+          id: "holidays",
+          label: "Public Holidays",
+          subtitle: "Observed dates",
+          badge: String(publicHolidays.length),
+        },
+      ],
+    },
+    {
+      title: "Structure",
+      items: [
+        {
+          id: "departments",
+          label: "Departments",
+          subtitle: "Units & teams",
+          badge: String(departments.length),
+        },
+        {
+          id: "job-titles",
+          label: "Job Titles",
+          subtitle: "Staff roles",
+          badge: String(jobTitles.length),
+        },
+      ],
+    },
+  ]
+
+  const flatNavItems = navGroups.flatMap((g) => g.items)
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Compact Application Scope Bar */}
       <HrAppScopeBar
         apps={apps}
         selectedApp={selectedApp}
@@ -241,16 +362,17 @@ export function EmployeesOverview({
         extraCodes={extraAppCodes}
       />
 
+      {/* Expiring Documents Banner (only shown when documents need attention) */}
       {expiringDocuments.length > 0 && (
-        <div className="rounded-none border border-amber-500/40 bg-amber-500/10 p-4 space-y-2.5">
+        <div className="space-y-2.5 rounded-none border border-amber-500/40 bg-amber-500/10 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
               <RiAlertLine className="size-4 shrink-0" />
-              <span className="text-xs font-mono font-semibold uppercase tracking-wider">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider">
                 Contract &amp; Document Expiry Alert ({expiringDocuments.length})
               </span>
             </div>
-            <span className="text-[11px] font-mono text-amber-700/80 dark:text-amber-300/80">
+            <span className="font-mono text-[11px] text-amber-700/80 dark:text-amber-300/80">
               Expiring within 30 days or already expired
             </span>
           </div>
@@ -260,7 +382,7 @@ export function EmployeesOverview({
               return (
                 <div
                   key={doc.id}
-                  className="flex items-center justify-between gap-2 rounded-none border border-amber-500/25 bg-background/80 px-2.5 py-1.5 text-xs font-mono"
+                  className="flex items-center justify-between gap-2 rounded-none border border-amber-500/25 bg-background/80 px-2.5 py-1.5 font-mono text-xs"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 truncate font-medium text-foreground">
@@ -269,7 +391,13 @@ export function EmployeesOverview({
                     </div>
                     <div className="truncate text-[11px] text-muted-foreground">
                       {doc.title} &middot;{" "}
-                      <span className={doc.isExpired ? "text-destructive font-medium" : "text-amber-600 dark:text-amber-400"}>
+                      <span
+                        className={
+                          doc.isExpired
+                            ? "font-medium text-destructive"
+                            : "text-amber-600 dark:text-amber-400"
+                        }
+                      >
                         {doc.isExpired
                           ? `Expired ${Math.abs(doc.daysRemaining)}d ago`
                           : doc.daysRemaining === 0
@@ -283,7 +411,7 @@ export function EmployeesOverview({
                       type="button"
                       variant="ghost"
                       size="xs"
-                      className="h-6 px-2 text-[11px] shrink-0"
+                      className="h-6 shrink-0 px-2 text-[11px]"
                       onClick={() => setSelectedViewEmployee(matchedEmp)}
                     >
                       View
@@ -294,448 +422,479 @@ export function EmployeesOverview({
             })}
           </div>
           {expiringDocuments.length > 6 && (
-            <p className="text-[11px] font-mono text-muted-foreground">
+            <p className="font-mono text-[11px] text-muted-foreground">
               +{expiringDocuments.length - 6} more expiring document(s)
             </p>
           )}
         </div>
       )}
 
-      {/* Top Metrics Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="border border-border/50">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
-              Total Staff
-            </CardTitle>
-            <RiUserLine className="size-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="font-heading text-2xl font-bold">{total}</div>
-            <p className="text-xs text-muted-foreground font-mono mt-1">
-              Registered personnel in system
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/50">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
-              Departments
-            </CardTitle>
-            <RiCommunityLine className="size-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="font-heading text-2xl font-bold">{departments.length}</div>
-            <p className="text-xs text-muted-foreground font-mono mt-1">
-              Active operational units
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/50">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
-              Job Titles
-            </CardTitle>
-            <RiSuitcaseLine className="size-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="font-heading text-2xl font-bold">{jobTitles.length}</div>
-            <p className="text-xs text-muted-foreground font-mono mt-1">
-              Defined staff roles
-            </p>
-          </CardContent>
-        </Card>
+      {/* Mobile / Tablet Horizontal Pill Bar (<lg) */}
+      <div
+        role="tablist"
+        aria-label="HR and organization sections"
+        className="flex flex-wrap gap-1.5 pb-1 lg:hidden"
+      >
+        {flatNavItems.map((item) => {
+          const active = activeTab === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => handleTabSelect(item.id)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-none border px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer",
+                active
+                  ? "border-primary/50 bg-primary/10 font-medium text-foreground"
+                  : "border-border/60 bg-card text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <TabIcon tab={item.id} active={active} />
+              <span>{item.label}</span>
+              {item.badge !== undefined && (
+                <Badge variant="secondary" className="h-4 px-1.5 py-0 font-mono text-[10px]">
+                  {item.badge}
+                </Badge>
+              )}
+            </button>
+          )
+        })}
       </div>
 
-      {/* Main Tabs Navigation */}
-      <Tabs
-        value={activeTab}
-        onValueChange={setActiveTab}
-        className="space-y-4 min-w-0 w-full"
-      >
-        <TabsList className="font-mono text-xs flex-wrap h-auto max-w-full">
-          <TabsTrigger value="staff">Staff Directory ({total})</TabsTrigger>
-          <TabsTrigger value="roster">Team Roster</TabsTrigger>
-          <TabsTrigger value="org-chart">Org Chart</TabsTrigger>
-          <TabsTrigger value="leaves">Leave Queue ({leaveRequests.filter((l) => l.status === "PENDING").length})</TabsTrigger>
-          <TabsTrigger value="holidays">Public Holidays ({publicHolidays.length})</TabsTrigger>
-          <TabsTrigger value="departments">Departments ({departments.length})</TabsTrigger>
-          <TabsTrigger value="job-titles">Job Titles ({jobTitles.length})</TabsTrigger>
-        </TabsList>
-
-        {/* Tab 1: Staff Directory */}
-        <TabsContent value="staff" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-heading text-base font-semibold">Staff Directory</h3>
-              <p className="font-mono text-xs text-muted-foreground">
-                Manage employee assignments, shift schedules, and status.
-              </p>
+      {/* Main Split Blade Layout: Grouped Vertical Rail + Active Section */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        {/* Desktop Grouped Vertical Navigation Rail */}
+        <nav
+          aria-label="HR and organization sections"
+          className="hidden w-60 shrink-0 flex-col gap-4 lg:flex"
+        >
+          {navGroups.map((group) => (
+            <div key={group.title} className="space-y-1">
+              <div className="px-3 pb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {group.title}
+              </div>
+              {group.items.map((item) => {
+                const active = activeTab === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleTabSelect(item.id)}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-2 rounded-none border px-3 py-2 text-left transition-all cursor-pointer",
+                      active
+                        ? "border-primary/40 bg-primary/10 text-foreground"
+                        : "border-transparent bg-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                    )}
+                  >
+                    <span className="flex min-w-0 items-start gap-2.5">
+                      <span className="mt-0.5">
+                        <TabIcon tab={item.id} active={active} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-mono text-xs font-medium">
+                          {item.label}
+                        </span>
+                        <span className="block truncate font-sans text-[10px] text-muted-foreground">
+                          {item.subtitle}
+                        </span>
+                      </span>
+                    </span>
+                    {item.badge !== undefined && (
+                      <Badge
+                        variant={active ? "outline" : "secondary"}
+                        className={cn(
+                          "h-4 shrink-0 px-1.5 py-0 font-mono text-[9px]",
+                          item.highlightAmber &&
+                            "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        )}
+                      >
+                        {item.badge}
+                      </Badge>
+                    )}
+                  </button>
+                )
+              })}
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="font-mono text-xs"
-              onClick={async () => {
-                const res = await exportEmployeesCsvAction({
-                  search: searchText || undefined,
-                  status: statusFilter || undefined,
-                  appCode: activeAppScope,
-                })
-                if (res.success && res.data) {
-                  downloadCsvFile(res.data.filename, res.data.csv)
-                }
-              }}
-            >
-              <RiDownload2Line className="mr-1.5 size-4" /> Export CSV
-            </Button>
-            <BulkImportEmployeesDialog />
-            <CreateEmployeeDialog
+          ))}
+        </nav>
+
+        {/* Active Content Pane */}
+        <div className="min-w-0 flex-1 space-y-4">
+          {activeTab === "staff" && (
+            <>
+              {/* Staff Header & Grouped Actions */}
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-heading text-base font-semibold">Staff Directory</h2>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    Manage staff profiles, schedules, and linked IAM accounts.
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="font-mono text-xs"
+                    onClick={async () => {
+                      const res = await exportEmployeesCsvAction({
+                        search: searchText || undefined,
+                        status: statusFilter || undefined,
+                        appCode: activeAppScope,
+                      })
+                      if (res.success && res.data) {
+                        downloadCsvFile(res.data.filename, res.data.csv)
+                      }
+                    }}
+                  >
+                    <RiDownload2Line className="mr-1.5 size-4" /> Export CSV
+                  </Button>
+                  <BulkImportEmployeesDialog />
+                  <CreateEmployeeDialog
+                    employees={employees}
+                    roles={roles}
+                    users={users}
+                    apps={apps}
+                    defaultAppCode={activeCreateDefaultApp}
+                  />
+                </div>
+              </div>
+
+              {/* Search & Filters Toolbar */}
+              <form
+                onSubmit={handleSearchSubmit}
+                className="flex flex-col gap-2 rounded-none border border-border/50 bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex flex-1 flex-wrap items-center gap-2 font-mono text-xs">
+                  <div className="relative min-w-[200px] flex-1">
+                    <RiSearchLine className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search name, EMP code, phone..."
+                      value={searchText}
+                      onChange={(e) => setSearchText(e.target.value)}
+                      className="h-9 pl-8 font-mono text-xs"
+                    />
+                  </div>
+
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setStatusFilter(val)
+                      pushFilters({ status: val, page: 1 })
+                    }}
+                    className="h-9 rounded-none border border-input bg-background/90 px-2.5 font-mono text-xs text-foreground outline-none focus-visible:border-primary dark:bg-black/25"
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="ON_LEAVE">ON_LEAVE</option>
+                    <option value="RESIGNED">RESIGNED</option>
+                    <option value="TERMINATED">TERMINATED</option>
+                  </select>
+
+                  <select
+                    value={deptFilter}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setDeptFilter(val)
+                      pushFilters({ departmentCode: val, page: 1 })
+                    }}
+                    className="h-9 rounded-none border border-input bg-background/90 px-2.5 font-mono text-xs text-foreground outline-none focus-visible:border-primary dark:bg-black/25"
+                  >
+                    <option value="">All Departments</option>
+                    {departments.map((d) => (
+                      <option key={d.code} value={d.code}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={jtFilter}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setJtFilter(val)
+                      pushFilters({ jobTitleCode: val, page: 1 })
+                    }}
+                    className="h-9 rounded-none border border-input bg-background/90 px-2.5 font-mono text-xs text-foreground outline-none focus-visible:border-primary dark:bg-black/25"
+                  >
+                    <option value="">All Job Titles</option>
+                    {jobTitles.map((jt) => (
+                      <option key={jt.code} value={jt.code}>
+                        {jt.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <Button type="submit" size="sm" variant="secondary" className="h-9 font-mono text-xs">
+                    Search
+                  </Button>
+
+                  {hasActiveFilters && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={handleResetFilters}
+                      className="h-9 font-mono text-xs text-muted-foreground"
+                    >
+                      <RiCloseLine className="mr-1 size-3.5" />
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              </form>
+
+              {actionError && (
+                <div className="rounded-none border border-destructive/20 bg-destructive/10 p-2.5 font-mono text-xs text-destructive">
+                  {actionError}
+                </div>
+              )}
+
+              {employees.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 bg-card p-12 text-center">
+                  <RiUserLine className="mb-3 size-10 text-muted-foreground/60" />
+                  <h3 className="font-heading text-base font-semibold">No Employees Found</h3>
+                  <p className="mt-1 max-w-sm font-mono text-xs text-muted-foreground">
+                    {hasActiveFilters
+                      ? "No staff matched your current filters."
+                      : 'No staff profiles found. Click "Add Employee" above to register your first staff member.'}
+                  </p>
+                </div>
+              ) : (
+                <Card className="overflow-hidden rounded-none border-border/50 bg-card shadow-none">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/30">
+                        <TableHead className="font-mono text-xs">Employee</TableHead>
+                        <TableHead className="font-mono text-xs">App</TableHead>
+                        <TableHead className="font-mono text-xs">Position / Dept</TableHead>
+                        <TableHead className="font-mono text-xs">Status</TableHead>
+                        <TableHead className="font-mono text-xs">Contact</TableHead>
+                        <TableHead className="font-mono text-xs">Account</TableHead>
+                        <TableHead className="font-mono text-xs">Onboarding</TableHead>
+                        <TableHead className="font-mono text-xs">Hired</TableHead>
+                        <TableHead className="text-right font-mono text-xs">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {employees.map((emp) => {
+                        const primaryPos =
+                          emp.positions?.find((p) => p.isPrimary) || emp.positions?.[0]
+                        return (
+                          <TableRow key={emp.id} className="font-mono text-xs">
+                            <TableCell className="font-medium text-foreground">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <UserAvatar
+                                  src={
+                                    emp.avatarUrl ||
+                                    (emp.userId ? usersById.get(emp.userId)?.avatarUrl : null)
+                                  }
+                                  fallbackSeed={emp.userId || emp.id}
+                                  name={emp.fullName}
+                                  className="size-8 shrink-0 border border-border/60 bg-muted"
+                                />
+                                <div className="min-w-0">
+                                  <div className="truncate font-sans text-sm font-semibold">
+                                    {emp.fullName}
+                                  </div>
+                                  <div className="font-mono text-[11px] font-bold text-primary">
+                                    {emp.employeeCode}
+                                  </div>
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <HrAppScopeBadge appCode={emp.appCode} />
+                            </TableCell>
+                            <TableCell className="text-[11px]">
+                              {primaryPos ? (
+                                <div className="space-y-0.5">
+                                  <div className="font-medium text-foreground">
+                                    {primaryPos.jobTitle?.name || primaryPos.jobTitle?.code || "Role"}
+                                  </div>
+                                  {primaryPos.department && (
+                                    <Badge variant="outline" className="font-mono text-[10px]">
+                                      {primaryPos.department.name}
+                                    </Badge>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground">Unassigned</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant="outline"
+                                className={`font-mono text-[10px] uppercase ${
+                                  emp.employmentStatus === "ACTIVE"
+                                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                    : emp.employmentStatus === "ON_LEAVE"
+                                      ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                                      : "border-border text-muted-foreground"
+                                }`}
+                              >
+                                {emp.employmentStatus || "ACTIVE"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-[11px] text-muted-foreground">
+                              <div>{emp.phone || "No phone"}</div>
+                              <div className="max-w-[150px] truncate">{emp.address || "—"}</div>
+                            </TableCell>
+                            <TableCell className="text-[11px]">
+                              {emp.userId ? (
+                                <Link
+                                  href={`/users/${emp.userId}`}
+                                  className="inline-flex max-w-[170px] items-center gap-1 text-primary hover:underline"
+                                  title={usersById.get(emp.userId)?.email || emp.userId}
+                                >
+                                  <RiUserFollowLine className="size-3.5 shrink-0" />
+                                  <span className="truncate">
+                                    {usersById.get(emp.userId)?.email ||
+                                      usersById.get(emp.userId)?.fullName ||
+                                      "Linked"}
+                                  </span>
+                                </Link>
+                              ) : (
+                                <span className="text-muted-foreground">Unlinked</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {(() => {
+                                const hasUser = Boolean(emp.userId)
+                                const hasPos = Boolean(emp.positions && emp.positions.length > 0)
+                                const hasSched = Boolean(emp.schedules?.some((s) => s.isActive))
+                                const done = [hasUser, hasPos, hasSched].filter(Boolean).length
+                                return (
+                                  <Badge
+                                    variant="outline"
+                                    className={`font-mono text-[10px] ${
+                                      done === 3
+                                        ? "border-emerald-500/40 text-emerald-500"
+                                        : "border-amber-500/40 text-amber-500"
+                                    }`}
+                                  >
+                                    {done}/3 {done === 3 ? "Ready" : "Setup"}
+                                  </Badge>
+                                )
+                              })()}
+                            </TableCell>
+                            <TableCell className="text-[11px] text-muted-foreground">
+                              {emp.hireDate ? emp.hireDate.split("T")[0] : "—"}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      disabled={deletingId === emp.id}
+                                    >
+                                      <RiMoreLine className="size-4" />
+                                    </Button>
+                                  }
+                                />
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => setSelectedViewEmployee(emp)}>
+                                    <RiEyeLine className="size-4" /> View Details &amp; Schedules
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => setSelectedEditEmployee(emp)}>
+                                    <RiEditLine className="size-4" /> Edit Profile
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    variant="destructive"
+                                    onClick={() => handleDelete(emp)}
+                                  >
+                                    <RiDeleteBinLine className="size-4" /> Delete
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+
+                  {totalPages > 1 && (
+                    <div className="flex items-center justify-between border-t border-border/50 px-4 py-2.5 font-mono text-xs text-muted-foreground">
+                      <span>
+                        Page {page} of {totalPages}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={page <= 1}
+                          onClick={() => pushFilters({ page: page - 1 })}
+                          className="h-7 px-2 font-mono text-xs"
+                        >
+                          <RiArrowLeftSLine className="size-4" /> Prev
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={page >= totalPages}
+                          onClick={() => pushFilters({ page: page + 1 })}
+                          className="h-7 px-2 font-mono text-xs"
+                        >
+                          Next <RiArrowRightSLine className="size-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              )}
+            </>
+          )}
+
+          {activeTab === "roster" && (
+            <TeamRosterView
+              initialRoster={initialRoster}
+              initialAttendance={initialAttendance}
+              departments={departments}
               employees={employees}
-              roles={roles}
-              users={users}
+            />
+          )}
+
+          {activeTab === "org-chart" && (
+            <OrgChartView orgChart={orgChart} departmentTree={departmentTree} />
+          )}
+
+          {activeTab === "leaves" && (
+            <LeaveQueueManager leaveRequests={leaveRequests} leavePolicies={leavePolicies} />
+          )}
+
+          {activeTab === "holidays" && (
+            <PublicHolidaysManager
+              holidays={publicHolidays}
               apps={apps}
               defaultAppCode={activeCreateDefaultApp}
             />
-          </div>
-
-          {/* Search & Filters Toolbar */}
-          <form
-            onSubmit={handleSearchSubmit}
-            className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-none border border-border/50 bg-card p-3"
-          >
-            <div className="flex flex-1 flex-wrap items-center gap-2 font-mono text-xs">
-              <div className="relative flex-1 min-w-[200px]">
-                <RiSearchLine className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search name, EMP code, phone..."
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                  className="pl-8 h-8 text-xs font-mono"
-                />
-              </div>
-
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setStatusFilter(val)
-                  pushFilters({ status: val, page: 1 })
-                }}
-                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
-              >
-                <option value="">All Statuses</option>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="ON_LEAVE">ON_LEAVE</option>
-                <option value="RESIGNED">RESIGNED</option>
-                <option value="TERMINATED">TERMINATED</option>
-              </select>
-
-              <select
-                value={deptFilter}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setDeptFilter(val)
-                  pushFilters({ departmentCode: val, page: 1 })
-                }}
-                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
-              >
-                <option value="">All Departments</option>
-                {departments.map((d) => (
-                  <option key={d.code} value={d.code}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={jtFilter}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setJtFilter(val)
-                  pushFilters({ jobTitleCode: val, page: 1 })
-                }}
-                className="h-8 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 text-xs font-mono text-foreground focus-visible:border-primary outline-none"
-              >
-                <option value="">All Job Titles</option>
-                {jobTitles.map((jt) => (
-                  <option key={jt.code} value={jt.code}>
-                    {jt.name}
-                  </option>
-                ))}
-              </select>
-
-              <Button type="submit" size="sm" variant="secondary" className="h-8 font-mono text-xs">
-                Search
-              </Button>
-
-              {hasActiveFilters && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={handleResetFilters}
-                  className="h-8 font-mono text-xs text-muted-foreground"
-                >
-                  <RiCloseLine className="mr-1 size-3.5" />
-                  Clear
-                </Button>
-              )}
-            </div>
-          </form>
-
-          {actionError && (
-            <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
-              {actionError}
-            </div>
           )}
 
-          {employees.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-border/60 p-12 text-center bg-card">
-              <RiUserLine className="size-10 text-muted-foreground/60 mb-3" />
-              <h3 className="font-heading text-base font-semibold">No Employees Found</h3>
-              <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
-                {hasActiveFilters
-                  ? "No staff matched your current filters."
-                  : 'No staff profiles found. Click "Add Employee" above to register your first staff member.'}
-              </p>
-            </div>
-          ) : (
-            <div className="rounded-none border border-border/50 bg-card overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/30">
-                    <TableHead className="font-mono text-xs">Employee</TableHead>
-                    <TableHead className="font-mono text-xs">App</TableHead>
-                    <TableHead className="font-mono text-xs">Position / Dept</TableHead>
-                    <TableHead className="font-mono text-xs">Status</TableHead>
-                    <TableHead className="font-mono text-xs">Contact</TableHead>
-                    <TableHead className="font-mono text-xs">Account</TableHead>
-                    <TableHead className="font-mono text-xs">Onboarding</TableHead>
-                    <TableHead className="font-mono text-xs">Hired</TableHead>
-                    <TableHead className="font-mono text-xs text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {employees.map((emp) => {
-                    const primaryPos =
-                      emp.positions?.find((p) => p.isPrimary) || emp.positions?.[0]
-                    return (
-                      <TableRow key={emp.id} className="font-mono text-xs">
-                        <TableCell className="font-medium text-foreground">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <UserAvatar
-                              src={
-                                emp.avatarUrl ||
-                                (emp.userId ? usersById.get(emp.userId)?.avatarUrl : null)
-                              }
-                              fallbackSeed={emp.userId || emp.id}
-                              name={emp.fullName}
-                              className="size-8 shrink-0 border border-border/60 bg-muted"
-                            />
-                            <div className="min-w-0">
-                              <div className="font-sans text-sm font-semibold truncate">{emp.fullName}</div>
-                              <div className="text-[11px] text-primary font-bold font-mono">
-                                {emp.employeeCode}
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <HrAppScopeBadge appCode={emp.appCode} />
-                        </TableCell>
-                        <TableCell className="text-[11px]">
-                          {primaryPos ? (
-                            <div className="space-y-0.5">
-                              <div className="font-medium text-foreground">
-                                {primaryPos.jobTitle?.name || primaryPos.jobTitle?.code || "Role"}
-                              </div>
-                              {primaryPos.department && (
-                                <Badge variant="outline" className="font-mono text-[10px]">
-                                  {primaryPos.department.name}
-                                </Badge>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground">Unassigned</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={`font-mono text-[10px] uppercase ${
-                              emp.employmentStatus === "ACTIVE"
-                                ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
-                                : emp.employmentStatus === "ON_LEAVE"
-                                ? "border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10"
-                                : "border-border text-muted-foreground"
-                            }`}
-                          >
-                            {emp.employmentStatus || "ACTIVE"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-[11px]">
-                          <div>{emp.phone || "No phone"}</div>
-                          <div className="truncate max-w-[150px]">{emp.address || "—"}</div>
-                        </TableCell>
-                        <TableCell className="text-[11px]">
-                          {emp.userId ? (
-                            <Link
-                              href={`/users/${emp.userId}`}
-                              className="inline-flex items-center gap-1 text-primary hover:underline max-w-[170px]"
-                              title={usersById.get(emp.userId)?.email || emp.userId}
-                            >
-                              <RiUserFollowLine className="size-3.5 shrink-0" />
-                              <span className="truncate">
-                                {usersById.get(emp.userId)?.email ||
-                                  usersById.get(emp.userId)?.fullName ||
-                                  "Linked"}
-                              </span>
-                            </Link>
-                          ) : (
-                            <span className="text-muted-foreground">Unlinked</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {(() => {
-                            const hasUser = Boolean(emp.userId)
-                            const hasPos = Boolean(emp.positions && emp.positions.length > 0)
-                            const hasSched = Boolean(emp.schedules?.some((s) => s.isActive))
-                            const done = [hasUser, hasPos, hasSched].filter(Boolean).length
-                            return (
-                              <Badge
-                                variant="outline"
-                                className={`font-mono text-[10px] ${
-                                  done === 3
-                                    ? "border-emerald-500/40 text-emerald-500"
-                                    : "border-amber-500/40 text-amber-500"
-                                }`}
-                              >
-                                {done}/3 {done === 3 ? "Ready" : "Setup"}
-                              </Badge>
-                            )
-                          })()}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-[11px]">
-                          {emp.hireDate ? emp.hireDate.split("T")[0] : "—"}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  disabled={deletingId === emp.id}
-                                >
-                                  <RiMoreLine className="size-4" />
-                                </Button>
-                              }
-                            />
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => setSelectedViewEmployee(emp)}>
-                                <RiEyeLine className="size-4" /> View Details & Schedules
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => setSelectedEditEmployee(emp)}>
-                                <RiEditLine className="size-4" /> Edit Profile
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                variant="destructive"
-                                onClick={() => handleDelete(emp)}
-                              >
-                                <RiDeleteBinLine className="size-4" /> Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between border-t border-border/50 px-4 py-2.5 font-mono text-xs text-muted-foreground">
-                  <span>
-                    Page {page} of {totalPages}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={page <= 1}
-                      onClick={() => pushFilters({ page: page - 1 })}
-                      className="h-7 px-2 font-mono text-xs"
-                    >
-                      <RiArrowLeftSLine className="size-4" /> Prev
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={page >= totalPages}
-                      onClick={() => pushFilters({ page: page + 1 })}
-                      className="h-7 px-2 font-mono text-xs"
-                    >
-                      Next <RiArrowRightSLine className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
+          {activeTab === "departments" && (
+            <DepartmentsManager
+              departments={departments}
+              apps={apps}
+              defaultAppCode={activeCreateDefaultApp}
+            />
           )}
-        </TabsContent>
 
-        {/* Tab 2: Team Roster & Attendance */}
-        <TabsContent value="roster" className="min-w-0">
-          <TeamRosterView
-            initialRoster={initialRoster}
-            initialAttendance={initialAttendance}
-            departments={departments}
-            employees={employees}
-          />
-        </TabsContent>
-
-        {/* Tab 3: Org Chart */}
-        <TabsContent value="org-chart">
-          <OrgChartView orgChart={orgChart} departmentTree={departmentTree} />
-        </TabsContent>
-
-        {/* Tab 3: Leave Queue */}
-        <TabsContent value="leaves">
-          <LeaveQueueManager leaveRequests={leaveRequests} leavePolicies={leavePolicies} />
-        </TabsContent>
-
-        {/* Tab 4: Public Holidays */}
-        <TabsContent value="holidays">
-          <PublicHolidaysManager
-            holidays={publicHolidays}
-            apps={apps}
-            defaultAppCode={activeCreateDefaultApp}
-          />
-        </TabsContent>
-
-        {/* Tab 4: Departments */}
-        <TabsContent value="departments">
-          <DepartmentsManager
-            departments={departments}
-            apps={apps}
-            defaultAppCode={activeCreateDefaultApp}
-          />
-        </TabsContent>
-
-        {/* Tab 3: Job Titles */}
-        <TabsContent value="job-titles">
-          <JobTitlesManager
-            jobTitles={jobTitles}
-            apps={apps}
-            defaultAppCode={activeCreateDefaultApp}
-          />
-        </TabsContent>
-      </Tabs>
+          {activeTab === "job-titles" && (
+            <JobTitlesManager
+              jobTitles={jobTitles}
+              apps={apps}
+              defaultAppCode={activeCreateDefaultApp}
+            />
+          )}
+        </div>
+      </div>
 
       {/* Details Dialog */}
       {selectedViewEmployee && (

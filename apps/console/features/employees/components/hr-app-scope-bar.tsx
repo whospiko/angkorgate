@@ -40,12 +40,13 @@ export function HrAppScopeBar({
   const activeSetting = apps.find((a) => a.appCode === selectedApp)
 
   return (
-    <div className="rounded-none border border-border/60 bg-card p-3.5 space-y-2.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mr-1">
-          <RiAppsLine className="size-3.5 text-primary" />
-          Target Application:
-        </span>
+    <div className="rounded-none border border-border/60 bg-card px-3.5 py-2.5 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mr-1">
+            <RiAppsLine className="size-3.5 text-primary" />
+            Target Application:
+          </span>
 
         <button
           type="button"
@@ -82,7 +83,7 @@ export function HrAppScopeBar({
               type="button"
               onClick={() => onSelectApp(item.code)}
               title={`${item.label} (${item.code})`}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors border ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors border cursor-pointer ${
                 isActive
                   ? "bg-primary text-primary-foreground border-primary font-semibold"
                   : "bg-muted/50 text-muted-foreground border-border/50 hover:bg-muted hover:text-foreground"
@@ -96,37 +97,6 @@ export function HrAppScopeBar({
             </button>
           )
         })}
-      </div>
-
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-border/40 text-xs">
-        <div className="flex items-start gap-2 text-muted-foreground font-mono text-[11px] leading-relaxed">
-          <RiInformationLine className="size-3.5 text-primary shrink-0 mt-0.5" />
-          {selectedApp === "all" ? (
-            <span>
-              Showing all <strong className="text-foreground">Shared / Global</strong> and{" "}
-              <strong className="text-foreground">App-Scoped</strong> {scopeLabel} across registered clients.
-            </span>
-          ) : selectedApp === "_global" ? (
-            <span>
-              <strong className="text-foreground">Shared / Global</strong>: Organization {scopeLabel} not tied to a single client app (shared staff, national holidays, or platform-wide policies).
-            </span>
-          ) : (
-            <span className="flex flex-wrap items-center gap-1.5">
-              <span>
-                Scoped to{" "}
-                <strong className="text-foreground">{activeSetting?.name || selectedApp}</strong> (
-                <code className="text-foreground">{selectedApp}</code>)
-              </span>
-              {activeSetting && (
-                <Badge
-                  variant="outline"
-                  className="rounded-none font-mono text-[10px] border-primary/30 bg-primary/10 text-primary"
-                >
-                  {activeSetting.rbacMode || "APP_LOCAL"}
-                </Badge>
-              )}
-            </span>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0 font-mono text-[11px]">
@@ -162,6 +132,36 @@ export function HrAppScopeBar({
             </Link>
           )}
         </div>
+      </div>
+
+      <div className="flex items-start gap-2 pt-1.5 border-t border-border/40 text-muted-foreground font-mono text-[11px] leading-relaxed">
+        <RiInformationLine className="size-3.5 text-primary shrink-0 mt-0.5" />
+        {selectedApp === "all" ? (
+          <span>
+            Showing all <strong className="text-foreground">Shared / Global</strong> and{" "}
+            <strong className="text-foreground">App-Scoped</strong> {scopeLabel} across registered clients.
+          </span>
+        ) : selectedApp === "_global" ? (
+          <span>
+            <strong className="text-foreground">Shared / Global</strong>: Organization {scopeLabel} not tied to a single client app (shared staff, national holidays, or platform-wide policies).
+          </span>
+        ) : (
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span>
+              Scoped to{" "}
+              <strong className="text-foreground">{activeSetting?.name || selectedApp}</strong> (
+              <code className="text-foreground">{selectedApp}</code>)
+            </span>
+            {activeSetting && (
+              <Badge
+                variant="outline"
+                className="rounded-none font-mono text-[10px] border-primary/30 bg-primary/10 text-primary"
+              >
+                {activeSetting.rbacMode || "APP_LOCAL"}
+              </Badge>
+            )}
+          </span>
+        )}
       </div>
     </div>
   )

@@ -1,10 +1,7 @@
 import Link from "next/link"
 import {
   RiCalendarCheckLine,
-  RiCommunityLine,
   RiContactsBook2Line,
-  RiFileList3Line,
-  RiUserLine,
 } from "@remixicon/react"
 import { EntraPageHeader } from "@/components/entra-page-header"
 import { Badge } from "@/components/ui/badge"
@@ -120,94 +117,24 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
               ]
             : []),
         ]}
-        commandBar={
-          <>
-            <Button
-              variant="outline"
-              size="xs"
-              render={
-                <Link
-                  href={
-                    appScopeParam
-                      ? `/employees?app=${encodeURIComponent(appScopeParam)}`
-                      : "/employees"
-                  }
-                />
-              }
-              className="rounded-none border-border bg-card font-mono text-xs shadow-none"
-            >
-              <RiContactsBook2Line className="size-3.5" />
-              Staff Directory
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              render={
-                <Link
-                  href={
-                    appScopeParam
-                      ? `/employees?tab=departments&app=${encodeURIComponent(appScopeParam)}`
-                      : "/employees?tab=departments"
-                  }
-                />
-              }
-              className="rounded-none border-border bg-card font-mono text-xs shadow-none"
-            >
-              <RiCommunityLine className="size-3.5" />
-              Departments
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              render={
-                <Link
-                  href={
-                    appScopeParam
-                      ? `/employees?tab=roster&app=${encodeURIComponent(appScopeParam)}`
-                      : "/employees?tab=roster"
-                  }
-                />
-              }
-              className="rounded-none border-border bg-card font-mono text-xs shadow-none"
-            >
-              <RiUserLine className="size-3.5" />
-              Team Roster
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              render={
-                <Link
-                  href={
-                    appScopeParam
-                      ? `/employees?tab=leaves&app=${encodeURIComponent(appScopeParam)}`
-                      : "/employees?tab=leaves"
-                  }
-                />
-              }
-              className="rounded-none border-border bg-card font-mono text-xs shadow-none"
-            >
-              <RiFileList3Line className="size-3.5" />
-              Leave Queue
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              render={
-                <Link
-                  href={
-                    appScopeParam
-                      ? `/attendance?app=${encodeURIComponent(appScopeParam)}`
-                      : "/attendance"
-                  }
-                />
-              }
-              className="rounded-none border-border bg-card font-mono text-xs shadow-none"
-            >
-              <RiCalendarCheckLine className="size-3.5" />
-              Attendance &amp; Policies
-            </Button>
-          </>
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            render={
+              <Link
+                href={
+                  appScopeParam
+                    ? `/attendance?app=${encodeURIComponent(appScopeParam)}`
+                    : "/attendance"
+                }
+              />
+            }
+            className="rounded-none border-border bg-card font-mono text-xs shadow-none"
+          >
+            <RiCalendarCheckLine className="mr-1.5 size-3.5" />
+            Attendance &amp; Policies
+          </Button>
         }
       />
 

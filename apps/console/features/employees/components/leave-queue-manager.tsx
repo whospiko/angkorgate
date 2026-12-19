@@ -108,15 +108,15 @@ export function LeaveQueueManager({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1">
           <h3 className="font-heading text-base font-semibold">Leave & Time-Off Queue</h3>
           <p className="font-mono text-xs text-muted-foreground">
-            Review employee leave requests. Approved leave automatically updates date-level schedule availability.
+            Review employee leave requests and sync schedule availability.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <select
             value={routingFilter}
             onChange={(e) => setRoutingFilter(e.target.value)}
