@@ -85,6 +85,16 @@ export default async function AppDetailPage({
                 Assigned Only
               </Badge>
             )}
+            <Badge
+              variant="outline"
+              className={
+                app.registrationEnabled
+                  ? "rounded-none border-emerald-500/40 bg-emerald-500/10 font-mono text-xs text-emerald-700 dark:text-emerald-300"
+                  : "rounded-none font-mono text-xs text-muted-foreground"
+              }
+            >
+              {app.registrationEnabled ? "Sign-Up Open" : "Sign-Up Closed"}
+            </Badge>
           </div>
         }
         meta={[

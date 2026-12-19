@@ -9,6 +9,15 @@ export type ClientDetailTab =
   | "simulator"
   | "export"
 
+export type AppSettingsSection =
+  | "overview"
+  | "urls"
+  | "flows"
+  | "registration"
+  | "danger"
+
+export type AppFlowPreset = "spa" | "confidential" | "m2m" | "custom"
+
 const VALID_CLIENT_DETAIL_TABS: readonly ClientDetailTab[] = [
   "settings",
   "credentials",
@@ -19,11 +28,65 @@ const VALID_CLIENT_DETAIL_TABS: readonly ClientDetailTab[] = [
   "export",
 ]
 
+const VALID_APP_SETTINGS_SECTIONS: readonly AppSettingsSection[] = [
+  "overview",
+  "urls",
+  "flows",
+  "registration",
+  "danger",
+]
+
 export function resolveClientDetailTab(rawTab?: string | null): ClientDetailTab {
   if (rawTab && (VALID_CLIENT_DETAIL_TABS as readonly string[]).includes(rawTab)) {
     return rawTab as ClientDetailTab
   }
   return "settings"
+}
+
+export function resolveAppSettingsSection(rawSection?: string | null): AppSettingsSection {
+  if (
+    rawSection &&
+    (VALID_APP_SETTINGS_SECTIONS as readonly string[]).includes(rawSection)
+  ) {
+    return rawSection as AppSettingsSection
+  }
+  return "overview"
+}
+
+export function resolveFlowPreset(flags: {
+  isPublicClient: boolean
+  standardFlowEnabled: boolean
+  requirePkce: boolean
+  directAccessGrantsEnabled: boolean
+  serviceAccountsEnabled: boolean
+}): AppFlowPreset {
+  if (
+    flags.isPublicClient &&
+    flags.standardFlowEnabled &&
+    flags.requirePkce &&
+    !flags.directAccessGrantsEnabled &&
+    !flags.serviceAccountsEnabled
+  ) {
+    return "spa"
+  }
+  if (
+    !flags.isPublicClient &&
+    flags.standardFlowEnabled &&
+    flags.requirePkce &&
+    !flags.directAccessGrantsEnabled &&
+    !flags.serviceAccountsEnabled
+  ) {
+    return "confidential"
+  }
+  if (
+    !flags.isPublicClient &&
+    !flags.standardFlowEnabled &&
+    !flags.directAccessGrantsEnabled &&
+    flags.serviceAccountsEnabled
+  ) {
+    return "m2m"
+  }
+  return "custom"
 }
 
 export function getAppDetailHref(appCode: string, tab?: ClientDetailTab): string {

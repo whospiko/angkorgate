@@ -6,7 +6,9 @@ import {
   matchesRedirectUriPattern,
   mergeUniqueUris,
   parseUriTokens,
+  resolveAppSettingsSection,
   resolveClientDetailTab,
+  resolveFlowPreset,
   tryExtractOrigin,
 } from "./client-detail.helpers"
 
@@ -88,5 +90,57 @@ describe("features/apps: client-detail.helpers", () => {
       directAccessGrantsEnabled: false,
       serviceAccountsEnabled: false,
     })
+  })
+
+  test("resolveAppSettingsSection validates section ids and defaults to overview", () => {
+    assert.strictEqual(resolveAppSettingsSection("urls"), "urls")
+    assert.strictEqual(resolveAppSettingsSection("flows"), "flows")
+    assert.strictEqual(resolveAppSettingsSection("registration"), "registration")
+    assert.strictEqual(resolveAppSettingsSection("danger"), "danger")
+    assert.strictEqual(resolveAppSettingsSection("invalid"), "overview")
+    assert.strictEqual(resolveAppSettingsSection(null), "overview")
+  })
+
+  test("resolveFlowPreset detects spa, confidential, m2m, and custom configs", () => {
+    assert.strictEqual(
+      resolveFlowPreset({
+        isPublicClient: true,
+        standardFlowEnabled: true,
+        requirePkce: true,
+        directAccessGrantsEnabled: false,
+        serviceAccountsEnabled: false,
+      }),
+      "spa"
+    )
+    assert.strictEqual(
+      resolveFlowPreset({
+        isPublicClient: false,
+        standardFlowEnabled: true,
+        requirePkce: true,
+        directAccessGrantsEnabled: false,
+        serviceAccountsEnabled: false,
+      }),
+      "confidential"
+    )
+    assert.strictEqual(
+      resolveFlowPreset({
+        isPublicClient: false,
+        standardFlowEnabled: false,
+        requirePkce: false,
+        directAccessGrantsEnabled: false,
+        serviceAccountsEnabled: true,
+      }),
+      "m2m"
+    )
+    assert.strictEqual(
+      resolveFlowPreset({
+        isPublicClient: false,
+        standardFlowEnabled: true,
+        requirePkce: false,
+        directAccessGrantsEnabled: true,
+        serviceAccountsEnabled: true,
+      }),
+      "custom"
+    )
   })
 })
