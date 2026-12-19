@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
+import { Card } from "@/components/ui/card"
 import {
   Table,
   TableBody,
@@ -35,10 +36,18 @@ import {
   RiAppsLine,
   RiGlobalLine,
   RiExternalLinkLine,
+  RiShieldCheckLine,
+  RiRestartLine,
 } from "@remixicon/react"
 import { OAuthProviderIcon } from "@/components/oauth-provider-icon"
 import { UserAvatar } from "@/components/user-avatar"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import {
+  collectDistinctUserRoles,
+  filterDirectoryUsers,
+  getRoleBadgeTone,
+  type UserStatusFilter,
+} from "../lib/users-directory.helpers"
 import type { User } from "../types/users.types"
 import { toggleUserStatusAction, unlockUserAction, deleteUserAction } from "../server/users-actions"
 
@@ -59,7 +68,8 @@ export function UsersTable({
 }: UsersTableProps) {
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all")
+  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("all")
+  const [roleFilter, setRoleFilter] = useState<string>("all")
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
 
   const isControlledApp = controlledSelectedApp !== undefined
@@ -94,32 +104,18 @@ export function UsersTable({
     return ["all", "_global", ...Array.from(codes).sort()]
   }, [apps, users])
 
-  const filteredUsers = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return users.filter((u) => {
-      const userAppCodes = u.appCodes || []
-      const matchApp =
-        selectedApp === "all"
-          ? true
-          : selectedApp === "_global"
-            ? userAppCodes.length === 0
-            : userAppCodes.includes(selectedApp)
-      if (!matchApp) return false
+  const roleOptions = useMemo(() => collectDistinctUserRoles(users), [users])
 
-      if (statusFilter === "active" && !u.isActive) return false
-      if (statusFilter === "inactive" && u.isActive) return false
-
-      if (!q) return true
-      return (
-        (u.email && u.email.toLowerCase().includes(q)) ||
-        (u.phone && u.phone.toLowerCase().includes(q)) ||
-        (u.fullName && u.fullName.toLowerCase().includes(q)) ||
-        u.id.toLowerCase().includes(q) ||
-        (u.roles && u.roles.some((r) => r.toLowerCase().includes(q))) ||
-        userAppCodes.some((code) => code.toLowerCase().includes(q))
-      )
-    })
-  }, [users, selectedApp, statusFilter, search])
+  const filteredUsers = useMemo(
+    () =>
+      filterDirectoryUsers(users, {
+        selectedApp,
+        statusFilter,
+        roleFilter,
+        search,
+      }),
+    [users, selectedApp, statusFilter, roleFilter, search]
+  )
 
   const handleToggle = async (userId: string, currentActive: boolean) => {
     setLoadingId(userId)
@@ -158,6 +154,16 @@ export function UsersTable({
       ? selectedAppMeta?.name || selectedApp
       : null
 
+  const hasActiveFilters =
+    Boolean(search) || statusFilter !== "all" || roleFilter !== "all"
+
+  const statusTabs: Array<{ id: UserStatusFilter; label: string }> = [
+    { id: "all", label: "All" },
+    { id: "active", label: "Active" },
+    { id: "inactive", label: "Inactive" },
+    { id: "unverified", label: "Unverified" },
+  ]
+
   return (
     <div className="space-y-4">
       {/* Standalone App Scope Filter Pills (hidden when controlled by UsersDirectoryView) */}
@@ -170,7 +176,7 @@ export function UsersTable({
               key={appCode}
               type="button"
               onClick={() => handleAppChange(appCode)}
-              className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors ${
+              className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors cursor-pointer ${
                 selectedApp === appCode
                   ? "bg-primary text-primary-foreground font-semibold"
                   : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -186,36 +192,69 @@ export function UsersTable({
         </div>
       )}
 
-      {/* Search & Status Filters */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="relative flex-1 max-w-md">
+      {/* Search, Status & Role Filter Toolbar */}
+      <div className="rounded-none border border-border/50 bg-card p-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[220px] max-w-md">
             <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
             <Input
-              placeholder="Search by name, email, phone, role, or app..."
+              placeholder="Search name, email, phone, role, or app..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 h-9 font-mono text-xs"
             />
           </div>
-          <div className="flex items-center gap-1">
-            {(["all", "active", "inactive"] as const).map((status) => (
+
+          <div className="flex items-center border border-border/50 bg-muted/20 p-0.5">
+            {statusTabs.map((tab) => (
               <button
-                key={status}
+                key={tab.id}
                 type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`px-2.5 py-1.5 rounded-none font-mono text-[11px] capitalize transition-colors border ${
-                  statusFilter === status
-                    ? "bg-primary text-primary-foreground border-primary font-semibold"
-                    : "bg-muted/40 text-muted-foreground border-border/50 hover:bg-muted hover:text-foreground"
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-2.5 h-8 rounded-none font-mono text-[11px] transition-colors cursor-pointer ${
+                  statusFilter === tab.id
+                    ? "bg-primary text-primary-foreground font-semibold"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
               >
-                {status}
+                {tab.label}
               </button>
             ))}
           </div>
+
+          <select
+            aria-label="Filter by role"
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="h-9 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 font-mono text-xs text-foreground outline-none"
+          >
+            <option value="all">All Roles</option>
+            {roleOptions.map((role) => (
+              <option key={role} value={role}>
+                {role}
+              </option>
+            ))}
+          </select>
+
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                setSearch("")
+                setStatusFilter("all")
+                setRoleFilter("all")
+              }}
+            >
+              <RiRestartLine className="mr-1 size-3.5" />
+              Reset
+            </Button>
+          )}
         </div>
-        <div className="font-mono text-xs text-muted-foreground">
+
+        <div className="font-mono text-xs text-muted-foreground shrink-0">
           Showing <strong className="text-foreground">{filteredUsers.length}</strong> of{" "}
           <strong className="text-foreground">{users.length}</strong> users
         </div>
@@ -227,7 +266,7 @@ export function UsersTable({
           <h3 className="font-heading text-base font-semibold">
             {selectedAppLabel
               ? `No Users Assigned to ${selectedAppLabel}`
-              : search || statusFilter !== "all"
+              : hasActiveFilters
                 ? "No Matching Users"
                 : "No Users Found"}
           </h3>
@@ -237,46 +276,37 @@ export function UsersTable({
                 <>
                   Application <code className="text-foreground">{selectedApp}</code> is set to{" "}
                   <strong className="text-foreground">Assigned Only</strong>, and no users are
-                  assigned yet. Directory accounts under Platform Global cannot sign in here until
-                  assigned via &quot;Create User&quot;, &quot;Invite User&quot;, or the App&apos;s
-                  Users tab.
+                  assigned yet. Assign accounts via &quot;Create User&quot;, &quot;Invite User&quot;,
+                  or the App&apos;s Users tab.
                 </>
               ) : (
                 <>
-                  No users have an explicit per-app assignment row for{" "}
-                  <code className="text-foreground">{selectedApp}</code> yet. Note that{" "}
-                  <code className="text-foreground">{selectedApp}</code> currently allows{" "}
-                  <strong className="text-foreground">All Active Users</strong>—any active
-                  Global directory account can sign in unless you enable &quot;Require User
-                  Assignment&quot;.
+                  No users have an explicit per-app assignment for{" "}
+                  <code className="text-foreground">{selectedApp}</code> yet. Since it allows{" "}
+                  <strong className="text-foreground">All Active Users</strong>, any Global account
+                  can currently sign in.
                 </>
               )
-            ) : search || statusFilter !== "all" ? (
-              "No users matched your active search query or status filter."
+            ) : hasActiveFilters ? (
+              "No users matched your active search, status, or role filter."
             ) : (
               "No users registered in AngkorGate Core yet."
             )}
           </p>
-          {(selectedApp !== "all" || search || statusFilter !== "all") && (
+          {(selectedApp !== "all" || hasActiveFilters) && (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {search && (
+              {hasActiveFilters && (
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setSearch("")}
+                  onClick={() => {
+                    setSearch("")
+                    setStatusFilter("all")
+                    setRoleFilter("all")
+                  }}
                   className="font-mono text-xs"
                 >
-                  Clear Search
-                </Button>
-              )}
-              {statusFilter !== "all" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setStatusFilter("all")}
-                  className="font-mono text-xs"
-                >
-                  Reset Status
+                  Clear Filters
                 </Button>
               )}
               {selectedApp !== "_global" && (
@@ -314,24 +344,32 @@ export function UsersTable({
           )}
         </div>
       ) : (
-        <div className="rounded-none border border-border/50 bg-card overflow-hidden">
+        <Card className="overflow-hidden rounded-none border-border/50 bg-card shadow-none">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">
-                <TableHead className="font-mono text-xs">Email / User ID</TableHead>
-                <TableHead className="font-mono text-xs">Sign-In Method</TableHead>
-                <TableHead className="font-mono text-xs">Status</TableHead>
-                <TableHead className="font-mono text-xs">Email Verified</TableHead>
+                <TableHead className="font-mono text-xs">User</TableHead>
+                <TableHead className="font-mono text-xs">Auth Method</TableHead>
+                <TableHead className="font-mono text-xs">Status &amp; Verification</TableHead>
                 <TableHead className="font-mono text-xs">App Access</TableHead>
-                <TableHead className="font-mono text-xs">Assigned Roles</TableHead>
+                <TableHead className="font-mono text-xs">Roles</TableHead>
                 <TableHead className="font-mono text-xs text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredUsers.map((u) => {
                 const userAppCodes = u.appCodes || []
+                const displayName = u.fullName || u.email || u.phone || "Unnamed User"
+                const secondaryIdentity =
+                  u.fullName && (u.email || u.phone)
+                    ? u.email || u.phone
+                    : u.email && u.phone
+                      ? u.phone
+                      : u.id.slice(0, 12) + "…"
+                const rolesList = u.roles && u.roles.length > 0 ? u.roles : ["CUSTOMER"]
+
                 return (
-                  <TableRow key={u.id} className="font-mono text-xs">
+                  <TableRow key={u.id} className="font-mono text-xs hover:bg-muted/20">
                     <TableCell>
                       <div className="flex items-center gap-2.5 min-w-0">
                         <UserAvatar
@@ -346,14 +384,15 @@ export function UsersTable({
                             href={`/users/${u.id}`}
                             className="font-sans font-medium text-sm text-foreground hover:text-primary hover:underline transition-colors block truncate"
                           >
-                            {u.fullName || u.email || u.phone || "Unnamed User"}
+                            {displayName}
                           </Link>
-                          <div className="font-mono text-[11px] text-muted-foreground truncate max-w-[220px]">
-                            {u.fullName && (u.email || u.phone) ? (u.email || u.phone) : u.id}
+                          <div className="font-mono text-[11px] text-muted-foreground truncate max-w-[240px]">
+                            {secondaryIdentity}
                           </div>
                         </div>
                       </div>
                     </TableCell>
+
                     <TableCell>
                       <div className="flex gap-1 flex-wrap">
                         {u.oauthProviders && u.oauthProviders.length > 0 ? (
@@ -378,33 +417,44 @@ export function UsersTable({
                         )}
                       </div>
                     </TableCell>
+
                     <TableCell>
-                      <Badge
-                        variant={u.isActive ? "outline" : "secondary"}
-                        className="font-mono text-[11px] gap-1 cursor-pointer select-none"
-                        onClick={() => handleToggle(u.id, u.isActive)}
-                      >
-                        <span
-                          className={`size-1.5 rounded-full inline-block ${
-                            u.isActive ? "bg-emerald-500" : "bg-muted-foreground"
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant={u.isActive ? "outline" : "secondary"}
+                          className={`font-mono text-[10px] gap-1 ${
+                            u.isActive
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                              : "text-muted-foreground"
                           }`}
-                        />
-                        {u.isActive ? "Active" : "Deactivated"}
-                      </Badge>
+                        >
+                          <span
+                            className={`size-1.5 rounded-full inline-block ${
+                              u.isActive ? "bg-emerald-500" : "bg-muted-foreground"
+                            }`}
+                          />
+                          {u.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                        {u.isEmailVerified ? (
+                          <span
+                            title="Email verified"
+                            className="inline-flex items-center gap-0.5 font-mono text-[10px] text-emerald-600 dark:text-emerald-400"
+                          >
+                            <RiCheckLine className="size-3" /> Verified
+                          </span>
+                        ) : (
+                          <span
+                            title="Email not yet verified"
+                            className="inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-600 dark:text-amber-400"
+                          >
+                            <RiCloseLine className="size-3" /> Unverified
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
+
                     <TableCell>
-                      {u.isEmailVerified ? (
-                        <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-mono text-[11px]">
-                          <RiCheckLine className="size-3.5" /> Verified
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground flex items-center gap-1 font-mono text-[11px]">
-                          <RiCloseLine className="size-3.5" /> Unverified
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-1 flex-wrap max-w-[220px]">
+                      <div className="flex gap-1 flex-wrap max-w-[210px]">
                         {userAppCodes.length > 0 ? (
                           userAppCodes.map((code) => {
                             const appName = appMetaMap.get(code)?.name
@@ -413,7 +463,7 @@ export function UsersTable({
                                 key={code}
                                 type="button"
                                 onClick={() => handleAppChange(code)}
-                                title={appName ? `${appName} (${code})` : code}
+                                title={appName ? `Filter by ${appName} (${code})` : `Filter by ${code}`}
                                 className="inline-flex cursor-pointer"
                               >
                                 <Badge
@@ -444,21 +494,31 @@ export function UsersTable({
                         )}
                       </div>
                     </TableCell>
+
                     <TableCell>
                       <div className="flex gap-1 flex-wrap">
-                        {u.roles && u.roles.length > 0 ? (
-                          u.roles.map((r) => (
-                            <Badge key={r} variant="outline" className="text-[10px]">
+                        {rolesList.map((r) => {
+                          const tone = getRoleBadgeTone(r)
+                          const toneClass =
+                            tone === "privileged"
+                              ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                              : tone === "custom"
+                                ? "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                                : "text-muted-foreground"
+                          return (
+                            <Badge
+                              key={r}
+                              variant={u.roles && u.roles.length > 0 ? "outline" : "secondary"}
+                              className={`font-mono text-[10px] gap-1 ${toneClass}`}
+                            >
+                              {tone === "privileged" && <RiShieldCheckLine className="size-3" />}
                               {r}
                             </Badge>
-                          ))
-                        ) : (
-                          <Badge variant="secondary" className="text-[10px]">
-                            CUSTOMER
-                          </Badge>
-                        )}
+                          )
+                        })}
                       </div>
                     </TableCell>
+
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
@@ -473,7 +533,12 @@ export function UsersTable({
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             render={
-                              <Button variant="ghost" size="icon" className="size-8" disabled={loadingId === u.id}>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                disabled={loadingId === u.id}
+                              >
                                 <RiMoreLine className="size-4" />
                               </Button>
                             }
@@ -510,7 +575,7 @@ export function UsersTable({
               })}
             </TableBody>
           </Table>
-        </div>
+        </Card>
       )}
     </div>
   )

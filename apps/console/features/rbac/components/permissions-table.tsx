@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import { Card } from "@/components/ui/card"
 import {
   Table,
   TableBody,
@@ -17,9 +18,10 @@ import {
   RiDeleteBinLine,
   RiKey2Line,
   RiSearchLine,
-  RiFilterLine,
   RiAppsLine,
+  RiRestartLine,
 } from "@remixicon/react"
+import { filterRbacPermissions } from "../lib/rbac-view.helpers"
 import type { Permission, Role } from "../types/rbac.types"
 import { deletePermissionAction } from "../server/rbac-actions"
 import { PermissionDetailsDialog } from "./permission-details-dialog"
@@ -68,18 +70,15 @@ export function PermissionsTable({
     return ["all", "_global", ...appCodes]
   }, [permissions])
 
-  // Extract distinct resource categories within the current app filter
   const resources = useMemo(() => {
     const base = permissions.filter((p) => {
       if (selectedApp === "all") return true
       if (selectedApp === "_global") return !p.appCode
       return p.appCode === selectedApp
     })
-    const list = Array.from(new Set(base.map((p) => p.resource))).sort()
-    return ["all", ...list]
+    return Array.from(new Set(base.map((p) => p.resource))).sort()
   }, [permissions, selectedApp])
 
-  // Map each permission code to the roles that include it
   const permissionRolesMap = useMemo(() => {
     const map = new Map<string, Role[]>()
     for (const r of roles) {
@@ -92,26 +91,10 @@ export function PermissionsTable({
     return map
   }, [roles])
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return permissions.filter((p) => {
-      const matchApp =
-        selectedApp === "all" ||
-        (selectedApp === "_global" ? !p.appCode : p.appCode === selectedApp)
-      if (!matchApp) return false
-
-      const matchResource = selectedResource === "all" || p.resource === selectedResource
-      if (!matchResource) return false
-      if (!q) return true
-      return (
-        p.code.toLowerCase().includes(q) ||
-        p.resource.toLowerCase().includes(q) ||
-        p.action.toLowerCase().includes(q) ||
-        (p.appCode && p.appCode.toLowerCase().includes(q)) ||
-        (p.description && p.description.toLowerCase().includes(q))
-      )
-    })
-  }, [permissions, search, selectedResource, selectedApp])
+  const filtered = useMemo(
+    () => filterRbacPermissions(permissions, selectedApp, selectedResource, search),
+    [permissions, selectedApp, selectedResource, search]
+  )
 
   const handleDelete = async (code: string) => {
     setDeletingCode(code)
@@ -138,9 +121,11 @@ export function PermissionsTable({
     }
   }
 
+  const hasFilters = Boolean(search) || selectedResource !== "all"
+
   return (
     <div className="space-y-4">
-      {/* App Scope Filter Pills (shown only when used standalone) */}
+      {/* Standalone App Scope Pills (hidden when controlled by RbacTabsView) */}
       {!isControlledApp && appFilters.length > 2 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <RiAppsLine className="size-4 text-muted-foreground shrink-0 mr-1" />
@@ -150,7 +135,7 @@ export function PermissionsTable({
               key={appCode}
               type="button"
               onClick={() => handleAppChange(appCode)}
-              className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors ${
+              className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors cursor-pointer ${
                 selectedApp === appCode
                   ? "bg-primary text-primary-foreground font-semibold"
                   : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -166,34 +151,53 @@ export function PermissionsTable({
         </div>
       )}
 
-      {/* Search and Resource Filters */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-          <Input
-            placeholder="Search permissions by code, app, resource, action..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-9 font-mono text-xs"
-          />
+      {/* Search & Resource Filter Bar */}
+      <div className="rounded-none border border-border/50 bg-card p-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px] max-w-md">
+            <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+            <Input
+              placeholder="Search permissions by code, resource, action..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 h-9 font-mono text-xs"
+            />
+          </div>
+
+          <select
+            aria-label="Filter by resource"
+            value={selectedResource}
+            onChange={(e) => setSelectedResource(e.target.value)}
+            className="h-9 rounded-none border border-input bg-background/90 dark:bg-black/25 px-2.5 font-mono text-xs text-foreground outline-none"
+          >
+            <option value="all">All Resources ({resources.length})</option>
+            {resources.map((res) => (
+              <option key={res} value={res}>
+                {res}
+              </option>
+            ))}
+          </select>
+
+          {hasFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                setSearch("")
+                setSelectedResource("all")
+              }}
+            >
+              <RiRestartLine className="mr-1 size-3.5" />
+              Reset
+            </Button>
+          )}
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          <RiFilterLine className="size-4 text-muted-foreground shrink-0 ml-1 mr-0.5" />
-          {resources.map((res) => (
-            <button
-              key={res}
-              type="button"
-              onClick={() => setSelectedResource(res)}
-              className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors ${
-                selectedResource === res
-                  ? "bg-primary text-primary-foreground font-semibold shadow-none"
-                  : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              {res === "all" ? `All (${filtered.length})` : res}
-            </button>
-          ))}
+        <div className="font-mono text-xs text-muted-foreground shrink-0">
+          Showing <strong className="text-foreground">{filtered.length}</strong> of{" "}
+          <strong className="text-foreground">{permissions.length}</strong> permissions
         </div>
       </div>
 
@@ -205,7 +209,7 @@ export function PermissionsTable({
           <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
             No permissions matched your current search, app scope, or resource filter.
           </p>
-          {(search || selectedResource !== "all" || selectedApp !== "all") && (
+          {(hasFilters || selectedApp !== "all") && (
             <Button
               variant="outline"
               size="sm"
@@ -221,16 +225,14 @@ export function PermissionsTable({
           )}
         </div>
       ) : (
-        <div className="rounded-none border border-border/50 bg-card overflow-hidden">
+        <Card className="overflow-hidden rounded-none border-border/50 bg-card shadow-none">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">
-                <TableHead className="font-mono text-xs">Permission Code</TableHead>
-                <TableHead className="font-mono text-xs">App Scope</TableHead>
-                <TableHead className="font-mono text-xs">Resource</TableHead>
-                <TableHead className="font-mono text-xs">Action</TableHead>
-                <TableHead className="font-mono text-xs">Description</TableHead>
-                <TableHead className="font-mono text-xs">Assigned Roles</TableHead>
+                <TableHead className="font-mono text-xs">Permission</TableHead>
+                <TableHead className="font-mono text-xs">Scope</TableHead>
+                <TableHead className="font-mono text-xs">Resource · Action</TableHead>
+                <TableHead className="font-mono text-xs">Granted To Roles</TableHead>
                 <TableHead className="font-mono text-xs text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -239,44 +241,51 @@ export function PermissionsTable({
                 const grantingRoles = permissionRolesMap.get(p.code) || []
                 return (
                   <TableRow key={p.id || p.code} className="font-mono text-xs hover:bg-muted/20">
-                    <TableCell className="font-semibold text-foreground">
-                      <Badge variant="outline" className="font-mono text-xs">
+                    <TableCell className="whitespace-normal align-top max-w-sm">
+                      <Badge variant="outline" className="font-mono text-xs font-semibold">
                         {p.code}
                       </Badge>
+                      <p className="mt-1 font-sans text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                        {p.description || `Allows ${p.action} access on ${p.resource}`}
+                      </p>
                     </TableCell>
-                    <TableCell>
+
+                    <TableCell className="align-top">
                       {p.appCode ? (
-                        <Badge
-                          variant="outline"
-                          className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                        <button
+                          type="button"
+                          onClick={() => handleAppChange(p.appCode!)}
+                          className="inline-flex cursor-pointer"
                         >
-                          {p.appCode}
-                        </Badge>
+                          <Badge
+                            variant="outline"
+                            className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+                          >
+                            {p.appCode}
+                          </Badge>
+                        </button>
                       ) : (
                         <span className="text-[11px] text-muted-foreground">Global</span>
                       )}
                     </TableCell>
-                    <TableCell>
-                      <span className="font-mono text-xs text-foreground font-medium">
-                        {p.resource}
-                      </span>
+
+                    <TableCell className="align-top">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-xs font-medium text-foreground">
+                          {p.resource}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={`font-mono text-[10px] uppercase font-semibold ${getActionBadgeClass(
+                            p.action
+                          )}`}
+                        >
+                          {p.action}
+                        </Badge>
+                      </div>
                     </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={`font-mono text-[10px] uppercase font-semibold ${getActionBadgeClass(
-                          p.action
-                        )}`}
-                      >
-                        {p.action}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="max-w-xs">
-                      <span className="font-sans text-xs text-muted-foreground line-clamp-1">
-                        {p.description || `Allows ${p.action} on ${p.resource}`}
-                      </span>
-                    </TableCell>
-                    <TableCell>
+
+                    <TableCell className="whitespace-normal align-top">
                       <div className="flex flex-wrap items-center gap-1 max-w-xs">
                         {grantingRoles.length === 0 ? (
                           <span className="text-[11px] text-muted-foreground/60 italic">
@@ -300,7 +309,8 @@ export function PermissionsTable({
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right">
+
+                    <TableCell className="align-top text-right">
                       <div className="inline-flex items-center justify-end gap-1">
                         <PermissionDetailsDialog permission={p} roles={roles} />
                         {p.appCode && (
@@ -323,7 +333,7 @@ export function PermissionsTable({
               })}
             </TableBody>
           </Table>
-        </div>
+        </Card>
       )}
     </div>
   )

@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { Card } from "@/components/ui/card"
 import {
   Table,
   TableBody,
@@ -20,8 +21,10 @@ import {
   RiSearchLine,
   RiAppsLine,
   RiGlobalLine,
+  RiRestartLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import { filterRbacRoles } from "../lib/rbac-view.helpers"
 import type { Role, Permission } from "../types/rbac.types"
 import { deleteRoleAction } from "../server/rbac-actions"
 import { RolePermissionsDialog } from "./role-permissions-dialog"
@@ -78,25 +81,10 @@ export function RolesTable({
     return ["all", "_global", ...Array.from(codes).sort()]
   }, [apps, roles])
 
-  const filteredRoles = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return roles.filter((r) => {
-      const matchApp =
-        selectedApp === "all"
-          ? true
-          : selectedApp === "_global"
-            ? !r.appCode
-            : r.appCode === selectedApp
-      if (!matchApp) return false
-      if (!q) return true
-      return (
-        r.code.toLowerCase().includes(q) ||
-        r.name.toLowerCase().includes(q) ||
-        (r.description && r.description.toLowerCase().includes(q)) ||
-        (r.appCode && r.appCode.toLowerCase().includes(q))
-      )
-    })
-  }, [roles, selectedApp, search])
+  const filteredRoles = useMemo(
+    () => filterRbacRoles(roles, selectedApp, search),
+    [roles, selectedApp, search]
+  )
 
   const handleDelete = async (id: string, code: string) => {
     if (!confirm(`Delete role "${code}"? This will revoke this role from all assigned users.`)) {
@@ -127,7 +115,7 @@ export function RolesTable({
               key={appCode}
               type="button"
               onClick={() => handleAppChange(appCode)}
-              className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors ${
+              className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors cursor-pointer ${
                 selectedApp === appCode
                   ? "bg-primary text-primary-foreground font-semibold"
                   : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -143,18 +131,32 @@ export function RolesTable({
         </div>
       )}
 
-      {/* Search & Count */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-          <Input
-            placeholder="Search roles by code, name, description, or app..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-9 font-mono text-xs"
-          />
+      {/* Search & Summary Bar */}
+      <div className="rounded-none border border-border/50 bg-card p-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-1 items-center gap-2">
+          <div className="relative flex-1 max-w-md">
+            <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+            <Input
+              placeholder="Search roles by code, name, or description..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 h-9 font-mono text-xs"
+            />
+          </div>
+          {search && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => setSearch("")}
+            >
+              <RiRestartLine className="mr-1 size-3.5" />
+              Reset
+            </Button>
+          )}
         </div>
-        <div className="font-mono text-xs text-muted-foreground">
+        <div className="font-mono text-xs text-muted-foreground shrink-0">
           Showing <strong className="text-foreground">{filteredRoles.length}</strong> of{" "}
           <strong className="text-foreground">{roles.length}</strong> roles
         </div>
@@ -165,17 +167,17 @@ export function RolesTable({
           <RiShieldKeyholeLine className="size-10 text-muted-foreground/60 mb-3" />
           <h3 className="font-heading text-base font-semibold">
             {selectedAppName
-              ? `No Roles Assigned to ${selectedAppName}`
+              ? `No Dedicated Roles for ${selectedAppName}`
               : search
                 ? "No Matching Roles"
                 : "No Roles Defined"}
           </h3>
           <p className="font-mono text-xs text-muted-foreground max-w-lg mt-1.5 leading-relaxed">
             {selectedAppName
-              ? `App "${selectedApp}" does not have dedicated roles yet. Built-in system roles (SUPER_ADMIN, ADMIN, HR, etc.) are Platform Global roles shared by AngkorGate Console and are hidden under this app filter. Click "+ Create Role" above to define roles for ${selectedApp}, or edit an existing custom role to bind it to this app.`
+              ? `App "${selectedApp}" does not have custom roles yet. Built-in system roles live under Platform Global. Click "+ Create Role" in the header to add app-specific roles for ${selectedApp}.`
               : search
                 ? "No roles match your search query."
-                : "Create roles to assign granular permissions across users and services."}
+                : "Create roles to bundle granular permissions across users and services."}
           </p>
           {(selectedApp !== "all" || search) && (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -213,40 +215,56 @@ export function RolesTable({
           )}
         </div>
       ) : (
-        <div className="rounded-none border border-border/50 bg-card overflow-hidden">
+        <Card className="overflow-hidden rounded-none border-border/50 bg-card shadow-none">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">
-                <TableHead className="font-mono text-xs">Role Code</TableHead>
-                <TableHead className="font-mono text-xs">App Scope</TableHead>
-                <TableHead className="font-mono text-xs">Name & Description</TableHead>
-                <TableHead className="font-mono text-xs">Permissions Assigned</TableHead>
+                <TableHead className="font-mono text-xs">Role &amp; Purpose</TableHead>
+                <TableHead className="font-mono text-xs">Scope</TableHead>
+                <TableHead className="font-mono text-xs">Granted Permissions</TableHead>
                 <TableHead className="font-mono text-xs text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredRoles.map((r) => {
-                const permCount = r.permissions?.length ?? 0
+                const perms = r.permissions ?? []
+                const permCount = perms.length
                 const scopedAppName = r.appCode ? appNameMap.get(r.appCode) : null
+                const isPrivileged = r.code === "SUPER_ADMIN" || r.code === "ADMIN"
+
                 return (
                   <TableRow key={r.id} className="font-mono text-xs hover:bg-muted/20">
-                    <TableCell className="font-semibold text-foreground">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="font-mono text-xs">
+                    <TableCell className="whitespace-normal align-top max-w-md">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant="outline"
+                          className={`font-mono text-[11px] font-semibold ${
+                            isPrivileged
+                              ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                              : "text-foreground"
+                          }`}
+                        >
                           {r.code}
                         </Badge>
+                        <span className="font-sans text-sm font-medium text-foreground">
+                          {r.name}
+                        </span>
                         {r.isSystem && (
                           <span
                             title="System-protected role cannot be deleted"
-                            className="flex items-center gap-1 text-[10px] text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded-none"
+                            className="inline-flex items-center gap-1 rounded-none bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground"
                           >
-                            <RiLockLine className="size-3 text-muted-foreground" />
+                            <RiLockLine className="size-3" />
                             System
                           </span>
                         )}
                       </div>
+                      <p className="mt-1 font-sans text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                        {r.description || "No description provided"}
+                      </p>
                     </TableCell>
-                    <TableCell>
+
+                    <TableCell className="align-top">
                       {r.appCode ? (
                         <button
                           type="button"
@@ -279,51 +297,51 @@ export function RolesTable({
                         </button>
                       )}
                     </TableCell>
-                    <TableCell>
-                      <div className="font-sans font-medium text-sm text-foreground">{r.name}</div>
-                      <div className="font-mono text-[11px] text-muted-foreground">
-                        {r.description || "No description provided"}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <RolePermissionsDialog
-                        role={r}
-                        allPermissions={permissions}
-                        trigger={
-                          <button
-                            type="button"
-                            className="inline-flex items-center gap-1.5 font-mono text-xs px-2.5 py-1 rounded-none bg-muted/60 hover:bg-muted hover:text-foreground text-muted-foreground transition-colors cursor-pointer"
-                          >
-                            <RiKey2Line className="size-3.5 text-primary" />
-                            <span>
-                              <strong className="text-foreground">{permCount}</strong> permissions
-                            </span>
-                          </button>
-                        }
-                      />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        {/* Direct Permissions Checkbox Modal */}
+
+                    <TableCell className="whitespace-normal align-top">
+                      <div className="flex flex-col items-start gap-1.5">
                         <RolePermissionsDialog
                           role={r}
                           allPermissions={permissions}
                           trigger={
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title="Manage Permissions"
-                              className="size-8 text-primary hover:text-primary hover:bg-primary/10"
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1.5 rounded-none border border-border/50 bg-muted/40 px-2.5 py-1 font-mono text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted hover:text-foreground cursor-pointer"
                             >
-                              <RiKey2Line className="size-4" />
-                            </Button>
+                              <RiKey2Line className="size-3.5 text-primary" />
+                              <span>
+                                <strong className="text-foreground">{permCount}</strong> permissions
+                              </span>
+                            </button>
                           }
                         />
+                        {permCount > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {perms.slice(0, 2).map((code) => (
+                              <span
+                                key={code}
+                                className="rounded-none bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                              >
+                                {code}
+                              </span>
+                            ))}
+                            {permCount > 2 && (
+                              <span className="font-mono text-[10px] text-muted-foreground">
+                                +{permCount - 2} more
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="font-mono text-[10px] text-muted-foreground/70">
+                            Self-service / minimal access
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
 
-                        {/* Edit Role Details */}
+                    <TableCell className="align-top text-right">
+                      <div className="inline-flex items-center justify-end gap-1">
                         <EditRoleDialog role={r} apps={apps} />
-
-                        {/* Delete Role (Disabled if isSystem) */}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -341,7 +359,7 @@ export function RolesTable({
               })}
             </TableBody>
           </Table>
-        </div>
+        </Card>
       )}
     </div>
   )
