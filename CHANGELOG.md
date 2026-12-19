@@ -10,6 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.8.0] - 2026-12-20
+
+### Added
+- **Multi-Tenant Workspaces & Delegated App Ownership Isolation (`apps/core`, `apps/console`)**:
+  - **Tenant Schema & Migration (`apps/core`)**: Added `tenants`, `tenant_members` (`OWNER`, `ADMIN`, `DEVELOPER`, `MEMBER`), and nullable `tenant_id` / `owner_user_id` ownership columns with indexes across applications, RBAC roles/permissions, users (`primary_tenant_id`), API keys, webhooks, audit logs, and HR/ERP entities (`employees`, `departments`, `job_titles`, `public_holidays`, `attendance_policies`) via PostgreSQL migration `1700000045000-AddMultiTenantAndAppOwnership.ts`.
+  - **Request Context & Scope Enforcement (`apps/core`)**: Added `TenantContextMiddleware` (`X-Tenant-Id` / `X-Tenant-Slug` header + `angkorgate_tenant` cookie), `@ActorScope()` parameter decorator, `TenantsService`/`TenantsController` (`/tenants`, `/tenants/:idOrSlug`, `/tenants/:idOrSlug/members`), and `TenantScopeService` isolating apps, roles, permissions, users, API keys, webhooks, audit logs, and HR records between workspaces while preserving `SUPER_ADMIN` / `ADMIN` platform-wide visibility.
+  - **Tenant User & Collaborator Isolation (`apps/core`)**: Added `TenantScopeService.getVisibleUserIds()` and workspace-scoped membership checks across `UsersService`, `UserInvitationService`, and `TenantsService.listMembers` so tenant owners/developers only see users belonging to their own workspaces and assigned applications, never leaking platform admins or unrelated tenants' users.
+  - **Workspace Self-Registration Policy Control (`apps/core`, `apps/console`)**: Updated `AuthService.resolveRegistrationPolicy` and `SystemController.getAuthMethods` (`?app=...`) so workspace `allowSelfRegistration = false` acts as a workspace-level kill switch with clear error reporting (`Self-registration is disabled at workspace level for "<Workspace>"`), while `null` or `true` defers to per-app registration policy.
+  - **Workspaces & Tenant Switcher UI (`apps/console`)**: Added `/tenants` (`TenantsManager`) for creating workspaces, managing members/collaborator roles, toggling `Workspace Active` / `Allow App Self-Registration` (with `SIGN-UP OFF` status badge), and switching active tenant context seamlessly via `TenantSwitcher` in the header.
+  - **Console Route Guards & Dynamic Role Options (`apps/console`, `apps/core`)**: Added server-side platform-admin guards on `/oauth-providers`, `/settings/*`, and `/system/*`, restricted platform-only sidebar/command-palette entries from delegated workspace users, loaded dynamic DB RBAC roles (including `DEVELOPER`, `HR`, `MANAGER`, and app-scoped roles) inside user creation and invite dialogs, and enforced tenant/platform boundaries in `OAuthAdminController` and `SystemController`.
+
+---
+
 ## [0.7.1] - 2026-12-19
 
 ### Added

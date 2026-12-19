@@ -42,9 +42,7 @@ AngkorGate gives developers and organizations a clean, self-hosted alternative t
 | **API Keys, Webhooks & Audit Logs** | Developer API Keys gateway, HMAC-signed lifecycle webhooks (`employee.onboarded`, `employee.updated`, `employee.terminated`, `leave.requested`, `leave.approved`, `leave.rejected`, `leave.cancelled`, `attendance.clocked_in`, `attendance.clocked_out`, `customer.created`), and tamper-evident audit logging. |
 | **Global Command Palette (`Cmd + K`)** | Unified keyboard launcher across the Console to search users by email or ID, jump directly to client apps, audit logs, or settings, and run quick actions (**Create API Key**, **Toggle Maintenance Mode**, **Purge Redis Cache**). |
 | **White-Label CMS & Legal Pages** | Built-in Content Management (`/settings/content`) for app name, custom logo, support email, and CMS-aware `/terms` and `/privacy` pages. |
-
-### Non-Features
-- **Multi-Tenant** — AngkorGate is intentionally designed as a focused, single-tenant IAM gateway.
+| **Multi-Tenant Workspaces & App Isolation** | **Isolated Tenant Workspaces** (`/tenants`, `TenantSwitcher`) letting independent teams or friend projects manage their own apps, RBAC roles/permissions, users, API keys, webhooks, audit logs, and HR/ERP records without seeing platform admins or other tenants — with workspace-level `Allow App Self-Registration` policy, `OWNER`/`ADMIN`/`DEVELOPER`/`MEMBER` collaborator roles, and `X-Tenant-Id` / `angkorgate_tenant` context switching. |
 
 ---
 
