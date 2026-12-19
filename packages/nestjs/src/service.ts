@@ -11,6 +11,7 @@ import {
   RbacResource,
   ScopesResource,
   SystemResource,
+  TenantsResource,
   UsersResource,
   WebhooksResource,
   verifyWebhookSignature,
@@ -174,6 +175,17 @@ export class AngkorGateService {
 
   get system(): SystemResource {
     return this.client.system;
+  }
+
+  get tenants(): TenantsResource {
+    return this.client.tenants;
+  }
+
+  /**
+   * Returns a tenant-scoped `AngkorGateClient` bound to the given workspace UUID or slug.
+   */
+  forTenant(tenantIdOrSlug: string): AngkorGateClient {
+    return this.client.forTenant(tenantIdOrSlug);
   }
 
   // --- Token Verification, Discovery & Cache Controls ---

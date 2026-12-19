@@ -33,6 +33,7 @@ export {
   RbacResource,
   ScopesResource,
   SystemResource,
+  TenantsResource,
   UsersResource,
   WebhooksResource,
 } from "./resources";
@@ -41,6 +42,8 @@ export { verifyWebhookSignature } from "./webhooks";
 
 export type {
   AcceptInviteInput,
+  ActorTenantRole,
+  AddTenantMemberInput,
   AdminResetPasswordInput,
   AngkorGateClientConfig,
   AngkorGateSession,
@@ -85,6 +88,7 @@ export type {
   CreateScheduleInput,
   CreateScheduleOverrideInput,
   CreateScopeInput,
+  CreateTenantInput,
   CreateUserInput,
   CreateWebhookEndpointInput,
   DepartmentRecord,
@@ -167,6 +171,9 @@ export type {
   StepUpVerifyInput,
   SystemHealthResult,
   TeamRosterResult,
+  TenantMemberRecord,
+  TenantMemberRole,
+  TenantWorkspaceRecord,
   UpdateApiKeyInput,
   UpdateAppSettingsInput,
   UpdateAttendanceLogInput,
@@ -182,6 +189,7 @@ export type {
   UpdateProfileInput,
   UpdateRoleInput,
   UpdateScheduleInput,
+  UpdateTenantInput,
   UpdateUserInput,
   UpdateWebhookEndpointInput,
   UploadEmployeeDocumentInput,

@@ -1506,4 +1506,145 @@ describe("@angkorgate/sdk", () => {
     assert.equal(requests.some((r) => r.method === "GET" && r.path === "/rbac/export?appCode=angkorsmile-web"), true);
     assert.equal(requests.some((r) => r.method === "POST" && r.path === "/rbac/import"), true);
   });
+
+  it("supports multi-tenant X-Tenant-Id / X-Tenant-Slug headers, forTenant(), and client.tenants APIs", async () => {
+    const requests: Array<{
+      method: string;
+      path: string;
+      tenantId: string | null;
+      tenantSlug: string | null;
+      body?: unknown;
+    }> = [];
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      const headers = new Headers(init?.headers);
+      const method = (init?.method ?? "GET").toUpperCase();
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      requests.push({
+        method,
+        path: url.pathname + url.search,
+        tenantId: headers.get("x-tenant-id"),
+        tenantSlug: headers.get("x-tenant-slug"),
+        body,
+      });
+
+      if (url.pathname === "/tenants" && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: [
+              {
+                id: "5b581bff-c558-4f0d-99af-604c92cc0720",
+                slug: "sokha-labs",
+                name: "Sokha Labs",
+                description: null,
+                ownerUserId: "u-sokha",
+                isDefault: false,
+                isActive: true,
+                allowSelfRegistration: true,
+                requireEmailVerification: null,
+                memberRole: "OWNER",
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+
+      if (url.pathname === "/tenants" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              id: "5b581bff-c558-4f0d-99af-604c92cc0720",
+              slug: "sokha-labs",
+              name: "Sokha Labs",
+              description: null,
+              ownerUserId: "u-sokha",
+              isDefault: false,
+              isActive: true,
+              allowSelfRegistration: true,
+              requireEmailVerification: null,
+              memberRole: "OWNER",
+            },
+          }),
+          { status: 201 }
+        );
+      }
+
+      if (url.pathname === "/tenants/sokha-labs/members" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              id: "tm-1",
+              tenantId: "5b581bff-c558-4f0d-99af-604c92cc0720",
+              userId: "u-dev",
+              role: "DEVELOPER",
+              invitedByUserId: "u-sokha",
+              createdAt: "2026-12-20T00:00:00Z",
+            },
+          }),
+          { status: 201 }
+        );
+      }
+
+      if (url.pathname === "/system/auth-methods") {
+        return new Response(
+          JSON.stringify({
+            passkeyEnabled: false,
+            magicLinkEnabled: false,
+            emailOtpEnabled: false,
+            smsOtpEnabled: false,
+          }),
+          { status: 200 }
+        );
+      }
+
+      return new Response(JSON.stringify({ success: true, data: [] }), {
+        status: 200,
+      });
+    };
+
+    const baseClient = new AngkorGateClient({
+      baseUrl: "https://iam.angkorgate.test",
+      fetchImpl: mockFetch,
+    });
+
+    const workspaces = await baseClient.tenants.list("jwt-sokha");
+    assert.equal(workspaces[0].slug, "sokha-labs");
+
+    await baseClient.tenants.create("jwt-sokha", {
+      slug: "sokha-labs",
+      name: "Sokha Labs",
+      allowSelfRegistration: true,
+    });
+
+    const member = await baseClient.tenants.addMember("jwt-sokha", "sokha-labs", {
+      email: "friend@sokha.com",
+      role: "DEVELOPER",
+    });
+    assert.equal(member.role, "DEVELOPER");
+
+    const uuidScoped = baseClient.forTenant("5b581bff-c558-4f0d-99af-604c92cc0720");
+    await uuidScoped.apps.list("jwt-sokha");
+
+    const slugScoped = baseClient.forTenant("sokha-labs");
+    await slugScoped.apps.list("jwt-sokha");
+    await slugScoped.system.getAuthMethods("sokha-pos");
+
+    assert.equal(
+      requests.find((r) => r.path === "/admin/apps" && r.tenantId !== null)?.tenantId,
+      "5b581bff-c558-4f0d-99af-604c92cc0720"
+    );
+    assert.equal(
+      requests.find((r) => r.path === "/admin/apps" && r.tenantSlug !== null)?.tenantSlug,
+      "sokha-labs"
+    );
+    assert.equal(
+      requests.some((r) => r.path === "/system/auth-methods?app=sokha-pos"),
+      true
+    );
+  });
 });

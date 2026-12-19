@@ -198,6 +198,75 @@ export interface AngkorGateClientConfig {
    * fail `/oidc/me` and `/auth/me` are checked via RFC 7662 `POST /oidc/introspect`.
    */
   introspectOpaqueTokens?: boolean;
+  /**
+   * Optional default tenant/workspace UUID forwarded as `X-Tenant-Id` on REST requests.
+   */
+  tenantId?: string;
+  /**
+   * Optional default tenant/workspace slug forwarded as `X-Tenant-Slug` on REST requests.
+   */
+  tenantSlug?: string;
+}
+
+// --- Multi-Tenant Workspaces & Delegated Ownership ---
+
+export type TenantMemberRole = "OWNER" | "ADMIN" | "DEVELOPER" | "MEMBER";
+export type ActorTenantRole = TenantMemberRole | "PLATFORM_ADMIN";
+
+export interface TenantWorkspaceRecord {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  ownerUserId: string | null;
+  isDefault: boolean;
+  isActive: boolean;
+  allowSelfRegistration: boolean | null;
+  requireEmailVerification: boolean | null;
+  memberRole: ActorTenantRole;
+  appCount?: number;
+  memberCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateTenantInput {
+  slug: string;
+  name: string;
+  description?: string;
+  ownerUserId?: string;
+  allowSelfRegistration?: boolean | null;
+  requireEmailVerification?: boolean | null;
+}
+
+export interface UpdateTenantInput {
+  name?: string;
+  description?: string | null;
+  isActive?: boolean;
+  allowSelfRegistration?: boolean | null;
+  requireEmailVerification?: boolean | null;
+}
+
+export interface TenantMemberRecord {
+  id: string;
+  tenantId: string;
+  userId: string;
+  role: TenantMemberRole;
+  invitedByUserId: string | null;
+  createdAt: string;
+  user?: {
+    id: string;
+    email: string | null;
+    fullName: string | null;
+    avatarUrl?: string | null;
+    isActive: boolean;
+  };
+}
+
+export interface AddTenantMemberInput {
+  userId?: string;
+  email?: string;
+  role?: TenantMemberRole;
 }
 
 // --- Auth, Self-Service, MFA, Passkey, Passwordless, Step-Up & OIDC Types ---
@@ -502,6 +571,8 @@ export interface EmployeePositionRecord {
 export interface EmployeeRecord {
   id: string;
   userId?: string | null;
+  tenantId?: string | null;
+  appCode?: string | null;
   employeeCode: string;
   fullName: string;
   gender?: string | null;
@@ -527,6 +598,7 @@ export interface EmployeeRecord {
 
 export interface CreateEmployeeInput {
   userId?: string;
+  appCode?: string;
   employeeCode?: string;
   fullName: string;
   gender?: "MALE" | "FEMALE" | "OTHER";
@@ -598,6 +670,7 @@ export interface PaginatedDirectoryResult<T> {
 }
 
 export interface ListEmployeesParams {
+  appCode?: string;
   status?: EmploymentStatus;
   departmentCode?: string;
   jobTitleCode?: string;
@@ -883,6 +956,7 @@ export interface UserRecord {
   email: string | null;
   phone: string | null;
   fullName?: string | null;
+  primaryTenantId?: string | null;
   isActive: boolean;
   isEmailVerified: boolean;
   isPhoneVerified: boolean;
@@ -1193,6 +1267,8 @@ export interface AppRecord {
   appCode: string;
   name: string;
   description?: string | null;
+  tenantId?: string | null;
+  ownerUserId?: string | null;
   clientSecret?: string | null;
   secondaryClientSecret?: string | null;
   hasClientSecret?: boolean;

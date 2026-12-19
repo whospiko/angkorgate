@@ -38,8 +38,13 @@ const angkorgate = new AngkorGateClient({
   issuer: "http://localhost:8080/oidc", // optional expected `iss` claim(s)
   audience: "my-api",                   // optional expected `aud` claim(s)
   introspectOpaqueTokens: true, // optional RFC 7662 fallback when clientId+clientSecret are set
+  tenantId: "5b581bff-...",     // optional workspace UUID forwarded as X-Tenant-Id
+  tenantSlug: "sokha-labs",     // optional workspace slug forwarded as X-Tenant-Slug
   fetchImpl: fetch,             // optional custom fetch implementation
 });
+
+// Or derive a workspace-scoped client dynamically (accepts UUID or slug):
+const workspaceClient = angkorgate.forTenant("sokha-labs");
 ```
 
 #### Token Verification & OIDC Core Methods
@@ -82,7 +87,8 @@ const angkorgate = new AngkorGateClient({
 - `client.apiKeys`: `/admin/api-keys*` resources, CRUD, and revocation.
 - `client.apps`: `/admin/apps*` CRUD (`rbacMode`, `requireAppAssignment`), secret reveal/rotation, scopes, feature toggles, and per-app user access assignment (`listUsers`, `setUsers`, `assignUser`, `removeUser`).
 - `client.scopes`: `/admin/scopes*` CRUD.
-- `client.system`: `/` health, `/cache/status`, `/system/*` setup, branding, auth methods, runtime config, dev outbox, maintenance mode, and cache purge.
+- `client.tenants`: `/tenants*` multi-tenant workspace CRUD and member delegation (`list`, `get`, `create`, `update`, `delete`, `listMembers`, `addMember`, `updateMemberRole`, `removeMember`).
+- `client.system`: `/` health, `/cache/status`, `/system/*` setup, branding, auth methods (`getAuthMethods(appCode?)`), runtime config, dev outbox, maintenance mode, and cache purge.
 
 All HTTP errors throw `AngkorGateError` (`message`, `status`, `details`).
 

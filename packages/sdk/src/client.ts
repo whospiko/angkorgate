@@ -12,6 +12,7 @@ import {
   RbacResource,
   ScopesResource,
   SystemResource,
+  TenantsResource,
   UsersResource,
   WebhooksResource,
   type SdkRequestOptions,
@@ -224,6 +225,8 @@ export class AngkorGateClient {
   private readonly issuer?: string | string[];
   private readonly audience?: string | string[];
   private readonly introspectOpaqueTokens: boolean;
+  private readonly tenantId?: string;
+  private readonly tenantSlug?: string;
 
   private readonly tokenCache = new Map<string, CachedTokenEntry>();
   private jwksCache: { keys: JwkKey[]; expiresAt: number } | null = null;
@@ -240,6 +243,7 @@ export class AngkorGateClient {
   readonly apps: AppsResource;
   readonly scopes: ScopesResource;
   readonly system: SystemResource;
+  readonly tenants: TenantsResource;
 
   constructor(config: AngkorGateClientConfig) {
     this.baseUrl = config.baseUrl.replace(/\/+$/, "");
@@ -254,6 +258,8 @@ export class AngkorGateClient {
     this.audience = config.audience;
     this.introspectOpaqueTokens =
       config.introspectOpaqueTokens ?? Boolean(config.clientId && config.clientSecret);
+    this.tenantId = config.tenantId?.trim() || undefined;
+    this.tenantSlug = config.tenantSlug?.trim() || undefined;
 
     const transport: SdkTransport = {
       request: <T>(path: string, options?: SdkRequestOptions) =>
@@ -274,6 +280,33 @@ export class AngkorGateClient {
     this.apps = new AppsResource(transport);
     this.scopes = new ScopesResource(transport);
     this.system = new SystemResource(transport);
+    this.tenants = new TenantsResource(transport);
+  }
+
+  /**
+   * Returns a tenant-scoped client instance targeting the specified workspace UUID or slug
+   * (`X-Tenant-Id` for UUIDs, `X-Tenant-Slug` for slugs).
+   */
+  forTenant(tenantIdOrSlug: string): AngkorGateClient {
+    const trimmed = tenantIdOrSlug.trim();
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        trimmed
+      );
+    return new AngkorGateClient({
+      baseUrl: this.baseUrl,
+      clientId: this.clientId,
+      clientSecret: this.clientSecret,
+      fetchImpl: this.fetchFn,
+      tokenCacheTtlMs: this.tokenCacheTtlMs,
+      tokenCacheMaxEntries: this.tokenCacheMaxEntries,
+      useJwks: this.useJwks,
+      jwksCacheTtlMs: this.jwksCacheTtlMs,
+      issuer: this.issuer,
+      audience: this.audience,
+      introspectOpaqueTokens: this.introspectOpaqueTokens,
+      ...(isUuid ? { tenantId: trimmed } : { tenantSlug: trimmed }),
+    });
   }
 
   clearTokenCache(): void {
@@ -321,6 +354,8 @@ export class AngkorGateClient {
 
     const headers: Record<string, string> = {
       Accept: "application/json",
+      ...(this.tenantId ? { "X-Tenant-Id": this.tenantId } : {}),
+      ...(this.tenantSlug ? { "X-Tenant-Slug": this.tenantSlug } : {}),
       ...(options.token ? this.buildAuthHeader(options.token) : {}),
       ...(options.headers || {}),
     };
@@ -374,6 +409,8 @@ export class AngkorGateClient {
     token?: string | null
   ): Promise<DownloadedDocumentFile> {
     const headers: Record<string, string> = {
+      ...(this.tenantId ? { "X-Tenant-Id": this.tenantId } : {}),
+      ...(this.tenantSlug ? { "X-Tenant-Slug": this.tenantSlug } : {}),
       ...(token ? this.buildAuthHeader(token) : {}),
     };
     const res = await this.fetchFn(`${this.baseUrl}${path}`, {

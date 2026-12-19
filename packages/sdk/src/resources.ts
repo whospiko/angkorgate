@@ -1,5 +1,6 @@
 import type {
   AcceptInviteInput,
+  AddTenantMemberInput,
   AdminResetPasswordInput,
   AngkorGateSession,
   ApiKeyCreatedRecord,
@@ -38,6 +39,7 @@ import type {
   CreateScheduleInput,
   CreateScheduleOverrideInput,
   CreateScopeInput,
+  CreateTenantInput,
   CreateUserInput,
   CreateWebhookEndpointInput,
   DepartmentRecord,
@@ -108,6 +110,9 @@ import type {
   StepUpVerifyInput,
   SystemHealthResult,
   TeamRosterResult,
+  TenantMemberRecord,
+  TenantMemberRole,
+  TenantWorkspaceRecord,
   UpdateApiKeyInput,
   UpdateAppSettingsInput,
   UpdateAttendanceLogInput,
@@ -123,6 +128,7 @@ import type {
   UpdateProfileInput,
   UpdateRoleInput,
   UpdateScheduleInput,
+  UpdateTenantInput,
   UpdateUserInput,
   UpdateWebhookEndpointInput,
   UploadEmployeeDocumentInput,
@@ -2412,9 +2418,10 @@ export class SystemResource {
     return this.transport.request<BrandingRecord>("/system/branding");
   }
 
-  getAuthMethods(): Promise<PublicAuthMethodsResult> {
+  getAuthMethods(appCode?: string): Promise<PublicAuthMethodsResult> {
     return this.transport.request<PublicAuthMethodsResult>(
-      "/system/auth-methods"
+      "/system/auth-methods",
+      { query: appCode ? { app: appCode } : undefined }
     );
   }
 
@@ -2499,6 +2506,99 @@ export class SystemResource {
     return this.transport.request<{ purged: true; provider: string }>(
       "/system/cache/purge",
       { method: "POST", token: accessToken }
+    );
+  }
+}
+
+export class TenantsResource {
+  constructor(private readonly transport: SdkTransport) {}
+
+  list(accessToken: string): Promise<TenantWorkspaceRecord[]> {
+    return this.transport.request<TenantWorkspaceRecord[]>("/tenants", {
+      token: accessToken,
+    });
+  }
+
+  get(
+    accessToken: string,
+    idOrSlug: string
+  ): Promise<TenantWorkspaceRecord> {
+    return this.transport.request<TenantWorkspaceRecord>(
+      `/tenants/${enc(idOrSlug)}`,
+      { token: accessToken }
+    );
+  }
+
+  create(
+    accessToken: string,
+    input: CreateTenantInput
+  ): Promise<TenantWorkspaceRecord> {
+    return this.transport.request<TenantWorkspaceRecord>("/tenants", {
+      method: "POST",
+      token: accessToken,
+      body: input,
+    });
+  }
+
+  update(
+    accessToken: string,
+    idOrSlug: string,
+    input: UpdateTenantInput
+  ): Promise<TenantWorkspaceRecord> {
+    return this.transport.request<TenantWorkspaceRecord>(
+      `/tenants/${enc(idOrSlug)}`,
+      { method: "PATCH", token: accessToken, body: input }
+    );
+  }
+
+  delete(accessToken: string, idOrSlug: string): Promise<void> {
+    return this.transport.request<void>(`/tenants/${enc(idOrSlug)}`, {
+      method: "DELETE",
+      token: accessToken,
+    });
+  }
+
+  listMembers(
+    accessToken: string,
+    idOrSlug: string
+  ): Promise<TenantMemberRecord[]> {
+    return this.transport.request<TenantMemberRecord[]>(
+      `/tenants/${enc(idOrSlug)}/members`,
+      { token: accessToken }
+    );
+  }
+
+  addMember(
+    accessToken: string,
+    idOrSlug: string,
+    input: AddTenantMemberInput
+  ): Promise<TenantMemberRecord> {
+    return this.transport.request<TenantMemberRecord>(
+      `/tenants/${enc(idOrSlug)}/members`,
+      { method: "POST", token: accessToken, body: input }
+    );
+  }
+
+  updateMemberRole(
+    accessToken: string,
+    idOrSlug: string,
+    userId: string,
+    role: TenantMemberRole
+  ): Promise<TenantMemberRecord> {
+    return this.transport.request<TenantMemberRecord>(
+      `/tenants/${enc(idOrSlug)}/members/${enc(userId)}`,
+      { method: "PATCH", token: accessToken, body: { role } }
+    );
+  }
+
+  removeMember(
+    accessToken: string,
+    idOrSlug: string,
+    userId: string
+  ): Promise<void> {
+    return this.transport.request<void>(
+      `/tenants/${enc(idOrSlug)}/members/${enc(userId)}`,
+      { method: "DELETE", token: accessToken }
     );
   }
 }
