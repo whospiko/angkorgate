@@ -10,6 +10,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.8.2] - 2026-12-20
+
+### Changed
+- **Admin Console UX & Workspace Redesign (`apps/console`)**:
+  - **Application Detail Blades (`/apps/[code]`)**: Modularized the giant single-file detail view (`client-detail-view.tsx`) into a clean Entra vertical rail (`settings-blade.tsx`, `credentials-panel.tsx`, `scopes-panel.tsx`, `sdk-quickstart-panel.tsx`, `redirect-simulator-panel.tsx`, `keycloak-export-panel.tsx`, `uri-list-editor.tsx`) with URL-synced tab navigation (`client-detail.helpers.ts`).
+  - **Organization & Staff Hub (`/employees`)**: Replaced cramped 7-tab navigation and redundant KPI/command rows with a grouped vertical navigation rail (`People`, `Time Off`, `Structure`) + mobile pills, compacted `HrAppScopeBar`, URL `?tab=` synchronization (`employees-nav.helpers.ts`), aligned directory action controls, and cleaned up empty-state copy in `departments-manager.tsx` and filter header alignment in `leave-queue-manager.tsx`.
+  - **Users Directory (`/users`)**: Removed redundant header command bar and raw UUID subtitle noise on email/phone rows, surfaced Status + Verification (`Active`/`Inactive` + `Verified`/`Unverified`) in one scannable column, added `Unverified` status filter and **Role** filter dropdown inside a unified table card, and extracted pure filtering/scope helpers (`users-directory.helpers.ts`).
+  - **Roles & Permissions (`/rbac`)**: Eliminated the duplicate page header (`<h1>`) and right-edge table clipping by redesigning `/rbac` into a full-width unified workspace with a `Roles | Permissions` segmented switcher, compact Target Scope policy bar, integrated table card, preview permission badges on Roles, and **Action (`ALL`, `DELETE`, `READ`, `WRITE`) + Resource** filters on Permissions (`rbac-view.helpers.ts`).
+
+### Fixed
+- Synced `/employees` and `/rbac` active view/scope state cleanly with URL query parameters on client transitions and browser refreshes.
+- Verified zero layout overflow or Light/Dark mode contrast drift across `176` Console unit tests, `tsc --noEmit`, and `next build`.
+
+---
+
+## [0.8.1] - 2026-12-20
+
+### Added
+- **Multi-Tenant SDK & NestJS Support (`@angkorgate/sdk`, `@angkorgate/nestjs`)**:
+  - Added multi-tenant client scoping (`forTenant`), `X-Tenant-*` headers, `TenantsResource`, and `sdk.test.ts` coverage across SDK & NestJS integration packages.
+
+---
+
 ## [0.8.0] - 2026-12-20
 
 ### Added
