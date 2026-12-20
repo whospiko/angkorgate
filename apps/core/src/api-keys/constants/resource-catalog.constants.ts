@@ -123,6 +123,7 @@ export const EXPOSED_RESOURCE_SCHEMAS: ResourceSchemaMeta[] = [
             { method: 'DELETE', path: '/employees/attendance/:logId', summary: 'Soft delete an attendance log', group: 'Schedules & Attendance' },
             { method: 'POST', path: '/employees/attendance/:logId/restore', summary: 'Restore a soft-deleted attendance log', group: 'Schedules & Attendance' },
             { method: 'GET', path: '/attendance-policies', summary: 'List attendance check-in/out policies', group: 'Schedules & Attendance' },
+            { method: 'GET', path: '/attendance-policies/client-ip', summary: 'Detect caller IP for Wi-Fi allowlist setup', group: 'Schedules & Attendance' },
             { method: 'POST', path: '/attendance-policies', summary: 'Create attendance policy', group: 'Schedules & Attendance' },
             { method: 'PATCH', path: '/attendance-policies/:id', summary: 'Update attendance policy', group: 'Schedules & Attendance' },
             { method: 'DELETE', path: '/attendance-policies/:id', summary: 'Delete attendance policy', group: 'Schedules & Attendance' },
@@ -194,3 +195,59 @@ export const EXPOSED_RESOURCE_SCHEMAS: ResourceSchemaMeta[] = [
         ],
     },
 ];
+
+function splitPathSegments(path: string): string[] {
+    const clean = path.split('?')[0].replace(/\/+$/, '').toLowerCase();
+    return clean.split('/').filter(Boolean);
+}
+
+/**
+ * Resolves the most specific exposed catalog endpoint signature (`METHOD /route/pattern`)
+ * matching an incoming `(resource, method, path)`, ranking static segments above `:param` segments.
+ */
+export function matchExposedResourceEndpoint(
+    resource: string,
+    method: string,
+    path: string,
+): string | null {
+    const schema = EXPOSED_RESOURCE_SCHEMAS.find((r) => r.resource === resource);
+    if (!schema) return null;
+
+    const normalizedMethod = method.toUpperCase();
+    const requestSegments = splitPathSegments(path);
+    let bestSignature: string | null = null;
+    let bestScore = -1;
+
+    for (const ep of schema.endpoints) {
+        if (ep.method !== normalizedMethod) continue;
+        const patternSegments = splitPathSegments(ep.path);
+        if (patternSegments.length !== requestSegments.length) continue;
+
+        let matched = true;
+        let literalCount = 0;
+        for (let i = 0; i < patternSegments.length; i++) {
+            const pSeg = patternSegments[i];
+            const rSeg = requestSegments[i];
+            if (pSeg.startsWith(':')) {
+                if (!rSeg) {
+                    matched = false;
+                    break;
+                }
+            } else if (pSeg === rSeg) {
+                literalCount++;
+            } else {
+                matched = false;
+                break;
+            }
+        }
+
+        if (!matched) continue;
+        const score = literalCount * 100 + patternSegments.length;
+        if (score > bestScore) {
+            bestScore = score;
+            bestSignature = `${ep.method} ${ep.path}`;
+        }
+    }
+
+    return bestSignature;
+}

@@ -73,6 +73,22 @@ export class ApiKey {
     )
     allowedMethods: Record<string, string[]>;
 
+    /**
+     * Optional map of resource to allowed endpoint signatures, e.g.:
+     * { "employees": ["GET /employees", "GET /employees/:id", "POST /employees"] }
+     * Empty array or omitted key means all endpoints of that resource are allowed.
+     */
+    @Column(
+        isSqlite()
+            ? { name: 'allowed_endpoints', type: 'simple-json', nullable: true }
+            : {
+                  name: 'allowed_endpoints',
+                  type: 'jsonb',
+                  default: () => '\'{}\'',
+              },
+    )
+    allowedEndpoints: Record<string, string[]>;
+
     @Column(colArrayText('permissions'))
     permissions: string[];
 

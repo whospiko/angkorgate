@@ -37,6 +37,9 @@ export class ApiKeyResponseDto {
     @ApiProperty()
     allowedMethods: Record<string, string[]>;
 
+    @ApiProperty()
+    allowedEndpoints: Record<string, string[]>;
+
     @ApiProperty({ type: [String] })
     permissions: string[];
 

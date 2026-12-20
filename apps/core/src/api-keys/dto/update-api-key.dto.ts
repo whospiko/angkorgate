@@ -37,6 +37,15 @@ export class UpdateApiKeyDto {
     allowedMethods?: Record<string, string[]>;
 
     @ApiPropertyOptional({
+        description:
+            'Optional granular endpoint allowlist per resource (METHOD /path). Empty array or omitted key allows all endpoints of that resource.',
+        example: { employees: ['GET /employees', 'GET /employees/:id'] },
+    })
+    @IsOptional()
+    @IsObject()
+    allowedEndpoints?: Record<string, string[]>;
+
+    @ApiPropertyOptional({
         description: 'Permissions granted to this API Key',
         example: ['employee:read', 'employee:write'],
     })

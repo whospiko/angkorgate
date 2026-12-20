@@ -19,6 +19,7 @@ import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.d
 import { TenantScopeService } from '../../tenants/tenant-scope.service';
 import {
     EXPOSED_RESOURCE_SCHEMAS,
+    matchExposedResourceEndpoint,
     type ResourceEndpointMeta,
     type ResourceFieldMeta,
     type ResourceSchemaMeta,
@@ -104,6 +105,8 @@ export class ApiKeysService {
             employees: ['GET'],
         };
 
+        const allowedEndpoints = dto.allowedEndpoints || {};
+
         const permissions = dto.permissions || ['employee:read'];
 
         const apiKey = this.repo.create({
@@ -117,6 +120,7 @@ export class ApiKeysService {
             status: 'ACTIVE',
             allowedResources,
             allowedMethods,
+            allowedEndpoints,
             permissions,
             fieldProjections: dto.fieldProjections || {},
             rateLimit: dto.rateLimit || 120,
@@ -182,6 +186,7 @@ export class ApiKeysService {
         if (dto.status !== undefined) key.status = dto.status;
         if (dto.allowedResources !== undefined) key.allowedResources = dto.allowedResources;
         if (dto.allowedMethods !== undefined) key.allowedMethods = dto.allowedMethods;
+        if (dto.allowedEndpoints !== undefined) key.allowedEndpoints = dto.allowedEndpoints;
         if (dto.permissions !== undefined) key.permissions = dto.permissions;
         if (dto.fieldProjections !== undefined) key.fieldProjections = dto.fieldProjections;
         if (dto.rateLimit !== undefined) key.rateLimit = dto.rateLimit;
@@ -263,6 +268,46 @@ export class ApiKeysService {
                         );
                     }
                 }
+
+                // Verify granular endpoint allowlist when configured for this resource
+                const resourceEndpoints = key.allowedEndpoints?.[matchedResource];
+                if (
+                    resourceEndpoints &&
+                    Array.isArray(resourceEndpoints) &&
+                    resourceEndpoints.length > 0
+                ) {
+                    // Allow SDK /employees/me API-key verification probe whenever employees GET is enabled
+                    const isSelfServiceVerifyProbe =
+                        matchedResource === 'employees' &&
+                        normalizedMethod === 'GET' &&
+                        /^\/employees\/me(\/|$)/.test(cleanPath);
+
+                    if (!isSelfServiceVerifyProbe) {
+                        const matchedSignature = matchExposedResourceEndpoint(
+                            matchedResource,
+                            normalizedMethod,
+                            cleanPath,
+                        );
+                        const normalizedAllowedEndpoints = new Set(
+                            resourceEndpoints.map((entry) => {
+                                const parts = entry.trim().split(/\s+/);
+                                if (parts.length >= 2) {
+                                    return `${parts[0].toUpperCase()} ${parts[1].toLowerCase()}`;
+                                }
+                                return entry.trim().toLowerCase();
+                            }),
+                        );
+                        const candidateKey = matchedSignature
+                            ? `${matchedSignature.split(' ')[0].toUpperCase()} ${matchedSignature.split(' ')[1].toLowerCase()}`
+                            : `${normalizedMethod} ${cleanPath}`;
+
+                        if (!normalizedAllowedEndpoints.has(candidateKey)) {
+                            throw new ForbiddenException(
+                                `Endpoint '${matchedSignature || `${normalizedMethod} ${path}`}' is not permitted for this API Key`,
+                            );
+                        }
+                    }
+                }
             }
         }
 
@@ -295,6 +340,7 @@ export class ApiKeysService {
             status: entity.status,
             allowedResources: entity.allowedResources || [],
             allowedMethods: entity.allowedMethods || {},
+            allowedEndpoints: entity.allowedEndpoints || {},
             permissions: entity.permissions || [],
             fieldProjections: entity.fieldProjections || {},
             rateLimit: entity.rateLimit,

@@ -142,4 +142,54 @@ describe('ApiKeysService', () => {
             UnauthorizedException,
         );
     });
+
+    it('enforces granular allowedEndpoints allowlist while allowing /employees/me probe for GET keys', async () => {
+        const updateQb = {
+            update: jest.fn().mockReturnThis(),
+            set: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({ affected: 1 }),
+        };
+        repo.createQueryBuilder.mockReturnValue(updateQb as never);
+
+        repo.findOne.mockResolvedValue({
+            id: 'k4',
+            status: 'ACTIVE',
+            expiresAt: null,
+            allowedResources: ['employees'],
+            allowedMethods: { employees: ['GET', 'POST'] },
+            allowedEndpoints: {
+                employees: [
+                    'GET /employees',
+                    'GET /employees/:id',
+                    'GET /employees/by-code/:code',
+                    'POST /employees',
+                ],
+            },
+        } as unknown as ApiKey);
+
+        // Allowed directory endpoints
+        await expect(service.validateApiKey('ag_live_scoped', 'GET', '/employees')).resolves.toBeDefined();
+        await expect(service.validateApiKey('ag_live_scoped', 'GET', '/employees/emp-123')).resolves.toBeDefined();
+        await expect(service.validateApiKey('ag_live_scoped', 'GET', '/employees/by-code/EMP-0001')).resolves.toBeDefined();
+        await expect(service.validateApiKey('ag_live_scoped', 'POST', '/employees')).resolves.toBeDefined();
+
+        // SDK verification probe /employees/me remains allowed when employees GET is permitted
+        await expect(service.validateApiKey('ag_live_scoped', 'GET', '/employees/me')).resolves.toBeDefined();
+
+        // Excluded HR sub-routes & static routes are rejected with 403
+        await expect(service.validateApiKey('ag_live_scoped', 'GET', '/attendance-policies')).rejects.toThrow(
+            ForbiddenException,
+        );
+        await expect(service.validateApiKey('ag_live_scoped', 'GET', '/leave-requests')).rejects.toThrow(
+            ForbiddenException,
+        );
+        await expect(service.validateApiKey('ag_live_scoped', 'GET', '/departments')).rejects.toThrow(
+            ForbiddenException,
+        );
+        // Static /employees/org-chart must NOT match GET /employees/:id
+        await expect(service.validateApiKey('ag_live_scoped', 'GET', '/employees/org-chart')).rejects.toThrow(
+            ForbiddenException,
+        );
+    });
 });
