@@ -6,6 +6,10 @@ import {
 import { ConsoleSmsProvider } from '../providers/console-sms.provider';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import { DevOutboxService } from './dev-outbox.service';
+import {
+    assertSafeResolvedHost,
+    validateSafeOutboundUrl,
+} from '../../common/utils/url-security.util';
 
 @Injectable()
 export class SmsService {
@@ -83,15 +87,27 @@ export class SmsService {
             throw new Error('Webhook SMS provider is not configured (missing SMS_WEBHOOK_URL)');
         }
 
+        const parsedUrl = validateSafeOutboundUrl(webhookUrl, {
+            label: 'SMS_WEBHOOK_URL',
+            requireHttpsInProd: true,
+            blockLoopbackInProd: true,
+        });
+        await assertSafeResolvedHost(parsedUrl, {
+            label: 'SMS_WEBHOOK_URL',
+            blockLoopbackInProd: true,
+        });
+
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (webhookSecret) {
             headers['X-SMS-Webhook-Secret'] = webhookSecret;
         }
 
-        const res = await fetch(webhookUrl, {
+        const res = await fetch(parsedUrl.toString(), {
             method: 'POST',
             headers,
             body: JSON.stringify({ to, message, timestamp: new Date().toISOString() }),
+            redirect: 'error',
+            signal: AbortSignal.timeout(8000),
         });
 
         if (!res.ok) {

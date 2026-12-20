@@ -1,7 +1,9 @@
 import * as fs from 'fs';
 import * as http from 'http';
 import * as https from 'https';
+import * as os from 'os';
 import * as path from 'path';
+import { validateSafeOutboundUrl } from '../common/utils/url-security.util';
 
 export type KubernetesSecretSource = 'k8s_api' | 'mounted_dir' | 'pod_env';
 
@@ -81,6 +83,72 @@ export interface KubernetesSecretSafePreview {
 const SA_DIR = '/var/run/secrets/kubernetes.io/serviceaccount';
 const DEFAULT_MOUNT_DIR = '/etc/secrets';
 const K8S_TIMEOUT_MS = 5000;
+const K8S_SECRET_NAME_RE = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/;
+const K8S_NAMESPACE_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const MAX_MOUNTED_SECRET_FILES = 200;
+const MAX_MOUNTED_SECRET_FILE_BYTES = 64 * 1024;
+const DEFAULT_ALLOWED_MOUNT_BASES = [
+    '/etc/secrets',
+    '/var/run/secrets',
+    '/run/secrets',
+    '/mnt/secrets',
+];
+
+function isPathWithinBase(targetPath: string, basePath: string): boolean {
+    const resolvedTarget = path.resolve(targetPath);
+    const resolvedBase = path.resolve(basePath);
+    return (
+        resolvedTarget === resolvedBase ||
+        resolvedTarget.startsWith(resolvedBase + path.sep)
+    );
+}
+
+function getAllowedMountBases(): string[] {
+    const custom = (process.env.AG_ALLOWED_SECRET_MOUNT_DIRS || '')
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
+    const bases = [...DEFAULT_ALLOWED_MOUNT_BASES, ...custom];
+    if (process.env.NODE_ENV === 'test') {
+        bases.push(os.tmpdir());
+    }
+    return bases;
+}
+
+function assertAllowedMountDir(dir: string): string {
+    const resolved = path.resolve(dir);
+    if (!path.isAbsolute(resolved)) {
+        throw new Error('Mounted secret directory must be an absolute path.');
+    }
+    if (isPathWithinBase(resolved, SA_DIR)) {
+        throw new Error('Reading the Kubernetes ServiceAccount directory is not permitted.');
+    }
+    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+        throw new Error(`Mounted Secret directory does not exist: ${resolved}`);
+    }
+    const realDir = fs.realpathSync(resolved);
+    if (isPathWithinBase(realDir, SA_DIR)) {
+        throw new Error('Reading the Kubernetes ServiceAccount directory is not permitted.');
+    }
+    const bases = getAllowedMountBases();
+    const isAllowed = bases.some((base) => {
+        if (isPathWithinBase(resolved, base)) return true;
+        try {
+            if (fs.existsSync(base)) {
+                return isPathWithinBase(realDir, fs.realpathSync(base));
+            }
+        } catch {
+            // Ignore unreadable optional base
+        }
+        return false;
+    });
+    if (!isAllowed) {
+        throw new Error(
+            `Mounted Secret path "${resolved}" is outside allowed secret directories (${DEFAULT_ALLOWED_MOUNT_BASES.join(', ')}).`,
+        );
+    }
+    return realDir;
+}
 
 export const ANGKORGATE_SECRET_TARGET_KEYS = [
     'DATABASE_URL',
@@ -303,18 +371,48 @@ export async function resolveKubernetesSecret(
         if (!secretName) {
             throw new Error('Kubernetes Secret name is required (e.g. angkorgate-secrets).');
         }
+        if (!K8S_SECRET_NAME_RE.test(secretName)) {
+            throw new Error('Kubernetes Secret name must be a valid DNS subdomain name (lowercase alphanumeric, "-" or ".").');
+        }
 
         const inCluster = readInClusterCredentials();
-        const token = input.bearerToken?.trim() || inCluster.token;
-        const apiBase = resolvedApiUrl || inCluster.apiBaseUrl;
         const ns = resolvedNamespace || inCluster.namespace || 'default';
+        if (!K8S_NAMESPACE_RE.test(ns)) {
+            throw new Error('Kubernetes namespace must be a valid DNS label (lowercase alphanumeric or "-").');
+        }
+
+        if (resolvedApiUrl) {
+            validateSafeOutboundUrl(resolvedApiUrl, {
+                label: 'Kubernetes API server URL',
+                requireHttpsInProd: true,
+                blockLoopbackInProd: true,
+            });
+        }
+
+        const apiBase = resolvedApiUrl || inCluster.apiBaseUrl;
+        const usingCustomApiServer = Boolean(
+            resolvedApiUrl && resolvedApiUrl !== inCluster.apiBaseUrl,
+        );
+        const explicitToken = input.bearerToken?.trim();
+        if (usingCustomApiServer && !explicitToken) {
+            throw new Error(
+                'Bearer token is required when connecting to a custom Kubernetes API server URL (in-cluster ServiceAccount token is never forwarded).',
+            );
+        }
+        const token = explicitToken || inCluster.token;
+        if (!explicitToken && input.insecureSkipTlsVerify) {
+            throw new Error(
+                'Disabling TLS verification is not allowed when using the in-cluster ServiceAccount token.',
+            );
+        }
+
         resolvedNamespace = ns;
         resolvedApiUrl = apiBase;
 
         const secretEndpoint = `${apiBase}/api/v1/namespaces/${encodeURIComponent(ns)}/secrets/${encodeURIComponent(secretName)}`;
         const response = await requestKubernetesApiJson(secretEndpoint, {
             token,
-            caCert: inCluster.caCert,
+            caCert: usingCustomApiServer ? undefined : inCluster.caCert,
             insecureSkipTlsVerify: input.insecureSkipTlsVerify,
         });
 
@@ -360,16 +458,22 @@ export async function resolveKubernetesSecret(
         }
     } else if (source === 'mounted_dir') {
         const dir = path.resolve(resolvedMountPath || DEFAULT_MOUNT_DIR);
+        const realDir = assertAllowedMountDir(dir);
         resolvedMountPath = dir;
-        if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
-            throw new Error(`Mounted Secret directory does not exist: ${dir}`);
-        }
-        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        let fileCount = 0;
+        for (const entry of fs.readdirSync(realDir, { withFileTypes: true })) {
             if (entry.name.startsWith('.')) continue;
-            const fullPath = path.join(dir, entry.name);
+            if (fileCount >= MAX_MOUNTED_SECRET_FILES) break;
+            const fullPath = path.join(realDir, entry.name);
             try {
-                if (fs.statSync(fullPath).isFile()) {
-                    rawEntries[entry.name] = fs.readFileSync(fullPath, 'utf8').replace(/\r?\n$/, '');
+                const realEntry = fs.realpathSync(fullPath);
+                if (!isPathWithinBase(realEntry, realDir)) {
+                    continue;
+                }
+                const stat = fs.statSync(realEntry);
+                if (stat.isFile() && stat.size <= MAX_MOUNTED_SECRET_FILE_BYTES) {
+                    fileCount += 1;
+                    rawEntries[entry.name] = fs.readFileSync(realEntry, 'utf8').replace(/\r?\n$/, '');
                 }
             } catch {
                 // Ignore unreadable entries
