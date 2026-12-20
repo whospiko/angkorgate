@@ -1305,6 +1305,48 @@ async function runSmokeTest() {
             blockedUserFromEmpRes.status === 403,
         );
 
+        const scopedEmpKeyRes = await request(http)
+            .post('/admin/api-keys')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                name: 'Smoke Granular Employees Directory Key',
+                allowedResources: ['employees'],
+                allowedMethods: { employees: ['GET'] },
+                allowedEndpoints: {
+                    employees: ['GET /employees', 'GET /employees/by-code/:code'],
+                },
+                permissions: ['employee:read'],
+            });
+        const scopedEmpSecret = dataOf(scopedEmpKeyRes)?.secretKey;
+        assert(
+            'POST /admin/api-keys creates granular allowedEndpoints key',
+            scopedEmpKeyRes.status === 201 && typeof scopedEmpSecret === 'string',
+        );
+
+        const scopedListRes = await request(http)
+            .get('/employees?limit=5')
+            .set('x-api-key', scopedEmpSecret);
+        assert(
+            'Granular key allows permitted GET /employees route',
+            scopedListRes.status === 200,
+        );
+
+        const scopedBlockedPolicyRes = await request(http)
+            .get('/attendance-policies')
+            .set('x-api-key', scopedEmpSecret);
+        assert(
+            'Granular key blocks unselected /attendance-policies with 403',
+            scopedBlockedPolicyRes.status === 403,
+        );
+
+        const scopedBlockedOrgChartRes = await request(http)
+            .get('/employees/org-chart')
+            .set('x-api-key', scopedEmpSecret);
+        assert(
+            'Granular key blocks unselected /employees/org-chart with 403',
+            scopedBlockedOrgChartRes.status === 403,
+        );
+
         // ══════════════════════════════════════════════════════════════════
         logSection('14. Per-App User Access Assignment & OIDC/SSO Enforcement');
         // ══════════════════════════════════════════════════════════════════

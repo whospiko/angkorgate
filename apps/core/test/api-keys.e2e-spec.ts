@@ -323,4 +323,66 @@ describe('API Keys & Developer Portal (e2e)', () => {
             .send({ code: 'BLOCKED_DEPT', name: 'Blocked' })
             .expect(403);
     });
+
+    it('restricts an API key to specific allowedEndpoints (e.g. /employees only, blocking /attendance-policies)', async () => {
+        await request(app.getHttpServer())
+            .post('/employees')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                employeeCode: 'EMP-SCOPED-01',
+                fullName: 'Scoped Staff',
+            })
+            .expect(201);
+
+        const scopedKeyRes = await request(app.getHttpServer())
+            .post('/admin/api-keys')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                name: 'Staff Directory Only Key',
+                environment: 'live',
+                allowedResources: ['employees'],
+                allowedMethods: { employees: ['GET'] },
+                allowedEndpoints: {
+                    employees: ['GET /employees', 'GET /employees/by-code/:code'],
+                },
+                permissions: ['employee:read'],
+            })
+            .expect(201);
+
+        const scopedSecret = scopedKeyRes.body.secretKey;
+        expect(scopedKeyRes.body.allowedEndpoints).toEqual({
+            employees: ['GET /employees', 'GET /employees/by-code/:code'],
+        });
+
+        await request(app.getHttpServer())
+            .get('/employees')
+            .set('x-api-key', scopedSecret)
+            .expect(200);
+
+        await request(app.getHttpServer())
+            .get('/employees/by-code/EMP-SCOPED-01')
+            .set('x-api-key', scopedSecret)
+            .expect(200);
+
+        // Unselected endpoints in the same employees module must be rejected
+        await request(app.getHttpServer())
+            .get('/attendance-policies')
+            .set('x-api-key', scopedSecret)
+            .expect(403);
+
+        await request(app.getHttpServer())
+            .get('/leave-requests')
+            .set('x-api-key', scopedSecret)
+            .expect(403);
+
+        await request(app.getHttpServer())
+            .get('/departments')
+            .set('x-api-key', scopedSecret)
+            .expect(403);
+
+        await request(app.getHttpServer())
+            .get('/employees/org-chart')
+            .set('x-api-key', scopedSecret)
+            .expect(403);
+    });
 });
