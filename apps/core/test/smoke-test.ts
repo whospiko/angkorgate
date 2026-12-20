@@ -1235,6 +1235,76 @@ async function runSmokeTest() {
             blockedEmpOpenRes.status === 403,
         );
 
+        const blockedDeptOpenRes = await request(http)
+            .get('/departments')
+            .set('x-api-key', userSecretKey);
+        assert(
+            'Users-only API key is rejected (403) on /departments',
+            blockedDeptOpenRes.status === 403,
+        );
+
+        const empApiKeyRes = await request(http)
+            .post('/admin/api-keys')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                name: 'Smoke Employees Open API Key',
+                allowedResources: ['employees'],
+                allowedMethods: { employees: ['GET'] },
+                permissions: ['employee:read'],
+                fieldProjections: {
+                    employees: ['id', 'employeeCode', 'fullName', 'employmentStatus', 'employmentType'],
+                },
+            });
+        const empApiKeyData = dataOf(empApiKeyRes);
+        const empSecretKey = empApiKeyData?.secretKey;
+        assert(
+            'POST /admin/api-keys creates employees-scoped API key',
+            empApiKeyRes.status === 201 && typeof empSecretKey === 'string' && empSecretKey.startsWith('ag_live_'),
+        );
+
+        const empsOpenRes = await request(http)
+            .get('/employees?limit=5&fields=id,employeeCode,phone,employmentType')
+            .set('x-api-key', empSecretKey);
+        const empsOpenData = dataOf(empsOpenRes);
+        const empsOpenItems = Array.isArray(empsOpenData) ? empsOpenData : empsOpenData?.data;
+        assert(
+            'GET /employees accepts x-api-key and enforces field projection',
+            empsOpenRes.status === 200 &&
+                Array.isArray(empsOpenItems) &&
+                empsOpenItems.length > 0 &&
+                empsOpenItems[0].employeeCode !== undefined &&
+                empsOpenItems[0].phone === undefined &&
+                empsOpenItems[0].nationalId === undefined,
+        );
+
+        const firstEmpCode = empsOpenItems?.[0]?.employeeCode;
+        const empByCodeOpenRes = await request(http)
+            .get(`/employees/by-code/${encodeURIComponent(firstEmpCode)}`)
+            .set('x-api-key', empSecretKey);
+        const empByCodeData = dataOf(empByCodeOpenRes);
+        assert(
+            'GET /employees/by-code/:code accepts x-api-key and projects configured fields',
+            empByCodeOpenRes.status === 200 &&
+                empByCodeData?.employeeCode === firstEmpCode &&
+                empByCodeData?.nationalId === undefined,
+        );
+
+        const deptOpenRes = await request(http)
+            .get('/departments')
+            .set('x-api-key', empSecretKey);
+        assert(
+            'GET /departments accepts employees-scoped x-api-key',
+            deptOpenRes.status === 200,
+        );
+
+        const blockedUserFromEmpRes = await request(http)
+            .get('/users')
+            .set('x-api-key', empSecretKey);
+        assert(
+            'Employees-only API key is rejected (403) on /users',
+            blockedUserFromEmpRes.status === 403,
+        );
+
         // ══════════════════════════════════════════════════════════════════
         logSection('14. Per-App User Access Assignment & OIDC/SSO Enforcement');
         // ══════════════════════════════════════════════════════════════════

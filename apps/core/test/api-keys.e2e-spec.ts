@@ -234,5 +234,93 @@ describe('API Keys & Developer Portal (e2e)', () => {
             .get('/employees')
             .set('x-api-key', secretKey)
             .expect(403);
+
+        // 5. Cross-resource access to HR sub-routes (/departments, /leave-requests) is also rejected with 403
+        await request(app.getHttpServer())
+            .get('/departments')
+            .set('x-api-key', secretKey)
+            .expect(403);
+        await request(app.getHttpServer())
+            .get('/leave-requests')
+            .set('x-api-key', secretKey)
+            .expect(403);
+    });
+
+    it('exposes full /employees Open API (by-code, ?fields= intersection, and HR sub-route policies) via x-api-key', async () => {
+        const resourcesRes = await request(app.getHttpServer())
+            .get('/admin/api-keys/resources')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .expect(200);
+
+        const empMeta = (resourcesRes.body || []).find((r: any) => r.resource === 'employees');
+        expect(empMeta).toBeDefined();
+        expect(empMeta.supportedMethods).toContain('PUT');
+        const empFieldNames = (empMeta.fields || []).map((f: any) => f.name);
+        expect(empFieldNames).toEqual(
+            expect.arrayContaining(['userId', 'appCode', 'employmentType', 'managerId']),
+        );
+
+        await request(app.getHttpServer())
+            .post('/employees')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                employeeCode: 'EMP-OPEN-01',
+                fullName: 'Dara OpenAPI',
+                employmentType: 'CONTRACTOR',
+                phone: '+85512000111',
+                nationalId: 'CAM-SECRET-01',
+            })
+            .expect(201);
+
+        const keyRes = await request(app.getHttpServer())
+            .post('/admin/api-keys')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                name: 'Employees Read-Only Open API',
+                environment: 'live',
+                allowedResources: ['employees'],
+                allowedMethods: { employees: ['GET'] },
+                permissions: ['employee:read'],
+                fieldProjections: {
+                    employees: ['id', 'employeeCode', 'fullName', 'employmentStatus', 'employmentType'],
+                },
+            })
+            .expect(201);
+
+        const empSecretKey = keyRes.body.secretKey;
+
+        // 1. Sparse ?fields= intersected with API key policy
+        const listRes = await request(app.getHttpServer())
+            .get('/employees?employmentType=CONTRACTOR&fields=id,employeeCode,phone')
+            .set('x-api-key', empSecretKey)
+            .expect(200);
+
+        expect(Array.isArray(listRes.body.data)).toBe(true);
+        const found = listRes.body.data.find((e: any) => e.employeeCode === 'EMP-OPEN-01');
+        expect(found).toBeDefined();
+        expect(found.phone).toBeUndefined(); // blocked by API key projection
+        expect(found.fullName).toBeUndefined(); // excluded by ?fields=
+
+        // 2. Lookup by employeeCode with field projection
+        const byCodeRes = await request(app.getHttpServer())
+            .get('/employees/by-code/emp-open-01')
+            .set('x-api-key', empSecretKey)
+            .expect(200);
+
+        expect(byCodeRes.body.employeeCode).toBe('EMP-OPEN-01');
+        expect(byCodeRes.body.employmentType).toBe('CONTRACTOR');
+        expect(byCodeRes.body.nationalId).toBeUndefined();
+
+        // 3. HR sub-routes honor GET allowlist and block disallowed write methods
+        await request(app.getHttpServer())
+            .get('/departments')
+            .set('x-api-key', empSecretKey)
+            .expect(200);
+
+        await request(app.getHttpServer())
+            .post('/departments')
+            .set('x-api-key', empSecretKey)
+            .send({ code: 'BLOCKED_DEPT', name: 'Blocked' })
+            .expect(403);
     });
 });
