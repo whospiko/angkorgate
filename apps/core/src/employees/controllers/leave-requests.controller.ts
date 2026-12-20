@@ -15,6 +15,7 @@ import {
     ApiParam,
     ApiQuery,
     ApiResponse,
+    ApiSecurity,
     ApiTags,
 } from '@nestjs/swagger';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
@@ -32,6 +33,7 @@ import type { QuotaLeaveType } from '../entities/leave-policy.entity';
 
 @ApiTags('Employees')
 @ApiBearerAuth('bearerAuth')
+@ApiSecurity('apiKeyAuth')
 @UseGuards(UnifiedAuthGuard, PermissionsGuard)
 @Controller()
 export class LeaveRequestsController {

@@ -109,6 +109,8 @@ export function configureNestApp(
             .addTag('OAuth Providers - Admin', 'External OAuth/social provider management')
             .addTag('OAuth Providers - Auth', 'External OAuth/social login endpoints')
             .addTag('Employees', 'Employee, position, department, and schedule management')
+            .addTag('Employees - Self Service', 'Authenticated employee self-service profile, schedules, leaves, and attendance')
+            .addTag('Attendance Policies', 'Dynamic check-in/out shift, IP allowlist, and geofencing policies')
             .addTag('Audit', 'Audit trail logs and query')
             .addTag('Cache', 'Distributed Redis & In-Memory Cache engine')
             .addTag('System', 'Health and system discovery')

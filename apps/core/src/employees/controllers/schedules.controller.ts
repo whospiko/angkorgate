@@ -17,6 +17,7 @@ import {
     ApiOperation,
     ApiParam,
     ApiResponse,
+    ApiSecurity,
     ApiTags,
 } from '@nestjs/swagger';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
@@ -30,6 +31,7 @@ import { CreateScheduleOverrideDto } from '../dto/create-schedule-override.dto';
 
 @ApiTags('Employees')
 @ApiBearerAuth('bearerAuth')
+@ApiSecurity('apiKeyAuth')
 @UseGuards(UnifiedAuthGuard, PermissionsGuard)
 @Controller('employees/:employeeId/schedules')
 export class SchedulesController {

@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
@@ -26,6 +26,7 @@ import { SchedulesService } from '../services/schedules.service';
 
 @ApiTags('Attendance Policies')
 @ApiBearerAuth('bearerAuth')
+@ApiSecurity('apiKeyAuth')
 @UseGuards(UnifiedAuthGuard, PermissionsGuard)
 @Controller('attendance-policies')
 export class AttendancePoliciesController {

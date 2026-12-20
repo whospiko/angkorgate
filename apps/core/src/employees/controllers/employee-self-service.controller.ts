@@ -11,7 +11,7 @@ import {
     UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
 import { CreateLeaveRequestDto, ReviewLeaveRequestDto } from '../dto/leave-request.dto';
@@ -21,6 +21,7 @@ import { SchedulesService } from '../services/schedules.service';
 
 @ApiTags('Employees - Self Service')
 @ApiBearerAuth('bearerAuth')
+@ApiSecurity('apiKeyAuth')
 @UseGuards(UnifiedAuthGuard)
 @Controller('employees/me')
 export class EmployeeSelfServiceController {

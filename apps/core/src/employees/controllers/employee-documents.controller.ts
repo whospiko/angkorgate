@@ -23,6 +23,7 @@ import {
     ApiParam,
     ApiQuery,
     ApiResponse,
+    ApiSecurity,
     ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -41,6 +42,7 @@ import { UploadEmployeeDocumentDto } from '../dto/employee-document.dto';
 
 @ApiTags('Employees')
 @ApiBearerAuth('bearerAuth')
+@ApiSecurity('apiKeyAuth')
 @UseGuards(UnifiedAuthGuard, PermissionsGuard)
 @Controller('employees')
 export class EmployeeDocumentsController {

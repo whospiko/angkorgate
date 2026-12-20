@@ -5,6 +5,7 @@ import {
     ApiParam,
     ApiQuery,
     ApiResponse,
+    ApiSecurity,
     ApiTags,
 } from '@nestjs/swagger';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
@@ -18,6 +19,7 @@ import { UpdateDepartmentDto } from '../dto/update-department.dto';
 
 @ApiTags('Employees')
 @ApiBearerAuth('bearerAuth')
+@ApiSecurity('apiKeyAuth')
 @UseGuards(UnifiedAuthGuard, PermissionsGuard)
 @Controller('departments')
 export class DepartmentsController {

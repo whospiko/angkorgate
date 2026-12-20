@@ -34,18 +34,19 @@ import { UpdateEmployeeDto } from '../dto/update-employee.dto';
 import { EmployeeResponseDto } from '../dto/employee-response.dto';
 import { LinkEmployeeUserDto } from '../dto/link-employee-user.dto';
 import { BulkImportEmployeesDto } from '../dto/bulk-import-employees.dto';
+import { QueryEmployeesDto } from '../dto/query-employees.dto';
 
 @ApiTags('Employees')
 @ApiBearerAuth('bearerAuth')
 @ApiSecurity('apiKeyAuth')
 @UseGuards(UnifiedAuthGuard, PermissionsGuard)
-@UseInterceptors(FieldProjectionInterceptor)
 @Controller('employees')
 export class EmployeesController {
     constructor(private readonly employees: EmployeesService) { }
 
     @Post()
     @Permissions('employee:write')
+    @UseInterceptors(FieldProjectionInterceptor)
     @ApiOperation({ summary: 'Create a new employee profile' })
     @ApiResponse({ status: 201, description: 'Employee profile created successfully', type: EmployeeResponseDto })
     @ApiResponse({ status: 400, description: 'Validation error' })
@@ -62,35 +63,24 @@ export class EmployeesController {
 
     @Get()
     @Permissions('employee:read')
-    @ApiOperation({ summary: 'List employees with optional filtering and pagination' })
-    @ApiQuery({ name: 'status', required: false, enum: ['ACTIVE', 'ON_LEAVE', 'RESIGNED', 'TERMINATED'], description: 'Filter by employment status' })
-    @ApiQuery({ name: 'departmentCode', required: false, description: 'Filter by department code' })
-    @ApiQuery({ name: 'jobTitleCode', required: false, description: 'Filter by job title code' })
-    @ApiQuery({ name: 'appCode', required: false, description: 'Filter by application client code (_global for shared)' })
-    @ApiQuery({ name: 'search', required: false, description: 'Search by full name, employeeCode, or phone' })
-    @ApiQuery({ name: 'page', required: false, example: '1', description: 'Page number' })
-    @ApiQuery({ name: 'limit', required: false, example: '20', description: 'Items per page' })
+    @UseInterceptors(FieldProjectionInterceptor)
+    @ApiOperation({ summary: 'List employees with optional filtering, pagination, and field projection' })
     @ApiResponse({ status: 200, description: 'Paginated employee list' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks employee:read permission)' })
     findAll(
-        @Query('status') status?: string,
-        @Query('departmentCode') departmentCode?: string,
-        @Query('jobTitleCode') jobTitleCode?: string,
-        @Query('appCode') appCode?: string,
-        @Query('search') search?: string,
-        @Query('page') page?: string,
-        @Query('limit') limit?: string,
+        @Query() query: QueryEmployeesDto,
         @ActorScope() actor?: ActorRequestContext,
     ) {
         return this.employees.findAll({
-            status,
-            departmentCode,
-            jobTitleCode,
-            appCode,
-            search,
-            page: page ? parseInt(page, 10) : undefined,
-            limit: limit ? parseInt(limit, 10) : undefined,
+            status: query.status,
+            employmentType: query.employmentType,
+            departmentCode: query.departmentCode,
+            jobTitleCode: query.jobTitleCode,
+            appCode: query.appCode,
+            search: query.search,
+            page: query.page,
+            limit: query.limit,
             actor,
         });
     }
@@ -134,8 +124,10 @@ export class EmployeesController {
 
     @Get('by-user/:userId')
     @Permissions('employee:read')
+    @UseInterceptors(FieldProjectionInterceptor)
     @ApiOperation({ summary: 'Get employee profile linked to a user account UUID' })
     @ApiParam({ name: 'userId', description: 'User account UUID' })
+    @ApiQuery({ name: 'fields', required: false, description: 'Comma-separated fields for projection', example: 'id,employeeCode,fullName,employmentStatus,employmentType' })
     @ApiResponse({ status: 200, description: 'Employee profile or null if unlinked', type: EmployeeResponseDto })
     async findByUserId(
         @Param('userId', ParseUUIDPipe) userId: string,
@@ -144,10 +136,29 @@ export class EmployeesController {
         return this.employees.findByUserId(userId, actor);
     }
 
+    @Get('by-code/:code')
+    @Permissions('employee:read')
+    @UseInterceptors(FieldProjectionInterceptor)
+    @ApiOperation({ summary: 'Get employee profile by unique employee code' })
+    @ApiParam({ name: 'code', description: 'Employee code (e.g. EMP-0001)', example: 'EMP-0001' })
+    @ApiQuery({ name: 'fields', required: false, description: 'Comma-separated fields for projection', example: 'id,employeeCode,fullName,employmentStatus,employmentType' })
+    @ApiResponse({ status: 200, description: 'Employee profile retrieved', type: EmployeeResponseDto })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 403, description: 'Forbidden (lacks employee:read permission)' })
+    @ApiResponse({ status: 404, description: 'Employee not found' })
+    async findByCode(
+        @Param('code') code: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.employees.findByCodeOrFail(code, actor);
+    }
+
     @Get(':id')
     @Permissions('employee:read')
+    @UseInterceptors(FieldProjectionInterceptor)
     @ApiOperation({ summary: 'Get employee profile by UUID' })
     @ApiParam({ name: 'id', description: 'Employee UUID' })
+    @ApiQuery({ name: 'fields', required: false, description: 'Comma-separated fields for projection', example: 'id,employeeCode,fullName,employmentStatus,employmentType' })
     @ApiResponse({ status: 200, description: 'Employee profile retrieved', type: EmployeeResponseDto })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden (lacks employee:read permission)' })
@@ -161,8 +172,10 @@ export class EmployeesController {
 
     @Get(':id/direct-reports')
     @Permissions('employee:read')
+    @UseInterceptors(FieldProjectionInterceptor)
     @ApiOperation({ summary: 'List direct reports for a manager employee' })
     @ApiParam({ name: 'id', description: 'Manager Employee UUID' })
+    @ApiQuery({ name: 'fields', required: false, description: 'Comma-separated fields for projection', example: 'id,employeeCode,fullName,employmentStatus' })
     @ApiResponse({ status: 200, description: 'List of direct reports', type: [EmployeeResponseDto] })
     getDirectReports(
         @Param('id', ParseUUIDPipe) id: string,
@@ -173,6 +186,7 @@ export class EmployeesController {
 
     @Patch(':id')
     @Permissions('employee:write')
+    @UseInterceptors(FieldProjectionInterceptor)
     @ApiOperation({ summary: 'Update employee profile' })
     @ApiParam({ name: 'id', description: 'Employee UUID' })
     @ApiResponse({ status: 200, description: 'Employee profile updated', type: EmployeeResponseDto })
@@ -191,6 +205,7 @@ export class EmployeesController {
 
     @Patch(':id/user')
     @Permissions('employee:write')
+    @UseInterceptors(FieldProjectionInterceptor)
     @ApiOperation({ summary: 'Link or unlink a user account to an employee profile' })
     @ApiParam({ name: 'id', description: 'Employee UUID' })
     @ApiResponse({ status: 200, description: 'Employee user link updated', type: EmployeeResponseDto })

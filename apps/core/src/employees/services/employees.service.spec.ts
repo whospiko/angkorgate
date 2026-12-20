@@ -307,4 +307,42 @@ describe('EmployeesService', () => {
         await service.findAll({ appCode: '_global' });
         expect(qb.andWhere).toHaveBeenCalledWith('e.appCode IS NULL');
     });
+
+    it('filters findAll by employmentType and normalizes findByCodeOrFail lookup', async () => {
+        const qb = {
+            leftJoinAndSelect: jest.fn().mockReturnThis(),
+            andWhere: jest.fn().mockReturnThis(),
+            orderBy: jest.fn().mockReturnThis(),
+            skip: jest.fn().mockReturnThis(),
+            take: jest.fn().mockReturnThis(),
+            getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+        };
+        repo.createQueryBuilder.mockReturnValue(qb as never);
+
+        await service.findAll({ employmentType: 'contractor' });
+        expect(qb.andWhere).toHaveBeenCalledWith('e.employmentType = :employmentType', {
+            employmentType: 'CONTRACTOR',
+        });
+
+        repo.findOne.mockResolvedValue({
+            id: 'e1',
+            userId: null,
+            employeeCode: 'EMP-0001',
+            fullName: 'Sokha',
+            employmentStatus: 'ACTIVE',
+            employmentType: 'FULL_TIME',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        } as never);
+
+        const found = await service.findByCodeOrFail(' emp-0001 ');
+        expect(repo.findOne).toHaveBeenCalledWith({
+            where: { employeeCode: 'EMP-0001' },
+            relations: {
+                positions: { jobTitle: true, department: true },
+                schedules: true,
+            },
+        });
+        expect(found.employeeCode).toBe('EMP-0001');
+    });
 });

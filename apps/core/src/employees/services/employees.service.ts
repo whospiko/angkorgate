@@ -188,19 +188,24 @@ export class EmployeesService {
         return EmployeeResponseDto.fromEntity(e);
     }
 
-    async findByCodeOrFail(code: string): Promise<EmployeeResponseDto> {
+    async findByCodeOrFail(code: string, actor?: ActorRequestContext): Promise<EmployeeResponseDto> {
+        const normalizedCode = code.trim().toUpperCase();
         const e = await this.repo.findOne({
-            where: { employeeCode: code },
+            where: { employeeCode: normalizedCode },
             relations: {
                 positions: { jobTitle: true, department: true },
+                schedules: true,
             },
         });
-        if (!e) throw new NotFoundException(`Employee ${code} not found`);
+        if (!e) throw new NotFoundException(`Employee ${normalizedCode} not found`);
+        const scope = await this.resolveActorScope(actor);
+        assertHrRecordAccess(e, scope);
         return EmployeeResponseDto.fromEntity(e);
     }
 
     async findAll(params: {
         status?: string;
+        employmentType?: string;
         departmentCode?: string;
         jobTitleCode?: string;
         appCode?: string;
@@ -225,6 +230,11 @@ export class EmployeesService {
         if (params.status) {
             qb.andWhere('e.employmentStatus = :status', {
                 status: params.status.toUpperCase(),
+            });
+        }
+        if (params.employmentType) {
+            qb.andWhere('e.employmentType = :employmentType', {
+                employmentType: params.employmentType.toUpperCase(),
             });
         }
         if (params.departmentCode) qb.andWhere('d.code = :dc', { dc: params.departmentCode });
