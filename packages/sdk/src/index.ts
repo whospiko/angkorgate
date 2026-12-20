@@ -155,6 +155,8 @@ export type {
   RequestOtpInput,
   ResendVerificationInput,
   ResetPasswordInput,
+  ResourceEndpointMeta,
+  ResourceHttpMethod,
   ResourceSchemaMeta,
   ReviewLeaveRequestInput,
   RevokeSessionsResult,

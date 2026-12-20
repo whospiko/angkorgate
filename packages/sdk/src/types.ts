@@ -1211,6 +1211,7 @@ export interface ApiKeyRecord {
   status: ApiKeyStatus;
   allowedResources: string[];
   allowedMethods: Record<string, string[]>;
+  allowedEndpoints?: Record<string, string[]>;
   permissions: string[];
   fieldProjections: Record<string, string[]>;
   rateLimit: number;
@@ -1232,6 +1233,7 @@ export interface CreateApiKeyInput {
   expirationDays?: number;
   allowedResources?: string[];
   allowedMethods?: Record<string, string[]>;
+  allowedEndpoints?: Record<string, string[]>;
   permissions?: string[];
   fieldProjections?: Record<string, string[]>;
   rateLimit?: number;
@@ -1242,10 +1244,20 @@ export interface UpdateApiKeyInput {
   status?: ApiKeyStatus;
   allowedResources?: string[];
   allowedMethods?: Record<string, string[]>;
+  allowedEndpoints?: Record<string, string[]>;
   permissions?: string[];
   fieldProjections?: Record<string, string[]>;
   rateLimit?: number;
   expiresAt?: string | null;
+}
+
+export type ResourceHttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+
+export interface ResourceEndpointMeta {
+  method: ResourceHttpMethod;
+  path: string;
+  summary: string;
+  group: string;
 }
 
 export interface ResourceSchemaMeta {
@@ -1253,7 +1265,7 @@ export interface ResourceSchemaMeta {
   title: string;
   description: string;
   basePath: string;
-  supportedMethods: Array<"GET" | "POST" | "PATCH" | "PUT" | "DELETE">;
+  supportedMethods: ResourceHttpMethod[];
   fields: Array<{
     name: string;
     label: string;
@@ -1261,6 +1273,7 @@ export interface ResourceSchemaMeta {
     isPii: boolean;
     isDefault: boolean;
   }>;
+  endpoints?: ResourceEndpointMeta[];
 }
 
 export interface AppRecord {
