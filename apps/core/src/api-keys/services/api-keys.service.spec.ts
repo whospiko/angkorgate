@@ -31,6 +31,10 @@ describe('ApiKeysService', () => {
         expect(employees).toBeDefined();
         expect(users).toBeDefined();
         expect(employees!.supportedMethods).toEqual(['GET', 'POST', 'PATCH', 'PUT', 'DELETE']);
+        expect(users!.supportedMethods).toEqual(['GET', 'POST', 'PATCH', 'PUT', 'DELETE']);
+        expect(employees!.endpoints.some((e) => e.path === '/employees/by-code/:code')).toBe(true);
+        expect(employees!.endpoints.some((e) => e.path === '/departments')).toBe(true);
+        expect(users!.endpoints.some((e) => e.path === '/users/:id/apps' && e.method === 'PUT')).toBe(true);
 
         const fieldNames = employees!.fields.map((f) => f.name);
         expect(fieldNames).toEqual(
