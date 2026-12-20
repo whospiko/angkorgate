@@ -14,6 +14,7 @@ import {
     Query,
     Req,
     UseGuards,
+    UseInterceptors,
 } from '@nestjs/common';
 import {
     ApiBearerAuth,
@@ -21,12 +22,14 @@ import {
     ApiParam,
     ApiQuery,
     ApiResponse,
+    ApiSecurity,
     ApiTags,
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AuditService } from '../../audit/services/audit.service';
 import { extractClientContext } from '../../auth/utils/client-context.util';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
+import { FieldProjectionInterceptor } from '../../common/interceptors/field-projection.interceptor';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { Permissions } from '../decorators/permissions.decorator';
 import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
@@ -38,7 +41,9 @@ import { SetRolePermissionsDto } from '../dto/set-role-permissions.dto';
 
 @ApiTags('RBAC - Roles')
 @ApiBearerAuth('bearerAuth')
+@ApiSecurity('apiKeyAuth')
 @UseGuards(UnifiedAuthGuard, PermissionsGuard)
+@UseInterceptors(FieldProjectionInterceptor)
 @Controller('rbac/roles')
 export class RolesController {
     constructor(

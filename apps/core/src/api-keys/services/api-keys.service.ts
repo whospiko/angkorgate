@@ -30,6 +30,9 @@ export type { ResourceEndpointMeta, ResourceFieldMeta, ResourceSchemaMeta };
 const EMPLOYEES_RESOURCE_PATH_RE =
     /^\/(employees|departments|job-titles|attendance-policies|leave-requests|leave-policies|attribute-schemas)(\/|$)/;
 const USERS_RESOURCE_PATH_RE = /^\/users(\/|$)/;
+const ROLES_RESOURCE_PATH_RE = /^\/rbac\/roles(\/|$)/;
+const PERMISSIONS_RESOURCE_PATH_RE =
+    /^\/rbac\/(permissions|export|import|overrides)(\/|$)/;
 
 @Injectable()
 export class ApiKeysService {
@@ -249,6 +252,8 @@ export class ApiKeysService {
             let matchedResource: string | null = null;
             if (EMPLOYEES_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'employees';
             else if (USERS_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'users';
+            else if (ROLES_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'roles';
+            else if (PERMISSIONS_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'permissions';
 
             if (matchedResource) {
                 // Verify resource is allowed

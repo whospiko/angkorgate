@@ -18,6 +18,11 @@ export class FieldProjectionInterceptor implements NestInterceptor {
         let resource: string | null = null;
         if (/^\/employees(\/|$)/.test(path)) resource = 'employees';
         else if (/^\/users(\/|$)/.test(path)) resource = 'users';
+        else if (/^\/rbac\/roles(\/(?!assign$|unassign$|assign-bulk$)[^/]+)?$/.test(path)) {
+            resource = 'roles';
+        } else if (/^\/rbac\/permissions(\/(?!bulk$)[^/]+)?$/.test(path)) {
+            resource = 'permissions';
+        }
 
         // Allowed fields from API key policy
         const keyProjections: string[] | undefined = resource && apiKey?.fieldProjections?.[resource];

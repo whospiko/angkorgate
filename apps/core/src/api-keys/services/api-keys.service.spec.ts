@@ -192,4 +192,53 @@ describe('ApiKeysService', () => {
             ForbiddenException,
         );
     });
+
+    it('enforces resource, method, and granular endpoint allowlists for roles and permissions', async () => {
+        const updateQb = {
+            update: jest.fn().mockReturnThis(),
+            set: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            execute: jest.fn().mockResolvedValue({ affected: 1 }),
+        };
+        repo.createQueryBuilder.mockReturnValue(updateQb as never);
+
+        repo.findOne.mockResolvedValue({
+            id: 'k5',
+            status: 'ACTIVE',
+            expiresAt: null,
+            allowedResources: ['roles', 'permissions'],
+            allowedMethods: {
+                roles: ['GET', 'POST'],
+                permissions: ['GET'],
+            },
+            allowedEndpoints: {
+                roles: ['GET /rbac/roles', 'GET /rbac/roles/:id', 'POST /rbac/roles/assign'],
+                permissions: ['GET /rbac/permissions', 'GET /rbac/export'],
+            },
+        } as unknown as ApiKey);
+
+        // Allowed roles & permissions endpoints
+        await expect(service.validateApiKey('ag_live_rbac', 'GET', '/rbac/roles')).resolves.toBeDefined();
+        await expect(service.validateApiKey('ag_live_rbac', 'GET', '/rbac/roles/role-1')).resolves.toBeDefined();
+        await expect(service.validateApiKey('ag_live_rbac', 'POST', '/rbac/roles/assign')).resolves.toBeDefined();
+        await expect(service.validateApiKey('ag_live_rbac', 'GET', '/rbac/permissions')).resolves.toBeDefined();
+        await expect(service.validateApiKey('ag_live_rbac', 'GET', '/rbac/export')).resolves.toBeDefined();
+
+        // Excluded endpoints, disallowed methods, and unpermitted resources
+        await expect(service.validateApiKey('ag_live_rbac', 'POST', '/rbac/roles')).rejects.toThrow(
+            ForbiddenException,
+        );
+        await expect(service.validateApiKey('ag_live_rbac', 'DELETE', '/rbac/roles/role-1')).rejects.toThrow(
+            ForbiddenException,
+        );
+        await expect(service.validateApiKey('ag_live_rbac', 'POST', '/rbac/import')).rejects.toThrow(
+            ForbiddenException,
+        );
+        await expect(service.validateApiKey('ag_live_rbac', 'GET', '/rbac/overrides/user-1')).rejects.toThrow(
+            ForbiddenException,
+        );
+        await expect(service.validateApiKey('ag_live_rbac', 'GET', '/users')).rejects.toThrow(
+            ForbiddenException,
+        );
+    });
 });
