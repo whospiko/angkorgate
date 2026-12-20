@@ -1193,11 +1193,13 @@ async function runSmokeTest() {
             .set('Authorization', `Bearer ${adminToken}`);
         const apiResources = dataOf(apiResourcesRes);
         assert(
-            'GET /admin/api-keys/resources includes both employees and users',
+            'GET /admin/api-keys/resources includes employees, users, roles, and permissions',
             apiResourcesRes.status === 200 &&
                 Array.isArray(apiResources) &&
                 apiResources.some((r: any) => r.resource === 'employees') &&
-                apiResources.some((r: any) => r.resource === 'users'),
+                apiResources.some((r: any) => r.resource === 'users') &&
+                apiResources.some((r: any) => r.resource === 'roles') &&
+                apiResources.some((r: any) => r.resource === 'permissions'),
         );
 
         const userApiKeyRes = await request(http)
@@ -1362,6 +1364,59 @@ async function runSmokeTest() {
         assert(
             'Granular key blocks unselected /employees/org-chart with 403',
             scopedBlockedOrgChartRes.status === 403,
+        );
+
+        const rbacApiKeyRes = await request(http)
+            .post('/admin/api-keys')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                name: 'Smoke RBAC Open API Key',
+                allowedResources: ['roles', 'permissions'],
+                allowedMethods: { roles: ['GET'], permissions: ['GET'] },
+                permissions: ['role:read', 'permission:read'],
+                fieldProjections: {
+                    roles: ['id', 'code', 'name', 'isSystem'],
+                    permissions: ['id', 'code', 'resource', 'action'],
+                },
+            });
+        const rbacSecretKey = dataOf(rbacApiKeyRes)?.secretKey;
+        assert(
+            'POST /admin/api-keys creates roles & permissions API key',
+            rbacApiKeyRes.status === 201 && typeof rbacSecretKey === 'string',
+        );
+
+        const rolesOpenRes = await request(http)
+            .get('/rbac/roles?fields=id,code,createdAt')
+            .set('x-api-key', rbacSecretKey);
+        const rolesOpenItems = dataOf(rolesOpenRes);
+        assert(
+            'GET /rbac/roles accepts x-api-key and enforces field projection',
+            rolesOpenRes.status === 200 &&
+                Array.isArray(rolesOpenItems) &&
+                rolesOpenItems.length > 0 &&
+                rolesOpenItems[0].code !== undefined &&
+                rolesOpenItems[0].createdAt === undefined,
+        );
+
+        const permsOpenRes = await request(http)
+            .get('/rbac/permissions')
+            .set('x-api-key', rbacSecretKey);
+        const permsOpenItems = dataOf(permsOpenRes);
+        assert(
+            'GET /rbac/permissions accepts x-api-key and projects configured fields',
+            permsOpenRes.status === 200 &&
+                Array.isArray(permsOpenItems) &&
+                permsOpenItems.length > 0 &&
+                permsOpenItems[0].code !== undefined &&
+                permsOpenItems[0].description === undefined,
+        );
+
+        const rbacBlockedUsersRes = await request(http)
+            .get('/users')
+            .set('x-api-key', rbacSecretKey);
+        assert(
+            'RBAC-only API key is rejected (403) on /users',
+            rbacBlockedUsersRes.status === 403,
         );
 
         // ══════════════════════════════════════════════════════════════════

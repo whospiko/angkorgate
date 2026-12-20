@@ -174,6 +174,8 @@ describe('API Keys & Developer Portal (e2e)', () => {
         const resourceNames = (resourcesRes.body || []).map((r: any) => r.resource);
         expect(resourceNames).toContain('employees');
         expect(resourceNames).toContain('users');
+        expect(resourceNames).toContain('roles');
+        expect(resourceNames).toContain('permissions');
 
         const keyRes = await request(app.getHttpServer())
             .post('/admin/api-keys')
@@ -383,6 +385,78 @@ describe('API Keys & Developer Portal (e2e)', () => {
         await request(app.getHttpServer())
             .get('/employees/org-chart')
             .set('x-api-key', scopedSecret)
+            .expect(403);
+    });
+
+    it('exposes /rbac/roles and /rbac/permissions Open API with ?fields= projection and endpoint allowlists', async () => {
+        const rbacKeyRes = await request(app.getHttpServer())
+            .post('/admin/api-keys')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+                name: 'RBAC Directory Reader Key',
+                environment: 'live',
+                allowedResources: ['roles', 'permissions'],
+                allowedMethods: {
+                    roles: ['GET'],
+                    permissions: ['GET'],
+                },
+                allowedEndpoints: {
+                    roles: ['GET /rbac/roles', 'GET /rbac/roles/:id'],
+                    permissions: ['GET /rbac/permissions', 'GET /rbac/export'],
+                },
+                permissions: ['role:read', 'permission:read'],
+                fieldProjections: {
+                    roles: ['id', 'code', 'name', 'isSystem'],
+                    permissions: ['id', 'code', 'resource', 'action'],
+                },
+            })
+            .expect(201);
+
+        const rbacSecret = rbacKeyRes.body.secretKey;
+
+        // 1. GET /rbac/roles applies configured projection + ?fields= intersection
+        const rolesRes = await request(app.getHttpServer())
+            .get('/rbac/roles?fields=id,code,createdAt')
+            .set('x-api-key', rbacSecret)
+            .expect(200);
+
+        expect(Array.isArray(rolesRes.body)).toBe(true);
+        expect(rolesRes.body.length).toBeGreaterThan(0);
+        expect(rolesRes.body[0].code).toBeDefined();
+        expect(rolesRes.body[0].createdAt).toBeUndefined(); // blocked by key policy
+        expect(rolesRes.body[0].name).toBeUndefined(); // excluded by ?fields=
+
+        // 2. GET /rbac/permissions applies configured field projection
+        const permsRes = await request(app.getHttpServer())
+            .get('/rbac/permissions')
+            .set('x-api-key', rbacSecret)
+            .expect(200);
+
+        expect(Array.isArray(permsRes.body)).toBe(true);
+        expect(permsRes.body.length).toBeGreaterThan(0);
+        expect(permsRes.body[0].code).toBeDefined();
+        expect(permsRes.body[0].resource).toBeDefined();
+        expect(permsRes.body[0].description).toBeUndefined();
+
+        // 3. GET /rbac/export passes untouched by entity field projection
+        const exportRes = await request(app.getHttpServer())
+            .get('/rbac/export')
+            .set('x-api-key', rbacSecret)
+            .expect(200);
+
+        expect(Array.isArray(exportRes.body.roles)).toBe(true);
+        expect(Array.isArray(exportRes.body.permissions)).toBe(true);
+
+        // 4. Unselected endpoint & unpermitted resources are blocked (403)
+        await request(app.getHttpServer())
+            .post('/rbac/roles/assign')
+            .set('x-api-key', rbacSecret)
+            .send({ userId: '00000000-0000-0000-0000-000000000000', roleCode: 'ADMIN' })
+            .expect(403);
+
+        await request(app.getHttpServer())
+            .get('/users')
+            .set('x-api-key', rbacSecret)
             .expect(403);
     });
 });
