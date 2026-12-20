@@ -164,6 +164,68 @@ export const FALLBACK_RESOURCE_SCHEMAS: ResourceSchemaMeta[] = [
       { method: "DELETE", path: "/users/:id/sessions/:sessionId", summary: "Revoke a specific user session", group: "Roles, Apps & Sessions" },
     ],
   },
+  {
+    resource: "roles",
+    title: "Roles & Role Assignments",
+    description:
+      "Role definitions, role-permission mappings, and user role assignments across platform and app scopes",
+    basePath: "/rbac/roles",
+    supportedMethods: ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    fields: [
+      { name: "id", label: "UUID", type: "uuid", isPii: false, isDefault: true },
+      { name: "code", label: "Role Code", type: "string", isPii: false, isDefault: true },
+      { name: "name", label: "Display Name", type: "string", isPii: false, isDefault: true },
+      { name: "appCode", label: "App Client Code", type: "string", isPii: false, isDefault: true },
+      { name: "tenantId", label: "Workspace Tenant UUID", type: "uuid", isPii: false, isDefault: false },
+      { name: "description", label: "Description", type: "string", isPii: false, isDefault: true },
+      { name: "isSystem", label: "System Role Flag", type: "boolean", isPii: false, isDefault: true },
+      { name: "rolePermissions", label: "Granted Permissions", type: "array", isPii: false, isDefault: false },
+      { name: "createdAt", label: "Created At", type: "timestamp", isPii: false, isDefault: false },
+    ],
+    endpoints: [
+      { method: "GET", path: "/rbac/roles", summary: "List roles (optionally filtered by appCode & ?fields=)", group: "Role Directory" },
+      { method: "GET", path: "/rbac/roles/:id", summary: "Get role details by UUID (?fields=)", group: "Role Directory" },
+      { method: "POST", path: "/rbac/roles", summary: "Create a new role", group: "Role Directory" },
+      { method: "PATCH", path: "/rbac/roles/:id", summary: "Update role metadata", group: "Role Directory" },
+      { method: "DELETE", path: "/rbac/roles/:id", summary: "Delete custom role", group: "Role Directory" },
+
+      { method: "GET", path: "/rbac/roles/:id/permissions", summary: "List permission codes granted to role", group: "Role Permissions & Assignments" },
+      { method: "PUT", path: "/rbac/roles/:id/permissions", summary: "Replace permissions assigned to role", group: "Role Permissions & Assignments" },
+      { method: "POST", path: "/rbac/roles/assign", summary: "Assign a role to a user", group: "Role Permissions & Assignments" },
+      { method: "POST", path: "/rbac/roles/unassign", summary: "Revoke a role from a user", group: "Role Permissions & Assignments" },
+      { method: "PUT", path: "/rbac/roles/assign-bulk", summary: "Replace all roles assigned to a user", group: "Role Permissions & Assignments" },
+    ],
+  },
+  {
+    resource: "permissions",
+    title: "Permissions & User Overrides",
+    description:
+      "Granular permission registry, RBAC bundle export/import, and per-user permission overrides",
+    basePath: "/rbac/permissions",
+    supportedMethods: ["GET", "POST", "DELETE"],
+    fields: [
+      { name: "id", label: "UUID", type: "uuid", isPii: false, isDefault: true },
+      { name: "code", label: "Permission Code", type: "string", isPii: false, isDefault: true },
+      { name: "appCode", label: "App Client Code", type: "string", isPii: false, isDefault: true },
+      { name: "tenantId", label: "Workspace Tenant UUID", type: "uuid", isPii: false, isDefault: false },
+      { name: "resource", label: "Resource Name", type: "string", isPii: false, isDefault: true },
+      { name: "action", label: "Action Verb", type: "string", isPii: false, isDefault: true },
+      { name: "description", label: "Description", type: "string", isPii: false, isDefault: true },
+    ],
+    endpoints: [
+      { method: "GET", path: "/rbac/permissions", summary: "List permissions (optionally filtered by appCode & ?fields=)", group: "Permission Registry" },
+      { method: "GET", path: "/rbac/permissions/:code", summary: "Get single permission by code (?fields=)", group: "Permission Registry" },
+      { method: "POST", path: "/rbac/permissions", summary: "Create a new permission", group: "Permission Registry" },
+      { method: "POST", path: "/rbac/permissions/bulk", summary: "Bulk create permissions idempotently", group: "Permission Registry" },
+      { method: "DELETE", path: "/rbac/permissions/:code", summary: "Delete a permission by code", group: "Permission Registry" },
+
+      { method: "GET", path: "/rbac/export", summary: "Export RBAC roles & permissions bundle as JSON", group: "Bundles & User Overrides" },
+      { method: "POST", path: "/rbac/import", summary: "Import RBAC permissions and roles from JSON bundle", group: "Bundles & User Overrides" },
+      { method: "GET", path: "/rbac/overrides/:userId", summary: "List user-specific permission overrides", group: "Bundles & User Overrides" },
+      { method: "POST", path: "/rbac/overrides", summary: "Set user permission override (GRANT or REVOKE)", group: "Bundles & User Overrides" },
+      { method: "DELETE", path: "/rbac/overrides", summary: "Clear a user permission override", group: "Bundles & User Overrides" },
+    ],
+  },
 ]
 
 export const DEFAULT_RESOURCE_PROJECTIONS: Record<string, string[]> = {
@@ -178,6 +240,8 @@ export const DEFAULT_RESOURCE_PROJECTIONS: Record<string, string[]> = {
     "employmentType",
   ],
   users: ["id", "email", "fullName", "roles", "isActive"],
+  roles: ["id", "code", "name", "appCode", "description", "isSystem"],
+  permissions: ["id", "code", "appCode", "resource", "action", "description"],
 }
 
 /**
@@ -206,6 +270,22 @@ export function buildApiKeyPermissions(
     }
     if (userMethods.includes("DELETE")) {
       permissions.push("user:delete")
+    }
+  }
+
+  if (enabled.has("roles")) {
+    const roleMethods = allowedMethods.roles || []
+    if (roleMethods.includes("GET")) permissions.push("role:read")
+    if (roleMethods.some((m) => ["POST", "PATCH", "PUT", "DELETE"].includes(m))) {
+      permissions.push("role:write")
+    }
+  }
+
+  if (enabled.has("permissions")) {
+    const permMethods = allowedMethods.permissions || []
+    if (permMethods.includes("GET")) permissions.push("permission:read")
+    if (permMethods.some((m) => ["POST", "PATCH", "PUT", "DELETE"].includes(m))) {
+      permissions.push("permission:write")
     }
   }
 

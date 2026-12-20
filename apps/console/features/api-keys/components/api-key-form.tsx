@@ -101,6 +101,29 @@ const SAMPLE_PREVIEW_RECORDS: Record<string, Record<string, unknown>> = {
     createdAt: "2026-11-15T08:00:00.000Z",
     updatedAt: "2026-12-08T10:15:00.000Z",
   },
+  roles: {
+    id: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+    code: "CLINIC_ADMIN",
+    name: "Clinic Admin",
+    appCode: "clinic-portal",
+    tenantId: "7a1d5b92-3c44-4f10-8a2b-11e8f9c02d44",
+    description: "Manage clinic operations, staff schedules, and patient access",
+    isSystem: false,
+    rolePermissions: [
+      { permission: { code: "clinic:patients:read", resource: "patients", action: "read" } },
+      { permission: { code: "clinic:hr:manage", resource: "hr", action: "manage" } },
+    ],
+    createdAt: "2026-11-15T08:00:00.000Z",
+  },
+  permissions: {
+    id: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    code: "clinic:patients:read",
+    appCode: "clinic-portal",
+    tenantId: "7a1d5b92-3c44-4f10-8a2b-11e8f9c02d44",
+    resource: "patients",
+    action: "read",
+    description: "Read patient directory and appointment schedules",
+  },
 }
 
 export function ApiKeyForm({
@@ -151,10 +174,7 @@ export function ApiKeyForm({
     if (mode === "edit") {
       return initialApiKey?.fieldProjections ?? {}
     }
-    return {
-      employees: DEFAULT_RESOURCE_PROJECTIONS.employees,
-      users: DEFAULT_RESOURCE_PROJECTIONS.users,
-    }
+    return { ...DEFAULT_RESOURCE_PROJECTIONS }
   })
 
   const [loading, setLoading] = useState(false)
@@ -463,7 +483,11 @@ ${
   fields: ${JSON.stringify(fieldProjections.users ?? DEFAULT_RESOURCE_PROJECTIONS.users)},
   limit: 20,
 });`
-    : `const employees = await ag.listEmployees(apiKey, {
+    : selectedResources[0] === "roles"
+      ? `const roles = await ag.rbac.listRoles(apiKey);`
+      : selectedResources[0] === "permissions"
+        ? `const permissions = await ag.rbac.listPermissions(apiKey);`
+        : `const employees = await ag.listEmployees(apiKey, {
   fields: ${JSON.stringify(fieldProjections.employees ?? DEFAULT_RESOURCE_PROJECTIONS.employees)},
   limit: 20,
 });`

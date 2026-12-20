@@ -123,7 +123,7 @@ export function EndpointScopeSelector({
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={`Filter ${resourceTitle} APIs (e.g. /employees, /attendance)...`}
+            placeholder={`Filter ${resourceTitle} APIs (path, summary, group)...`}
             className="h-8 rounded-none border-border bg-background pl-8 font-mono text-xs shadow-none"
           />
         </div>

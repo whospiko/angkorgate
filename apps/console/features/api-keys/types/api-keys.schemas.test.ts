@@ -6,6 +6,7 @@ import type { CreateApiKeyInput, ApiKey } from "./api-keys.types"
 import {
   buildApiKeyPermissions,
   buildEffectiveAllowedMethods,
+  DEFAULT_RESOURCE_PROJECTIONS,
   deriveAllowedMethodsFromEndpoints,
   FALLBACK_RESOURCE_SCHEMAS,
   filterResourceEndpoints,
@@ -75,11 +76,16 @@ describe("features/api-keys: API Key Types & Logic", () => {
     assert.strictEqual((projected as Record<string, any>).phone, undefined)
   })
 
-  it("derives permissions for both employees and users resources", () => {
-    const permissions = buildApiKeyPermissions(["employees", "users"], {
-      employees: ["GET", "PUT"],
-      users: ["GET", "POST", "DELETE"],
-    })
+  it("derives permissions for employees, users, roles, and permissions resources", () => {
+    const permissions = buildApiKeyPermissions(
+      ["employees", "users", "roles", "permissions"],
+      {
+        employees: ["GET", "PUT"],
+        users: ["GET", "POST", "DELETE"],
+        roles: ["GET", "POST"],
+        permissions: ["GET", "DELETE"],
+      }
+    )
 
     assert.deepStrictEqual(permissions, [
       "employee:read",
@@ -87,10 +93,22 @@ describe("features/api-keys: API Key Types & Logic", () => {
       "user:read",
       "user:write",
       "user:delete",
+      "role:read",
+      "role:write",
+      "permission:read",
+      "permission:write",
     ])
     assert.strictEqual(
       getSnippetResourcePath(["users"], FALLBACK_RESOURCE_SCHEMAS),
       "/users"
+    )
+    assert.strictEqual(
+      getSnippetResourcePath(["roles"], FALLBACK_RESOURCE_SCHEMAS),
+      "/rbac/roles"
+    )
+    assert.strictEqual(
+      getSnippetResourcePath(["permissions"], FALLBACK_RESOURCE_SCHEMAS),
+      "/rbac/permissions"
     )
     const empSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "employees")
     assert.ok(empSchema?.supportedMethods.includes("PUT"))
@@ -104,6 +122,13 @@ describe("features/api-keys: API Key Types & Logic", () => {
     ]) {
       assert.ok(empFields.includes(expectedField), `missing ${expectedField}`)
     }
+
+    const rolesSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "roles")
+    const permsSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "permissions")
+    assert.ok(rolesSchema && resolveResourceEndpoints(rolesSchema).some((e) => e.path === "/rbac/roles/assign" && e.method === "POST"))
+    assert.ok(permsSchema && resolveResourceEndpoints(permsSchema).some((e) => e.path === "/rbac/export" && e.method === "GET"))
+    assert.ok(DEFAULT_RESOURCE_PROJECTIONS.roles.includes("code"))
+    assert.ok(DEFAULT_RESOURCE_PROJECTIONS.permissions.includes("code"))
   })
 
   it("resolves, filters, and renders resource API endpoint catalogs cleanly", () => {
