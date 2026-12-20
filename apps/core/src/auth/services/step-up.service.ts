@@ -135,12 +135,13 @@ export class StepUpService {
         };
     }
 
-    async assertVerified(userId: string): Promise<void> {
+    async assertVerified(
+        userId: string,
+        reason = 'Step-up verification required to reveal sensitive credentials.',
+    ): Promise<void> {
         const state = await this.isVerified(userId);
         if (!state.verified) {
-            throw new ForbiddenException(
-                'Step-up verification required to reveal sensitive credentials.',
-            );
+            throw new ForbiddenException(reason);
         }
     }
 

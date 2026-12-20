@@ -24,6 +24,11 @@ import {
     type SetupEnvInput,
 } from '../../bootstrap/runtime-env';
 import type { SetupKubernetesSecretDto } from '../../setup/dto/kubernetes-secret.dto';
+import {
+    hasControlChars,
+    validateSafeOutboundUrl,
+    validateSafeWebOrigin,
+} from '../../common/utils/url-security.util';
 
 import { RuntimeSetting } from '../entities/runtime-setting.entity';
 import {
@@ -37,6 +42,42 @@ const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
 const TAG_LENGTH = 16;
 const SECRET_MASK = '••••••••';
+const HEX_RE = /^[0-9a-fA-F]+$/;
+const MAX_SETTINGS_BATCH = 60;
+const MAX_SETTING_VALUE_LENGTH = 4096;
+const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const NUMERIC_SETTING_BOUNDS: Record<
+    string,
+    { min: number; max: number; integer?: boolean }
+> = {
+    MAIL_PORT: { min: 1, max: 65535, integer: true },
+    PASSWORDLESS_MAGIC_LINK_TTL_MINUTES: { min: 1, max: 1440, integer: true },
+    PASSWORDLESS_OTP_TTL_MINUTES: { min: 1, max: 120, integer: true },
+    PASSWORDLESS_COOLDOWN_SECONDS: { min: 10, max: 3600, integer: true },
+    PASSWORDLESS_MAX_OTP_ATTEMPTS: { min: 1, max: 20, integer: true },
+    JWT_ACCESS_TTL: { min: 60, max: 86400, integer: true },
+    JWT_REFRESH_TTL: { min: 300, max: 31536000, integer: true },
+    OIDC_ACCESS_TOKEN_TTL: { min: 60, max: 86400, integer: true },
+    OIDC_REFRESH_TOKEN_TTL: { min: 300, max: 31536000, integer: true },
+    OIDC_ID_TOKEN_TTL: { min: 60, max: 86400, integer: true },
+};
+
+const HOSTNAME_RE = /^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$/;
+const MAIL_HOST_RE = /^[a-zA-Z0-9._:-]{1,253}$/;
+const MAIL_FROM_RE = /^([^\s<>@]+@[^\s<>@]+|[^<>]+<[^\s<>@]+@[^\s<>@]+>)$/;
+const TWILIO_SID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const TWILIO_FROM_RE = /^(\+?[1-9]\d{6,14}|[A-Za-z0-9_-]{2,15})$/;
+const TELEGRAM_TOKEN_RE = /^\d{5,16}:[A-Za-z0-9_-]{20,64}$/;
+const TELEGRAM_CHAT_ID_RE = /^(-?\d{5,20}|@[A-Za-z0-9_]{4,64})$/;
+const POSITIVE_INT_RE = /^[1-9]\d{0,9}$/;
+
+export interface RuntimeConfigAuditSummary {
+    changedKeys: string[];
+    secretKeysUpdated: string[];
+    resetKeys: string[];
+    changes: Record<string, { from: string | null; to: string | null }>;
+}
 
 export interface RuntimeSettingView {
     key: string;
@@ -65,14 +106,33 @@ export class RuntimeConfigService implements OnModuleInit {
         private readonly repo: Repository<RuntimeSetting>,
         private readonly config: ConfigService,
     ) {
-        const mfaHex = this.config.get<string>('MFA_ENCRYPTION_KEY');
+        const mfaHex = this.config.get<string>('MFA_ENCRYPTION_KEY')?.trim();
         if (mfaHex && /^[0-9a-fA-F]{64}$/.test(mfaHex)) {
             this.encryptionKey = Buffer.from(mfaHex, 'hex');
         } else {
-            const secret =
-                this.config.get<string>('JWT_ACCESS_SECRET') ??
-                'angkorgate-dev-runtime-config-fallback-key';
-            this.encryptionKey = createHash('sha256').update(secret).digest();
+            const jwtSecret = this.config.get<string>('JWT_ACCESS_SECRET')?.trim();
+            const isProd =
+                (this.config.get<string>('NODE_ENV') ?? process.env.NODE_ENV) ===
+                'production';
+
+            if (
+                !jwtSecret ||
+                jwtSecret === 'change_me_dev_jwt_access_secret_min_32_chars'
+            ) {
+                if (isProd) {
+                    throw new Error(
+                        'MFA_ENCRYPTION_KEY (64 hex chars) or a strong JWT_ACCESS_SECRET must be set in production to encrypt runtime secrets.',
+                    );
+                }
+                this.logger.warn(
+                    'Using development fallback key for RuntimeConfigService encryption. Set MFA_ENCRYPTION_KEY in production.',
+                );
+                this.encryptionKey = createHash('sha256')
+                    .update('angkorgate-dev-runtime-config-fallback-key')
+                    .digest();
+            } else {
+                this.encryptionKey = createHash('sha256').update(jwtSecret).digest();
+            }
         }
     }
 
@@ -169,40 +229,90 @@ export class RuntimeConfigService implements OnModuleInit {
         updates: Record<string, string | number | boolean | null>,
         actorId: string,
     ): Promise<RuntimeSettingView[]> {
+        const { settings } = await this.updateSettingsWithAudit(updates, actorId);
+        return settings;
+    }
+
+    async updateSettingsWithAudit(
+        updates: Record<string, string | number | boolean | null>,
+        actorId: string,
+    ): Promise<{
+        settings: RuntimeSettingView[];
+        auditSummary: RuntimeConfigAuditSummary;
+    }> {
+        if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
+            throw new BadRequestException('Invalid settings payload.');
+        }
+
         const entries = Object.entries(updates);
         if (entries.length === 0) {
             throw new BadRequestException('No settings provided to update.');
         }
+        if (entries.length > MAX_SETTINGS_BATCH) {
+            throw new BadRequestException(
+                `Too many settings in a single update (max ${MAX_SETTINGS_BATCH}).`,
+            );
+        }
+
+        const auditSummary: RuntimeConfigAuditSummary = {
+            changedKeys: [],
+            secretKeysUpdated: [],
+            resetKeys: [],
+            changes: {},
+        };
 
         for (const [key, rawVal] of entries) {
+            if (!Object.prototype.hasOwnProperty.call(updates, key) || FORBIDDEN_OBJECT_KEYS.has(key)) {
+                throw new BadRequestException(`Invalid runtime setting key: "${key}"`);
+            }
+
             const def = RUNTIME_SETTING_MAP.get(key);
             if (!def) {
                 throw new BadRequestException(`Unknown runtime setting key: "${key}"`);
             }
 
+            const previousVal = this.cache.get(key)?.value ?? null;
+
             // Null resets the DB override back to env/default
             if (rawVal === null) {
                 await this.repo.delete({ key });
                 this.cache.delete(key);
+                auditSummary.changedKeys.push(key);
+                auditSummary.resetKeys.push(key);
+                auditSummary.changes[key] = {
+                    from: def.isSecret ? (previousVal ? '[REDACTED]' : null) : previousVal,
+                    to: '[RESET]',
+                };
                 continue;
             }
 
+            if (
+                typeof rawVal !== 'string' &&
+                typeof rawVal !== 'number' &&
+                typeof rawVal !== 'boolean'
+            ) {
+                throw new BadRequestException(`Setting "${key}" must be a primitive value.`);
+            }
+
             const strVal = String(rawVal).trim();
+            if (strVal.length > MAX_SETTING_VALUE_LENGTH) {
+                throw new BadRequestException(
+                    `Setting "${key}" exceeds maximum length of ${MAX_SETTING_VALUE_LENGTH} characters.`,
+                );
+            }
 
             // For secrets, ignore empty string or mask placeholder so existing secret is preserved
             if (def.isSecret && (strVal === '' || strVal === SECRET_MASK)) {
                 continue;
             }
 
-            if (def.inputType === 'number' && strVal !== '' && !Number.isFinite(Number(strVal))) {
-                throw new BadRequestException(`Setting "${key}" must be a valid number.`);
-            }
-
-            if (def.inputType === 'select' && def.options && !def.options.includes(strVal)) {
+            if (hasControlChars(strVal)) {
                 throw new BadRequestException(
-                    `Setting "${key}" must be one of: ${def.options.join(', ')}`,
+                    `Setting "${key}" contains disallowed control characters or line breaks.`,
                 );
             }
+
+            this.validateSettingValue(key, def, strVal);
 
             const storedValue = def.isSecret ? this.encrypt(strVal) : strVal;
 
@@ -217,9 +327,155 @@ export class RuntimeConfigService implements OnModuleInit {
             );
 
             this.cache.set(key, { value: strVal, updatedAt: new Date() });
+
+            auditSummary.changedKeys.push(key);
+            if (def.isSecret) {
+                auditSummary.secretKeysUpdated.push(key);
+                auditSummary.changes[key] = {
+                    from: previousVal ? '[REDACTED]' : null,
+                    to: '[REDACTED]',
+                };
+            } else {
+                auditSummary.changes[key] = {
+                    from: previousVal,
+                    to: strVal,
+                };
+            }
         }
 
-        return this.getAllMasked();
+        const settings = await this.getAllMasked();
+        return { settings, auditSummary };
+    }
+
+    private validateSettingValue(
+        key: string,
+        def: {
+            inputType: RuntimeSettingInputType;
+            options?: string[];
+        },
+        strVal: string,
+    ): void {
+        if (def.inputType === 'boolean') {
+            if (strVal !== 'true' && strVal !== 'false') {
+                throw new BadRequestException(`Setting "${key}" must be "true" or "false".`);
+            }
+            return;
+        }
+
+        if (def.inputType === 'select' && def.options && !def.options.includes(strVal)) {
+            throw new BadRequestException(
+                `Setting "${key}" must be one of: ${def.options.join(', ')}`,
+            );
+        }
+
+        if (def.inputType === 'number') {
+            if (strVal === '') {
+                throw new BadRequestException(`Setting "${key}" cannot be empty.`);
+            }
+            const parsed = Number(strVal);
+            if (!Number.isFinite(parsed)) {
+                throw new BadRequestException(`Setting "${key}" must be a valid number.`);
+            }
+            const bounds = NUMERIC_SETTING_BOUNDS[key];
+            if (bounds) {
+                if (bounds.integer && !Number.isInteger(parsed)) {
+                    throw new BadRequestException(`Setting "${key}" must be an integer.`);
+                }
+                if (parsed < bounds.min || parsed > bounds.max) {
+                    throw new BadRequestException(
+                        `Setting "${key}" must be between ${bounds.min} and ${bounds.max}.`,
+                    );
+                }
+            }
+            return;
+        }
+
+        if (strVal === '') {
+            return;
+        }
+
+        try {
+            switch (key) {
+                case 'MAIL_HOST':
+                    if (!MAIL_HOST_RE.test(strVal)) {
+                        throw new Error('MAIL_HOST must be a valid hostname or IP without spaces or slashes.');
+                    }
+                    break;
+                case 'MAIL_FROM':
+                    if (!MAIL_FROM_RE.test(strVal)) {
+                        throw new Error('MAIL_FROM must be a valid email address or "Name <email@domain>".');
+                    }
+                    break;
+                case 'TWILIO_ACCOUNT_SID':
+                    if (!TWILIO_SID_RE.test(strVal)) {
+                        throw new Error('TWILIO_ACCOUNT_SID contains invalid characters.');
+                    }
+                    break;
+                case 'TWILIO_FROM_NUMBER':
+                    if (!TWILIO_FROM_RE.test(strVal)) {
+                        throw new Error('TWILIO_FROM_NUMBER must be an E.164 phone number or valid sender ID.');
+                    }
+                    break;
+                case 'SMS_WEBHOOK_URL':
+                    validateSafeOutboundUrl(strVal, {
+                        label: 'SMS_WEBHOOK_URL',
+                        requireHttpsInProd: true,
+                        blockLoopbackInProd: true,
+                    });
+                    break;
+                case 'TELEGRAM_LOGIN_BOT_TOKEN':
+                case 'TELEGRAM_AUDIT_BOT_TOKEN':
+                    if (!TELEGRAM_TOKEN_RE.test(strVal)) {
+                        throw new Error(`${key} must match Telegram BotFather token format (<id>:<secret>).`);
+                    }
+                    break;
+                case 'TELEGRAM_LOGIN_CHAT_ID':
+                case 'TELEGRAM_AUDIT_CHAT_ID':
+                    if (!TELEGRAM_CHAT_ID_RE.test(strVal)) {
+                        throw new Error(`${key} must be a numeric chat ID (e.g. -100123456) or @username.`);
+                    }
+                    break;
+                case 'TELEGRAM_LOGIN_THREAD_ID':
+                case 'TELEGRAM_AUDIT_THREAD_ID': {
+                    const threadId = Number(strVal);
+                    if (!POSITIVE_INT_RE.test(strVal) || !Number.isSafeInteger(threadId) || threadId > 2147483647) {
+                        throw new Error(`${key} must be a positive integer thread ID.`);
+                    }
+                    break;
+                }
+                case 'APP_WEB_URL':
+                    validateSafeWebOrigin(strVal, {
+                        label: 'APP_WEB_URL',
+                        allowPath: true,
+                    });
+                    break;
+                case 'WEBAUTHN_RP_ID':
+                    if (!HOSTNAME_RE.test(strVal)) {
+                        throw new Error('WEBAUTHN_RP_ID must be a valid domain name (without scheme or path).');
+                    }
+                    break;
+                case 'WEBAUTHN_ORIGINS': {
+                    const origins = strVal
+                        .split(',')
+                        .map((item) => item.trim())
+                        .filter(Boolean);
+                    if (origins.length === 0) {
+                        throw new Error('WEBAUTHN_ORIGINS must contain at least one valid origin.');
+                    }
+                    for (const origin of origins) {
+                        validateSafeWebOrigin(origin, {
+                            label: 'WEBAUTHN_ORIGINS entry',
+                            allowPath: false,
+                        });
+                    }
+                    break;
+                }
+            }
+        } catch (err) {
+            throw new BadRequestException(
+                err instanceof Error ? err.message : `Invalid value for "${key}".`,
+            );
+        }
     }
 
     async revealSecret(key: string): Promise<{ key: string; value: string }> {
@@ -252,6 +508,9 @@ export class RuntimeConfigService implements OnModuleInit {
             throw new Error('Invalid encrypted payload');
         }
         const [ivHex, tagHex, dataHex] = parts;
+        if (!HEX_RE.test(ivHex) || !HEX_RE.test(tagHex) || (dataHex.length > 0 && !HEX_RE.test(dataHex))) {
+            throw new Error('Invalid encrypted hex payload');
+        }
         const iv = Buffer.from(ivHex, 'hex');
         const tag = Buffer.from(tagHex, 'hex');
         const data = Buffer.from(dataHex, 'hex');

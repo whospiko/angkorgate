@@ -116,4 +116,91 @@ describe('RuntimeConfigService', () => {
             service.updateSettings({ MAIL_PORT: 'not-a-number' }, 'admin-1'),
         ).rejects.toThrow(BadRequestException);
     });
+
+    it('blocks SSRF URLs, CRLF injection, out-of-bounds TTLs, and prototype pollution keys', async () => {
+        await expect(
+            service.updateSettings(
+                { SMS_WEBHOOK_URL: 'http://169.254.169.254/latest/meta-data/' },
+                'admin-1',
+            ),
+        ).rejects.toThrow(BadRequestException);
+
+        await expect(
+            service.updateSettings(
+                { APP_WEB_URL: 'javascript:alert(1)' },
+                'admin-1',
+            ),
+        ).rejects.toThrow(BadRequestException);
+
+        await expect(
+            service.updateSettings(
+                { MAIL_FROM: 'admin@example.com\r\nBcc: evil@attacker.com' },
+                'admin-1',
+            ),
+        ).rejects.toThrow(BadRequestException);
+
+        await expect(
+            service.updateSettings({ MAIL_PORT: 70000 }, 'admin-1'),
+        ).rejects.toThrow(BadRequestException);
+
+        await expect(
+            service.updateSettings({ JWT_ACCESS_TTL: 5 }, 'admin-1'),
+        ).rejects.toThrow(BadRequestException);
+
+        await expect(
+            service.updateSettings({ PASSWORDLESS_MAX_OTP_ATTEMPTS: 500 }, 'admin-1'),
+        ).rejects.toThrow(BadRequestException);
+
+        await expect(
+            service.updateSettings({ TELEGRAM_LOGIN_BOT_TOKEN: '12345:../../evil' }, 'admin-1'),
+        ).rejects.toThrow(BadRequestException);
+
+        const protoPayload = JSON.parse('{"__proto__":"polluted"}') as Record<string, string>;
+        await expect(
+            service.updateSettings(protoPayload, 'admin-1'),
+        ).rejects.toThrow(BadRequestException);
+    });
+
+    it('produces sanitized audit diffs without leaking secret plaintext', async () => {
+        const { auditSummary } = await service.updateSettingsWithAudit(
+            {
+                MAIL_PROVIDER: 'smtp',
+                MAIL_PASS: 'super-secret-pass-value',
+            },
+            'admin-1',
+        );
+
+        expect(auditSummary.changedKeys).toEqual(['MAIL_PROVIDER', 'MAIL_PASS']);
+        expect(auditSummary.secretKeysUpdated).toEqual(['MAIL_PASS']);
+        expect(auditSummary.changes.MAIL_PROVIDER).toEqual({
+            from: null,
+            to: 'smtp',
+        });
+        expect(auditSummary.changes.MAIL_PASS).toEqual({
+            from: null,
+            to: '[REDACTED]',
+        });
+        expect(JSON.stringify(auditSummary)).not.toContain('super-secret-pass-value');
+    });
+
+    it('fails closed in production when neither MFA_ENCRYPTION_KEY nor strong JWT_ACCESS_SECRET is set', async () => {
+        const prevEnv = process.env.NODE_ENV;
+        process.env.NODE_ENV = 'production';
+        try {
+            await expect(
+                Test.createTestingModule({
+                    providers: [
+                        RuntimeConfigService,
+                        { provide: getRepositoryToken(RuntimeSetting), useValue: repo },
+                        {
+                            provide: ConfigService,
+                            useValue: { get: jest.fn(() => undefined) },
+                        },
+                    ],
+                }).compile(),
+            ).rejects.toThrow(/MFA_ENCRYPTION_KEY/);
+        } finally {
+            process.env.NODE_ENV = prevEnv;
+        }
+    });
 });

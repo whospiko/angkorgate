@@ -16,6 +16,7 @@ import {
     UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AppSetting } from '../../apps/entities/app-setting.entity';
@@ -190,6 +191,10 @@ export class SystemController {
         };
     }
 
+    private resolveActorId(user: AuthenticatedUser | JwtPayload): string {
+        return (user as AuthenticatedUser).id ?? (user as JwtPayload).sub;
+    }
+
     @Patch('branding')
     @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
     @Roles('SUPER_ADMIN', 'ADMIN')
@@ -199,9 +204,9 @@ export class SystemController {
     @ApiResponse({ status: 200, type: BrandingResponseDto })
     async updateBranding(
         @Body() dto: UpdateBrandingDto,
-        @CurrentUser() user: JwtPayload,
+        @CurrentUser() user: AuthenticatedUser | JwtPayload,
     ): Promise<BrandingResponseDto> {
-        return this.systemService.updateBranding(dto, user.sub);
+        return this.systemService.updateBranding(dto, this.resolveActorId(user));
     }
 
     @Get('runtime-config')
@@ -219,6 +224,7 @@ export class SystemController {
     @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
     @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:read')
+    @Throttle({ default: { limit: 15, ttl: 60_000 } })
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Reveal a single runtime secret value (requires recent step-up verification)' })
     @ApiResponse({ status: 200, description: 'Decrypted runtime secret returned' })
@@ -228,7 +234,7 @@ export class SystemController {
         @CurrentUser() user: AuthenticatedUser | JwtPayload,
         @Req() req: Request,
     ): Promise<{ key: string; value: string }> {
-        const actorId = (user as AuthenticatedUser).id ?? (user as JwtPayload).sub;
+        const actorId = this.resolveActorId(user);
         await this.stepUp?.assertVerified(actorId);
         const result = await this.runtimeConfig.revealSecret(key);
         const { ip } = extractClientContext(req);
@@ -246,31 +252,54 @@ export class SystemController {
     @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
     @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
+    @Throttle({ default: { limit: 20, ttl: 60_000 } })
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Update live runtime environment settings without restarting' })
+    @ApiOperation({ summary: 'Update live runtime environment settings without restarting (requires step-up verification)' })
     @ApiResponse({ status: 200, description: 'Runtime settings updated and applied immediately' })
+    @ApiResponse({ status: 403, description: 'Forbidden - step-up verification required or insufficient permissions' })
     async updateRuntimeConfig(
         @Body() dto: UpdateRuntimeConfigDto,
-        @CurrentUser() user: JwtPayload,
+        @CurrentUser() user: AuthenticatedUser | JwtPayload,
         @Req() req: Request,
     ): Promise<RuntimeSettingView[]> {
-        const updated = await this.runtimeConfig.updateSettings(dto.settings, user.sub);
+        const actorId = this.resolveActorId(user);
+        await this.stepUp?.assertVerified(
+            actorId,
+            'Step-up verification required to modify runtime environment settings.',
+        );
+        const { settings, auditSummary } = await this.runtimeConfig.updateSettingsWithAudit(
+            dto.settings,
+            actorId,
+        );
         const { ip } = extractClientContext(req);
+        const oldNonSecret: Record<string, string | null> = {};
+        const newNonSecret: Record<string, string | null> = {};
+        for (const [k, diff] of Object.entries(auditSummary.changes)) {
+            oldNonSecret[k] = diff.from;
+            newNonSecret[k] = diff.to;
+        }
         void this.auditService.log({
-            actorId: user.sub,
+            actorId,
             action: 'system.runtime_config.updated',
             entity: 'runtime_settings',
             entityId: 'default',
-            newValue: { keys: Object.keys(dto.settings) },
+            oldValue: oldNonSecret,
+            newValue: {
+                keys: auditSummary.changedKeys,
+                secretKeysUpdated: auditSummary.secretKeysUpdated,
+                resetKeys: auditSummary.resetKeys,
+                changes: newNonSecret,
+            },
             ipAddress: ip ?? null,
         });
-        return updated;
+        return settings;
     }
 
     @Post('runtime-config/test-mail')
     @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
     @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
+    @Throttle({ default: { limit: 5, ttl: 60_000 } })
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Send a test email using the active live Mail/SMTP configuration' })
@@ -288,6 +317,7 @@ export class SystemController {
     @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
     @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
+    @Throttle({ default: { limit: 5, ttl: 60_000 } })
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Send a test SMS using the active live SMS configuration' })
@@ -303,6 +333,7 @@ export class SystemController {
     @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
     @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
+    @Throttle({ default: { limit: 5, ttl: 60_000 } })
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Send a test Telegram alert using the active live Login or System Changes bot' })
@@ -324,10 +355,18 @@ export class SystemController {
     @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
     @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
+    @Throttle({ default: { limit: 10, ttl: 60_000 } })
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Test & inspect a Kubernetes Secret link (API, mounted dir, or pod env)' })
-    testKubernetesSecretLink(@Body() dto: SetupKubernetesSecretDto) {
+    @ApiOperation({ summary: 'Test & inspect a Kubernetes Secret link (requires step-up verification)' })
+    async testKubernetesSecretLink(
+        @Body() dto: SetupKubernetesSecretDto,
+        @CurrentUser() user: AuthenticatedUser | JwtPayload,
+    ) {
+        await this.stepUp?.assertVerified(
+            this.resolveActorId(user),
+            'Step-up verification required to test Kubernetes Secret links.',
+        );
         return this.runtimeConfig.testKubernetesSecretLink(dto);
     }
 
@@ -335,18 +374,24 @@ export class SystemController {
     @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
     @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
+    @Throttle({ default: { limit: 10, ttl: 60_000 } })
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Persist Kubernetes Secret link and apply mapped runtime env keys' })
+    @ApiOperation({ summary: 'Persist Kubernetes Secret link and apply mapped runtime env keys (requires step-up verification)' })
     async saveKubernetesSecretLink(
         @Body() dto: SetupKubernetesSecretDto,
-        @CurrentUser() user: JwtPayload,
+        @CurrentUser() user: AuthenticatedUser | JwtPayload,
         @Req() req: Request,
     ) {
+        const actorId = this.resolveActorId(user);
+        await this.stepUp?.assertVerified(
+            actorId,
+            'Step-up verification required to modify Kubernetes Secret links.',
+        );
         const result = await this.runtimeConfig.saveKubernetesSecretLink(dto);
         const { ip } = extractClientContext(req);
         void this.auditService.log({
-            actorId: user.sub,
+            actorId,
             action: 'system.kubernetes_secret.updated',
             entity: 'runtime_settings',
             entityId: dto.secretName || 'kubernetes_secret',
@@ -365,17 +410,23 @@ export class SystemController {
     @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
     @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
+    @Throttle({ default: { limit: 10, ttl: 60_000 } })
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Re-fetch the linked Kubernetes Secret and apply updated env keys live' })
+    @ApiOperation({ summary: 'Re-fetch the linked Kubernetes Secret and apply updated env keys live (requires step-up verification)' })
     async syncKubernetesSecretLink(
-        @CurrentUser() user: JwtPayload,
+        @CurrentUser() user: AuthenticatedUser | JwtPayload,
         @Req() req: Request,
     ) {
+        const actorId = this.resolveActorId(user);
+        await this.stepUp?.assertVerified(
+            actorId,
+            'Step-up verification required to sync Kubernetes Secret links.',
+        );
         const result = await this.runtimeConfig.syncKubernetesSecretLink();
         const { ip } = extractClientContext(req);
         void this.auditService.log({
-            actorId: user.sub,
+            actorId,
             action: 'system.kubernetes_secret.synced',
             entity: 'runtime_settings',
             entityId: result.link.secretName || 'kubernetes_secret',
@@ -427,19 +478,25 @@ export class SystemController {
     @UseGuards(AuthGuard('jwt'), PermissionsGuard, RolesGuard)
     @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
+    @Throttle({ default: { limit: 10, ttl: 60_000 } })
     @HttpCode(HttpStatus.OK)
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Purge all Redis and in-memory cache entries' })
+    @ApiOperation({ summary: 'Purge all Redis and in-memory cache entries (requires step-up verification)' })
     @ApiResponse({ status: 200, description: 'Cache purged successfully' })
     async purgeCache(
-        @CurrentUser() user: JwtPayload,
+        @CurrentUser() user: AuthenticatedUser | JwtPayload,
         @Req() req: Request,
     ): Promise<{ purged: true; provider: string }> {
+        const actorId = this.resolveActorId(user);
+        await this.stepUp?.assertVerified(
+            actorId,
+            'Step-up verification required to purge system cache.',
+        );
         await this.cacheService?.reset();
         const status = this.cacheService?.getStatus();
         const { ip } = extractClientContext(req);
         void this.auditService.log({
-            actorId: user.sub,
+            actorId,
             action: 'system.cache.purged',
             entity: 'cache',
             entityId: status?.provider ?? 'memory',
