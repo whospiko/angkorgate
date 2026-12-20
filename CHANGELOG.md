@@ -10,6 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.8.5] - 2026-12-21
+
+### Security
+- **Runtime Configuration, Step-Up Sudo & SSRF Hardening (`apps/core`, `apps/console`)**:
+  - Enforced 5-minute Step-Up ("Sudo") verification (`StepUpService.assertVerified`) and `@Throttle` rate limiting across `PATCH /system/runtime-config`, `POST /system/kubernetes-secret/test`, `PUT /system/kubernetes-secret`, `POST /system/kubernetes-secret/sync`, `POST /system/cache/purge`, and outbound test endpoints (`test-mail`, `test-sms`, `test-telegram`).
+  - Fixed `SystemController` actor attribution (`resolveActorId`) so `actorId` and `updatedBy` record the authenticated user ID instead of `null`, and added sanitized before/after audit diffs (`[REDACTED]` for secrets, `[RESET]` for resets).
+  - Hardened `RuntimeConfigService` with fail-closed production encryption key checks, strict hex validation, prototype pollution guards, CRLF/control-character rejection, and strict numeric bounds / format validation across TTLs, ports, WebAuthn origins/RP ID, `APP_WEB_URL`, Twilio, and Telegram settings.
+  - Added shared SSRF protections (`url-security.util.ts`) blocking cloud metadata IPs (`169.254.169.254`, `169.254.170.2`, `100.100.100.200`, `metadata.google.internal`, `fe80:*`), DNS rebinding, and redirects in `SmsService.sendViaWebhook`; hardened `k8s-secret-resolver.ts` to prevent in-cluster ServiceAccount token forwarding to custom `apiServerUrl` values and restrict `mounted_dir` to allowlisted directories with symlink-escape and file-size guards.
+  - Wired `StepUpVerificationDialog` retry flows into `RuntimeConfigForm`, `CoreHealthView`, `CacheMetricsView`, `KubernetesSecretLinker`, and `SystemSettingsPanel`.
+  - Verified with **49 Core test suites (421 tests)**, **44 Console test suites (185 tests)**, and **164-check `smoke:sqlite`** (including 403/200/403 Step-Up verification on `PATCH /system/runtime-config`).
+
+---
+
 ## [0.8.4] - 2026-12-21
 
 ### Changed
