@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [0.8.3] - 2026-12-20
+
 ### Added
 - **Employees Open API Parity (`apps/core`, `@angkorgate/sdk`, `@angkorgate/nestjs`)**:
   - Added `GET /employees/by-code/:code`, `QueryEmployeesDto` (`employmentType`, `appCode`, `fields` sparse projection), `PUT` method support, and `@ApiSecurity('apiKeyAuth')` across all 12 HR & Employee controllers (`/employees`, `/departments`, `/job-titles`, `/attendance-policies`, `/leave-requests`, `/leave-policies`, `/attribute-schemas`).
