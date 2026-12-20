@@ -178,9 +178,13 @@ export function EditApiKeyDialog({
 
           <div className="space-y-2 pt-2 border-t border-border/40">
             <Label className="text-xs font-medium">Allowed Resources & Methods</Label>
-            {resourceKeys.map((res) => {
+            {effectiveResources.map((resMeta) => {
+              const res = resMeta.resource
               const isResourceEnabled = allowedResources.includes(res)
               const methods = allowedMethods[res] || []
+              const supported = resMeta.supportedMethods?.length
+                ? resMeta.supportedMethods
+                : (["GET", "POST", "PATCH", "DELETE"] as const)
               return (
                 <div
                   key={res}
@@ -198,7 +202,7 @@ export function EditApiKeyDialog({
                     </span>
                   </label>
                   <div className="flex items-center gap-1.5">
-                    {(["GET", "POST", "PATCH", "DELETE"] as const).map((m) => {
+                    {supported.map((m) => {
                       const isAllowed = methods.includes(m)
                       return (
                         <button

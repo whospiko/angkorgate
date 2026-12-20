@@ -4,20 +4,34 @@ export const FALLBACK_RESOURCE_SCHEMAS: ResourceSchemaMeta[] = [
   {
     resource: "employees",
     title: "Employees & Organization",
-    description: "Staff directory and records",
+    description: "Staff directory, departments, job titles, positions, schedules, attendance, leaves, and documents",
     basePath: "/employees",
-    supportedMethods: ["GET", "POST", "PATCH", "DELETE"],
+    supportedMethods: ["GET", "POST", "PATCH", "PUT", "DELETE"],
     fields: [
       { name: "id", label: "UUID", type: "uuid", isPii: false, isDefault: true },
+      { name: "userId", label: "Linked User UUID", type: "uuid", isPii: false, isDefault: true },
+      { name: "appCode", label: "App Client Code", type: "string", isPii: false, isDefault: true },
       { name: "employeeCode", label: "Employee Code", type: "string", isPii: false, isDefault: true },
       { name: "fullName", label: "Full Name", type: "string", isPii: false, isDefault: true },
       { name: "gender", label: "Gender", type: "string", isPii: false, isDefault: true },
       { name: "employmentStatus", label: "Employment Status", type: "string", isPii: false, isDefault: true },
+      { name: "employmentType", label: "Employment Type", type: "string", isPii: false, isDefault: true },
+      { name: "managerId", label: "Manager Employee UUID", type: "uuid", isPii: false, isDefault: false },
       { name: "dateOfBirth", label: "Date of Birth", type: "date", isPii: true, isDefault: false },
       { name: "hireDate", label: "Hire Date", type: "date", isPii: false, isDefault: false },
+      { name: "terminationDate", label: "Termination Date", type: "date", isPii: false, isDefault: false },
       { name: "phone", label: "Phone", type: "string", isPii: true, isDefault: false },
       { name: "nationalId", label: "National ID", type: "string", isPii: true, isDefault: false },
       { name: "address", label: "Address", type: "string", isPii: true, isDefault: false },
+      { name: "avatarUrl", label: "Avatar URL", type: "url", isPii: false, isDefault: false },
+      { name: "annualLeaveQuota", label: "Annual Leave Quota", type: "number", isPii: false, isDefault: false },
+      { name: "sickLeaveQuota", label: "Sick Leave Quota", type: "number", isPii: false, isDefault: false },
+      { name: "usedAnnualDays", label: "Used Annual Days", type: "number", isPii: false, isDefault: false },
+      { name: "usedSickDays", label: "Used Sick Days", type: "number", isPii: false, isDefault: false },
+      { name: "positions", label: "Assigned Positions", type: "array", isPii: false, isDefault: false },
+      { name: "schedules", label: "Work Schedules", type: "array", isPii: false, isDefault: false },
+      { name: "createdAt", label: "Created At", type: "timestamp", isPii: false, isDefault: false },
+      { name: "updatedAt", label: "Updated At", type: "timestamp", isPii: false, isDefault: false },
     ],
   },
   {
@@ -47,7 +61,16 @@ export const FALLBACK_RESOURCE_SCHEMAS: ResourceSchemaMeta[] = [
 ]
 
 export const DEFAULT_RESOURCE_PROJECTIONS: Record<string, string[]> = {
-  employees: ["id", "employeeCode", "fullName", "gender", "employmentStatus"],
+  employees: [
+    "id",
+    "userId",
+    "appCode",
+    "employeeCode",
+    "fullName",
+    "gender",
+    "employmentStatus",
+    "employmentType",
+  ],
   users: ["id", "email", "fullName", "roles", "isActive"],
 }
 

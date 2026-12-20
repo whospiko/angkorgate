@@ -66,12 +66,13 @@ describe("features/api-keys: API Key Types & Logic", () => {
 
   it("derives permissions for both employees and users resources", () => {
     const permissions = buildApiKeyPermissions(["employees", "users"], {
-      employees: ["GET"],
+      employees: ["GET", "PUT"],
       users: ["GET", "POST", "DELETE"],
     })
 
     assert.deepStrictEqual(permissions, [
       "employee:read",
+      "employee:write",
       "user:read",
       "user:write",
       "user:delete",
@@ -80,5 +81,17 @@ describe("features/api-keys: API Key Types & Logic", () => {
       getSnippetResourcePath(["users"], FALLBACK_RESOURCE_SCHEMAS),
       "/users"
     )
+    const empSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "employees")
+    assert.ok(empSchema?.supportedMethods.includes("PUT"))
+    const empFields = empSchema?.fields.map((f) => f.name) || []
+    for (const expectedField of [
+      "userId",
+      "appCode",
+      "employmentType",
+      "managerId",
+      "positions",
+    ]) {
+      assert.ok(empFields.includes(expectedField), `missing ${expectedField}`)
+    }
   })
 })

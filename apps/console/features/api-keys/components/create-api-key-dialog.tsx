@@ -52,15 +52,33 @@ interface CreateApiKeyDialogProps {
 const SAMPLE_PREVIEW_RECORDS: Record<string, Record<string, unknown>> = {
   employees: {
     id: "e9f7a1b4-2345-4de2-8a9f-43e192315b22",
+    userId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+    appCode: "clinic-portal",
     employeeCode: "EMP-0018",
     fullName: "Dara Sok",
     gender: "MALE",
     employmentStatus: "ACTIVE",
+    employmentType: "FULL_TIME",
+    managerId: null,
     dateOfBirth: "1988-11-04",
     hireDate: "2023-01-15",
+    terminationDate: null,
     phone: "+85598765432",
     nationalId: "CAM-123456789",
     address: "Siem Reap, Cambodia",
+    avatarUrl: "/auth/avatars/cute/emp-0018",
+    annualLeaveQuota: 18,
+    sickLeaveQuota: 10,
+    usedAnnualDays: 2,
+    usedSickDays: 0,
+    positions: [
+      {
+        isPrimary: true,
+        jobTitle: { code: "PHYSICIAN", name: "Physician" },
+        department: { code: "CARDIOLOGY", name: "Cardiology" },
+      },
+    ],
+    schedules: [{ dayOfWeek: 1, startTime: "08:00", endTime: "17:00" }],
     createdAt: "2026-11-15T08:00:00.000Z",
     updatedAt: "2026-11-20T09:30:00.000Z",
   },
@@ -124,7 +142,7 @@ export function CreateApiKeyDialog({
   // Step 4: Success / Secret Key Reveal
   const [createdKey, setCreatedKey] = useState<ApiKeyCreatedResponse | null>(null)
   const [showCreatedSecret, setShowCreatedSecret] = useState(false)
-  const [codeTab, setCodeTab] = useState<"curl" | "ts" | "python">("curl")
+  const [codeTab, setCodeTab] = useState<"curl" | "sdk" | "ts" | "python">("curl")
 
   // Fallback resources if backend did not supply
   const effectiveResources =
@@ -425,14 +443,16 @@ export function CreateApiKeyDialog({
                         <span className="text-xs text-muted-foreground font-mono mr-2">
                           Allowed Methods:
                         </span>
-                        {(["GET", "POST", "PATCH", "DELETE"] as const).map(
-                          (m) => {
+                        {(res.supportedMethods?.length
+                          ? res.supportedMethods
+                          : (["GET", "POST", "PATCH", "DELETE"] as const)
+                        ).map((m) => {
                             const isAllowed = methods.includes(m)
                             let badgeStyle = "bg-muted text-muted-foreground hover:bg-muted/80"
                             if (isAllowed) {
                               if (m === "GET") badgeStyle = "bg-emerald-500/20 text-emerald-400 border-emerald-500/40"
                               else if (m === "POST") badgeStyle = "bg-primary/20 text-primary border-primary/40"
-                              else if (m === "PATCH") badgeStyle = "bg-amber-500/20 text-amber-400 border-amber-500/40"
+                              else if (m === "PATCH" || m === "PUT") badgeStyle = "bg-amber-500/20 text-amber-400 border-amber-500/40"
                               else if (m === "DELETE") badgeStyle = "bg-rose-500/20 text-rose-400 border-rose-500/40"
                             }
 
@@ -620,6 +640,9 @@ export function CreateApiKeyDialog({
                   <TabsTrigger value="curl" className="text-xs font-mono">
                     cURL
                   </TabsTrigger>
+                  <TabsTrigger value="sdk" className="text-xs font-mono">
+                    @angkorgate/sdk
+                  </TabsTrigger>
                   <TabsTrigger value="ts" className="text-xs font-mono">
                     TypeScript / Fetch
                   </TabsTrigger>
@@ -637,6 +660,31 @@ export function CreateApiKeyDialog({
       : `${createdKey.keyPrefix}${"•".repeat(16)}${createdKey.lastFour}`
   }" \\
   -H "Accept: application/json"`}
+                  </pre>
+                </TabsContent>
+
+                <TabsContent value="sdk" className="mt-2">
+                  <pre className="p-3 rounded-none border border-border/50 bg-muted/40 font-mono text-xs text-foreground overflow-x-auto">
+                    {`import { AngkorGateClient } from "@angkorgate/sdk";
+
+const ag = new AngkorGateClient({ baseUrl: "http://localhost:8080" });
+const apiKey = "${
+  showCreatedSecret
+    ? createdKey.secretKey
+    : `${createdKey.keyPrefix}${"•".repeat(16)}${createdKey.lastFour}`
+}";
+
+${
+  selectedResources[0] === "users"
+    ? `const users = await ag.listUsers(apiKey, {
+  fields: ${JSON.stringify(fieldProjections.users || DEFAULT_RESOURCE_PROJECTIONS.users)},
+  limit: 20,
+});`
+    : `const employees = await ag.listEmployees(apiKey, {
+  fields: ${JSON.stringify(fieldProjections.employees || DEFAULT_RESOURCE_PROJECTIONS.employees)},
+  limit: 20,
+});`
+}`}
                   </pre>
                 </TabsContent>
 
