@@ -1077,14 +1077,16 @@ async function runSmokeTest() {
             maskedAppsListRes.status === 200 && smokeAppRow?.clientSecret === '••••••••',
         );
 
-        // Store a runtime secret via PATCH /system/runtime-config
-        const patchRuntimeRes = await request(http)
+        // Mutations & reveal attempts before step-up must fail with 403
+        const unverifiedPatchRuntime = await request(http)
             .patch('/system/runtime-config')
             .set('Authorization', `Bearer ${adminToken}`)
             .send({ settings: { MAIL_PASS: 'smoke-secret-smtp-pass' } });
-        assert('PATCH /system/runtime-config saves secret', patchRuntimeRes.status === 200);
+        assert(
+            'PATCH /system/runtime-config rejects before step-up (403)',
+            unverifiedPatchRuntime.status === 403,
+        );
 
-        // Reveal attempts before step-up must fail with 403
         const unverifiedAppReveal = await request(http)
             .get('/admin/apps/smoke-app/reveal-secret')
             .set('Authorization', `Bearer ${adminToken}`);
@@ -1133,7 +1135,13 @@ async function runSmokeTest() {
                 goodStepUpData?.method === 'password',
         );
 
-        // Reveal endpoints succeed after step-up
+        // Runtime config mutation & reveal endpoints succeed after step-up
+        const patchRuntimeRes = await request(http)
+            .patch('/system/runtime-config')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ settings: { MAIL_PASS: 'smoke-secret-smtp-pass' } });
+        assert('PATCH /system/runtime-config saves secret after step-up', patchRuntimeRes.status === 200);
+
         const verifiedAppReveal = await request(http)
             .get('/admin/apps/smoke-app/reveal-secret')
             .set('Authorization', `Bearer ${adminToken}`);
@@ -1157,7 +1165,7 @@ async function runSmokeTest() {
                 verifiedRuntimeData?.value === 'smoke-secret-smtp-pass',
         );
 
-        // Clear sudo lock -> reveal is blocked again
+        // Clear sudo lock -> reveal & runtime config updates are blocked again
         const lockStepUp = await request(http)
             .delete('/auth/step-up')
             .set('Authorization', `Bearer ${adminToken}`);
@@ -1167,6 +1175,15 @@ async function runSmokeTest() {
             .get('/admin/apps/smoke-app/reveal-secret')
             .set('Authorization', `Bearer ${adminToken}`);
         assert('Reveal endpoint rejects again (403) after sudo lock is cleared', postLockReveal.status === 403);
+
+        const postLockPatchRuntime = await request(http)
+            .patch('/system/runtime-config')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ settings: { MAIL_FROM: 'blocked@angkorgate.local' } });
+        assert(
+            'PATCH /system/runtime-config rejects again (403) after sudo lock is cleared',
+            postLockPatchRuntime.status === 403,
+        );
 
         // ══════════════════════════════════════════════════════════════════
         logSection('13. Users & Employees Open API (x-api-key + Field Projection)');
