@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Employees Open API Parity (`apps/core`, `@angkorgate/sdk`, `@angkorgate/nestjs`)**:
+  - Added `GET /employees/by-code/:code`, `QueryEmployeesDto` (`employmentType`, `appCode`, `fields` sparse projection), `PUT` method support, and `@ApiSecurity('apiKeyAuth')` across all 12 HR & Employee controllers (`/employees`, `/departments`, `/job-titles`, `/attendance-policies`, `/leave-requests`, `/leave-policies`, `/attribute-schemas`).
+  - Expanded `ApiKeysService` HR sub-route matching and `TenantScopeService` `appCode`/`tenantId` isolation for scoped API keys, plus updated `employees` resource schema fields (`userId`, `appCode`, `employmentType`, `managerId`, `terminationDate`, leave quotas, `positions`, `schedules`).
+  - Added `@angkorgate/sdk` & `@angkorgate/nestjs` Employees convenience helpers (`getEmployeeByCode`, `getEmployeeDirectReports`, `getEmployeeOrgChart`, `exportEmployeesCsv`, `importEmployeesBulk`, departments/job-titles/positions/schedules/attendance-policies/leave-requests wrappers) and `appCode` / `employmentType` / `fields` query support.
+- **Granular API Key Endpoint Access Control & Dedicated Builder Pages (`apps/core`, `apps/console`)**:
+  - Added nullable `allowed_endpoints` JSON column via PostgreSQL migration `1700000046000-AddApiKeyAllowedEndpoints.ts` (48 migrations total), specificity-ranked `matchExposedResourceEndpoint()`, and `GET /admin/api-keys/resources` returning grouped `endpoints` catalog metadata.
+  - Replaced API key create/edit dialogs in Console with dedicated full-page flows (`/api-keys/new` and `/api-keys/[id]/edit`) featuring **All Endpoints** vs **Specific APIs**, 1-click group selection (e.g. **Staff Directory** `/employees*` without `/attendance-policies`), interactive **View APIs** catalog inspection, and `@angkorgate/sdk` snippet integration.
+  - Added `allowedEndpoints` and `ResourceEndpointMeta` types to `@angkorgate/sdk` and `@angkorgate/nestjs`.
+  - Expanded automated verification to **652 tests across 96 suites** (`47` Core suites / `411` tests, `43` Console suites / `178` tests, `6` SDK suites / `63` tests) plus `162-check` `smoke:sqlite`.
+
 ---
 
 ## [0.8.2] - 2026-12-20
