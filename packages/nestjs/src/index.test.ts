@@ -989,6 +989,36 @@ describe("@angkorgate/nestjs", () => {
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
       }
+      if (url.includes("/employees/by-code/EMP-0001")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "emp-1",
+              employeeCode: "EMP-0001",
+              fullName: "Dr. Sokha",
+              employmentStatus: "ACTIVE",
+              employmentType: "FULL_TIME",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.includes("/employees/org-chart")) {
+        return new Response(
+          JSON.stringify({
+            data: [{ id: "emp-1", employeeCode: "EMP-0001", children: [] }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.includes("/departments?")) {
+        return new Response(
+          JSON.stringify({
+            data: [{ id: "d-1", code: "CARDIOLOGY", name: "Cardiology", isActive: true }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
       if (url.endsWith("/api-json")) {
         return new Response(
           JSON.stringify({
@@ -1071,6 +1101,36 @@ describe("@angkorgate/nestjs", () => {
 
     const schemas = await service.seedAttributeSchemas();
     assert.equal(schemas[0].targetType, "EMPLOYEE_POSITION");
+
+    const empByCode = await service.getEmployeeByCode("EMP-0001", [
+      "id",
+      "employeeCode",
+      "fullName",
+    ]);
+    assert.equal(empByCode.id, "emp-1");
+    assert.ok(
+      requests.some(
+        (r) =>
+          r.url.includes("/employees/by-code/EMP-0001") &&
+          r.url.includes("fields=id%2CemployeeCode%2CfullName")
+      )
+    );
+
+    const orgChart = await service.getEmployeeOrgChart("clinic");
+    assert.equal(orgChart.length, 1);
+    assert.ok(
+      requests.some(
+        (r) => r.url.includes("/employees/org-chart") && r.url.includes("appCode=clinic")
+      )
+    );
+
+    const depts = await service.listDepartments(undefined, "clinic");
+    assert.equal(depts[0].code, "CARDIOLOGY");
+    assert.ok(
+      requests.some(
+        (r) => r.url.includes("/departments") && r.url.includes("appCode=clinic")
+      )
+    );
 
     const oauthSettings = await service.oauthProviders.getSettings("jwt-tok");
     assert.equal(oauthSettings.oauthEnabled, true);

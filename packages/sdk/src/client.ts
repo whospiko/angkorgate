@@ -24,20 +24,29 @@ import type {
   AngkorGateSession,
   AngkorGateUser,
   AppRbacMode,
+  AssignPositionInput,
   AttendanceLogRecord,
+  AttendancePolicyRecord,
   AttendanceSummaryRecord,
   AttributeSchemaRecord,
   AttributeTargetType,
+  BulkImportEmployeesInput,
   CoreAuthResponse,
   CoreLoginResponse,
+  CreateAttendancePolicyInput,
+  CreateDepartmentInput,
   CreateEmployeeInput,
+  CreateJobTitleInput,
   CreateLeaveRequestInput,
   CreatePublicHolidayInput,
+  CreateScheduleInput,
+  CreateScheduleOverrideInput,
   CreateUserInput,
   DepartmentRecord,
   DownloadedDocumentFile,
   EmployeeAvailabilityResult,
   EmployeeDocumentRecord,
+  EmployeePositionRecord,
   EmployeeRecord,
   EmploymentStatus,
   ExpiringEmployeeDocumentRecord,
@@ -63,10 +72,17 @@ import type {
   RegisterInput,
   ReviewLeaveRequestInput,
   RevokeSessionsResult,
+  ScheduleOverrideRecord,
   TeamRosterResult,
+  UpdateAttendanceLogInput,
+  UpdateAttendancePolicyInput,
+  UpdateDepartmentInput,
   UpdateEmployeeInput,
+  UpdateJobTitleInput,
   UpdateLeavePolicyInput,
+  UpdatePositionInput,
   UpdateProfileInput,
+  UpdateScheduleInput,
   UpdateUserInput,
   UploadEmployeeDocumentInput,
   UpsertAttributeSchemaInput,
@@ -74,6 +90,7 @@ import type {
   UserProfileRecord,
   UserRecord,
   VerifyTokenOptions,
+  WorkScheduleRecord,
 } from "./types";
 
 export { AngkorGateError } from "./errors";
@@ -1135,7 +1152,7 @@ export class AngkorGateClient {
     return this.auth.revokeOtherSessions(accessToken, currentRefreshToken);
   }
 
-  // --- Top-level HR Employees Convenience Methods ---
+  // --- Top-level HR Employees Open API Convenience Methods ---
 
   listEmployees(
     tokenOrApiKey: string,
@@ -1154,9 +1171,53 @@ export class AngkorGateClient {
 
   getEmployeeByUser(
     tokenOrApiKey: string,
-    userId: string
+    userId: string,
+    fields?: string[]
   ): Promise<EmployeeRecord | null> {
-    return this.employees.getByUserId(tokenOrApiKey, userId);
+    return this.employees.getByUserId(tokenOrApiKey, userId, fields);
+  }
+
+  getEmployeeByCode(
+    tokenOrApiKey: string,
+    code: string,
+    fields?: string[]
+  ): Promise<EmployeeRecord> {
+    return this.employees.getByCode(tokenOrApiKey, code, fields);
+  }
+
+  getEmployeeDirectReports(
+    tokenOrApiKey: string,
+    id: string,
+    fields?: string[]
+  ): Promise<EmployeeRecord[]> {
+    return this.employees.getDirectReports(tokenOrApiKey, id, fields);
+  }
+
+  getEmployeeOrgChart(
+    tokenOrApiKey: string,
+    appCode?: string
+  ): Promise<unknown[]> {
+    return this.employees.getOrgChart(tokenOrApiKey, appCode);
+  }
+
+  exportEmployeesCsv(
+    tokenOrApiKey: string,
+    params?: {
+      search?: string;
+      status?: string;
+      departmentId?: string;
+      employmentType?: string;
+      appCode?: string;
+    }
+  ): Promise<unknown> {
+    return this.employees.exportCsv(tokenOrApiKey, params);
+  }
+
+  importEmployeesBulk(
+    tokenOrApiKey: string,
+    input: BulkImportEmployeesInput
+  ): Promise<Record<string, unknown>> {
+    return this.employees.importBulk(tokenOrApiKey, input);
   }
 
   createEmployee(
@@ -1194,6 +1255,165 @@ export class AngkorGateClient {
     return this.employees.setStatus(tokenOrApiKey, id, status);
   }
 
+  listEmployeePositions(
+    tokenOrApiKey: string,
+    employeeId: string
+  ): Promise<EmployeePositionRecord[]> {
+    return this.employees.listPositions(tokenOrApiKey, employeeId);
+  }
+
+  assignEmployeePosition(
+    tokenOrApiKey: string,
+    employeeId: string,
+    input: AssignPositionInput
+  ): Promise<EmployeePositionRecord> {
+    return this.employees.assignPosition(tokenOrApiKey, employeeId, input);
+  }
+
+  getEmployeePosition(
+    tokenOrApiKey: string,
+    employeeId: string,
+    positionId: string
+  ): Promise<EmployeePositionRecord> {
+    return this.employees.getPosition(tokenOrApiKey, employeeId, positionId);
+  }
+
+  updateEmployeePosition(
+    tokenOrApiKey: string,
+    employeeId: string,
+    positionId: string,
+    input: UpdatePositionInput
+  ): Promise<EmployeePositionRecord> {
+    return this.employees.updatePosition(
+      tokenOrApiKey,
+      employeeId,
+      positionId,
+      input
+    );
+  }
+
+  removeEmployeePosition(
+    tokenOrApiKey: string,
+    employeeId: string,
+    positionId: string
+  ): Promise<void> {
+    return this.employees.removePosition(tokenOrApiKey, employeeId, positionId);
+  }
+
+  getEmployeePositionAttributes(
+    tokenOrApiKey: string,
+    employeeId: string,
+    positionId: string
+  ): Promise<Record<string, unknown>> {
+    return this.employees.getPositionAttributes(
+      tokenOrApiKey,
+      employeeId,
+      positionId
+    );
+  }
+
+  setEmployeePositionAttribute(
+    tokenOrApiKey: string,
+    employeeId: string,
+    positionId: string,
+    key: string,
+    value: unknown
+  ): Promise<Record<string, unknown>> {
+    return this.employees.setPositionAttribute(
+      tokenOrApiKey,
+      employeeId,
+      positionId,
+      key,
+      value
+    );
+  }
+
+  deleteEmployeePositionAttribute(
+    tokenOrApiKey: string,
+    employeeId: string,
+    positionId: string,
+    key: string
+  ): Promise<void> {
+    return this.employees.deletePositionAttribute(
+      tokenOrApiKey,
+      employeeId,
+      positionId,
+      key
+    );
+  }
+
+  listEmployeeSchedules(
+    tokenOrApiKey: string,
+    employeeId: string
+  ): Promise<WorkScheduleRecord[]> {
+    return this.employees.listSchedules(tokenOrApiKey, employeeId);
+  }
+
+  createEmployeeSchedule(
+    tokenOrApiKey: string,
+    employeeId: string,
+    input: CreateScheduleInput
+  ): Promise<WorkScheduleRecord> {
+    return this.employees.createSchedule(tokenOrApiKey, employeeId, input);
+  }
+
+  getEmployeeSchedule(
+    tokenOrApiKey: string,
+    employeeId: string,
+    scheduleId: string
+  ): Promise<WorkScheduleRecord> {
+    return this.employees.getSchedule(tokenOrApiKey, employeeId, scheduleId);
+  }
+
+  updateEmployeeSchedule(
+    tokenOrApiKey: string,
+    employeeId: string,
+    scheduleId: string,
+    input: UpdateScheduleInput
+  ): Promise<WorkScheduleRecord> {
+    return this.employees.updateSchedule(
+      tokenOrApiKey,
+      employeeId,
+      scheduleId,
+      input
+    );
+  }
+
+  deleteEmployeeSchedule(
+    tokenOrApiKey: string,
+    employeeId: string,
+    scheduleId: string
+  ): Promise<void> {
+    return this.employees.deleteSchedule(tokenOrApiKey, employeeId, scheduleId);
+  }
+
+  listScheduleOverrides(
+    tokenOrApiKey: string,
+    employeeId: string
+  ): Promise<ScheduleOverrideRecord[]> {
+    return this.employees.listScheduleOverrides(tokenOrApiKey, employeeId);
+  }
+
+  setScheduleOverride(
+    tokenOrApiKey: string,
+    employeeId: string,
+    input: CreateScheduleOverrideInput
+  ): Promise<ScheduleOverrideRecord> {
+    return this.employees.setScheduleOverride(tokenOrApiKey, employeeId, input);
+  }
+
+  removeScheduleOverride(
+    tokenOrApiKey: string,
+    employeeId: string,
+    overrideId: string
+  ): Promise<void> {
+    return this.employees.removeScheduleOverride(
+      tokenOrApiKey,
+      employeeId,
+      overrideId
+    );
+  }
+
   getEmployeeAvailability(
     tokenOrApiKey: string,
     employeeId: string,
@@ -1203,20 +1423,93 @@ export class AngkorGateClient {
     return this.employees.getAvailability(tokenOrApiKey, employeeId, date, time);
   }
 
-  listDepartments(tokenOrApiKey: string): Promise<DepartmentRecord[]> {
-    return this.employees.listDepartments(tokenOrApiKey);
+  listDepartments(
+    tokenOrApiKey: string,
+    appCode?: string
+  ): Promise<DepartmentRecord[]> {
+    return this.employees.listDepartments(tokenOrApiKey, appCode);
+  }
+
+  getDepartmentTree(
+    tokenOrApiKey: string,
+    appCode?: string
+  ): Promise<DepartmentRecord[]> {
+    return this.employees.getDepartmentTree(tokenOrApiKey, appCode);
+  }
+
+  getDepartment(
+    tokenOrApiKey: string,
+    code: string
+  ): Promise<DepartmentRecord> {
+    return this.employees.getDepartment(tokenOrApiKey, code);
+  }
+
+  createDepartment(
+    tokenOrApiKey: string,
+    input: CreateDepartmentInput
+  ): Promise<DepartmentRecord> {
+    return this.employees.createDepartment(tokenOrApiKey, input);
+  }
+
+  updateDepartment(
+    tokenOrApiKey: string,
+    code: string,
+    input: UpdateDepartmentInput
+  ): Promise<DepartmentRecord> {
+    return this.employees.updateDepartment(tokenOrApiKey, code, input);
+  }
+
+  deleteDepartment(tokenOrApiKey: string, code: string): Promise<void> {
+    return this.employees.deleteDepartment(tokenOrApiKey, code);
+  }
+
+  seedDepartments(
+    tokenOrApiKey: string,
+    template: string,
+    appCode?: string
+  ): Promise<DepartmentRecord[]> {
+    return this.employees.seedDepartments(tokenOrApiKey, template, appCode);
   }
 
   listJobTitles(
     tokenOrApiKey: string,
-    category?: string
+    category?: string,
+    appCode?: string
   ): Promise<JobTitleRecord[]> {
-    return this.employees.listJobTitles(tokenOrApiKey, category);
+    return this.employees.listJobTitles(tokenOrApiKey, category, appCode);
+  }
+
+  getJobTitle(tokenOrApiKey: string, code: string): Promise<JobTitleRecord> {
+    return this.employees.getJobTitle(tokenOrApiKey, code);
+  }
+
+  createJobTitle(
+    tokenOrApiKey: string,
+    input: CreateJobTitleInput
+  ): Promise<JobTitleRecord> {
+    return this.employees.createJobTitle(tokenOrApiKey, input);
+  }
+
+  updateJobTitle(
+    tokenOrApiKey: string,
+    code: string,
+    input: UpdateJobTitleInput
+  ): Promise<JobTitleRecord> {
+    return this.employees.updateJobTitle(tokenOrApiKey, code, input);
+  }
+
+  deleteJobTitle(tokenOrApiKey: string, code: string): Promise<void> {
+    return this.employees.deleteJobTitle(tokenOrApiKey, code);
   }
 
   getTeamRoster(
     tokenOrApiKey: string,
-    params?: { startDate?: string; endDate?: string; departmentCode?: string }
+    params?: {
+      startDate?: string;
+      endDate?: string;
+      departmentCode?: string;
+      appCode?: string;
+    }
   ): Promise<TeamRosterResult> {
     return this.employees.getTeamRoster(tokenOrApiKey, params);
   }
@@ -1229,6 +1522,7 @@ export class AngkorGateClient {
       startDate?: string;
       endDate?: string;
       includeDeleted?: boolean;
+      appCode?: string;
     }
   ): Promise<AttendanceLogRecord[]> {
     return this.employees.listAttendanceLogs(tokenOrApiKey, params);
@@ -1236,9 +1530,61 @@ export class AngkorGateClient {
 
   getAttendanceSummary(
     tokenOrApiKey: string,
-    params?: { startDate?: string; endDate?: string; employeeId?: string }
+    params?: {
+      startDate?: string;
+      endDate?: string;
+      employeeId?: string;
+      appCode?: string;
+    }
   ): Promise<AttendanceSummaryRecord> {
     return this.employees.getAttendanceSummary(tokenOrApiKey, params);
+  }
+
+  getMonthlyTimesheet(
+    tokenOrApiKey: string,
+    params?: {
+      month?: string;
+      departmentCode?: string;
+      employeeId?: string;
+      appCode?: string;
+    }
+  ): Promise<unknown> {
+    return this.employees.getMonthlyTimesheet(tokenOrApiKey, params);
+  }
+
+  exportAttendanceCsv(
+    tokenOrApiKey: string,
+    params?: {
+      startDate?: string;
+      endDate?: string;
+      employeeId?: string;
+      appCode?: string;
+    }
+  ): Promise<unknown> {
+    return this.employees.exportAttendanceCsv(tokenOrApiKey, params);
+  }
+
+  updateAttendanceLog(
+    tokenOrApiKey: string,
+    logId: string,
+    input: UpdateAttendanceLogInput
+  ): Promise<AttendanceLogRecord> {
+    return this.employees.updateAttendanceLog(tokenOrApiKey, logId, input);
+  }
+
+  softDeleteAttendanceLog(
+    tokenOrApiKey: string,
+    logId: string,
+    reason?: string
+  ): Promise<unknown> {
+    return this.employees.softDeleteAttendanceLog(tokenOrApiKey, logId, reason);
+  }
+
+  restoreAttendanceLog(
+    tokenOrApiKey: string,
+    logId: string
+  ): Promise<AttendanceLogRecord> {
+    return this.employees.restoreAttendanceLog(tokenOrApiKey, logId);
   }
 
   clockIn(
@@ -1257,6 +1603,38 @@ export class AngkorGateClient {
     return this.employees.clockOut(tokenOrApiKey, employeeId, input);
   }
 
+  getAttendancePolicyClientIp(
+    tokenOrApiKey: string
+  ): Promise<{ ip: string | null }> {
+    return this.employees.getAttendancePolicyClientIp(tokenOrApiKey);
+  }
+
+  listAttendancePolicies(
+    tokenOrApiKey: string,
+    appCode?: string
+  ): Promise<AttendancePolicyRecord[]> {
+    return this.employees.listAttendancePolicies(tokenOrApiKey, appCode);
+  }
+
+  createAttendancePolicy(
+    tokenOrApiKey: string,
+    input: CreateAttendancePolicyInput
+  ): Promise<AttendancePolicyRecord> {
+    return this.employees.createAttendancePolicy(tokenOrApiKey, input);
+  }
+
+  updateAttendancePolicy(
+    tokenOrApiKey: string,
+    id: string,
+    input: UpdateAttendancePolicyInput
+  ): Promise<AttendancePolicyRecord> {
+    return this.employees.updateAttendancePolicy(tokenOrApiKey, id, input);
+  }
+
+  deleteAttendancePolicy(tokenOrApiKey: string, id: string): Promise<void> {
+    return this.employees.deleteAttendancePolicy(tokenOrApiKey, id);
+  }
+
   getEmployeeLeaveBalance(
     tokenOrApiKey: string,
     employeeId: string,
@@ -1273,11 +1651,19 @@ export class AngkorGateClient {
     return this.employees.createLeaveRequest(tokenOrApiKey, employeeId, input);
   }
 
+  listEmployeeLeaveRequests(
+    tokenOrApiKey: string,
+    employeeId: string
+  ): Promise<LeaveRequestRecord[]> {
+    return this.employees.listEmployeeLeaveRequests(tokenOrApiKey, employeeId);
+  }
+
   listLeaveRequests(
     tokenOrApiKey: string,
     params?: {
       status?: string;
       employeeId?: string;
+      appCode?: string;
       page?: number;
       limit?: number;
     }
@@ -1314,9 +1700,10 @@ export class AngkorGateClient {
 
   listPublicHolidays(
     tokenOrApiKey: string,
-    year?: number
+    year?: number,
+    appCode?: string
   ): Promise<PublicHolidayRecord[]> {
-    return this.employees.listHolidays(tokenOrApiKey, year);
+    return this.employees.listHolidays(tokenOrApiKey, year, appCode);
   }
 
   createPublicHoliday(

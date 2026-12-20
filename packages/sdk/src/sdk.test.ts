@@ -712,6 +712,47 @@ describe("@angkorgate/sdk", () => {
       const url = String(input);
       requestedUrls.push(url);
 
+      if (url.includes("/employees/by-code/EMP-0001")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "emp-1",
+              employeeCode: "EMP-0001",
+              fullName: "Sok Dara",
+              employmentStatus: "ACTIVE",
+              employmentType: "FULL_TIME",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.includes("/employees/emp-1/direct-reports")) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: "emp-2",
+                employeeCode: "EMP-0002",
+                fullName: "Bopha Chan",
+                employmentStatus: "ACTIVE",
+                employmentType: "PART_TIME",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.includes("/departments?")) {
+        return new Response(
+          JSON.stringify({
+            data: [{ id: "d1", code: "ORTHO", name: "Orthopedics", isActive: true }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
       if (url.includes("/employees?")) {
         return new Response(
           JSON.stringify({
@@ -785,12 +826,45 @@ describe("@angkorgate/sdk", () => {
     });
 
     const employees = await client.listEmployees("ag_test_123", {
+      appCode: "clinic-portal",
+      employmentType: "FULL_TIME",
       fields: ["id", "employeeCode", "fullName"],
       limit: 10,
     });
     assert.equal(employees.total, 1);
     assert.equal(employees.data[0].employeeCode, "EMP-0001");
+    assert.ok(requestedUrls[0].includes("appCode=clinic-portal"));
+    assert.ok(requestedUrls[0].includes("employmentType=FULL_TIME"));
     assert.ok(requestedUrls[0].includes("fields=id%2CemployeeCode%2CfullName"));
+
+    const byCode = await client.getEmployeeByCode("ag_test_123", "EMP-0001", [
+      "id",
+      "employeeCode",
+      "fullName",
+    ]);
+    assert.equal(byCode.id, "emp-1");
+    assert.ok(
+      requestedUrls.some(
+        (u) =>
+          u.includes("/employees/by-code/EMP-0001") &&
+          u.includes("fields=id%2CemployeeCode%2CfullName")
+      )
+    );
+
+    const reports = await client.getEmployeeDirectReports("ag_test_123", "emp-1", [
+      "id",
+      "fullName",
+    ]);
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0].fullName, "Bopha Chan");
+
+    const depts = await client.listDepartments("ag_test_123", "clinic-portal");
+    assert.equal(depts[0].code, "ORTHO");
+    assert.ok(
+      requestedUrls.some(
+        (u) => u.includes("/departments") && u.includes("appCode=clinic-portal")
+      )
+    );
 
     const avail = await client.getEmployeeAvailability(
       "ag_test_123",

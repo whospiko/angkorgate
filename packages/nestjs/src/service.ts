@@ -19,20 +19,29 @@ import {
   type AngkorGateClientConfig,
   type AngkorGateSession,
   type AngkorGateUser,
+  type AssignPositionInput,
   type AttendanceLogRecord,
+  type AttendancePolicyRecord,
   type AttendanceSummaryRecord,
   type AttributeSchemaRecord,
   type AttributeTargetType,
+  type BulkImportEmployeesInput,
   type CoreAuthResponse,
   type CoreLoginResponse,
+  type CreateAttendancePolicyInput,
+  type CreateDepartmentInput,
   type CreateEmployeeInput,
+  type CreateJobTitleInput,
   type CreateLeaveRequestInput,
   type CreatePublicHolidayInput,
+  type CreateScheduleInput,
+  type CreateScheduleOverrideInput,
   type CreateUserInput,
   type DepartmentRecord,
   type DownloadedDocumentFile,
   type EmployeeAvailabilityResult,
   type EmployeeDocumentRecord,
+  type EmployeePositionRecord,
   type EmployeeRecord,
   type EmploymentStatus,
   type ExpiringEmployeeDocumentRecord,
@@ -56,11 +65,18 @@ import {
   type RegisterInput,
   type ReviewLeaveRequestInput,
   type RevokeSessionsResult,
+  type ScheduleOverrideRecord,
   type SystemHealthResult,
   type TeamRosterResult,
+  type UpdateAttendanceLogInput,
+  type UpdateAttendancePolicyInput,
+  type UpdateDepartmentInput,
   type UpdateEmployeeInput,
+  type UpdateJobTitleInput,
   type UpdateLeavePolicyInput,
+  type UpdatePositionInput,
   type UpdateProfileInput,
+  type UpdateScheduleInput,
   type UpdateUserInput,
   type UploadEmployeeDocumentInput,
   type UpsertAttributeSchemaInput,
@@ -68,6 +84,7 @@ import {
   type UserProfileRecord,
   type UserRecord,
   type VerifyTokenOptions,
+  type WorkScheduleRecord,
 } from "@angkorgate/sdk";
 import { ANGKORGATE_OPTIONS } from "./constants";
 
@@ -397,10 +414,59 @@ export class AngkorGateService {
 
   async getEmployeeByUser(
     userId: string,
-    tokenOrApiKey?: string
+    tokenOrApiKey?: string,
+    fields?: string[]
   ): Promise<EmployeeRecord | null> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.getEmployeeByUser(cred, userId);
+    return this.client.getEmployeeByUser(cred, userId, fields);
+  }
+
+  async getEmployeeByCode(
+    code: string,
+    fields?: string[],
+    tokenOrApiKey?: string
+  ): Promise<EmployeeRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getEmployeeByCode(cred, code, fields);
+  }
+
+  async getEmployeeDirectReports(
+    id: string,
+    fields?: string[],
+    tokenOrApiKey?: string
+  ): Promise<EmployeeRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getEmployeeDirectReports(cred, id, fields);
+  }
+
+  async getEmployeeOrgChart(
+    appCode?: string,
+    tokenOrApiKey?: string
+  ): Promise<unknown[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getEmployeeOrgChart(cred, appCode);
+  }
+
+  async exportEmployeesCsv(
+    params?: {
+      search?: string;
+      status?: string;
+      departmentId?: string;
+      employmentType?: string;
+      appCode?: string;
+    },
+    tokenOrApiKey?: string
+  ): Promise<unknown> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.exportEmployeesCsv(cred, params);
+  }
+
+  async importEmployeesBulk(
+    input: BulkImportEmployeesInput,
+    tokenOrApiKey?: string
+  ): Promise<Record<string, unknown>> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.importEmployeesBulk(cred, input);
   }
 
   async createEmployee(
@@ -423,6 +489,177 @@ export class AngkorGateService {
   async deleteEmployee(id: string, tokenOrApiKey?: string): Promise<void> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
     return this.client.deleteEmployee(cred, id);
+  }
+
+  async listEmployeePositions(
+    employeeId: string,
+    tokenOrApiKey?: string
+  ): Promise<EmployeePositionRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.listEmployeePositions(cred, employeeId);
+  }
+
+  async assignEmployeePosition(
+    employeeId: string,
+    input: AssignPositionInput,
+    tokenOrApiKey?: string
+  ): Promise<EmployeePositionRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.assignEmployeePosition(cred, employeeId, input);
+  }
+
+  async getEmployeePosition(
+    employeeId: string,
+    positionId: string,
+    tokenOrApiKey?: string
+  ): Promise<EmployeePositionRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getEmployeePosition(cred, employeeId, positionId);
+  }
+
+  async updateEmployeePosition(
+    employeeId: string,
+    positionId: string,
+    input: UpdatePositionInput,
+    tokenOrApiKey?: string
+  ): Promise<EmployeePositionRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.updateEmployeePosition(
+      cred,
+      employeeId,
+      positionId,
+      input
+    );
+  }
+
+  async removeEmployeePosition(
+    employeeId: string,
+    positionId: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.removeEmployeePosition(cred, employeeId, positionId);
+  }
+
+  async getEmployeePositionAttributes(
+    employeeId: string,
+    positionId: string,
+    tokenOrApiKey?: string
+  ): Promise<Record<string, unknown>> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getEmployeePositionAttributes(
+      cred,
+      employeeId,
+      positionId
+    );
+  }
+
+  async setEmployeePositionAttribute(
+    employeeId: string,
+    positionId: string,
+    key: string,
+    value: unknown,
+    tokenOrApiKey?: string
+  ): Promise<Record<string, unknown>> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.setEmployeePositionAttribute(
+      cred,
+      employeeId,
+      positionId,
+      key,
+      value
+    );
+  }
+
+  async deleteEmployeePositionAttribute(
+    employeeId: string,
+    positionId: string,
+    key: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deleteEmployeePositionAttribute(
+      cred,
+      employeeId,
+      positionId,
+      key
+    );
+  }
+
+  async listEmployeeSchedules(
+    employeeId: string,
+    tokenOrApiKey?: string
+  ): Promise<WorkScheduleRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.listEmployeeSchedules(cred, employeeId);
+  }
+
+  async createEmployeeSchedule(
+    employeeId: string,
+    input: CreateScheduleInput,
+    tokenOrApiKey?: string
+  ): Promise<WorkScheduleRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.createEmployeeSchedule(cred, employeeId, input);
+  }
+
+  async getEmployeeSchedule(
+    employeeId: string,
+    scheduleId: string,
+    tokenOrApiKey?: string
+  ): Promise<WorkScheduleRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getEmployeeSchedule(cred, employeeId, scheduleId);
+  }
+
+  async updateEmployeeSchedule(
+    employeeId: string,
+    scheduleId: string,
+    input: UpdateScheduleInput,
+    tokenOrApiKey?: string
+  ): Promise<WorkScheduleRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.updateEmployeeSchedule(
+      cred,
+      employeeId,
+      scheduleId,
+      input
+    );
+  }
+
+  async deleteEmployeeSchedule(
+    employeeId: string,
+    scheduleId: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deleteEmployeeSchedule(cred, employeeId, scheduleId);
+  }
+
+  async listScheduleOverrides(
+    employeeId: string,
+    tokenOrApiKey?: string
+  ): Promise<ScheduleOverrideRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.listScheduleOverrides(cred, employeeId);
+  }
+
+  async setScheduleOverride(
+    employeeId: string,
+    input: CreateScheduleOverrideInput,
+    tokenOrApiKey?: string
+  ): Promise<ScheduleOverrideRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.setScheduleOverride(cred, employeeId, input);
+  }
+
+  async removeScheduleOverride(
+    employeeId: string,
+    overrideId: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.removeScheduleOverride(cred, employeeId, overrideId);
   }
 
   async listAttributeSchemas(
@@ -484,21 +721,107 @@ export class AngkorGateService {
     return this.client.getEmployeeAvailability(cred, employeeId, date, time);
   }
 
-  async listDepartments(tokenOrApiKey?: string): Promise<DepartmentRecord[]> {
+  async listDepartments(
+    tokenOrApiKey?: string,
+    appCode?: string
+  ): Promise<DepartmentRecord[]> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.listDepartments(cred);
+    return this.client.listDepartments(cred, appCode);
+  }
+
+  async getDepartmentTree(
+    appCode?: string,
+    tokenOrApiKey?: string
+  ): Promise<DepartmentRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getDepartmentTree(cred, appCode);
+  }
+
+  async getDepartment(
+    code: string,
+    tokenOrApiKey?: string
+  ): Promise<DepartmentRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getDepartment(cred, code);
+  }
+
+  async createDepartment(
+    input: CreateDepartmentInput,
+    tokenOrApiKey?: string
+  ): Promise<DepartmentRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.createDepartment(cred, input);
+  }
+
+  async updateDepartment(
+    code: string,
+    input: UpdateDepartmentInput,
+    tokenOrApiKey?: string
+  ): Promise<DepartmentRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.updateDepartment(cred, code, input);
+  }
+
+  async deleteDepartment(code: string, tokenOrApiKey?: string): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deleteDepartment(cred, code);
+  }
+
+  async seedDepartments(
+    template: string,
+    appCode?: string,
+    tokenOrApiKey?: string
+  ): Promise<DepartmentRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.seedDepartments(cred, template, appCode);
   }
 
   async listJobTitles(
     tokenOrApiKey?: string,
-    category?: string
+    category?: string,
+    appCode?: string
   ): Promise<JobTitleRecord[]> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.listJobTitles(cred, category);
+    return this.client.listJobTitles(cred, category, appCode);
+  }
+
+  async getJobTitle(
+    code: string,
+    tokenOrApiKey?: string
+  ): Promise<JobTitleRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getJobTitle(cred, code);
+  }
+
+  async createJobTitle(
+    input: CreateJobTitleInput,
+    tokenOrApiKey?: string
+  ): Promise<JobTitleRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.createJobTitle(cred, input);
+  }
+
+  async updateJobTitle(
+    code: string,
+    input: UpdateJobTitleInput,
+    tokenOrApiKey?: string
+  ): Promise<JobTitleRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.updateJobTitle(cred, code, input);
+  }
+
+  async deleteJobTitle(code: string, tokenOrApiKey?: string): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deleteJobTitle(cred, code);
   }
 
   async getTeamRoster(
-    params?: { startDate?: string; endDate?: string; departmentCode?: string },
+    params?: {
+      startDate?: string;
+      endDate?: string;
+      departmentCode?: string;
+      appCode?: string;
+    },
     tokenOrApiKey?: string
   ): Promise<TeamRosterResult> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
@@ -512,6 +835,7 @@ export class AngkorGateService {
       startDate?: string;
       endDate?: string;
       includeDeleted?: boolean;
+      appCode?: string;
     },
     tokenOrApiKey?: string
   ): Promise<AttendanceLogRecord[]> {
@@ -520,11 +844,68 @@ export class AngkorGateService {
   }
 
   async getAttendanceSummary(
-    params?: { startDate?: string; endDate?: string; employeeId?: string },
+    params?: {
+      startDate?: string;
+      endDate?: string;
+      employeeId?: string;
+      appCode?: string;
+    },
     tokenOrApiKey?: string
   ): Promise<AttendanceSummaryRecord> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
     return this.client.getAttendanceSummary(cred, params);
+  }
+
+  async getMonthlyTimesheet(
+    params?: {
+      month?: string;
+      departmentCode?: string;
+      employeeId?: string;
+      appCode?: string;
+    },
+    tokenOrApiKey?: string
+  ): Promise<unknown> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.getMonthlyTimesheet(cred, params);
+  }
+
+  async exportAttendanceCsv(
+    params?: {
+      startDate?: string;
+      endDate?: string;
+      employeeId?: string;
+      appCode?: string;
+    },
+    tokenOrApiKey?: string
+  ): Promise<unknown> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.exportAttendanceCsv(cred, params);
+  }
+
+  async updateAttendanceLog(
+    logId: string,
+    input: UpdateAttendanceLogInput,
+    tokenOrApiKey?: string
+  ): Promise<AttendanceLogRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.updateAttendanceLog(cred, logId, input);
+  }
+
+  async softDeleteAttendanceLog(
+    logId: string,
+    reason?: string,
+    tokenOrApiKey?: string
+  ): Promise<unknown> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.softDeleteAttendanceLog(cred, logId, reason);
+  }
+
+  async restoreAttendanceLog(
+    logId: string,
+    tokenOrApiKey?: string
+  ): Promise<AttendanceLogRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.restoreAttendanceLog(cred, logId);
   }
 
   async clockIn(
@@ -545,6 +926,39 @@ export class AngkorGateService {
     return this.client.clockOut(cred, employeeId, input);
   }
 
+  async listAttendancePolicies(
+    appCode?: string,
+    tokenOrApiKey?: string
+  ): Promise<AttendancePolicyRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.listAttendancePolicies(cred, appCode);
+  }
+
+  async createAttendancePolicy(
+    input: CreateAttendancePolicyInput,
+    tokenOrApiKey?: string
+  ): Promise<AttendancePolicyRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.createAttendancePolicy(cred, input);
+  }
+
+  async updateAttendancePolicy(
+    id: string,
+    input: UpdateAttendancePolicyInput,
+    tokenOrApiKey?: string
+  ): Promise<AttendancePolicyRecord> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.updateAttendancePolicy(cred, id, input);
+  }
+
+  async deleteAttendancePolicy(
+    id: string,
+    tokenOrApiKey?: string
+  ): Promise<void> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.deleteAttendancePolicy(cred, id);
+  }
+
   async getEmployeeLeaveBalance(
     employeeId: string,
     year?: number,
@@ -563,10 +977,19 @@ export class AngkorGateService {
     return this.client.createLeaveRequest(cred, employeeId, input);
   }
 
+  async listEmployeeLeaveRequests(
+    employeeId: string,
+    tokenOrApiKey?: string
+  ): Promise<LeaveRequestRecord[]> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.listEmployeeLeaveRequests(cred, employeeId);
+  }
+
   async listLeaveRequests(
     params?: {
       status?: string;
       employeeId?: string;
+      appCode?: string;
       page?: number;
       limit?: number;
     },
@@ -611,10 +1034,11 @@ export class AngkorGateService {
 
   async listPublicHolidays(
     year?: number,
-    tokenOrApiKey?: string
+    tokenOrApiKey?: string,
+    appCode?: string
   ): Promise<PublicHolidayRecord[]> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
-    return this.client.listPublicHolidays(cred, year);
+    return this.client.listPublicHolidays(cred, year, appCode);
   }
 
   async createPublicHoliday(

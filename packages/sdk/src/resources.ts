@@ -788,7 +788,9 @@ export class EmployeesResource {
       {
         token: tokenOrApiKey,
         query: {
+          appCode: params?.appCode,
           status: params?.status,
+          employmentType: params?.employmentType,
           departmentCode: params?.departmentCode,
           jobTitleCode: params?.jobTitleCode,
           search: params?.search,
@@ -813,11 +815,29 @@ export class EmployeesResource {
 
   getByUserId(
     tokenOrApiKey: string,
-    userId: string
+    userId: string,
+    fields?: string[]
   ): Promise<EmployeeRecord | null> {
     return this.transport.request<EmployeeRecord | null>(
       `/employees/by-user/${enc(userId)}`,
-      { token: tokenOrApiKey }
+      {
+        token: tokenOrApiKey,
+        query: { fields: fields?.length ? fields.join(",") : undefined },
+      }
+    );
+  }
+
+  getByCode(
+    tokenOrApiKey: string,
+    code: string,
+    fields?: string[]
+  ): Promise<EmployeeRecord> {
+    return this.transport.request<EmployeeRecord>(
+      `/employees/by-code/${enc(code)}`,
+      {
+        token: tokenOrApiKey,
+        query: { fields: fields?.length ? fields.join(",") : undefined },
+      }
     );
   }
 
@@ -875,17 +895,22 @@ export class EmployeesResource {
 
   getDirectReports(
     tokenOrApiKey: string,
-    id: string
+    id: string,
+    fields?: string[]
   ): Promise<EmployeeRecord[]> {
     return this.transport.request<EmployeeRecord[]>(
       `/employees/${enc(id)}/direct-reports`,
-      { token: tokenOrApiKey }
+      {
+        token: tokenOrApiKey,
+        query: { fields: fields?.length ? fields.join(",") : undefined },
+      }
     );
   }
 
-  getOrgChart(tokenOrApiKey: string): Promise<unknown[]> {
+  getOrgChart(tokenOrApiKey: string, appCode?: string): Promise<unknown[]> {
     return this.transport.request<unknown[]>("/employees/org-chart", {
       token: tokenOrApiKey,
+      query: { appCode },
     });
   }
 
@@ -896,6 +921,7 @@ export class EmployeesResource {
       status?: string;
       departmentId?: string;
       employmentType?: string;
+      appCode?: string;
     }
   ): Promise<unknown> {
     return this.transport.request<unknown>("/employees/export", {
@@ -1109,7 +1135,12 @@ export class EmployeesResource {
   // --- Roster, Attendance & Policies ---
   getTeamRoster(
     tokenOrApiKey: string,
-    params?: { startDate?: string; endDate?: string; departmentCode?: string }
+    params?: {
+      startDate?: string;
+      endDate?: string;
+      departmentCode?: string;
+      appCode?: string;
+    }
   ): Promise<TeamRosterResult> {
     return this.transport.request<TeamRosterResult>("/employees/roster", {
       token: tokenOrApiKey,
@@ -1125,6 +1156,7 @@ export class EmployeesResource {
       startDate?: string;
       endDate?: string;
       includeDeleted?: boolean;
+      appCode?: string;
     }
   ): Promise<AttendanceLogRecord[]> {
     return this.transport.request<AttendanceLogRecord[]>(
@@ -1135,7 +1167,12 @@ export class EmployeesResource {
 
   getAttendanceSummary(
     tokenOrApiKey: string,
-    params?: { startDate?: string; endDate?: string; employeeId?: string }
+    params?: {
+      startDate?: string;
+      endDate?: string;
+      employeeId?: string;
+      appCode?: string;
+    }
   ): Promise<AttendanceSummaryRecord> {
     return this.transport.request<AttendanceSummaryRecord>(
       "/employees/attendance/summary",
@@ -1145,7 +1182,12 @@ export class EmployeesResource {
 
   getMonthlyTimesheet(
     tokenOrApiKey: string,
-    params?: { month?: string; departmentCode?: string; employeeId?: string }
+    params?: {
+      month?: string;
+      departmentCode?: string;
+      employeeId?: string;
+      appCode?: string;
+    }
   ): Promise<unknown> {
     return this.transport.request<unknown>("/employees/attendance/timesheet", {
       token: tokenOrApiKey,
@@ -1155,7 +1197,12 @@ export class EmployeesResource {
 
   exportAttendanceCsv(
     tokenOrApiKey: string,
-    params?: { startDate?: string; endDate?: string; employeeId?: string }
+    params?: {
+      startDate?: string;
+      endDate?: string;
+      employeeId?: string;
+      appCode?: string;
+    }
   ): Promise<unknown> {
     return this.transport.request<unknown>("/employees/attendance/export", {
       token: tokenOrApiKey,
@@ -1231,11 +1278,12 @@ export class EmployeesResource {
   }
 
   listAttendancePolicies(
-    tokenOrApiKey: string
+    tokenOrApiKey: string,
+    appCode?: string
   ): Promise<AttendancePolicyRecord[]> {
     return this.transport.request<AttendancePolicyRecord[]>(
       "/attendance-policies",
-      { token: tokenOrApiKey }
+      { token: tokenOrApiKey, query: { appCode } }
     );
   }
 
@@ -1397,6 +1445,7 @@ export class EmployeesResource {
     params?: {
       status?: string;
       employeeId?: string;
+      appCode?: string;
       page?: number;
       limit?: number;
     }
@@ -1448,11 +1497,12 @@ export class EmployeesResource {
   // --- Public Holidays ---
   listHolidays(
     tokenOrApiKey: string,
-    year?: number
+    year?: number,
+    appCode?: string
   ): Promise<PublicHolidayRecord[]> {
     return this.transport.request<PublicHolidayRecord[]>(
       "/employees/holidays",
-      { token: tokenOrApiKey, query: { year } }
+      { token: tokenOrApiKey, query: { year, appCode } }
     );
   }
 
@@ -1541,15 +1591,23 @@ export class EmployeesResource {
   }
 
   // --- Departments & Job Titles ---
-  listDepartments(tokenOrApiKey: string): Promise<DepartmentRecord[]> {
+  listDepartments(
+    tokenOrApiKey: string,
+    appCode?: string
+  ): Promise<DepartmentRecord[]> {
     return this.transport.request<DepartmentRecord[]>("/departments", {
       token: tokenOrApiKey,
+      query: { appCode },
     });
   }
 
-  getDepartmentTree(tokenOrApiKey: string): Promise<DepartmentRecord[]> {
+  getDepartmentTree(
+    tokenOrApiKey: string,
+    appCode?: string
+  ): Promise<DepartmentRecord[]> {
     return this.transport.request<DepartmentRecord[]>("/departments/tree", {
       token: tokenOrApiKey,
+      query: { appCode },
     });
   }
 
@@ -1594,21 +1652,23 @@ export class EmployeesResource {
 
   seedDepartments(
     tokenOrApiKey: string,
-    template: string
+    template: string,
+    appCode?: string
   ): Promise<DepartmentRecord[]> {
     return this.transport.request<DepartmentRecord[]>(
       `/departments/seed/${enc(template)}`,
-      { method: "POST", token: tokenOrApiKey }
+      { method: "POST", token: tokenOrApiKey, query: { appCode } }
     );
   }
 
   listJobTitles(
     tokenOrApiKey: string,
-    category?: string
+    category?: string,
+    appCode?: string
   ): Promise<JobTitleRecord[]> {
     return this.transport.request<JobTitleRecord[]>("/job-titles", {
       token: tokenOrApiKey,
-      query: { category },
+      query: { category, appCode },
     });
   }
 

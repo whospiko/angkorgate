@@ -672,6 +672,7 @@ export interface PaginatedDirectoryResult<T> {
 export interface ListEmployeesParams {
   appCode?: string;
   status?: EmploymentStatus;
+  employmentType?: EmploymentType;
   departmentCode?: string;
   jobTitleCode?: string;
   search?: string;
