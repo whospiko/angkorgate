@@ -23,6 +23,21 @@ export async function getApiKeys(): Promise<ApiKey[]> {
   }
 }
 
+export async function getApiKeyById(id: string): Promise<ApiKey | null> {
+  try {
+    return await apiClient.get<ApiKey>(`/admin/api-keys/${encodeURIComponent(id)}`)
+  } catch (error) {
+    if (error instanceof ApiError && error.statusCode === 401) {
+      redirect(`/login?unauthorized=1&redirect=/api-keys/${encodeURIComponent(id)}/edit`)
+    }
+    if (error instanceof ApiError && error.statusCode === 404) {
+      return null
+    }
+    console.error("Failed to fetch API key:", error)
+    return null
+  }
+}
+
 export async function getSchemaResources(): Promise<ResourceSchemaMeta[]> {
   try {
     return await apiClient.get<ResourceSchemaMeta[]>("/admin/api-keys/resources")
@@ -61,6 +76,7 @@ export async function updateApiKeyAction(
       input
     )
     revalidatePath("/api-keys")
+    revalidatePath(`/api-keys/${encodeURIComponent(id)}/edit`)
     return { success: true, data: updated }
   } catch (error: any) {
     return {

@@ -5,11 +5,17 @@ import { renderToStaticMarkup } from "react-dom/server"
 import type { CreateApiKeyInput, ApiKey } from "./api-keys.types"
 import {
   buildApiKeyPermissions,
+  buildEffectiveAllowedMethods,
+  deriveAllowedMethodsFromEndpoints,
   FALLBACK_RESOURCE_SCHEMAS,
   filterResourceEndpoints,
   getSnippetResourcePath,
+  groupResourceEndpoints,
   resolveResourceEndpoints,
+  toggleEndpointGroup,
+  toggleSingleEndpoint,
 } from "../lib/api-key-policy"
+import { EndpointScopeSelector } from "../components/endpoint-scope-selector"
 import { ResourceEndpointsPanel } from "../components/resource-endpoints-panel"
 
 describe("features/api-keys: API Key Types & Logic", () => {
@@ -128,5 +134,47 @@ describe("features/api-keys: API Key Types & Logic", () => {
     assert.ok(html.includes("/employees/by-code/:code"))
     assert.ok(html.includes("Staff Directory"))
     assert.ok(html.includes("Departments &amp; Titles"))
+  })
+
+  it("supports group-level and endpoint-level granular scope selection", () => {
+    const empSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "employees")!
+    const empEndpoints = resolveResourceEndpoints(empSchema)
+    const groups = groupResourceEndpoints(empEndpoints)
+    const staffDirectory = groups.find(([g]) => g === "Staff Directory")?.[1] ?? []
+    assert.ok(staffDirectory.length > 0)
+
+    const staffOnly = toggleEndpointGroup([], staffDirectory, true)
+    assert.strictEqual(staffOnly.length, staffDirectory.length)
+    assert.ok(staffOnly.some((s) => s === "GET /employees"))
+    assert.ok(!staffOnly.some((s) => s.includes("/attendance-policies")))
+
+    const toggledOffOne = toggleSingleEndpoint(staffOnly, "DELETE /employees/:id")
+    assert.strictEqual(toggledOffOne.length, staffDirectory.length - 1)
+
+    const derivedMethods = deriveAllowedMethodsFromEndpoints([
+      "GET /employees",
+      "POST /employees",
+    ])
+    assert.deepStrictEqual(derivedMethods, ["GET", "POST"])
+
+    const effectiveMethods = buildEffectiveAllowedMethods(
+      ["employees"],
+      { employees: ["GET", "POST", "PATCH", "DELETE"] },
+      { employees: ["GET /employees", "GET /employees/:id"] }
+    )
+    assert.deepStrictEqual(effectiveMethods, { employees: ["GET"] })
+
+    const selectorHtml = renderToStaticMarkup(
+      React.createElement(EndpointScopeSelector, {
+        resourceTitle: empSchema.title,
+        endpoints: empEndpoints,
+        supportedMethods: empSchema.supportedMethods,
+        selectedEndpoints: ["GET /employees", "GET /employees/by-code/:code"],
+        onChange: () => {},
+      })
+    )
+    assert.ok(selectorHtml.includes("2 / "))
+    assert.ok(selectorHtml.includes("Staff Directory"))
+    assert.ok(selectorHtml.includes("/employees/by-code/:code"))
   })
 })

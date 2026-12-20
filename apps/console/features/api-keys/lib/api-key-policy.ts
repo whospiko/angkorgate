@@ -97,6 +97,7 @@ export const FALLBACK_RESOURCE_SCHEMAS: ResourceSchemaMeta[] = [
       { method: "DELETE", path: "/employees/attendance/:logId", summary: "Soft delete an attendance log", group: "Schedules & Attendance" },
       { method: "POST", path: "/employees/attendance/:logId/restore", summary: "Restore a soft-deleted attendance log", group: "Schedules & Attendance" },
       { method: "GET", path: "/attendance-policies", summary: "List attendance check-in/out policies", group: "Schedules & Attendance" },
+      { method: "GET", path: "/attendance-policies/client-ip", summary: "Detect caller IP for Wi-Fi allowlist setup", group: "Schedules & Attendance" },
       { method: "POST", path: "/attendance-policies", summary: "Create attendance policy", group: "Schedules & Attendance" },
       { method: "PATCH", path: "/attendance-policies/:id", summary: "Update attendance policy", group: "Schedules & Attendance" },
       { method: "DELETE", path: "/attendance-policies/:id", summary: "Delete attendance policy", group: "Schedules & Attendance" },
@@ -258,4 +259,82 @@ export function filterResourceEndpoints(
       ep.group.toLowerCase().includes(normalizedQuery)
     )
   })
+}
+
+export function toEndpointSignature(ep: Pick<ResourceEndpointMeta, "method" | "path">): string {
+  return `${ep.method} ${ep.path}`
+}
+
+export function groupResourceEndpoints(
+  endpoints: ResourceEndpointMeta[]
+): Array<[string, ResourceEndpointMeta[]]> {
+  const groups = new Map<string, ResourceEndpointMeta[]>()
+  for (const ep of endpoints) {
+    const existing = groups.get(ep.group)
+    if (existing) {
+      existing.push(ep)
+    } else {
+      groups.set(ep.group, [ep])
+    }
+  }
+  return Array.from(groups.entries())
+}
+
+export function deriveAllowedMethodsFromEndpoints(
+  selectedSignatures: string[],
+  fallbackMethods: string[] = ["GET"]
+): ResourceHttpMethod[] {
+  const order: ResourceHttpMethod[] = ["GET", "POST", "PATCH", "PUT", "DELETE"]
+  const found = new Set<ResourceHttpMethod>()
+  for (const sig of selectedSignatures) {
+    const method = sig.trim().split(/\s+/)[0]?.toUpperCase() as ResourceHttpMethod | undefined
+    if (method && order.includes(method)) {
+      found.add(method)
+    }
+  }
+  if (found.size === 0) {
+    return fallbackMethods
+      .map((m) => m.toUpperCase() as ResourceHttpMethod)
+      .filter((m) => order.includes(m))
+  }
+  return order.filter((m) => found.has(m))
+}
+
+export function toggleSingleEndpoint(
+  currentSignatures: string[],
+  signature: string
+): string[] {
+  return currentSignatures.includes(signature)
+    ? currentSignatures.filter((item) => item !== signature)
+    : [...currentSignatures, signature]
+}
+
+export function toggleEndpointGroup(
+  currentSignatures: string[],
+  groupEndpoints: ResourceEndpointMeta[],
+  selectAll: boolean
+): string[] {
+  const groupSet = new Set(groupEndpoints.map(toEndpointSignature))
+  const withoutGroup = currentSignatures.filter((sig) => !groupSet.has(sig))
+  if (!selectAll) {
+    return withoutGroup
+  }
+  return [...withoutGroup, ...groupEndpoints.map(toEndpointSignature)]
+}
+
+export function buildEffectiveAllowedMethods(
+  allowedResources: string[],
+  allowedMethods: Record<string, string[]>,
+  allowedEndpoints: Record<string, string[]>
+): Record<string, string[]> {
+  const effective: Record<string, string[]> = {}
+  for (const res of allowedResources) {
+    const endpoints = allowedEndpoints[res]
+    if (endpoints && endpoints.length > 0) {
+      effective[res] = deriveAllowedMethodsFromEndpoints(endpoints, allowedMethods[res])
+    } else {
+      effective[res] = allowedMethods[res]?.length ? allowedMethods[res] : ["GET"]
+    }
+  }
+  return effective
 }

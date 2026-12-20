@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import {
   Table,
   TableBody,
@@ -28,27 +29,21 @@ import {
   RiSettingsLine,
   RiCloseCircleLine,
   RiDeleteBinLine,
-  RiShieldCheckLine,
 } from "@remixicon/react"
 import { revokeApiKeyAction, deleteApiKeyAction } from "../server/api-keys-actions"
-import { EditApiKeyDialog } from "./edit-api-key-dialog"
-import type { ApiKey, ResourceSchemaMeta } from "../types/api-keys.types"
+import type { ApiKey } from "../types/api-keys.types"
 
 interface ApiKeysTableProps {
   apiKeys: ApiKey[]
-  schemaResources?: ResourceSchemaMeta[]
   onRefresh?: () => void
 }
 
 export function ApiKeysTable({
   apiKeys,
-  schemaResources = [],
   onRefresh,
 }: ApiKeysTableProps) {
   const [search, setSearch] = useState("")
   const [copiedId, setCopiedId] = useState<string | null>(null)
-  const [editingKey, setEditingKey] = useState<ApiKey | null>(null)
-  const [editOpen, setEditOpen] = useState(false)
 
   const filteredKeys = apiKeys.filter((k) => {
     const q = search.toLowerCase()
@@ -165,28 +160,36 @@ export function ApiKeysTable({
                     </TableCell>
 
                     <TableCell>
-                      <div className="flex flex-wrap gap-1 max-w-[220px]">
-                        {Object.entries(key.allowedMethods || {}).map(([res, methods]) => (
-                          <div key={res} className="flex items-center gap-1 text-[11px] font-mono bg-muted/60 px-1.5 py-0.5 rounded-none border border-border/40">
-                            <span className="text-muted-foreground font-semibold">{res.slice(0, 3)}:</span>
-                            {methods.map((m) => (
-                              <span
-                                key={m}
-                                className={`font-semibold ${
-                                  m === "GET"
-                                    ? "text-emerald-400"
-                                    : m === "POST"
-                                    ? "text-primary"
-                                    : m === "PATCH"
-                                    ? "text-amber-400"
-                                    : "text-rose-400"
-                                }`}
-                              >
-                                {m}
-                              </span>
-                            ))}
-                          </div>
-                        ))}
+                      <div className="flex flex-wrap gap-1 max-w-[260px]">
+                        {Object.entries(key.allowedMethods || {}).map(([res, methods]) => {
+                          const epCount = key.allowedEndpoints?.[res]?.length ?? 0
+                          return (
+                            <div key={res} className="flex items-center gap-1 text-[11px] font-mono bg-muted/60 px-1.5 py-0.5 rounded-none border border-border/40">
+                              <span className="text-muted-foreground font-semibold">{res.slice(0, 3)}:</span>
+                              {methods.map((m) => (
+                                <span
+                                  key={m}
+                                  className={`font-semibold ${
+                                    m === "GET"
+                                      ? "text-emerald-400"
+                                      : m === "POST"
+                                      ? "text-primary"
+                                      : m === "PATCH" || m === "PUT"
+                                      ? "text-amber-400"
+                                      : "text-rose-400"
+                                  }`}
+                                >
+                                  {m}
+                                </span>
+                              ))}
+                              {epCount > 0 && (
+                                <span className="ml-1 border-l border-border/60 pl-1 text-[10px] text-primary">
+                                  {epCount} APIs
+                                </span>
+                              )}
+                            </div>
+                          )
+                        })}
                       </div>
                     </TableCell>
 
@@ -234,10 +237,7 @@ export function ApiKeysTable({
                         />
                         <DropdownMenuContent align="end" className="font-mono text-xs">
                           <DropdownMenuItem
-                            onClick={() => {
-                              setEditingKey(key)
-                              setEditOpen(true)
-                            }}
+                            render={<Link href={`/api-keys/${key.id}/edit`} />}
                             className="gap-2 cursor-pointer"
                           >
                             <RiSettingsLine className="size-4" />
@@ -277,14 +277,6 @@ export function ApiKeysTable({
           </TableBody>
         </Table>
       </div>
-
-      <EditApiKeyDialog
-        apiKey={editingKey}
-        schemaResources={schemaResources}
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        onSuccess={onRefresh}
-      />
     </div>
   )
 }

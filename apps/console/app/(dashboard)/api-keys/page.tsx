@@ -1,8 +1,10 @@
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import { Metadata } from "next"
 import { EntraPageHeader } from "@/components/entra-page-header"
 import { Button } from "@/components/ui/button"
 import {
+  RiAddLine,
   RiCodeSSlashLine,
   RiKey2Line,
   RiWebhookLine,
@@ -12,7 +14,6 @@ import {
   getSchemaResources,
   ApiKeysStats,
   ApiKeysTable,
-  CreateApiKeyDialog,
 } from "@/features/api-keys"
 
 export const metadata: Metadata = {
@@ -28,8 +29,12 @@ export default async function ApiKeysPage({
 }: {
   searchParams: Promise<{ create?: string }>
 }) {
-  const [{ create }, apiKeys, schemaResources] = await Promise.all([
-    searchParams,
+  const { create } = await searchParams
+  if (create === "1") {
+    redirect("/api-keys/new")
+  }
+
+  const [apiKeys, schemaResources] = await Promise.all([
     getApiKeys(),
     getSchemaResources(),
   ])
@@ -52,10 +57,13 @@ export default async function ApiKeysPage({
           },
         ]}
         actions={
-          <CreateApiKeyDialog
-            schemaResources={schemaResources}
-            defaultOpen={create === "1"}
-          />
+          <Button
+            className="rounded-none font-sans font-medium gap-2 shadow-none"
+            render={<Link href="/api-keys/new" />}
+          >
+            <RiAddLine className="size-4" />
+            Generate API Key
+          </Button>
         }
         commandBar={
           <>
@@ -96,7 +104,7 @@ export default async function ApiKeysPage({
           </p>
         </div>
 
-        <ApiKeysTable apiKeys={apiKeys} schemaResources={schemaResources} />
+        <ApiKeysTable apiKeys={apiKeys} />
       </section>
     </div>
   )

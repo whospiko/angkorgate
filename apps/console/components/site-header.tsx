@@ -50,6 +50,7 @@ const routeTitles: Record<string, string> = {
   "/settings/environment": "Authentication & env",
   "/settings/dev-inbox": "Dev outbox",
   "/api-keys": "API keys",
+  "/api-keys/new": "Generate API key",
   "/webhooks": "Webhooks",
   "/api-explorer": "API explorer",
   "/system/health": "Core health",
@@ -59,6 +60,9 @@ const routeTitles: Record<string, string> = {
 function resolvePageTitle(pathname: string): string {
   if (routeTitles[pathname]) {
     return routeTitles[pathname]
+  }
+  if (pathname.startsWith("/api-keys/")) {
+    return "API key policy"
   }
   if (pathname.startsWith("/apps/")) {
     return "App details"

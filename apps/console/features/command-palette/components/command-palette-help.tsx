@@ -55,7 +55,7 @@ const QUICK_ACTIONS = [
     title: "Create API Key",
     badge: "Navigate + Open",
     description:
-      "Jumps to /api-keys and opens the Create API Key wizard immediately (works from any page).",
+      "Opens the dedicated /api-keys/new API key builder page immediately (works from any page).",
   },
   {
     icon: <RiServerLine className="size-4 text-amber-500" />,

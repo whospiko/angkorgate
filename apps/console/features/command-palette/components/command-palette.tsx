@@ -214,11 +214,7 @@ export function CommandPalette({
       if (entry.actionId === "create-api-key") {
         setOpen(false)
         setQuery("")
-        if (pathname === "/api-keys") {
-          window.dispatchEvent(new CustomEvent("angkorgate:open-create-api-key"))
-        } else {
-          router.push("/api-keys?create=1")
-        }
+        router.push("/api-keys/new")
         return
       }
 

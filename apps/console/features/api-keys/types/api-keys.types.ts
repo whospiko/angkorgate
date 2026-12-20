@@ -12,6 +12,7 @@ export interface ApiKey {
   status: ApiKeyStatus
   allowedResources: string[]
   allowedMethods: Record<string, string[]>
+  allowedEndpoints?: Record<string, string[]>
   permissions: string[]
   fieldProjections: Record<string, string[]>
   rateLimit: number
@@ -60,6 +61,7 @@ export interface CreateApiKeyInput {
   expirationDays?: number
   allowedResources?: string[]
   allowedMethods?: Record<string, string[]>
+  allowedEndpoints?: Record<string, string[]>
   permissions?: string[]
   fieldProjections?: Record<string, string[]>
   rateLimit?: number
@@ -70,6 +72,7 @@ export interface UpdateApiKeyInput {
   status?: "ACTIVE" | "REVOKED"
   allowedResources?: string[]
   allowedMethods?: Record<string, string[]>
+  allowedEndpoints?: Record<string, string[]>
   permissions?: string[]
   fieldProjections?: Record<string, string[]>
   rateLimit?: number
