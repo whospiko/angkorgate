@@ -22,6 +22,14 @@ export interface KubernetesSecretLinkResponse {
   link: KubernetesSecretLinkView
 }
 
+function isStepUpRequiredError(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.statusCode === 403 &&
+    /step-up/i.test(error.message)
+  )
+}
+
 export async function getPublicAuthMethods(
   appCode?: string | null,
   interactionUid?: string | null
@@ -92,6 +100,7 @@ export async function testKubernetesSecretLinkAction(
 ): Promise<{
   success: boolean
   preview?: KubernetesSecretSafePreview
+  stepUpRequired?: boolean
   message: string
 }> {
   try {
@@ -101,6 +110,13 @@ export async function testKubernetesSecretLinkAction(
     )
     return { success: true, preview, message: preview.message }
   } catch (error) {
+    if (isStepUpRequiredError(error)) {
+      return {
+        success: false,
+        stepUpRequired: true,
+        message: (error as ApiError).message,
+      }
+    }
     return {
       success: false,
       message:
@@ -117,6 +133,7 @@ export async function saveKubernetesSecretLinkAction(
   success: boolean
   data?: KubernetesSecretLinkResponse
   preview?: KubernetesSecretSafePreview
+  stepUpRequired?: boolean
   message: string
 }> {
   try {
@@ -137,6 +154,13 @@ export async function saveKubernetesSecretLinkAction(
       message: res.preview?.message || "Kubernetes Secret link settings saved.",
     }
   } catch (error) {
+    if (isStepUpRequiredError(error)) {
+      return {
+        success: false,
+        stepUpRequired: true,
+        message: (error as ApiError).message,
+      }
+    }
     return {
       success: false,
       message:
@@ -151,6 +175,7 @@ export async function syncKubernetesSecretLinkAction(): Promise<{
   success: boolean
   data?: KubernetesSecretLinkResponse
   preview?: KubernetesSecretSafePreview
+  stepUpRequired?: boolean
   message: string
 }> {
   try {
@@ -171,6 +196,13 @@ export async function syncKubernetesSecretLinkAction(): Promise<{
       message: `Synced ${res.preview.mappedTargets.length} key(s) from ${res.preview.secretName}.`,
     }
   } catch (error) {
+    if (isStepUpRequiredError(error)) {
+      return {
+        success: false,
+        stepUpRequired: true,
+        message: (error as ApiError).message,
+      }
+    }
     return {
       success: false,
       message:
@@ -205,6 +237,7 @@ export async function updateRuntimeConfigAction(
 ): Promise<{
   success: boolean
   settings?: RuntimeSettingView[]
+  stepUpRequired?: boolean
   message?: string
 }> {
   const parsed = UpdateRuntimeConfigSchema.safeParse({ settings })
@@ -223,6 +256,13 @@ export async function updateRuntimeConfigAction(
       message: "Environment settings saved and applied live.",
     }
   } catch (error) {
+    if (isStepUpRequiredError(error)) {
+      return {
+        success: false,
+        stepUpRequired: true,
+        message: (error as ApiError).message,
+      }
+    }
     const message =
       error instanceof ApiError
         ? error.message
@@ -331,6 +371,7 @@ export async function toggleMaintenanceModeAction(
 ): Promise<{
   success: boolean
   maintenanceMode: boolean
+  stepUpRequired?: boolean
   message: string
 }> {
   try {
@@ -345,6 +386,14 @@ export async function toggleMaintenanceModeAction(
         : "Maintenance mode disabled. All public authentication flows are active.",
     }
   } catch (error) {
+    if (isStepUpRequiredError(error)) {
+      return {
+        success: false,
+        maintenanceMode: !enabled,
+        stepUpRequired: true,
+        message: (error as ApiError).message,
+      }
+    }
     const message =
       error instanceof ApiError
         ? error.message
@@ -360,6 +409,7 @@ export async function toggleMaintenanceModeAction(
 export async function purgeCacheAction(): Promise<{
   success: boolean
   provider?: string
+  stepUpRequired?: boolean
   message: string
 }> {
   try {
@@ -372,6 +422,13 @@ export async function purgeCacheAction(): Promise<{
       message: `Purged ${res.provider} cache successfully.`,
     }
   } catch (error) {
+    if (isStepUpRequiredError(error)) {
+      return {
+        success: false,
+        stepUpRequired: true,
+        message: (error as ApiError).message,
+      }
+    }
     const message =
       error instanceof ApiError ? error.message : "Failed to purge cache."
     return {

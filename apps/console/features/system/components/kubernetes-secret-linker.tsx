@@ -38,6 +38,7 @@ import type {
   KubernetesSecretSafePreview,
   KubernetesSecretSource,
 } from "../types/branding.types"
+import { StepUpVerificationDialog } from "@/features/auth/components/step-up-dialog"
 
 export interface KubernetesSecretFormState {
   enabled: boolean
@@ -104,10 +105,11 @@ export interface KubernetesSecretLinkerProps {
   ) => Promise<{
     success: boolean
     preview?: KubernetesSecretSafePreview
+    stepUpRequired?: boolean
     message: string
   }>
-  onSaveLink?: () => Promise<void>
-  onSyncNow?: () => Promise<void>
+  onSaveLink?: () => Promise<{ stepUpRequired?: boolean } | void>
+  onSyncNow?: () => Promise<{ stepUpRequired?: boolean } | void>
   onApplyPreview?: (preview: KubernetesSecretSafePreview) => void
 }
 
@@ -133,6 +135,10 @@ export function KubernetesSecretLinker({
   } | null>(null)
   const [keyMapOpen, setKeyMapOpen] = React.useState(false)
   const [yamlOpen, setYamlOpen] = React.useState(false)
+  const [stepUpOpen, setStepUpOpen] = React.useState(false)
+  const [pendingK8sAction, setPendingK8sAction] = React.useState<
+    "test" | "save" | "sync" | null
+  >(null)
 
   const effectiveName = value.secretName.trim() || defaultSecretName
   const effectiveNs =
@@ -146,6 +152,11 @@ export function KubernetesSecretLinker({
     try {
       const payload = buildAngkorGateK8sPayload({ ...value, enabled: true })
       const res = await onTestSecret(payload)
+      if (res.stepUpRequired) {
+        setPendingK8sAction("test")
+        setStepUpOpen(true)
+        return
+      }
       if (!res.success || !res.preview) {
         setFeedback({ ok: false, text: res.message })
         return
@@ -168,7 +179,12 @@ export function KubernetesSecretLinker({
     setSaving(true)
     setFeedback(null)
     try {
-      await onSaveLink()
+      const res = await onSaveLink()
+      if (res && res.stepUpRequired) {
+        setPendingK8sAction("save")
+        setStepUpOpen(true)
+        return
+      }
       setFeedback({
         ok: true,
         text: "Saved Kubernetes Secret link & refreshed active runtime environment.",
@@ -191,7 +207,12 @@ export function KubernetesSecretLinker({
     setSyncing(true)
     setFeedback(null)
     try {
-      await onSyncNow()
+      const res = await onSyncNow()
+      if (res && res.stepUpRequired) {
+        setPendingK8sAction("sync")
+        setStepUpOpen(true)
+        return
+      }
       setFeedback({
         ok: true,
         text: "Re-synced latest values from Kubernetes Secret cleanly.",
@@ -207,6 +228,14 @@ export function KubernetesSecretLinker({
     } finally {
       setSyncing(false)
     }
+  }
+
+  const handleStepUpVerified = () => {
+    const action = pendingK8sAction
+    setPendingK8sAction(null)
+    if (action === "test") void handleTest()
+    else if (action === "save") void handleSave()
+    else if (action === "sync") void handleSync()
   }
 
   return (
@@ -674,6 +703,18 @@ roleRef:
           ) : null}
         </CardContent>
       )}
+      {mode === "settings" ? (
+        <StepUpVerificationDialog
+          open={stepUpOpen}
+          onOpenChange={(open) => {
+            setStepUpOpen(open)
+            if (!open) setPendingK8sAction(null)
+          }}
+          onVerified={handleStepUpVerified}
+          title="Verify Identity for Kubernetes Secret Link"
+          description="Re-authenticate to test, save, or sync Kubernetes Secret runtime values. Sudo verification stays active for 5 minutes."
+        />
+      ) : null}
     </Card>
   )
 }

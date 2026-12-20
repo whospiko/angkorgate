@@ -23,6 +23,7 @@ import {
 } from "@remixicon/react"
 import type { CacheStatus, SystemHealth } from "../types/system.types"
 import { toggleMaintenanceModeAction } from "../server/runtime-config-actions"
+import { StepUpVerificationDialog } from "@/features/auth/components/step-up-dialog"
 import { SystemStatusCard } from "./system-status-card"
 
 interface CoreHealthViewProps {
@@ -49,6 +50,8 @@ export function CoreHealthView({
     message: string
   } | null>(null)
   const [showRaw, setShowRaw] = React.useState(false)
+  const [stepUpOpen, setStepUpOpen] = React.useState(false)
+  const [pendingToggle, setPendingToggle] = React.useState(false)
 
   const isHealthy = health.status === "ok" || health.status === "healthy"
 
@@ -63,6 +66,11 @@ export function CoreHealthView({
     setFeedback(null)
     const res = await toggleMaintenanceModeAction(!maintenanceMode)
     setToggling(false)
+    if (res.stepUpRequired) {
+      setPendingToggle(true)
+      setStepUpOpen(true)
+      return
+    }
     if (res.success) {
       setMaintenanceMode(res.maintenanceMode)
       setFeedback({ type: "success", message: res.message })
@@ -250,6 +258,21 @@ export function CoreHealthView({
           </CardContent>
         )}
       </Card>
+      <StepUpVerificationDialog
+        open={stepUpOpen}
+        onOpenChange={(open) => {
+          setStepUpOpen(open)
+          if (!open) setPendingToggle(false)
+        }}
+        onVerified={() => {
+          if (pendingToggle) {
+            setPendingToggle(false)
+            void handleToggleMaintenance()
+          }
+        }}
+        title="Verify Identity to Toggle Maintenance Mode"
+        description="Re-authenticate to enable or disable public maintenance mode. Sudo verification stays active for 5 minutes."
+      />
     </div>
   )
 }

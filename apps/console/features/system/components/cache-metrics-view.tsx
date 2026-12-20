@@ -23,6 +23,7 @@ import {
 } from "@remixicon/react"
 import type { CacheStatus } from "../types/system.types"
 import { purgeCacheAction } from "../server/runtime-config-actions"
+import { StepUpVerificationDialog } from "@/features/auth/components/step-up-dialog"
 
 interface CacheMetricsViewProps {
   cache: CacheStatus
@@ -37,6 +38,8 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
     message: string
   } | null>(null)
   const [showRaw, setShowRaw] = React.useState(false)
+  const [stepUpOpen, setStepUpOpen] = React.useState(false)
+  const [pendingPurge, setPendingPurge] = React.useState(false)
 
   const handleRefresh = () => {
     setRefreshing(true)
@@ -49,6 +52,11 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
     setFeedback(null)
     const res = await purgeCacheAction()
     setPurging(false)
+    if (res.stepUpRequired) {
+      setPendingPurge(true)
+      setStepUpOpen(true)
+      return
+    }
     setFeedback({
       type: res.success ? "success" : "error",
       message: res.message,
@@ -267,6 +275,21 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
           </CardContent>
         )}
       </Card>
+      <StepUpVerificationDialog
+        open={stepUpOpen}
+        onOpenChange={(open) => {
+          setStepUpOpen(open)
+          if (!open) setPendingPurge(false)
+        }}
+        onVerified={() => {
+          if (pendingPurge) {
+            setPendingPurge(false)
+            void handlePurge()
+          }
+        }}
+        title="Verify Identity to Purge Cache"
+        description="Re-authenticate to flush system cache entries. Sudo verification stays active for 5 minutes."
+      />
     </div>
   )
 }

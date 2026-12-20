@@ -103,6 +103,9 @@ export function SystemSettingsPanel({
           const res = await saveKubernetesSecretLinkAction(
             buildAngkorGateK8sPayload(k8sState)
           )
+          if (res.stepUpRequired) {
+            return { stepUpRequired: true }
+          }
           if (!res.success || !res.data) {
             throw new Error(res.message)
           }
@@ -118,6 +121,9 @@ export function SystemSettingsPanel({
         }}
         onSyncNow={async () => {
           const res = await syncKubernetesSecretLinkAction()
+          if (res.stepUpRequired) {
+            return { stepUpRequired: true }
+          }
           if (!res.success || !res.data) {
             throw new Error(res.message)
           }

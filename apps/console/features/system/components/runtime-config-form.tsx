@@ -32,6 +32,7 @@ import {
   testTelegramConfigAction,
   updateRuntimeConfigAction,
 } from "../server/runtime-config-actions"
+import { StepUpVerificationDialog } from "@/features/auth/components/step-up-dialog"
 import { AuthSettingsPanel } from "./runtime-config/auth-settings-panel"
 import { MailSettingsPanel } from "./runtime-config/mail-settings-panel"
 import { PasswordlessSettingsPanel } from "./runtime-config/passwordless-settings-panel"
@@ -125,6 +126,10 @@ export function RuntimeConfigForm({
   const [testingTelegram, setTestingTelegram] = React.useState<
     "login" | "audit" | null
   >(null)
+  const [stepUpOpen, setStepUpOpen] = React.useState(false)
+  const [pendingStepUpAction, setPendingStepUpAction] = React.useState<
+    { kind: "save" } | { kind: "reset"; key: string } | null
+  >(null)
 
   const dirtyKeys = React.useMemo(
     () => getDirtyKeys(settings, drafts),
@@ -163,6 +168,12 @@ export function RuntimeConfigForm({
     const res = await updateRuntimeConfigAction(payload)
     setSaving(false)
 
+    if (res.stepUpRequired) {
+      setPendingStepUpAction({ kind: "save" })
+      setStepUpOpen(true)
+      return
+    }
+
     if (!res.success || !res.settings) {
       setFeedback({
         type: "error",
@@ -185,6 +196,12 @@ export function RuntimeConfigForm({
     const res = await updateRuntimeConfigAction({ [key]: null })
     setSaving(false)
 
+    if (res.stepUpRequired) {
+      setPendingStepUpAction({ kind: "reset", key })
+      setStepUpOpen(true)
+      return
+    }
+
     if (!res.success || !res.settings) {
       setFeedback({
         type: "error",
@@ -199,6 +216,17 @@ export function RuntimeConfigForm({
       type: "success",
       message: `${key} reverted to default.`,
     })
+  }
+
+  const handleStepUpVerified = () => {
+    const action = pendingStepUpAction
+    setPendingStepUpAction(null)
+    if (!action) return
+    if (action.kind === "save") {
+      void handleSaveChanges()
+    } else {
+      void handleResetKey(action.key)
+    }
   }
 
   const handleTestMail = async (e: React.FormEvent) => {
@@ -588,6 +616,16 @@ export function RuntimeConfigForm({
           </div>
         )}
       </div>
+      <StepUpVerificationDialog
+        open={stepUpOpen}
+        onOpenChange={(open) => {
+          setStepUpOpen(open)
+          if (!open) setPendingStepUpAction(null)
+        }}
+        onVerified={handleStepUpVerified}
+        title="Verify Identity to Update Runtime Config"
+        description="Re-authenticate to apply or reset live environment settings. Sudo verification stays active for 5 minutes."
+      />
     </TooltipProvider>
   )
 }
