@@ -10,6 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.8.4] - 2026-12-21
+
+### Changed
+- **Google Account-Style Self-Service `/account` Portal (`apps/console`)**:
+  - Refactored `AccountPortalShell` into a two-column Fluent 2 layout (`0px` sharp geometry) with a sticky top bar, `⌘K` interactive account search (`account-navigation.ts`), and a persistent left navigation rail visible from `md:` (`768px+`) with mobile horizontal quick-nav and drawer.
+  - Added `AccountHomeView` landing overview (`Home`), clickable grouped setting rows (`AccountSettingGroup` / `AccountSettingRow`) with modal editors for avatar, display name, recovery phone, and primary email change requests (`AccountProfileTab`).
+  - Upgraded `AccountSecurityTab` with security posture summary cards, password rotation dialog, and full self-service TOTP 2FA setup/verification/backup-code regeneration/disable alongside WebAuthn `PasskeyManager`.
+  - Added `AccountLinkedTab` for connecting and unlinking third-party OAuth identity providers (`/auth/oauth/me/accounts`, `/auth/oauth/providers`, `/auth/oauth/:provider/link/start`).
+  - Verified with **185 Console tests across 44 suites**, `tsc --noEmit`, and `next build`.
+
+---
+
 ## [0.8.3] - 2026-12-20
 
 ### Added
