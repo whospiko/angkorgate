@@ -367,7 +367,7 @@ export function AccountPortalShell({
                     variant="ghost"
                     size="icon"
                     aria-label="Open account navigation"
-                    className="h-8 w-8 rounded-none lg:hidden"
+                    className="h-8 w-8 rounded-none md:hidden"
                   />
                 }
               >
@@ -415,7 +415,7 @@ export function AccountPortalShell({
             </Link>
 
             {returnUrl ? (
-              <div className="hidden items-center border-l border-border pl-3 md:flex">
+              <div className="hidden items-center border-l border-border pl-3 lg:flex">
                 <a
                   href={returnUrl}
                   className="inline-flex items-center gap-1.5 border border-primary/30 bg-primary/10 px-2.5 py-1 font-mono text-[11px] font-medium text-primary transition-colors hover:bg-primary/20"
@@ -606,7 +606,7 @@ export function AccountPortalShell({
 
       {/* Mobile Return Banner */}
       {returnUrl ? (
-        <div className="flex items-center justify-between border-b border-primary/20 bg-primary/10 px-4 py-2 md:hidden">
+        <div className="flex items-center justify-between border-b border-primary/20 bg-primary/10 px-4 py-2 lg:hidden">
           <span className="font-mono text-xs text-muted-foreground">
             Linked from {clientAppName}
           </span>
@@ -619,17 +619,42 @@ export function AccountPortalShell({
         </div>
       ) : null}
 
+      {/* Mobile Horizontal Quick Nav (< md) */}
+      <nav
+        aria-label="Mobile account sections"
+        className="flex items-center gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 md:hidden"
+      >
+        {navItems.map((item) => {
+          const isActive = activeSection === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => navigateToSection(item.id)}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs transition-colors ${
+                isActive
+                  ? "border-b-2 border-primary bg-primary/10 font-semibold text-foreground"
+                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          )
+        })}
+      </nav>
+
       {/* Google Account-style Two-Column Body */}
       <div className="flex flex-1">
-        {/* Persistent Left Navigation Rail */}
-        <aside className="hidden w-64 shrink-0 border-r border-border bg-sidebar lg:block">
+        {/* Persistent Left Navigation Rail (visible from md: 768px+ like Google Account) */}
+        <aside className="hidden w-56 shrink-0 border-r border-border bg-sidebar/60 md:block lg:w-64">
           <div className="sticky top-12 h-[calc(100vh-3rem)] overflow-y-auto">
             {renderSidebarNav()}
           </div>
         </aside>
 
-        {/* Centered Main Content Canvas */}
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
+        {/* Main Content Canvas */}
+        <main className="@container min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <div className="mx-auto w-full max-w-4xl space-y-6">
             {activeSection !== "home" ? (
               <div className="border-b border-border pb-4">
