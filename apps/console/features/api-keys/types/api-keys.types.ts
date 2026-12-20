@@ -34,13 +34,23 @@ export interface ResourceFieldMeta {
   isDefault: boolean
 }
 
+export type ResourceHttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
+
+export interface ResourceEndpointMeta {
+  method: ResourceHttpMethod
+  path: string
+  summary: string
+  group: string
+}
+
 export interface ResourceSchemaMeta {
   resource: string
   title: string
   description: string
   basePath: string
-  supportedMethods: ("GET" | "POST" | "PATCH" | "PUT" | "DELETE")[]
+  supportedMethods: ResourceHttpMethod[]
   fields: ResourceFieldMeta[]
+  endpoints?: ResourceEndpointMeta[]
 }
 
 export interface CreateApiKeyInput {

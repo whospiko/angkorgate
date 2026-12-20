@@ -18,9 +18,12 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   RiAddLine,
+  RiArrowDownSLine,
   RiArrowLeftLine,
   RiArrowRightLine,
+  RiArrowUpSLine,
   RiCheckLine,
+  RiCodeSSlashLine,
   RiFileCopyLine,
   RiKey2Line,
   RiLoader4Line,
@@ -40,7 +43,9 @@ import {
   DEFAULT_RESOURCE_PROJECTIONS,
   FALLBACK_RESOURCE_SCHEMAS,
   getSnippetResourcePath,
+  resolveResourceEndpoints,
 } from "../lib/api-key-policy"
+import { ResourceEndpointsPanel } from "./resource-endpoints-panel"
 import { SecretDisplayField } from "@/components/secret-field"
 
 interface CreateApiKeyDialogProps {
@@ -131,6 +136,7 @@ export function CreateApiKeyDialog({
   const [allowedMethods, setAllowedMethods] = useState<Record<string, string[]>>({
     employees: ["GET"],
   })
+  const [expandedApiResource, setExpandedApiResource] = useState<string | null>(null)
 
   // Step 3: Field Projections
   const [activeResourceTab, setActiveResourceTab] = useState<string>("employees")
@@ -408,6 +414,11 @@ export function CreateApiKeyDialog({
               {effectiveResources.map((res) => {
                 const isSelected = selectedResources.includes(res.resource)
                 const methods = allowedMethods[res.resource] || []
+                const endpoints = resolveResourceEndpoints(res)
+                const isEndpointsOpen = expandedApiResource === res.resource
+                const supportedMethods = res.supportedMethods?.length
+                  ? res.supportedMethods
+                  : (["GET", "POST", "PATCH", "DELETE"] as const)
 
                 return (
                   <div
@@ -415,10 +426,12 @@ export function CreateApiKeyDialog({
                     className={`p-3 rounded-none border transition-all ${
                       isSelected
                         ? "border-primary/50 bg-primary/5"
-                        : "border-border/40 bg-card/50 opacity-60"
+                        : isEndpointsOpen
+                          ? "border-border bg-card"
+                          : "border-border/40 bg-card/50 opacity-75"
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                       <div className="flex items-center gap-2">
                         <Checkbox
                           checked={isSelected}
@@ -433,20 +446,40 @@ export function CreateApiKeyDialog({
                           </p>
                         </div>
                       </div>
-                      <Badge variant="outline" className="font-mono text-xs">
-                        {methods.length} methods active
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="rounded-none font-mono text-xs shadow-none">
+                          {methods.length} methods active
+                        </Badge>
+                        {endpoints.length > 0 && (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant={isEndpointsOpen ? "default" : "outline"}
+                            onClick={() =>
+                              setExpandedApiResource((prev) =>
+                                prev === res.resource ? null : res.resource
+                              )
+                            }
+                            className="h-6 rounded-none font-mono text-[11px] gap-1 shadow-none"
+                          >
+                            <RiCodeSSlashLine className="size-3" />
+                            <span>View APIs ({endpoints.length})</span>
+                            {isEndpointsOpen ? (
+                              <RiArrowUpSLine className="size-3.5" />
+                            ) : (
+                              <RiArrowDownSLine className="size-3.5" />
+                            )}
+                          </Button>
+                        )}
+                      </div>
                     </div>
 
                     {isSelected && (
-                      <div className="mt-3 pt-2 border-t border-border/40 flex items-center gap-2">
+                      <div className="mt-3 pt-2 border-t border-border/40 flex flex-wrap items-center gap-2">
                         <span className="text-xs text-muted-foreground font-mono mr-2">
                           Allowed Methods:
                         </span>
-                        {(res.supportedMethods?.length
-                          ? res.supportedMethods
-                          : (["GET", "POST", "PATCH", "DELETE"] as const)
-                        ).map((m) => {
+                        {supportedMethods.map((m) => {
                             const isAllowed = methods.includes(m)
                             let badgeStyle = "bg-muted text-muted-foreground hover:bg-muted/80"
                             if (isAllowed) {
@@ -469,6 +502,16 @@ export function CreateApiKeyDialog({
                           }
                         )}
                       </div>
+                    )}
+
+                    {isEndpointsOpen && (
+                      <ResourceEndpointsPanel
+                        resourceTitle={res.title}
+                        endpoints={endpoints}
+                        supportedMethods={[...supportedMethods]}
+                        activeMethods={methods}
+                        isResourceEnabled={isSelected}
+                      />
                     )}
                   </div>
                 )

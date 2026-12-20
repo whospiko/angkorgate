@@ -15,6 +15,9 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
+  RiArrowDownSLine,
+  RiArrowUpSLine,
+  RiCodeSSlashLine,
   RiLoader4Line,
   RiSaveLine,
   RiSettingsLine,
@@ -25,7 +28,9 @@ import type { ApiKey, ResourceSchemaMeta } from "../types/api-keys.types"
 import {
   buildApiKeyPermissions,
   FALLBACK_RESOURCE_SCHEMAS,
+  resolveResourceEndpoints,
 } from "../lib/api-key-policy"
+import { ResourceEndpointsPanel } from "./resource-endpoints-panel"
 
 interface EditApiKeyDialogProps {
   apiKey: ApiKey | null
@@ -61,6 +66,7 @@ export function EditApiKeyDialog({
   const [activeTab, setActiveTab] = useState<string>(
     allowedResources[0] || resourceKeys[0] || "employees"
   )
+  const [expandedApiResource, setExpandedApiResource] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -182,45 +188,83 @@ export function EditApiKeyDialog({
               const res = resMeta.resource
               const isResourceEnabled = allowedResources.includes(res)
               const methods = allowedMethods[res] || []
+              const endpoints = resolveResourceEndpoints(resMeta)
+              const isEndpointsOpen = expandedApiResource === res
               const supported = resMeta.supportedMethods?.length
                 ? resMeta.supportedMethods
                 : (["GET", "POST", "PATCH", "DELETE"] as const)
               return (
                 <div
                   key={res}
-                  className={`p-3 rounded-none border border-border/40 flex items-center justify-between ${
-                    isResourceEnabled ? "bg-muted/20" : "bg-muted/10 opacity-60"
+                  className={`p-3 rounded-none border border-border/40 ${
+                    isResourceEnabled
+                      ? "bg-muted/20"
+                      : isEndpointsOpen
+                        ? "bg-card"
+                        : "bg-muted/10 opacity-75"
                   }`}
                 >
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <Checkbox
-                      checked={isResourceEnabled}
-                      onCheckedChange={() => handleToggleResource(res)}
-                    />
-                    <span className="font-mono text-xs font-semibold capitalize">
-                      {res} API
-                    </span>
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    {supported.map((m) => {
-                      const isAllowed = methods.includes(m)
-                      return (
-                        <button
-                          key={m}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <Checkbox
+                        checked={isResourceEnabled}
+                        onCheckedChange={() => handleToggleResource(res)}
+                      />
+                      <span className="font-mono text-xs font-semibold capitalize">
+                        {res} API
+                      </span>
+                    </label>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {supported.map((m) => {
+                        const isAllowed = methods.includes(m)
+                        return (
+                          <button
+                            key={m}
+                            type="button"
+                            disabled={!isResourceEnabled}
+                            onClick={() => handleToggleMethod(res, m)}
+                            className={`px-2 py-0.5 rounded-none text-[11px] font-mono border transition-all cursor-pointer disabled:cursor-not-allowed ${
+                              isAllowed
+                                ? "bg-primary/20 text-primary border-primary/50 font-semibold"
+                                : "bg-muted text-muted-foreground border-transparent"
+                            }`}
+                          >
+                            {m} {isAllowed ? "✓" : "+"}
+                          </button>
+                        )
+                      })}
+                      {endpoints.length > 0 && (
+                        <Button
                           type="button"
-                          disabled={!isResourceEnabled}
-                          onClick={() => handleToggleMethod(res, m)}
-                          className={`px-2 py-0.5 rounded-none text-[11px] font-mono border transition-all cursor-pointer disabled:cursor-not-allowed ${
-                            isAllowed
-                              ? "bg-primary/20 text-primary border-primary/50 font-semibold"
-                              : "bg-muted text-muted-foreground border-transparent"
-                          }`}
+                          size="xs"
+                          variant={isEndpointsOpen ? "default" : "outline"}
+                          onClick={() =>
+                            setExpandedApiResource((prev) =>
+                              prev === res ? null : res
+                            )
+                          }
+                          className="h-6 rounded-none font-mono text-[10px] gap-1 shadow-none"
                         >
-                          {m} {isAllowed ? "✓" : "+"}
-                        </button>
-                      )
-                    })}
+                          <RiCodeSSlashLine className="size-3" />
+                          <span>View APIs ({endpoints.length})</span>
+                          {isEndpointsOpen ? (
+                            <RiArrowUpSLine className="size-3" />
+                          ) : (
+                            <RiArrowDownSLine className="size-3" />
+                          )}
+                        </Button>
+                      )}
+                    </div>
                   </div>
+                  {isEndpointsOpen && (
+                    <ResourceEndpointsPanel
+                      resourceTitle={resMeta.title}
+                      endpoints={endpoints}
+                      supportedMethods={[...supported]}
+                      activeMethods={methods}
+                      isResourceEnabled={isResourceEnabled}
+                    />
+                  )}
                 </div>
               )
             })}

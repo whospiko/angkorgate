@@ -1,11 +1,16 @@
 import { describe, it } from "node:test"
 import assert from "node:assert"
+import React from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 import type { CreateApiKeyInput, ApiKey } from "./api-keys.types"
 import {
   buildApiKeyPermissions,
   FALLBACK_RESOURCE_SCHEMAS,
+  filterResourceEndpoints,
   getSnippetResourcePath,
+  resolveResourceEndpoints,
 } from "../lib/api-key-policy"
+import { ResourceEndpointsPanel } from "../components/resource-endpoints-panel"
 
 describe("features/api-keys: API Key Types & Logic", () => {
   it("formats key prefix and masked key correctly", () => {
@@ -93,5 +98,35 @@ describe("features/api-keys: API Key Types & Logic", () => {
     ]) {
       assert.ok(empFields.includes(expectedField), `missing ${expectedField}`)
     }
+  })
+
+  it("resolves, filters, and renders resource API endpoint catalogs cleanly", () => {
+    const empSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "employees")!
+    const usersSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "users")!
+
+    const empEndpoints = resolveResourceEndpoints(empSchema)
+    const userEndpoints = resolveResourceEndpoints(usersSchema)
+
+    assert.ok(empEndpoints.some((e) => e.path === "/employees/by-code/:code" && e.method === "GET"))
+    assert.ok(empEndpoints.some((e) => e.path === "/departments" && e.method === "GET"))
+    assert.ok(userEndpoints.some((e) => e.path === "/users/invite" && e.method === "POST"))
+    assert.ok(userEndpoints.some((e) => e.path === "/users/:id/apps" && e.method === "PUT"))
+
+    const postDepts = filterResourceEndpoints(empEndpoints, "POST", "departments")
+    assert.ok(postDepts.length >= 2)
+    assert.ok(postDepts.every((e) => e.method === "POST"))
+
+    const html = renderToStaticMarkup(
+      React.createElement(ResourceEndpointsPanel, {
+        resourceTitle: empSchema.title,
+        endpoints: empEndpoints,
+        supportedMethods: empSchema.supportedMethods,
+        activeMethods: ["GET"],
+        isResourceEnabled: true,
+      })
+    )
+    assert.ok(html.includes("/employees/by-code/:code"))
+    assert.ok(html.includes("Staff Directory"))
+    assert.ok(html.includes("Departments &amp; Titles"))
   })
 })
