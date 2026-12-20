@@ -234,4 +234,47 @@ describe('TenantsService & TenantScopeService', () => {
         // memberRepo.find must NOT be called inside getVisibleUserIds for non-OWNER/non-ADMIN members
         expect(memberRepo.find).not.toHaveBeenCalled();
     });
+
+    it('scopes API key requests strictly to apiKey.appCode and apiKey.tenantId even when key.userId is set', async () => {
+        tenantRepo.findOne.mockResolvedValue({
+            id: 'ws-clinic',
+            slug: 'clinic',
+            name: 'Clinic Workspace',
+            isDefault: false,
+            isActive: true,
+        });
+
+        const scope = await scopeService.resolveScope({
+            userId: 'admin-1',
+            roles: ['DEVELOPER', 'API_KEY'],
+            tenantRef: null,
+            apiKey: {
+                id: 'key-1',
+                userId: 'admin-1',
+                tenantId: 'ws-clinic',
+                appCode: 'clinic-portal',
+            },
+        });
+
+        expect(scope.isPlatformAdmin).toBe(false);
+        expect(scope.canManageTenantAll).toBe(false);
+        expect(scope.tenant?.id).toBe('ws-clinic');
+        expect(scope.accessibleAppCodes).toEqual(['clinic-portal']);
+        expect(scope.appOwnerFiltered).toBe(true);
+
+        // Rejects mismatched X-Tenant-Id header when API key is bound to ws-clinic
+        await expect(
+            scopeService.resolveScope({
+                userId: 'admin-1',
+                roles: ['DEVELOPER', 'API_KEY'],
+                tenantRef: 'other-ws',
+                apiKey: {
+                    id: 'key-1',
+                    userId: 'admin-1',
+                    tenantId: 'ws-clinic',
+                    appCode: 'clinic-portal',
+                },
+            }),
+        ).rejects.toThrow(ForbiddenException);
+    });
 });

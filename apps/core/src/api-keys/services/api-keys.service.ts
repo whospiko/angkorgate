@@ -35,6 +35,10 @@ export interface ResourceSchemaMeta {
     fields: ResourceFieldMeta[];
 }
 
+const EMPLOYEES_RESOURCE_PATH_RE =
+    /^\/(employees|departments|job-titles|attendance-policies|leave-requests|leave-policies|attribute-schemas)(\/|$)/;
+const USERS_RESOURCE_PATH_RE = /^\/users(\/|$)/;
+
 @Injectable()
 export class ApiKeysService {
     constructor(
@@ -72,21 +76,32 @@ export class ApiKeysService {
             {
                 resource: 'employees',
                 title: 'Employees & Organization',
-                description: 'Staff directory, organizational positions, and schedules',
+                description: 'Staff directory, departments, job titles, positions, schedules, attendance, leaves, and documents',
                 basePath: '/employees',
-                supportedMethods: ['GET', 'POST', 'PATCH', 'DELETE'],
+                supportedMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
                 fields: [
                     { name: 'id', label: 'UUID', type: 'uuid', isPii: false, isDefault: true },
+                    { name: 'userId', label: 'Linked User UUID', type: 'uuid', isPii: false, isDefault: true },
+                    { name: 'appCode', label: 'App Client Code', type: 'string', isPii: false, isDefault: true },
                     { name: 'employeeCode', label: 'Employee Code', type: 'string', isPii: false, isDefault: true },
                     { name: 'fullName', label: 'Full Name', type: 'string', isPii: false, isDefault: true },
                     { name: 'gender', label: 'Gender', type: 'string', isPii: false, isDefault: true },
                     { name: 'employmentStatus', label: 'Employment Status', type: 'string', isPii: false, isDefault: true },
+                    { name: 'employmentType', label: 'Employment Type', type: 'string', isPii: false, isDefault: true },
+                    { name: 'managerId', label: 'Manager Employee UUID', type: 'uuid', isPii: false, isDefault: false },
                     { name: 'dateOfBirth', label: 'Date of Birth', type: 'date', isPii: true, isDefault: false },
                     { name: 'hireDate', label: 'Hire Date', type: 'date', isPii: false, isDefault: false },
+                    { name: 'terminationDate', label: 'Termination Date', type: 'date', isPii: false, isDefault: false },
                     { name: 'phone', label: 'Phone Number', type: 'string', isPii: true, isDefault: false },
                     { name: 'nationalId', label: 'National ID / Tax ID', type: 'string', isPii: true, isDefault: false },
                     { name: 'address', label: 'Residential Address', type: 'string', isPii: true, isDefault: false },
                     { name: 'avatarUrl', label: 'Avatar URL', type: 'url', isPii: false, isDefault: false },
+                    { name: 'annualLeaveQuota', label: 'Annual Leave Quota', type: 'number', isPii: false, isDefault: false },
+                    { name: 'sickLeaveQuota', label: 'Sick Leave Quota', type: 'number', isPii: false, isDefault: false },
+                    { name: 'usedAnnualDays', label: 'Used Annual Days', type: 'number', isPii: false, isDefault: false },
+                    { name: 'usedSickDays', label: 'Used Sick Days', type: 'number', isPii: false, isDefault: false },
+                    { name: 'positions', label: 'Assigned Positions', type: 'array', isPii: false, isDefault: false },
+                    { name: 'schedules', label: 'Work Schedules', type: 'array', isPii: false, isDefault: false },
                     { name: 'createdAt', label: 'Created At', type: 'timestamp', isPii: false, isDefault: false },
                     { name: 'updatedAt', label: 'Updated At', type: 'timestamp', isPii: false, isDefault: false },
                 ],
@@ -295,8 +310,8 @@ export class ApiKeysService {
             const normalizedMethod = method.toUpperCase() as 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
             let matchedResource: string | null = null;
-            if (cleanPath.includes('/employees')) matchedResource = 'employees';
-            else if (/^\/users(\/|$)/.test(cleanPath)) matchedResource = 'users';
+            if (EMPLOYEES_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'employees';
+            else if (USERS_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'users';
 
             if (matchedResource) {
                 // Verify resource is allowed

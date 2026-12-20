@@ -50,24 +50,139 @@ export class TenantScopeService {
         return roles.includes('SUPER_ADMIN') || roles.includes('ADMIN');
     }
 
-    async resolveScope(actor?: ActorRequestContext | null): Promise<ResolvedActorScope> {
-        // M2M / Scoped API Key path (no JWT user attached)
-        if (actor && !actor.userId && actor.apiKey) {
-            const tenant = actor.apiKey.tenantId
-                ? await this.tenantRepo.findOne({ where: { id: actor.apiKey.tenantId } })
-                : null;
+    private async hasPlatformAdminRole(userId: string): Promise<boolean> {
+        if (!userId) return false;
+        return this.userRoleRepo
+            .createQueryBuilder('ur')
+            .innerJoin('ur.role', 'r')
+            .where('ur.userId = :uid', { uid: userId })
+            .andWhere('r.code IN (:...adminCodes)', { adminCodes: ['SUPER_ADMIN', 'ADMIN'] })
+            .getExists();
+    }
+
+    private async resolveApiKeyScope(actor: ActorRequestContext): Promise<ResolvedActorScope> {
+        const apiKey = actor.apiKey!;
+        const keyTenantId = apiKey.tenantId ?? null;
+        const keyAppCode = apiKey.appCode?.trim() || null;
+        const ownerUserId = apiKey.userId || actor.userId || '';
+        const requestedRef = actor.tenantRef?.trim() || null;
+
+        const tenant = keyTenantId
+            ? await this.tenantRepo.findOne({ where: { id: keyTenantId } })
+            : null;
+
+        if (
+            keyTenantId &&
+            requestedRef &&
+            requestedRef !== 'all' &&
+            tenant &&
+            tenant.id !== requestedRef &&
+            tenant.slug !== requestedRef.toLowerCase()
+        ) {
+            throw new ForbiddenException('API key is scoped to a different workspace');
+        }
+
+        if (keyAppCode) {
             return {
-                userId: actor.apiKey.userId || '',
+                userId: ownerUserId,
                 roles: [],
-                isPlatformAdmin: !actor.apiKey.tenantId && !actor.apiKey.appCode,
+                isPlatformAdmin: false,
                 tenant,
                 memberRole: null,
-                canManageTenantAll: Boolean(actor.apiKey.tenantId && !actor.apiKey.appCode),
-                accessibleAppCodes: actor.apiKey.appCode ? [actor.apiKey.appCode] : null,
-                appOwnerFiltered: Boolean(actor.apiKey.appCode),
-                apiKeyTenantId: actor.apiKey.tenantId ?? null,
-                apiKeyAppCode: actor.apiKey.appCode ?? null,
+                canManageTenantAll: false,
+                accessibleAppCodes: [keyAppCode],
+                appOwnerFiltered: true,
+                apiKeyTenantId: keyTenantId,
+                apiKeyAppCode: keyAppCode,
             };
+        }
+
+        if (!ownerUserId) {
+            return {
+                userId: '',
+                roles: [],
+                isPlatformAdmin: !keyTenantId && !keyAppCode,
+                tenant,
+                memberRole: null,
+                canManageTenantAll: Boolean(keyTenantId),
+                accessibleAppCodes: null,
+                appOwnerFiltered: false,
+                apiKeyTenantId: keyTenantId,
+                apiKeyAppCode: null,
+            };
+        }
+
+        if (tenant) {
+            const [isOwnerPlatformAdmin, membership] = await Promise.all([
+                this.hasPlatformAdminRole(ownerUserId),
+                this.memberRepo.findOne({
+                    where: { tenantId: tenant.id, userId: ownerUserId },
+                }),
+            ]);
+            const memberRole = membership?.role ?? null;
+            const canManageTenantAll =
+                isOwnerPlatformAdmin || memberRole === 'OWNER' || memberRole === 'ADMIN';
+            const accessibleApps = canManageTenantAll
+                ? await this.appRepo.find({
+                      where: { tenantId: tenant.id },
+                      select: { appCode: true },
+                  })
+                : await this.appRepo.find({
+                      where: { tenantId: tenant.id, ownerUserId },
+                      select: { appCode: true },
+                  });
+            return {
+                userId: ownerUserId,
+                roles: actor.roles,
+                isPlatformAdmin: isOwnerPlatformAdmin,
+                tenant,
+                memberRole: isOwnerPlatformAdmin ? 'PLATFORM_ADMIN' : memberRole,
+                canManageTenantAll,
+                accessibleAppCodes: accessibleApps.map((a) => a.appCode),
+                appOwnerFiltered: !canManageTenantAll,
+                apiKeyTenantId: keyTenantId,
+                apiKeyAppCode: null,
+            };
+        }
+
+        const isOwnerPlatformAdmin = await this.hasPlatformAdminRole(ownerUserId);
+        if (isOwnerPlatformAdmin) {
+            const resolvedTenant =
+                requestedRef && requestedRef !== 'all'
+                    ? await this.tenantsService.findByRefOrFail(requestedRef)
+                    : null;
+            const appsInTenant = resolvedTenant
+                ? await this.appRepo.find({
+                      where: { tenantId: resolvedTenant.id },
+                      select: { appCode: true },
+                  })
+                : null;
+            return {
+                userId: ownerUserId,
+                roles: ['SUPER_ADMIN'],
+                isPlatformAdmin: true,
+                tenant: resolvedTenant,
+                memberRole: 'PLATFORM_ADMIN',
+                canManageTenantAll: true,
+                accessibleAppCodes: appsInTenant ? appsInTenant.map((a) => a.appCode) : null,
+                appOwnerFiltered: false,
+                apiKeyTenantId: null,
+                apiKeyAppCode: null,
+            };
+        }
+
+        // Fall back to standard non-admin user tenant/app resolution
+        return this.resolveScope({
+            userId: ownerUserId,
+            roles: actor.roles,
+            tenantRef: actor.tenantRef,
+        });
+    }
+
+    async resolveScope(actor?: ActorRequestContext | null): Promise<ResolvedActorScope> {
+        // M2M / Scoped API Key path
+        if (actor?.apiKey) {
+            return this.resolveApiKeyScope(actor);
         }
 
         // Unscoped unit test / internal service fallback
