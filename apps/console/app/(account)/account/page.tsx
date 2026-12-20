@@ -1,15 +1,34 @@
 import { redirect } from "next/navigation"
-import { getMyProfile, getMyWorkspaceAction } from "@/features/account"
+import {
+  getMyLinkedOAuthAccountsAction,
+  getMyMfaStatusAction,
+  getMyProfile,
+  getMySessionsAction,
+  getMyWorkspaceAction,
+  getPendingEmailChangeAction,
+} from "@/features/account"
 import { getBranding } from "@/features/system"
 import { AccountPortalShell } from "@/features/account/components/account-portal-shell"
 
 export const dynamic = "force-dynamic"
 
 export default async function AccountPage() {
-  const [profile, workspace, branding] = await Promise.all([
+  const [
+    profile,
+    workspace,
+    branding,
+    mfaStatus,
+    linkedOAuth,
+    pendingEmail,
+    sessions,
+  ] = await Promise.all([
     getMyProfile(),
     getMyWorkspaceAction(),
     getBranding(),
+    getMyMfaStatusAction(),
+    getMyLinkedOAuthAccountsAction(),
+    getPendingEmailChangeAction(),
+    getMySessionsAction(),
   ])
 
   if (!profile) {
@@ -29,7 +48,11 @@ export default async function AccountPage() {
     <AccountPortalShell
       initialProfile={profile}
       initialWorkspace={workspace}
-      appName={branding?.appName || "AngkorGate Identity"}
+      initialMfaStatus={mfaStatus}
+      initialLinkedOAuth={linkedOAuth}
+      initialPendingEmail={pendingEmail}
+      initialSessionsCount={sessions.length}
+      appName={branding?.appName || "AngkorGate"}
       logoUrl={branding?.logoUrl ?? undefined}
       sidebarLogoSize={branding?.sidebarLogoSize ?? null}
       canAccessDashboard={canAccessDashboard}

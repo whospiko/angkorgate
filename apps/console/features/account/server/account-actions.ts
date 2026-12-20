@@ -11,6 +11,12 @@ import type {
   MyWorkspaceData,
   MyLeaveBalanceSummary,
   SubmitMyLeaveInput,
+  MfaStatus,
+  MfaSetupResult,
+  PendingEmailChangeStatus,
+  MyLinkedOAuthAccount,
+  AvailableOAuthProvider,
+  MyLinkedOAuthOverview,
 } from "../types/account.types"
 import type {
   AttendanceLog,
@@ -340,6 +346,255 @@ export async function clockOutMeAction(notes?: string): Promise<AccountActionRes
     return { success: true, message: "Clocked out successfully." }
   } catch (error) {
     const message = error instanceof ApiError ? error.message : "Failed to clock out."
+    return { success: false, message }
+  }
+}
+
+/**
+ * Fetch current user's TOTP MFA status
+ */
+export async function getMyMfaStatusAction(): Promise<MfaStatus> {
+  try {
+    const status = await apiClient.get<MfaStatus>("/auth/mfa/status")
+    return (
+      status ?? {
+        isEnabled: false,
+        enabledAt: null,
+        lastUsedAt: null,
+        remainingBackupCodes: 0,
+      }
+    )
+  } catch {
+    return {
+      isEnabled: false,
+      enabledAt: null,
+      lastUsedAt: null,
+      remainingBackupCodes: 0,
+    }
+  }
+}
+
+/**
+ * Initialize TOTP MFA setup (verifies password and returns QR + backup codes)
+ */
+export async function setupMyMfaAction(
+  password: string
+): Promise<AccountActionResult<MfaSetupResult>> {
+  if (!password) {
+    return { success: false, message: "Current password is required." }
+  }
+  try {
+    const data = await apiClient.post<MfaSetupResult>("/auth/mfa/setup", { password })
+    return { success: true, data }
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.message
+        : "Failed to initialize two-factor setup."
+    return { success: false, message }
+  }
+}
+
+/**
+ * Verify initial 6-digit TOTP code to enable MFA
+ */
+export async function verifyMyMfaSetupAction(
+  code: string
+): Promise<AccountActionResult> {
+  if (!code.trim()) {
+    return { success: false, message: "Please enter the 6-digit verification code." }
+  }
+  try {
+    const res = await apiClient.post<{ message?: string }>("/auth/mfa/verify", {
+      code: code.trim(),
+    })
+    revalidatePath("/account")
+    return {
+      success: true,
+      message: res?.message || "Two-factor authentication is now enabled.",
+    }
+  } catch (error) {
+    const message =
+      error instanceof ApiError ? error.message : "Invalid verification code."
+    return { success: false, message }
+  }
+}
+
+/**
+ * Disable TOTP MFA (requires password + TOTP or backup code)
+ */
+export async function disableMyMfaAction(
+  password: string,
+  code: string
+): Promise<AccountActionResult> {
+  if (!password || !code.trim()) {
+    return {
+      success: false,
+      message: "Current password and a verification code are required.",
+    }
+  }
+  try {
+    await apiClient.post("/auth/mfa/disable", { password, code: code.trim() })
+    revalidatePath("/account")
+    return { success: true, message: "Two-factor authentication disabled." }
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.message
+        : "Failed to disable two-factor authentication."
+    return { success: false, message }
+  }
+}
+
+/**
+ * Regenerate emergency backup codes (requires password + TOTP/backup code)
+ */
+export async function regenerateMyBackupCodesAction(
+  password: string,
+  code: string
+): Promise<AccountActionResult<{ backupCodes: string[] }>> {
+  if (!password || !code.trim()) {
+    return {
+      success: false,
+      message: "Current password and verification code are required.",
+    }
+  }
+  try {
+    const res = await apiClient.post<{ backupCodes: string[] }>(
+      "/auth/mfa/backup-codes/regenerate",
+      { password, code: code.trim() }
+    )
+    revalidatePath("/account")
+    return {
+      success: true,
+      message: "New backup codes generated. Store them in a safe place.",
+      data: res,
+    }
+  } catch (error) {
+    const message =
+      error instanceof ApiError ? error.message : "Failed to regenerate backup codes."
+    return { success: false, message }
+  }
+}
+
+/**
+ * Check pending email change status
+ */
+export async function getPendingEmailChangeAction(): Promise<PendingEmailChangeStatus> {
+  try {
+    const status = await apiClient.get<PendingEmailChangeStatus>("/auth/email/change-status")
+    return status ?? { pending: false }
+  } catch {
+    return { pending: false }
+  }
+}
+
+/**
+ * Request a primary email address change
+ */
+export async function requestEmailChangeAction(
+  newEmail: string,
+  mfaCode?: string
+): Promise<AccountActionResult> {
+  const trimmed = newEmail.trim()
+  if (!trimmed) {
+    return { success: false, message: "New email address is required." }
+  }
+  try {
+    const res = await apiClient.post<{ message?: string }>("/auth/email/change-request", {
+      newEmail: trimmed,
+      mfaCode: mfaCode?.trim() || undefined,
+    })
+    revalidatePath("/account")
+    return {
+      success: true,
+      message:
+        res?.message ||
+        "Confirmation email dispatched. Check the new inbox to confirm your change.",
+    }
+  } catch (error) {
+    const message =
+      error instanceof ApiError ? error.message : "Failed to request email change."
+    return { success: false, message }
+  }
+}
+
+/**
+ * Resend verification email for a pending email change
+ */
+export async function resendEmailChangeAction(): Promise<AccountActionResult> {
+  try {
+    const res = await apiClient.post<{ message?: string }>("/auth/email/resend", {})
+    return {
+      success: true,
+      message: res?.message || "Verification email resent.",
+    }
+  } catch (error) {
+    const message =
+      error instanceof ApiError ? error.message : "Failed to resend confirmation email."
+    return { success: false, message }
+  }
+}
+
+/**
+ * Fetch linked social accounts and available OAuth providers for self-service linking
+ */
+export async function getMyLinkedOAuthAccountsAction(): Promise<MyLinkedOAuthOverview> {
+  try {
+    const [linkedRes, providersRes] = await Promise.all([
+      apiClient
+        .get<{ accounts?: MyLinkedOAuthAccount[] }>("/auth/oauth/me/accounts")
+        .catch(() => ({ accounts: [] })),
+      apiClient
+        .get<{ providers?: AvailableOAuthProvider[] }>("/auth/oauth/providers")
+        .catch(() => ({ providers: [] })),
+    ])
+    return {
+      accounts: Array.isArray(linkedRes?.accounts) ? linkedRes.accounts : [],
+      availableProviders: Array.isArray(providersRes?.providers)
+        ? providersRes.providers
+        : [],
+    }
+  } catch {
+    return { accounts: [], availableProviders: [] }
+  }
+}
+
+/**
+ * Unlink a social OAuth provider from the current account
+ */
+export async function unlinkMyOAuthAccountAction(
+  provider: string
+): Promise<AccountActionResult> {
+  try {
+    await apiClient.delete(`/auth/oauth/me/accounts/${encodeURIComponent(provider)}`)
+    revalidatePath("/account")
+    return { success: true, message: `${provider} account unlinked.` }
+  } catch (error) {
+    const message =
+      error instanceof ApiError ? error.message : `Failed to unlink ${provider}.`
+    return { success: false, message }
+  }
+}
+
+/**
+ * Start OAuth provider linking and return the Core authorization URL path
+ */
+export async function startMyOAuthLinkAction(
+  provider: string,
+  redirectUrl?: string
+): Promise<AccountActionResult<{ authorizeUrl: string }>> {
+  try {
+    const res = await apiClient.post<{ state: string; authorizeUrl: string }>(
+      `/auth/oauth/${encodeURIComponent(provider)}/link/start`,
+      redirectUrl ? { redirect: redirectUrl } : {}
+    )
+    return { success: true, data: { authorizeUrl: res.authorizeUrl } }
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.message
+        : `Failed to start ${provider} linking.`
     return { success: false, message }
   }
 }

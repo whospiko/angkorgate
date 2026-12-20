@@ -133,7 +133,7 @@ export function AccountWorkspaceTab({
             </div>
           ) : (
             <p className="font-mono text-[11px] text-muted-foreground">
-              Copy your Account ID from the Profile tab and ask HR/Admin to link it in Staff Directory.
+              Copy your Account ID from Personal info (or the sidebar) and ask HR/Admin to link it in Staff Directory.
             </p>
           )}
         </CardContent>

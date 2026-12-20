@@ -7,6 +7,60 @@ import type {
   ScheduleOverride,
 } from "@/features/employees"
 
+export type AccountSectionId =
+  | "home"
+  | "profile"
+  | "security"
+  | "sessions"
+  | "linked"
+  | "workspace"
+
+export type AccountQuickAction =
+  | "edit-avatar"
+  | "edit-name"
+  | "edit-phone"
+  | "change-email"
+  | "change-password"
+  | "manage-mfa"
+  | null
+
+export interface MfaStatus {
+  isEnabled: boolean
+  enabledAt: string | null
+  lastUsedAt: string | null
+  remainingBackupCodes: number
+}
+
+export interface MfaSetupResult {
+  secret: string
+  otpauthUrl: string
+  qrCodeDataUrl: string
+  backupCodes: string[]
+}
+
+export interface PendingEmailChangeStatus {
+  pending: boolean
+  newEmail?: string
+  expiresAt?: string
+}
+
+export interface MyLinkedOAuthAccount {
+  provider: string
+  email: string | null
+  linkedAt: string
+  lastLoginAt: string | null
+}
+
+export interface AvailableOAuthProvider {
+  code: string
+  name: string
+}
+
+export interface MyLinkedOAuthOverview {
+  accounts: MyLinkedOAuthAccount[]
+  availableProviders: AvailableOAuthProvider[]
+}
+
 export interface LinkedEmployeeSummary {
   id: string
   employeeCode: string
