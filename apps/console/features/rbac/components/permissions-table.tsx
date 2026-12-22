@@ -15,20 +15,26 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import {
-  RiDeleteBinLine,
-  RiKey2Line,
-  RiSearchLine,
   RiAppsLine,
+  RiCheckLine,
+  RiDeleteBinLine,
+  RiFileAddLine,
+  RiFileCopyLine,
+  RiKey2Line,
   RiRestartLine,
+  RiSearchLine,
 } from "@remixicon/react"
+import type { AppSetting } from "@/features/apps/types/apps.types"
 import { filterRbacPermissions } from "../lib/rbac-view.helpers"
 import type { Permission, Role } from "../types/rbac.types"
 import { deletePermissionAction } from "../server/rbac-actions"
+import { CreatePermissionDialog } from "./create-permission-dialog"
 import { PermissionDetailsDialog } from "./permission-details-dialog"
 
 interface PermissionsTableProps {
   permissions: Permission[]
   roles: Role[]
+  apps?: AppSetting[]
   initialAppFilter?: string
   selectedApp?: string
   onSelectedAppChange?: (app: string) => void
@@ -37,6 +43,7 @@ interface PermissionsTableProps {
 export function PermissionsTable({
   permissions,
   roles,
+  apps = [],
   initialAppFilter = "all",
   selectedApp: controlledSelectedApp,
   onSelectedAppChange,
@@ -47,6 +54,8 @@ export function PermissionsTable({
   const [selectedAction, setSelectedAction] = useState<string>("all")
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
   const [deletingCode, setDeletingCode] = useState<string | null>(null)
+  const [copiedCode, setCopiedCode] = useState<string | null>(null)
+  const [duplicatingPermission, setDuplicatingPermission] = useState<Permission | null>(null)
 
   const isControlledApp = controlledSelectedApp !== undefined
   const selectedApp = isControlledApp ? controlledSelectedApp : internalSelectedApp
@@ -121,6 +130,16 @@ export function PermissionsTable({
     if (res.success) {
       router.refresh()
     }
+  }
+
+  const handleCopyCode = (code: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(code).catch(() => {})
+    }
+    setCopiedCode(code)
+    setTimeout(() => {
+      setCopiedCode((prev) => (prev === code ? null : prev))
+    }, 1500)
   }
 
   const getActionBadgeClass = (action: string) => {
@@ -366,13 +385,39 @@ export function PermissionsTable({
 
                     <TableCell className="text-right">
                       <div className="inline-flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 rounded-none text-muted-foreground hover:text-foreground"
+                          title={copiedCode === p.code ? "Copied!" : `Copy ${p.code}`}
+                          aria-label={`Copy permission code ${p.code}`}
+                          onClick={() => handleCopyCode(p.code)}
+                        >
+                          {copiedCode === p.code ? (
+                            <RiCheckLine className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <RiFileCopyLine className="size-3.5" />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 rounded-none text-muted-foreground hover:text-primary"
+                          title={`Duplicate ${p.code} to another app or customize`}
+                          aria-label={`Duplicate permission ${p.code}`}
+                          onClick={() => setDuplicatingPermission(p)}
+                        >
+                          <RiFileAddLine className="size-3.5" />
+                        </Button>
                         <PermissionDetailsDialog permission={p} roles={roles} />
                         {p.appCode && (
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="size-7 text-muted-foreground hover:text-destructive"
+                            className="size-7 rounded-none text-muted-foreground hover:text-destructive"
                             aria-label={`Delete permission ${p.code}`}
                             disabled={deletingCode === p.code}
                             onClick={() => handleDelete(p.code)}
@@ -389,6 +434,22 @@ export function PermissionsTable({
           </Table>
         )}
       </Card>
+
+      <CreatePermissionDialog
+        key={duplicatingPermission?.code ?? "closed"}
+        trigger={null}
+        open={Boolean(duplicatingPermission)}
+        onOpenChange={(next) => {
+          if (!next) setDuplicatingPermission(null)
+        }}
+        initialDuplicatePermission={duplicatingPermission}
+        apps={apps}
+        existingPermissions={permissions}
+        roles={roles}
+        defaultAppCode={
+          selectedApp !== "all" && selectedApp !== "_global" ? selectedApp : ""
+        }
+      />
     </div>
   )
 }

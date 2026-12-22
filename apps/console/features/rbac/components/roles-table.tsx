@@ -14,19 +14,23 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
-  RiShieldKeyholeLine,
+  RiAppsLine,
+  RiCheckLine,
   RiDeleteBinLine,
+  RiFileAddLine,
+  RiFileCopyLine,
+  RiGlobalLine,
   RiKey2Line,
   RiLockLine,
-  RiSearchLine,
-  RiAppsLine,
-  RiGlobalLine,
   RiRestartLine,
+  RiSearchLine,
+  RiShieldKeyholeLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import { filterRbacRoles } from "../lib/rbac-view.helpers"
 import type { Role, Permission } from "../types/rbac.types"
 import { deleteRoleAction } from "../server/rbac-actions"
+import { CreateRoleDialog } from "./create-role-dialog"
 import { RolePermissionsDialog } from "./role-permissions-dialog"
 import { EditRoleDialog } from "./edit-role-dialog"
 
@@ -50,6 +54,8 @@ export function RolesTable({
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
+  const [copiedRoleCode, setCopiedRoleCode] = useState<string | null>(null)
+  const [duplicatingRole, setDuplicatingRole] = useState<Role | null>(null)
 
   const isControlledApp = controlledSelectedApp !== undefined
   const selectedApp = isControlledApp ? controlledSelectedApp : internalSelectedApp
@@ -96,6 +102,16 @@ export function RolesTable({
     } finally {
       setLoadingId(null)
     }
+  }
+
+  const handleCopyRoleCode = (code: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(code).catch(() => {})
+    }
+    setCopiedRoleCode(code)
+    setTimeout(() => {
+      setCopiedRoleCode((prev) => (prev === code ? null : prev))
+    }, 1500)
   }
 
   const selectedAppName =
@@ -335,6 +351,7 @@ export function RolesTable({
                         <RolePermissionsDialog
                           role={r}
                           allPermissions={permissions}
+                          roles={roles}
                           trigger={
                             <button
                               type="button"
@@ -373,11 +390,37 @@ export function RolesTable({
 
                     <TableCell className="text-right">
                       <div className="inline-flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 rounded-none text-muted-foreground hover:text-foreground"
+                          title={copiedRoleCode === r.code ? "Copied!" : `Copy role code ${r.code}`}
+                          aria-label={`Copy role code ${r.code}`}
+                          onClick={() => handleCopyRoleCode(r.code)}
+                        >
+                          {copiedRoleCode === r.code ? (
+                            <RiCheckLine className="size-4 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <RiFileCopyLine className="size-4" />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 rounded-none text-muted-foreground hover:text-primary"
+                          title={`Duplicate role ${r.code} and its permissions`}
+                          aria-label={`Duplicate role ${r.code}`}
+                          onClick={() => setDuplicatingRole(r)}
+                        >
+                          <RiFileAddLine className="size-4" />
+                        </Button>
                         <EditRoleDialog role={r} apps={apps} />
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-8 text-destructive hover:text-destructive hover:bg-destructive/10 disabled:opacity-30 disabled:hover:bg-transparent"
+                          className="size-8 rounded-none text-destructive hover:text-destructive hover:bg-destructive/10 disabled:opacity-30 disabled:hover:bg-transparent"
                           disabled={r.isSystem || loadingId === r.id}
                           title={r.isSystem ? "System role cannot be deleted" : "Delete Role"}
                           onClick={() => handleDelete(r.id, r.code)}
@@ -393,6 +436,22 @@ export function RolesTable({
           </Table>
         </Card>
       )}
+
+      <CreateRoleDialog
+        key={duplicatingRole?.id ?? duplicatingRole?.code ?? "closed"}
+        trigger={null}
+        open={Boolean(duplicatingRole)}
+        onOpenChange={(next) => {
+          if (!next) setDuplicatingRole(null)
+        }}
+        initialDuplicateRole={duplicatingRole}
+        permissions={permissions}
+        apps={apps}
+        roles={roles}
+        defaultAppCode={
+          selectedApp !== "all" && selectedApp !== "_global" ? selectedApp : ""
+        }
+      />
     </div>
   )
 }

@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { EntraPageHeader } from "@/components/entra-page-header"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -50,14 +50,18 @@ export function RbacTabsView({
 }: RbacTabsViewProps) {
   const [activeTab, setActiveTab] = useState<RbacTab>(() => resolveRbacTab(defaultTab))
   const [selectedApp, setSelectedApp] = useState<string>(initialAppFilter || "all")
+  const [prevDefaultTab, setPrevDefaultTab] = useState(defaultTab)
+  const [prevInitialAppFilter, setPrevInitialAppFilter] = useState(initialAppFilter)
 
-  useEffect(() => {
+  if (defaultTab !== prevDefaultTab) {
+    setPrevDefaultTab(defaultTab)
     setActiveTab(resolveRbacTab(defaultTab))
-  }, [defaultTab])
+  }
 
-  useEffect(() => {
+  if (initialAppFilter !== prevInitialAppFilter) {
+    setPrevInitialAppFilter(initialAppFilter)
     setSelectedApp(initialAppFilter || "all")
-  }, [initialAppFilter])
+  }
 
   const syncUrlParams = (nextTab: RbacTab, nextApp: string) => {
     if (typeof window === "undefined") return
@@ -141,12 +145,15 @@ export function RbacTabsView({
               <CreateRoleDialog
                 permissions={permissions}
                 apps={apps}
+                roles={roles}
                 defaultAppCode={scopedAppCode}
               />
             ) : (
               <CreatePermissionDialog
                 apps={apps}
                 defaultAppCode={scopedAppCode}
+                existingPermissions={permissions}
+                roles={roles}
               />
             )}
           </div>
@@ -333,6 +340,7 @@ export function RbacTabsView({
         <PermissionsTable
           permissions={permissions}
           roles={roles}
+          apps={apps}
           selectedApp={selectedApp}
           onSelectedAppChange={handleAppChange}
         />

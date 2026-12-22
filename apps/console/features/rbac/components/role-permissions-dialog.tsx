@@ -15,27 +15,32 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
-  RiKey2Line,
-  RiSearchLine,
-  RiLoader4Line,
-  RiCheckDoubleLine,
-  RiCloseCircleLine,
-  RiShieldCheckLine,
   RiAppsLine,
+  RiCheckDoubleLine,
+  RiCheckLine,
+  RiCloseCircleLine,
+  RiFileCopyLine,
   RiGlobalLine,
+  RiKey2Line,
+  RiLoader4Line,
+  RiSearchLine,
+  RiShieldCheckLine,
 } from "@remixicon/react"
 import type { Role, Permission } from "../types/rbac.types"
+import { resolveClonedPermissionsForTargetApp } from "../lib/rbac-clone.helpers"
 import { updateRolePermissionsAction } from "../server/rbac-actions"
 
 interface RolePermissionsDialogProps {
   role: Role
   allPermissions: Permission[]
+  roles?: Role[]
   trigger?: React.ReactElement
 }
 
 export function RolePermissionsDialog({
   role,
   allPermissions,
+  roles = [],
   trigger,
 }: RolePermissionsDialogProps) {
   const [open, setOpen] = useState(false)
@@ -44,6 +49,8 @@ export function RolePermissionsDialog({
   const [search, setSearch] = useState("")
   const [selectedResource, setSelectedResource] = useState<string>("all")
   const [selectedAppFilter, setSelectedAppFilter] = useState<string>("all")
+  const [copySourceRoleId, setCopySourceRoleId] = useState<string>("")
+  const [copiedCodes, setCopiedCodes] = useState(false)
 
   // Local state initialized with current role's assigned permissions
   const [selectedCodes, setSelectedCodes] = useState<Set<string>>(
@@ -66,7 +73,42 @@ export function RolePermissionsDialog({
       setError(null)
       setSelectedResource("all")
       setSelectedAppFilter(defaultScopeForRole)
+      setCopySourceRoleId("")
+      setCopiedCodes(false)
     }
+  }
+
+  const copyableRoles = useMemo(
+    () =>
+      roles
+        .filter((r) => r.id !== role.id && (r.permissions?.length ?? 0) > 0)
+        .sort((a, b) => a.code.localeCompare(b.code)),
+    [roles, role.id]
+  )
+
+  const handleCopyFromRole = (mode: "merge" | "replace") => {
+    const sourceRole = copyableRoles.find((r) => r.id === copySourceRoleId)
+    if (!sourceRole) return
+    const { matchedCodes } = resolveClonedPermissionsForTargetApp(
+      sourceRole.permissions ?? [],
+      allPermissions,
+      role.appCode ?? undefined
+    )
+    setSelectedCodes((prev) => {
+      const next = mode === "replace" ? new Set<string>() : new Set(prev)
+      for (const code of matchedCodes) next.add(code)
+      return next
+    })
+  }
+
+  const handleCopySelectedCodes = () => {
+    const payload = Array.from(selectedCodes).sort().join(", ")
+    if (!payload) return
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(payload).catch(() => {})
+    }
+    setCopiedCodes(true)
+    setTimeout(() => setCopiedCodes(false), 1500)
   }
 
   const appFilters = useMemo(() => {
@@ -267,7 +309,7 @@ export function RolePermissionsDialog({
                 variant="outline"
                 size="sm"
                 onClick={handleSelectAllFiltered}
-                className="font-mono text-xs h-9 flex-1 sm:flex-initial"
+                className="font-mono text-xs h-9 flex-1 sm:flex-initial rounded-none shadow-none"
               >
                 <RiCheckDoubleLine className="mr-1 size-3.5 text-emerald-500" />
                 Select All
@@ -277,13 +319,71 @@ export function RolePermissionsDialog({
                 variant="outline"
                 size="sm"
                 onClick={handleDeselectAllFiltered}
-                className="font-mono text-xs h-9 flex-1 sm:flex-initial"
+                className="font-mono text-xs h-9 flex-1 sm:flex-initial rounded-none shadow-none"
               >
                 <RiCloseCircleLine className="mr-1 size-3.5 text-muted-foreground" />
                 Clear
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={selectedCodes.size === 0}
+                onClick={handleCopySelectedCodes}
+                title="Copy checked permission codes to clipboard"
+                className="font-mono text-xs h-9 flex-1 sm:flex-initial rounded-none shadow-none"
+              >
+                {copiedCodes ? (
+                  <RiCheckLine className="mr-1 size-3.5 text-emerald-500" />
+                ) : (
+                  <RiFileCopyLine className="mr-1 size-3.5 text-primary" />
+                )}
+                {copiedCodes ? "Copied" : "Copy"}
+              </Button>
             </div>
           </div>
+
+          {copyableRoles.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border border-border/50 bg-background/80 p-2">
+              <span className="font-mono text-[11px] text-muted-foreground shrink-0">
+                Copy from Role:
+              </span>
+              <select
+                aria-label="Copy permissions from another role"
+                value={copySourceRoleId}
+                onChange={(e) => setCopySourceRoleId(e.target.value)}
+                className="h-7 flex-1 min-w-[160px] rounded-none border border-input bg-background px-2 font-mono text-[11px] text-foreground shadow-none"
+              >
+                <option value="">Select role to copy permissions from...</option>
+                {copyableRoles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.code} ({r.permissions?.length ?? 0} perms
+                    {r.appCode ? ` · ${r.appCode}` : " · Global"})
+                  </option>
+                ))}
+              </select>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={!copySourceRoleId}
+                onClick={() => handleCopyFromRole("merge")}
+                className="h-7 rounded-none font-mono text-[11px] shadow-none"
+              >
+                Merge
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={!copySourceRoleId}
+                onClick={() => handleCopyFromRole("replace")}
+                className="h-7 rounded-none font-mono text-[11px] shadow-none"
+              >
+                Replace
+              </Button>
+            </div>
+          )}
 
           {/* App Scope Filter Pills */}
           {appFilters.length > 2 && (

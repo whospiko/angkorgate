@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useMemo, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -17,35 +17,156 @@ import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   RiAddLine,
+  RiFileCopyLine,
   RiLoader4Line,
-  RiShieldKeyholeLine,
   RiSearchLine,
+  RiShieldKeyholeLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
-import type { Permission } from "../types/rbac.types"
+import type { Permission, Role } from "../types/rbac.types"
+import {
+  buildDuplicateRoleCode,
+  buildDuplicateRoleName,
+  resolveClonedPermissionsForTargetApp,
+} from "../lib/rbac-clone.helpers"
 import { createRoleAction } from "../server/rbac-actions"
 
 interface CreateRoleDialogProps {
   permissions?: Permission[]
   apps?: AppSetting[]
+  roles?: Role[]
   defaultAppCode?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  initialDuplicateRole?: Role | null
+  trigger?: React.ReactElement | null
 }
 
 export function CreateRoleDialog({
   permissions = [],
   apps = [],
+  roles = [],
   defaultAppCode = "",
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  initialDuplicateRole = null,
+  trigger,
 }: CreateRoleDialogProps) {
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const isControlled = controlledOpen !== undefined
+  const open = isControlled ? controlledOpen : internalOpen
+
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const existingRoleCodes = useMemo(() => roles.map((r) => r.code), [roles])
 
-  const [code, setCode] = useState("")
-  const [appCode, setAppCode] = useState(defaultAppCode)
-  const [name, setName] = useState("")
-  const [description, setDescription] = useState("")
-  const [selectedCodes, setSelectedCodes] = useState<Set<string>>(new Set())
+  const initialTargetApp = initialDuplicateRole
+    ? defaultAppCode || initialDuplicateRole.appCode || ""
+    : defaultAppCode
+  const initialResolved = useMemo(() => {
+    if (!initialDuplicateRole) return { matchedCodes: [] as string[], mappedCount: 0 }
+    return resolveClonedPermissionsForTargetApp(
+      initialDuplicateRole.permissions ?? [],
+      permissions,
+      initialTargetApp
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const [remapNotice, setRemapNotice] = useState<string | null>(
+    initialResolved.mappedCount > 0
+      ? `Mapped ${initialResolved.mappedCount} matching permission(s) to ${initialTargetApp}.`
+      : null
+  )
+
+  const [templateRoleId, setTemplateRoleId] = useState(initialDuplicateRole?.id ?? "")
+  const [code, setCode] = useState(
+    initialDuplicateRole
+      ? buildDuplicateRoleCode(
+          initialDuplicateRole.code,
+          roles.map((r) => r.code)
+        )
+      : ""
+  )
+  const [appCode, setAppCode] = useState(initialTargetApp)
+  const [name, setName] = useState(
+    initialDuplicateRole ? buildDuplicateRoleName(initialDuplicateRole.name) : ""
+  )
+  const [description, setDescription] = useState(initialDuplicateRole?.description ?? "")
+  const [selectedCodes, setSelectedCodes] = useState<Set<string>>(
+    () => new Set(initialResolved.matchedCodes)
+  )
   const [search, setSearch] = useState("")
+
+  const applyRoleTemplate = (sourceRole: Role, targetApp: string) => {
+    setTemplateRoleId(sourceRole.id)
+    setAppCode(targetApp)
+    setCode(buildDuplicateRoleCode(sourceRole.code, existingRoleCodes))
+    setName(buildDuplicateRoleName(sourceRole.name))
+    setDescription(sourceRole.description || "")
+    const resolved = resolveClonedPermissionsForTargetApp(
+      sourceRole.permissions ?? [],
+      permissions,
+      targetApp
+    )
+    setSelectedCodes(new Set(resolved.matchedCodes))
+    setRemapNotice(
+      resolved.mappedCount > 0
+        ? `Mapped ${resolved.mappedCount} matching permission(s) to ${targetApp}.`
+        : null
+    )
+  }
+
+  const resetBlankState = () => {
+    setError(null)
+    setSearch("")
+    setRemapNotice(null)
+    setTemplateRoleId("")
+    setCode("")
+    setName("")
+    setDescription("")
+    setAppCode(defaultAppCode)
+    setSelectedCodes(new Set())
+  }
+
+  const setOpen = (next: boolean) => {
+    if (next) {
+      if (initialDuplicateRole) {
+        applyRoleTemplate(
+          initialDuplicateRole,
+          defaultAppCode || initialDuplicateRole.appCode || ""
+        )
+      } else {
+        resetBlankState()
+      }
+    } else {
+      setError(null)
+      setRemapNotice(null)
+    }
+    if (!isControlled) {
+      setInternalOpen(next)
+    }
+    controlledOnOpenChange?.(next)
+  }
+
+  const handleAppChange = (nextApp: string) => {
+    setAppCode(nextApp)
+    if (selectedCodes.size > 0 && nextApp) {
+      const resolved = resolveClonedPermissionsForTargetApp(
+        Array.from(selectedCodes),
+        permissions,
+        nextApp
+      )
+      setSelectedCodes(new Set(resolved.matchedCodes))
+      setRemapNotice(
+        resolved.mappedCount > 0
+          ? `Remapped ${resolved.mappedCount} permission(s) to ${nextApp}.`
+          : null
+      )
+    } else {
+      setRemapNotice(null)
+    }
+  }
 
   const filteredPermissions = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -79,6 +200,18 @@ export function CreateRoleDialog({
     })
   }
 
+  const handleSelectFiltered = () => {
+    const scoped = appCode
+      ? filteredPermissions.filter((p) => p.appCode === appCode)
+      : filteredPermissions
+    const targets = scoped.length > 0 ? scoped : filteredPermissions
+    setSelectedCodes((prev) => {
+      const next = new Set(prev)
+      for (const p of targets) next.add(p.code)
+      return next
+    })
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -95,6 +228,7 @@ export function CreateRoleDialog({
     setLoading(false)
     if (res.success) {
       setOpen(false)
+      setTemplateRoleId("")
       setCode("")
       setName("")
       setDescription("")
@@ -107,32 +241,27 @@ export function CreateRoleDialog({
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (next) {
-          setAppCode(defaultAppCode)
-          setError(null)
-        }
-      }}
-    >
-      <DialogTrigger
-        render={
-          <Button size="sm" className="font-mono text-xs">
-            <RiAddLine className="mr-1.5 size-4" /> Create Role
-          </Button>
-        }
-      />
-      <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col p-0 overflow-hidden">
+    <Dialog open={open} onOpenChange={setOpen}>
+      {trigger !== null && (
+        <DialogTrigger
+          render={
+            trigger ?? (
+              <Button size="sm" className="rounded-none font-mono text-xs shadow-none">
+                <RiAddLine className="mr-1.5 size-4" /> Create Role
+              </Button>
+            )
+          }
+        />
+      )}
+      <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-none border-border shadow-none">
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
           <DialogHeader className="p-6 pb-4 border-b border-border/50">
             <DialogTitle className="font-heading text-lg flex items-center gap-2">
               <RiShieldKeyholeLine className="size-5 text-primary" />
-              Define RBAC Role
+              {initialDuplicateRole ? "Duplicate RBAC Role" : "Define RBAC Role"}
             </DialogTitle>
             <DialogDescription className="font-mono text-xs">
-              Create a Platform Global or application-specific security role.
+              Create a new security role or copy configuration &amp; permissions from an existing role.
             </DialogDescription>
           </DialogHeader>
 
@@ -143,12 +272,50 @@ export function CreateRoleDialog({
               </div>
             )}
 
+            {remapNotice && (
+              <div className="font-mono text-xs text-primary bg-primary/10 p-2.5 rounded-none border border-primary/25">
+                {remapNotice}
+              </div>
+            )}
+
+            {roles.length > 0 && (
+              <div className="grid gap-1.5 rounded-none border border-border/60 bg-muted/20 p-3">
+                <Label htmlFor="copy-role-template" className="flex items-center gap-1.5">
+                  <RiFileCopyLine className="size-3.5 text-primary" />
+                  Copy From Existing Role (optional)
+                </Label>
+                <div className="flex items-center gap-2">
+                  <select
+                    id="copy-role-template"
+                    value={templateRoleId}
+                    onChange={(e) => {
+                      const chosen = roles.find((r) => r.id === e.target.value)
+                      if (chosen) {
+                        applyRoleTemplate(chosen, appCode || chosen.appCode || "")
+                      } else {
+                        setTemplateRoleId("")
+                      }
+                    }}
+                    className="flex h-9 flex-1 rounded-none border border-input bg-background px-3 py-1 font-mono text-xs text-foreground shadow-none"
+                  >
+                    <option value="">Start blank (custom role)</option>
+                    {roles.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.code} — {r.name} ({r.permissions?.length ?? 0} perms
+                        {r.appCode ? ` · ${r.appCode}` : " · Global"})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
             <div className="grid gap-2">
               <Label htmlFor="create-role-app">Application Scope</Label>
               <select
                 id="create-role-app"
                 value={appCode}
-                onChange={(e) => setAppCode(e.target.value)}
+                onChange={(e) => handleAppChange(e.target.value)}
                 className="flex h-9 w-full rounded-none border border-input bg-background px-3 py-1 font-mono text-xs text-foreground shadow-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <option value="">Platform Global (Console / Shared)</option>
@@ -170,6 +337,7 @@ export function CreateRoleDialog({
                 placeholder="CLINIC_DOCTOR"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
+                className="rounded-none shadow-none"
                 required
               />
               <span className="text-[10px] text-muted-foreground">
@@ -184,6 +352,7 @@ export function CreateRoleDialog({
                 placeholder="Clinic Doctor"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                className="rounded-none shadow-none"
                 required
               />
             </div>
@@ -195,16 +364,36 @@ export function CreateRoleDialog({
                 placeholder="Clinical access to patients and encounters"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
+                className="rounded-none shadow-none"
               />
             </div>
 
             {permissions.length > 0 && (
               <div className="pt-2 border-t border-border/40 space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label>Attach Permissions ({selectedCodes.size} selected)</Label>
-                  <span className="text-[10px] text-muted-foreground">
-                    Optional — can also be modified later
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      onClick={handleSelectFiltered}
+                      className="h-6 rounded-none font-mono text-[10px] shadow-none"
+                    >
+                      {appCode ? `Select ${appCode}` : "Select Visible"}
+                    </Button>
+                    {selectedCodes.size > 0 && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => setSelectedCodes(new Set())}
+                        className="h-6 rounded-none font-mono text-[10px] shadow-none"
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="relative">
@@ -213,7 +402,7 @@ export function CreateRoleDialog({
                     placeholder="Search permissions..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="pl-8 h-8 text-xs font-mono"
+                    className="pl-8 h-8 text-xs font-mono rounded-none shadow-none"
                   />
                 </div>
 
@@ -238,14 +427,14 @@ export function CreateRoleDialog({
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge
                               variant={checked ? "default" : "outline"}
-                              className="font-mono text-[11px] py-0"
+                              className="rounded-none font-mono text-[11px] py-0"
                             >
                               {p.code}
                             </Badge>
                             {p.appCode && (
                               <Badge
                                 variant="secondary"
-                                className="font-mono text-[10px] py-0 text-sky-700 dark:text-sky-300"
+                                className="rounded-none font-mono text-[10px] py-0 text-sky-700 dark:text-sky-300"
                               >
                                 {p.appCode}
                               </Badge>
@@ -275,15 +464,22 @@ export function CreateRoleDialog({
               size="sm"
               onClick={() => setOpen(false)}
               disabled={loading}
-              className="font-mono text-xs"
+              className="rounded-none font-mono text-xs shadow-none"
             >
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={loading} className="font-mono text-xs">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={loading}
+              className="rounded-none font-mono text-xs shadow-none"
+            >
               {loading ? (
                 <>
                   <RiLoader4Line className="mr-1.5 size-4 animate-spin" /> Saving...
                 </>
+              ) : initialDuplicateRole ? (
+                "Create Duplicate Role"
               ) : (
                 "Save Role"
               )}
