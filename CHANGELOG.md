@@ -10,6 +10,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.8.6] - 2026-12-22
+
+### Added
+- **RBAC (`roles` & `permissions`) Open API Support (`apps/core`, `apps/console`)**:
+  - Exposed `roles` (`/rbac/roles`, 10 endpoints) and `permissions` (`/rbac/permissions`, 10 endpoints across registry, `/rbac/export`, `/rbac/import`, and `/rbac/overrides`) in `EXPOSED_RESOURCE_SCHEMAS`, `ApiKeysService.validateApiKey`, `FieldProjectionInterceptor` (excluding non-entity bundle endpoints such as `/rbac/export` and `/rbac/permissions/bulk`), `RolesController`, and `PermissionsController`.
+  - Updated Console API Key Builder (`api-key-policy.ts`, `api-key-form.tsx`, `endpoint-scope-selector.tsx`) with `role:read`/`role:write` and `permission:read`/`permission:write` derivation, sample schema previews, and `@angkorgate/sdk` snippets.
+- **RBAC Role & Permission Duplicate and Copy Workflows (`apps/console`)**:
+  - Added **Copy / Clone** mode inside `CreatePermissionDialog` to clone permissions from any source **App / Global** scope or **Existing Role** into a target application and prefix, with live collision previews (`Exists (skip)`) and bulk creation.
+  - Added one-click **Copy Code** and **Duplicate** row actions in `PermissionsTable` and `RolesTable`, **Copy From Existing Role** template support (with automatic `resource:action` remapping across apps) in `CreateRoleDialog`, and **Merge / Replace from Role** + **Copy Codes** in `RolePermissionsDialog`.
+- **Verification**:
+  - Added unit and smoke assertions across `api-keys.service.spec.ts`, `api-keys.e2e-spec.ts`, `smoke-test.ts`, `api-keys.schemas.test.ts`, and `rbac-clone.helpers.test.ts`; verified Core (**49 suites, 422 tests**, **168/168 `smoke:sqlite`**, `nest build`) and Console (**45 suites, 190 tests**, `tsc --noEmit`, `next build`).
+
+---
+
 ## [0.8.5] - 2026-12-21
 
 ### Security
