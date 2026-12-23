@@ -10,6 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.8.8] - 2026-12-23
+
+### Added
+- **Optional Multi-Subdomain Enterprise Topology (`auth.`, `signin.`, `id.`, `profile.`) (`apps/core`, `apps/console`, `docker`)**:
+  - Added optional `SIGNIN_URL`, `PROFILE_URL`, `PUBLIC_CORE_URL`, and `COOKIE_DOMAIN` support across `OidcService`, `OidcController`, `runtime-env.ts`, `dev-bootstrap.service.ts`, Console middleware/auth cookies, and `docker/entrypoint.sh` while keeping single-subdomain (`--hostname`) and `localhost` setups as the zero-config default.
+  - Added host-aware Console routing (`resolveSubdomainRouteDecision`, `resolvePostLoginDestination`), strict cross-subdomain redirect allowlists (`resolveSafePortalRedirect`), cross-subdomain portal links (`Account portal`, `Admin Console`, `My Account & Security`), and `WEBAUTHN_ORIGINS` auto-expansion across configured portal origins.
+  - Verified with Core (**49 suites, 423 tests**, `lint`, `nest build`, **168/168 `smoke:sqlite`**), Console (**46 suites, 197 tests**, `tsc --noEmit`, `next build`), and `bash -n docker/entrypoint.sh`.
+
+---
+
 ## [0.8.7] - 2026-12-23
 
 ### Fixed
