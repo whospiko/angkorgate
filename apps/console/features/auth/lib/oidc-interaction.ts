@@ -149,9 +149,22 @@ export async function completeOidcInteractionWithToken(
   }
 
   if (data.redirectTo) {
-    return data.redirectTo.startsWith("http")
-      ? data.redirectTo
-      : `${coreUrl}${data.redirectTo}`
+    if (data.redirectTo.startsWith("http")) {
+      try {
+        const redirectParsed = new URL(data.redirectTo)
+        const coreParsed = new URL(coreUrl)
+        if (
+          redirectParsed.hostname === coreParsed.hostname &&
+          redirectParsed.origin !== coreParsed.origin
+        ) {
+          return `${coreParsed.origin}${redirectParsed.pathname}${redirectParsed.search}${redirectParsed.hash}`
+        }
+      } catch {
+        // Fall through to raw URL
+      }
+      return data.redirectTo
+    }
+    return `${coreUrl}${data.redirectTo}`
   }
 
   return `${coreUrl}/oidc/auth/${interactionUid}`

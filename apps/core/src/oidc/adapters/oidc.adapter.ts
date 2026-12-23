@@ -125,7 +125,7 @@ export class TypeOrmOidcAdapter implements Adapter {
     }
 
     async revokeByGrantId(grantId: string): Promise<void> {
-        await this.repo.delete({ grantId });
+        await this.repo.delete({ modelName: this.name, grantId });
     }
 }
 

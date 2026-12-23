@@ -164,9 +164,28 @@ describe('TypeOrmOidcAdapter & OidcAdapterService', () => {
             );
         });
 
-        it('revokes records by grantId', async () => {
-            await adapter.revokeByGrantId('grant-xyz');
-            expect(repo.delete).toHaveBeenCalledWith({ grantId: 'grant-xyz' });
+        it('revokes records by modelName and grantId without deleting other models such as Interaction', async () => {
+            const rows: any[] = [
+                { id: 'AccessToken:tok-1', modelName: 'AccessToken', grantId: 'grant-xyz' },
+                { id: 'RefreshToken:rt-1', modelName: 'RefreshToken', grantId: 'grant-xyz' },
+                { id: 'Interaction:uid-1', modelName: 'Interaction', grantId: 'grant-xyz' },
+            ];
+            repo.delete.mockImplementation(async (criteria: Record<string, unknown>) => {
+                for (let i = rows.length - 1; i >= 0; i--) {
+                    if (Object.entries(criteria).every(([k, v]) => rows[i][k] === v)) {
+                        rows.splice(i, 1);
+                    }
+                }
+                return { affected: 1 };
+            });
+
+            const tokenAdapter = new TypeOrmOidcAdapter('AccessToken', repo as any, appsService as any);
+            await tokenAdapter.revokeByGrantId('grant-xyz');
+            expect(repo.delete).toHaveBeenCalledWith({
+                modelName: 'AccessToken',
+                grantId: 'grant-xyz',
+            });
+            expect(rows.map((r) => r.id)).toEqual(['RefreshToken:rt-1', 'Interaction:uid-1']);
         });
     });
 

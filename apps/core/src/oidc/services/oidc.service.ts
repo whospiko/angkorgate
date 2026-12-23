@@ -474,7 +474,11 @@ export class OidcService implements OnModuleInit {
                     if (ctx.oidc.prompts?.has('none')) {
                         return interactionPolicy.Check.NO_NEED_TO_PROMPT;
                     }
-                    if (ctx.oidc.result?.login || ctx.oidc.result?.select_account) {
+                    if (
+                        ctx.oidc.result?.login ||
+                        ctx.oidc.result?.select_account ||
+                        ctx.oidc.result?.consent
+                    ) {
                         return interactionPolicy.Check.NO_NEED_TO_PROMPT;
                     }
                     const rawCount = ctx.cookies?.get?.('angkorgate_account_count');
