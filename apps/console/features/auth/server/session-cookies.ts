@@ -4,6 +4,7 @@ import { apiClient } from "@/lib/api-client"
 import { buildAuthCookieOptions } from "@/lib/auth-cookies"
 import { resolvePostLoginDestination } from "@/lib/subdomain-routing"
 import type { AuthSuccessData } from "../types/auth.schemas"
+import { upsertSessionIntoVault } from "./account-vault-server"
 
 /**
  * Resolves the safe post-login redirect path and persists HttpOnly session cookies.
@@ -58,6 +59,8 @@ export async function establishAuthSession(
         buildAuthCookieOptions({ maxAge: authData.refreshTokenExpiresIn || 7 * 24 * 60 * 60 })
       )
     }
+
+    await upsertSessionIntoVault(cookieStore, cookieStore, authData)
   } catch {
     // Non-request context (e.g. unit testing)
   }

@@ -3,6 +3,7 @@ import { apiClient } from "@/lib/api-client"
 import { buildAuthCookieOptions, buildClearCookieOptions } from "@/lib/auth-cookies"
 import { getConsoleUrl, getCoreApiUrl, getSigninUrl } from "@/lib/env"
 import { resolvePostLoginDestination } from "@/lib/subdomain-routing"
+import { upsertSessionIntoVault } from "@/features/auth/server/account-vault-server"
 import type { UserSummary } from "@/features/auth/types/auth.schemas"
 import type { BrandingConfig } from "@/features/system/types/branding.types"
 
@@ -188,6 +189,14 @@ export async function GET(request: NextRequest) {
         buildAuthCookieOptions({ maxAge: 604800 })
       )
 
+      if (sessionData.refreshToken) {
+        await upsertSessionIntoVault(request.cookies, response.cookies, {
+          refreshToken: sessionData.refreshToken,
+          user,
+          refreshTokenExpiresIn: 604800,
+        })
+      }
+
       return response
     } catch (err) {
       console.error("OIDC SSO callback failed:", err)
@@ -261,6 +270,14 @@ export async function GET(request: NextRequest) {
       JSON.stringify(user),
       buildAuthCookieOptions({ maxAge: 604800 })
     )
+
+    if (refreshToken) {
+      await upsertSessionIntoVault(request.cookies, response.cookies, {
+        refreshToken,
+        user,
+        refreshTokenExpiresIn: 604800,
+      })
+    }
 
     return response
   } catch (err) {

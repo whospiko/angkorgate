@@ -20,6 +20,7 @@ export interface SubdomainRoutingInput {
   isProtected: boolean
   hasInteraction: boolean
   hasOidcError: boolean
+  hasAccountAction?: boolean
   consoleUrl?: string | null
   signinUrl?: string | null
   profileUrl?: string | null
@@ -81,7 +82,7 @@ export function resolveSubdomainRouteDecision(
     : consoleOrigin
 
   const currentOrigin = `${reqProto}://${input.requestHost?.split(",")[0]?.trim() || parsedReq.host}`
-  const { pathname, search, isValidToken, isProtected, hasInteraction, hasOidcError } = input
+  const { pathname, search, isValidToken, isProtected, hasInteraction, hasOidcError, hasAccountAction } = input
 
   // 1. Dedicated Sign-In host (`signin.example.com`)
   if (hasDedicatedSignin && reqHost === signinHost) {
@@ -91,7 +92,7 @@ export function resolveSubdomainRouteDecision(
       }
       return { redirectTo: `${signinOrigin}/login` }
     }
-    if (pathname === "/login" && isValidToken && !hasInteraction && !hasOidcError) {
+    if (pathname === "/login" && isValidToken && !hasInteraction && !hasOidcError && !hasAccountAction) {
       return { redirectTo: `${consoleOrigin}/dashboard` }
     }
     if (pathname === "/account" || pathname.startsWith("/account/")) {
@@ -141,7 +142,7 @@ export function resolveSubdomainRouteDecision(
         redirectTo: `${signinOrigin}/login?redirect=${encodeURIComponent(target)}&unauthorized=1`,
       }
     }
-    if (pathname === "/login" && !hasInteraction) {
+    if (pathname === "/login" && !hasInteraction && !hasAccountAction) {
       if (isValidToken && !hasOidcError) {
         return { redirectTo: `${consoleOrigin}/dashboard` }
       }

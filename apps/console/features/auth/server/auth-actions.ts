@@ -9,6 +9,11 @@ import { resolvePostLoginDestination } from "@/lib/subdomain-routing"
 import { getBranding } from "@/features/system/server/system-actions"
 import { getPublicAuthMethods } from "@/features/system/server/runtime-config-actions"
 import {
+  ACCOUNT_COUNT_COOKIE,
+  ACCOUNT_VAULT_COOKIE,
+} from "../lib/account-vault"
+import { upsertSessionIntoVault } from "./account-vault-server"
+import {
   LoginSchema,
   RegisterSchema,
   type AuthActionResult,
@@ -61,6 +66,8 @@ async function establishSessionAndRedirect(
     JSON.stringify(authData.user),
     buildAuthCookieOptions({ maxAge: authData.refreshTokenExpiresIn || 604800 })
   )
+
+  await upsertSessionIntoVault(cookieStore, cookieStore, authData)
 
   if (
     externalRedirectUrl &&
@@ -249,6 +256,8 @@ export async function logoutAction(): Promise<void> {
   cookieStore.delete({ name: "angkorgate_user", ...clearOpts })
   cookieStore.delete({ name: "angkorgate_session", ...clearOpts })
   cookieStore.delete({ name: "angkorgate_tenant", ...clearOpts })
+  cookieStore.delete({ name: ACCOUNT_VAULT_COOKIE, ...clearOpts })
+  cookieStore.delete({ name: ACCOUNT_COUNT_COOKIE, ...clearOpts })
 
   const signinUrl = getSigninUrl()
   const hasDedicatedSignin =

@@ -2,6 +2,14 @@ import { NextResponse, type NextRequest } from "next/server"
 import { buildAuthCookieOptions, buildClearCookieOptions } from "@/lib/auth-cookies"
 import { getConsoleUrl, getCoreApiUrl, getProfileUrl, getSigninUrl } from "@/lib/env"
 import { resolveSubdomainRouteDecision } from "@/lib/subdomain-routing"
+import {
+  ACCOUNT_COUNT_COOKIE,
+  ACCOUNT_VAULT_COOKIE,
+  parseAccountVault,
+  serializeAccountVault,
+  upsertAccountInVault,
+} from "@/features/auth/lib/account-vault"
+import type { UserSummary } from "@/features/auth/types/auth.schemas"
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
@@ -123,6 +131,48 @@ function clearAuthCookies(response: NextResponse) {
   response.cookies.delete({ name: "angkorgate_refresh_token", ...clearOpts })
   response.cookies.delete({ name: "angkorgate_user", ...clearOpts })
   response.cookies.delete({ name: "angkorgate_session", ...clearOpts })
+  response.cookies.delete({ name: ACCOUNT_VAULT_COOKIE, ...clearOpts })
+  response.cookies.delete({ name: ACCOUNT_COUNT_COOKIE, ...clearOpts })
+}
+
+async function applyRefreshedVaultUpdate(
+  request: NextRequest,
+  response: NextResponse,
+  data: RefreshedAuthData
+): Promise<Record<string, string>> {
+  const updates: Record<string, string> = {}
+  const user = data.user as Partial<UserSummary> | undefined
+  if (!user?.id || !data.refreshToken) {
+    return updates
+  }
+  const existingVault = await parseAccountVault(
+    request.cookies.get(ACCOUNT_VAULT_COOKIE)?.value
+  )
+  const nextVault = upsertAccountInVault(existingVault, {
+    id: user.id,
+    email: user.email ?? null,
+    phone: user.phone ?? null,
+    fullName: user.fullName ?? null,
+    avatarUrl: user.avatarUrl ?? null,
+    roles: Array.isArray(user.roles) ? user.roles : [],
+    refreshToken: data.refreshToken,
+  })
+  const encoded = await serializeAccountVault(nextVault)
+  const maxAge = data.refreshTokenExpiresIn || 7 * 24 * 60 * 60
+  const countStr = String(nextVault.accounts.length)
+  response.cookies.set(
+    ACCOUNT_VAULT_COOKIE,
+    encoded,
+    buildAuthCookieOptions({ maxAge })
+  )
+  response.cookies.set(
+    ACCOUNT_COUNT_COOKIE,
+    countStr,
+    buildAuthCookieOptions({ maxAge })
+  )
+  updates[ACCOUNT_VAULT_COOKIE] = encoded
+  updates[ACCOUNT_COUNT_COOKIE] = countStr
+  return updates
 }
 
 export async function middleware(request: NextRequest) {
@@ -139,6 +189,10 @@ export async function middleware(request: NextRequest) {
 
   const hasInteraction = request.nextUrl.searchParams.has("interaction")
   const hasOidcError = request.nextUrl.searchParams.has("error")
+  const hasAccountAction =
+    request.nextUrl.searchParams.get("add_account") === "1" ||
+    request.nextUrl.searchParams.get("switch") === "1" ||
+    request.nextUrl.searchParams.get("prompt") === "select_account"
 
   // If landing on /login with unauthorized query param (and not an OIDC interaction), clear stale cookies
   if (
@@ -177,6 +231,7 @@ export async function middleware(request: NextRequest) {
     isProtected,
     hasInteraction,
     hasOidcError,
+    hasAccountAction,
     consoleUrl: getConsoleUrl(),
     signinUrl: getSigninUrl(),
     profileUrl: getProfileUrl(),
@@ -203,10 +258,13 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
-  // Redirect authenticated requests away from /login to /dashboard unless completing an OIDC interaction or displaying an OIDC error
-  if (pathname === "/login" && isValidToken && !hasInteraction && !hasOidcError) {
+  // Redirect authenticated requests away from /login to /dashboard unless completing an OIDC interaction, adding/switching accounts, or displaying an OIDC error
+  if (pathname === "/login" && isValidToken && !hasInteraction && !hasOidcError && !hasAccountAction) {
     const response = NextResponse.redirect(new URL("/dashboard", request.url))
-    if (refreshedData) applyRefreshedCookies(response, refreshedData)
+    if (refreshedData) {
+      applyRefreshedCookies(response, refreshedData)
+      await applyRefreshedVaultUpdate(request, response, refreshedData)
+    }
     return response
   }
 
@@ -214,7 +272,10 @@ export async function middleware(request: NextRequest) {
   if (pathname === "/") {
     if (isValidToken) {
       const response = NextResponse.redirect(new URL("/dashboard", request.url))
-      if (refreshedData) applyRefreshedCookies(response, refreshedData)
+      if (refreshedData) {
+        applyRefreshedCookies(response, refreshedData)
+        await applyRefreshedVaultUpdate(request, response, refreshedData)
+      }
       return response
     }
     return NextResponse.redirect(new URL("/login", request.url))
@@ -229,6 +290,13 @@ export async function middleware(request: NextRequest) {
     if (refreshedData.user) {
       cookieUpdates.angkorgate_user = JSON.stringify(refreshedData.user)
     }
+    const preResponse = NextResponse.next()
+    const vaultUpdates = await applyRefreshedVaultUpdate(
+      request,
+      preResponse,
+      refreshedData
+    )
+    Object.assign(cookieUpdates, vaultUpdates)
     requestHeaders.set(
       "cookie",
       buildCookieHeaderWithUpdates(request, cookieUpdates)
@@ -237,6 +305,15 @@ export async function middleware(request: NextRequest) {
       request: { headers: requestHeaders },
     })
     applyRefreshedCookies(response, refreshedData)
+    for (const [k, v] of Object.entries(vaultUpdates)) {
+      response.cookies.set(
+        k,
+        v,
+        buildAuthCookieOptions({
+          maxAge: refreshedData.refreshTokenExpiresIn || 7 * 24 * 60 * 60,
+        })
+      )
+    }
     return response
   }
 
