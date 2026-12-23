@@ -33,6 +33,7 @@ import {
   adminRevokeOtherUserSessionsAction,
   adminRevokeAllUserSessionsAction,
 } from "../server/users-actions"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface UserSessionsCardProps {
   userId: string
@@ -66,6 +67,12 @@ export function UserSessionsCard({
     type: "success" | "error"
     text: string
   } | null>(null)
+  const [confirmTarget, setConfirmTarget] = useState<
+    | { mode: "one"; session: UserSession }
+    | { mode: "others"; keepSessionId?: string }
+    | { mode: "all" }
+    | null
+  >(null)
 
   const refreshSessions = useCallback(async () => {
     setLoading(true)
@@ -77,68 +84,53 @@ export function UserSessionsCard({
     }
   }, [userId])
 
-  const handleRevokeOne = async (sessionId: string) => {
-    setActionId(sessionId)
+  const handleConfirmSessionAction = async () => {
+    if (!confirmTarget) return { success: false, message: "No session action selected." }
     setFeedback(null)
-    const res = await adminRevokeUserSessionAction(userId, sessionId)
-    setActionId(null)
 
-    if (res.success) {
-      setFeedback({ type: "success", text: res.message || "Session revoked." })
-      setSessions((prev) => prev.filter((s) => s.id !== sessionId))
-    } else {
-      setFeedback({
-        type: "error",
-        text: res.message || "Failed to revoke session.",
-      })
+    if (confirmTarget.mode === "one") {
+      const sessionId = confirmTarget.session.id
+      setActionId(sessionId)
+      const res = await adminRevokeUserSessionAction(userId, sessionId)
+      setActionId(null)
+      if (res.success) {
+        setFeedback({ type: "success", text: res.message || "Session revoked." })
+        setSessions((prev) => prev.filter((s) => s.id !== sessionId))
+        return { success: true }
+      }
+      return { success: false, message: res.message || "Failed to revoke session." }
     }
-  }
 
-  const handleRevokeOthers = async (keepSessionId?: string) => {
-    setBulkAction("others")
-    setFeedback(null)
-    const res = await adminRevokeOtherUserSessionsAction(userId, keepSessionId)
-    setBulkAction(null)
-
-    if (res.success) {
-      setFeedback({
-        type: "success",
-        text: res.message || "All other sessions revoked.",
-      })
-      await refreshSessions()
-    } else {
-      setFeedback({
-        type: "error",
-        text: res.message || "Failed to revoke other sessions.",
-      })
-    }
-  }
-
-  const handleRevokeAll = async () => {
-    if (
-      !confirm(
-        "Revoke ALL active refresh token sessions for this user? They will be forced to sign in again on every device."
+    if (confirmTarget.mode === "others") {
+      setBulkAction("others")
+      const res = await adminRevokeOtherUserSessionsAction(
+        userId,
+        confirmTarget.keepSessionId
       )
-    ) {
-      return
+      setBulkAction(null)
+      if (res.success) {
+        setFeedback({
+          type: "success",
+          text: res.message || "All other sessions revoked.",
+        })
+        await refreshSessions()
+        return { success: true }
+      }
+      return { success: false, message: res.message || "Failed to revoke other sessions." }
     }
+
     setBulkAction("all")
-    setFeedback(null)
     const res = await adminRevokeAllUserSessionsAction(userId)
     setBulkAction(null)
-
     if (res.success) {
       setFeedback({
         type: "success",
         text: res.message || "All sessions revoked.",
       })
       setSessions([])
-    } else {
-      setFeedback({
-        type: "error",
-        text: res.message || "Failed to revoke all sessions.",
-      })
+      return { success: true }
     }
+    return { success: false, message: res.message || "Failed to revoke all sessions." }
   }
 
   const hasCurrentSession = sessions.some((s) => s.isCurrent)
@@ -185,7 +177,7 @@ export function UserSessionsCard({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => handleRevokeOthers()}
+                onClick={() => setConfirmTarget({ mode: "others" })}
                 disabled={bulkAction !== null}
                 className="font-mono text-xs gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
               >
@@ -203,7 +195,7 @@ export function UserSessionsCard({
                 type="button"
                 variant="destructive"
                 size="sm"
-                onClick={handleRevokeAll}
+                onClick={() => setConfirmTarget({ mode: "all" })}
                 disabled={bulkAction !== null}
                 className="font-mono text-xs gap-1.5"
               >
@@ -324,7 +316,9 @@ export function UserSessionsCard({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleRevokeOthers(session.id)}
+                        onClick={() =>
+                          setConfirmTarget({ mode: "others", keepSessionId: session.id })
+                        }
                         disabled={bulkAction !== null || actionId === session.id}
                         className="font-mono text-xs h-8 text-muted-foreground hover:text-foreground"
                         title="Keep this session and revoke all other sessions"
@@ -336,7 +330,7 @@ export function UserSessionsCard({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleRevokeOne(session.id)}
+                      onClick={() => setConfirmTarget({ mode: "one", session })}
                       disabled={actionId === session.id || bulkAction !== null}
                       className="font-mono text-xs h-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                     >
@@ -354,6 +348,36 @@ export function UserSessionsCard({
           </div>
         )}
       </CardContent>
+
+      <ConfirmDeleteDialog
+        open={Boolean(confirmTarget)}
+        onOpenChange={(next) => {
+          if (!next) setConfirmTarget(null)
+        }}
+        title={
+          confirmTarget?.mode === "all"
+            ? "Revoke All User Sessions"
+            : confirmTarget?.mode === "others"
+              ? "Revoke Other User Sessions"
+              : "Revoke Refresh Session"
+        }
+        description={
+          confirmTarget?.mode === "all"
+            ? "Revoke ALL active refresh token sessions for this user? They will be forced to sign in again on every device."
+            : confirmTarget?.mode === "others"
+              ? "Revoke all other refresh token sessions while keeping the selected session active?"
+              : "Immediately terminate this session? The device will need to re-authenticate."
+        }
+        confirmText={confirmTarget?.mode === "all" ? "REVOKE ALL" : "REVOKE"}
+        confirmButtonLabel={
+          confirmTarget?.mode === "all"
+            ? "Revoke All Sessions"
+            : confirmTarget?.mode === "others"
+              ? "Revoke Others"
+              : "Revoke Session"
+        }
+        onConfirm={handleConfirmSessionAction}
+      />
     </Card>
   )
 }

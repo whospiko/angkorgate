@@ -48,6 +48,7 @@ import {
   type TenantWorkspace,
 } from "../types/tenants.types"
 import { useTenantContext } from "./tenant-context"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface TenantsManagerProps {
   tenants: TenantWorkspace[]
@@ -69,6 +70,8 @@ export function TenantsManager({ tenants, currentUserId }: TenantsManagerProps) 
 
   // Edit Dialog state
   const [editTarget, setEditTarget] = React.useState<TenantWorkspace | null>(null)
+  const [deleteTenantTarget, setDeleteTenantTarget] = React.useState<TenantWorkspace | null>(null)
+  const [removeMemberTarget, setRemoveMemberTarget] = React.useState<TenantMemberItem | null>(null)
   const [editName, setEditName] = React.useState("")
   const [editDesc, setEditDesc] = React.useState("")
   const [editActive, setEditActive] = React.useState(true)
@@ -147,21 +150,17 @@ export function TenantsManager({ tenants, currentUserId }: TenantsManagerProps) 
     }
   }
 
-  const handleDeleteTenant = async (tenant: TenantWorkspace) => {
-    if (
-      !confirm(
-        `Delete workspace "${tenant.name}" (${tenant.slug})? Existing applications will stay decoupled unless reassigned.`
-      )
-    ) {
-      return
-    }
+  const handleConfirmDeleteTenant = async () => {
+    if (!deleteTenantTarget) return { success: false, message: "No workspace selected." }
+    const tenant = deleteTenantTarget
     setError(null)
     setBusyId(tenant.id)
     try {
       const res = await deleteTenantAction(tenant.id)
       if (!res.success) {
-        setError(res.error || "Failed to delete workspace")
+        return { success: false, message: res.error || "Failed to delete workspace" }
       }
+      return { success: true }
     } finally {
       setBusyId(null)
     }
@@ -218,16 +217,18 @@ export function TenantsManager({ tenants, currentUserId }: TenantsManagerProps) 
     setMembers(list)
   }
 
-  const handleRemoveMember = async (userId: string) => {
-    if (!membersTarget) return
+  const handleConfirmRemoveMember = async () => {
+    if (!membersTarget || !removeMemberTarget) {
+      return { success: false, message: "No member selected." }
+    }
     setError(null)
-    const res = await removeTenantMemberAction(membersTarget.id, userId)
+    const res = await removeTenantMemberAction(membersTarget.id, removeMemberTarget.userId)
     if (!res.success) {
-      setError(res.error || "Failed to remove member")
-      return
+      return { success: false, message: res.error || "Failed to remove member" }
     }
     const list = await getTenantMembers(membersTarget.id)
     setMembers(list)
+    return { success: true }
   }
 
   const canManageWorkspace = (tenant: TenantWorkspace) =>
@@ -405,7 +406,7 @@ export function TenantsManager({ tenants, currentUserId }: TenantsManagerProps) 
                           variant="ghost"
                           size="icon"
                           disabled={busyId === tenant.id}
-                          onClick={() => void handleDeleteTenant(tenant)}
+                          onClick={() => setDeleteTenantTarget(tenant)}
                           title="Delete workspace"
                           className="h-7 w-7 rounded-none text-destructive hover:text-destructive"
                         >
@@ -671,7 +672,7 @@ export function TenantsManager({ tenants, currentUserId }: TenantsManagerProps) 
                               type="button"
                               variant="ghost"
                               size="icon"
-                              onClick={() => void handleRemoveMember(m.userId)}
+                              onClick={() => setRemoveMemberTarget(m)}
                               className="h-7 w-7 rounded-none text-destructive"
                               title="Remove member"
                             >
@@ -688,6 +689,51 @@ export function TenantsManager({ tenants, currentUserId }: TenantsManagerProps) 
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTenantTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTenantTarget(null)
+        }}
+        title="Delete Workspace"
+        description={
+          <>
+            Delete workspace{" "}
+            <strong className="text-foreground">{deleteTenantTarget?.name}</strong> (
+            <code className="font-mono text-foreground">{deleteTenantTarget?.slug}</code>)? Existing
+            applications will stay decoupled unless reassigned.
+          </>
+        }
+        confirmText={deleteTenantTarget?.slug || "DELETE"}
+        confirmLabel="workspace slug"
+        confirmButtonLabel="Delete Workspace"
+        onConfirm={handleConfirmDeleteTenant}
+      />
+
+      <ConfirmDeleteDialog
+        open={Boolean(removeMemberTarget)}
+        onOpenChange={(next) => {
+          if (!next) setRemoveMemberTarget(null)
+        }}
+        title="Remove Workspace Member"
+        description={
+          <>
+            Remove{" "}
+            <strong className="text-foreground">
+              {removeMemberTarget?.user?.email ||
+                removeMemberTarget?.user?.fullName ||
+                removeMemberTarget?.userId}
+            </strong>{" "}
+            from <strong className="text-foreground">{membersTarget?.name}</strong>?
+          </>
+        }
+        confirmText={
+          removeMemberTarget?.user?.email || "REMOVE"
+        }
+        confirmLabel={removeMemberTarget?.user?.email ? "member email" : undefined}
+        confirmButtonLabel="Remove Member"
+        onConfirm={handleConfirmRemoveMember}
+      />
     </div>
   )
 }

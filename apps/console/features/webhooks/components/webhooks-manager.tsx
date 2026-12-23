@@ -33,6 +33,7 @@ import {
   testWebhookEndpointAction,
   toggleWebhookEndpointAction,
 } from "../server/webhooks-actions"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 const AVAILABLE_EVENTS = [
   { id: "employee.onboarded", label: "employee.onboarded (HR Staff)" },
@@ -61,6 +62,7 @@ export function WebhooksManager({
   ])
   const [creating, setCreating] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<WebhookEndpoint | null>(null)
   const [selectedEndpoint, setSelectedEndpoint] = useState<WebhookEndpoint | null>(null)
   const [deliveries, setDeliveries] = useState<WebhookDelivery[]>([])
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(
@@ -301,12 +303,9 @@ export function WebhooksManager({
                           <Button
                             size="icon-xs"
                             variant="ghost"
-                            onClick={async () => {
-                              await deleteWebhookEndpointAction(ep.id)
-                              if (selectedEndpoint?.id === ep.id) setSelectedEndpoint(null)
-                              router.refresh()
-                            }}
+                            onClick={() => setDeleteTarget(ep)}
                             className="text-destructive hover:bg-destructive/10"
+                            title={`Delete ${ep.name}`}
                           >
                             <RiDeleteBinLine className="size-3.5" />
                           </Button>
@@ -395,6 +394,37 @@ export function WebhooksManager({
           </CardContent>
         </Card>
       )}
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title="Delete Webhook Endpoint"
+        description={
+          <>
+            Permanently delete webhook endpoint{" "}
+            <strong className="text-foreground">{deleteTarget?.name}</strong> (
+            <code className="font-mono text-foreground break-all">{deleteTarget?.url}</code>)?
+          </>
+        }
+        confirmText={deleteTarget?.name?.trim() || "DELETE"}
+        confirmLabel={deleteTarget?.name?.trim() ? "endpoint name" : undefined}
+        confirmButtonLabel="Delete Endpoint"
+        onConfirm={async () => {
+          if (!deleteTarget) return { success: false, message: "No webhook endpoint selected." }
+          const targetId = deleteTarget.id
+          setBusyId(targetId)
+          const res = await deleteWebhookEndpointAction(targetId)
+          setBusyId(null)
+          if (!res.success) {
+            return { success: false, message: res.message || "Failed to delete webhook endpoint." }
+          }
+          if (selectedEndpoint?.id === targetId) setSelectedEndpoint(null)
+          router.refresh()
+          return { success: true }
+        }}
+      />
     </div>
   )
 }

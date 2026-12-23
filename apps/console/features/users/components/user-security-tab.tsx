@@ -30,6 +30,7 @@ import {
 } from "../server/users-actions"
 import { PasskeyManager } from "./passkey-manager"
 import { UserSessionsCard } from "./user-sessions-card"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface UserSecurityTabProps {
   user: User
@@ -55,7 +56,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
   const [currentActive, setCurrentActive] = useState(user.isActive)
 
   // Delete account state
-  const [deleting, setDeleting] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
 
   // Generate strong random password helper
   const generateStrongPassword = () => {
@@ -142,25 +143,14 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
   }
 
   // Handle Account Deletion
-  const handleDeleteUser = async () => {
-    const promptEmail = user.email || user.id
-    if (!confirm(`Are you absolutely sure you want to permanently delete user "${promptEmail}"? This action cannot be undone.`)) {
-      return
+  const handleConfirmDeleteUser = async () => {
+    const res = await deleteUserAction(user.id)
+    if (res.success) {
+      router.push("/users")
+      router.refresh()
+      return { success: true }
     }
-
-    setDeleting(true)
-    try {
-      const res = await deleteUserAction(user.id)
-      if (res.success) {
-        router.push("/users")
-      } else {
-        alert(res.message || "Failed to delete user account.")
-      }
-    } catch (err: any) {
-      alert(err.message || "An error occurred during account deletion.")
-    } finally {
-      setDeleting(false)
-    }
+    return { success: false, message: res.message || "Failed to delete user account." }
   }
 
   const failedAttempts = user.failedAttempts ?? user.failedLoginAttempts ?? 0
@@ -420,16 +410,36 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
 
             <Button
               variant="destructive"
-              onClick={handleDeleteUser}
-              disabled={deleting}
+              onClick={() => setDeleteDialogOpen(true)}
               className="gap-2 font-mono text-xs shrink-0"
             >
               <RiDeleteBinLine className="size-4" />
-              <span>{deleting ? "Deleting Account..." : "Delete Account"}</span>
+              <span>Delete Account</span>
             </Button>
           </div>
         </CardContent>
       </Card>
+
+      <ConfirmDeleteDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        title="Delete User Account"
+        description={
+          <>
+            Irrevocably delete{" "}
+            <strong className="text-foreground">{user.email || user.phone || user.id}</strong>,
+            all active credentials, sessions, and security tokens.
+          </>
+        }
+        confirmText={user.email || user.phone || user.id}
+        confirmLabel={user.email ? "account email" : user.phone ? "phone number" : "user ID"}
+        consequences={[
+          "Access is revoked immediately across all workspaces and connected applications.",
+          "If linked to an employee record, that record will be unlinked automatically.",
+        ]}
+        confirmButtonLabel="Delete Account"
+        onConfirm={handleConfirmDeleteUser}
+      />
     </div>
   )
 }

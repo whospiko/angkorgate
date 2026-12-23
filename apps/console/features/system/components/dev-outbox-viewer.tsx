@@ -30,6 +30,7 @@ import {
   getDevOutboxAction,
   type DevOutboxMessage,
 } from "../server/dev-outbox-actions"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 export function DevOutboxViewer({
   initialMessages,
@@ -40,6 +41,7 @@ export function DevOutboxViewer({
   const [filter, setFilter] = useState<"all" | "email" | "sms">("all")
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [loading, setLoading] = useState(false)
+  const [clearDialogOpen, setClearDialogOpen] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
@@ -59,13 +61,15 @@ export function DevOutboxViewer({
     return () => clearInterval(timer)
   }, [autoRefresh, refresh])
 
-  const handleClear = async () => {
+  const handleConfirmClear = async () => {
     setLoading(true)
     const res = await clearDevOutboxAction()
+    setLoading(false)
     if (res.success) {
       setMessages([])
+      return { success: true }
     }
-    setLoading(false)
+    return { success: false, message: res.message || "Failed to clear dev outbox." }
   }
 
   const copyText = async (key: string, text: string) => {
@@ -140,7 +144,7 @@ export function DevOutboxViewer({
             type="button"
             variant="outline"
             size="sm"
-            onClick={handleClear}
+            onClick={() => setClearDialogOpen(true)}
             disabled={loading || messages.length === 0}
             className="font-mono text-xs gap-1.5 text-destructive hover:text-destructive"
           >
@@ -285,6 +289,16 @@ export function DevOutboxViewer({
           ))}
         </div>
       )}
+
+      <ConfirmDeleteDialog
+        open={clearDialogOpen}
+        onOpenChange={setClearDialogOpen}
+        title="Clear Dev Outbox"
+        description="Clear all captured development email and SMS messages from the local outbox?"
+        confirmText="CLEAR"
+        confirmButtonLabel="Clear Outbox"
+        onConfirm={handleConfirmClear}
+      />
     </div>
   )
 }

@@ -229,13 +229,14 @@ describe('UsersService', () => {
     });
 
     describe('remove (soft delete)', () => {
-        it('unlinks employees and soft-deletes the user', async () => {
+        it('unlinks employees, cleans memberships/app-access, and soft-deletes the user', async () => {
             repo.findOne.mockResolvedValue({ id: 'u1', email: 'test@example.com' });
             repo.softDelete.mockResolvedValue({ affected: 1 });
 
             await service.remove('u1');
 
             expect(mockDataSource.transaction).toHaveBeenCalled();
+            expect(repo.delete).toHaveBeenCalledWith({ userId: 'u1' });
             expect(repo.softDelete).toHaveBeenCalledWith('u1');
         });
 

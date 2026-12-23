@@ -24,6 +24,7 @@ import {
   RiArrowLeftRightLine,
 } from "@remixicon/react"
 import { OAuthProviderIcon } from "@/components/oauth-provider-icon"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import type { User, LinkedAccount, LinkedSocialAccount } from "../types/users.types"
 import {
   updateUserAction,
@@ -46,6 +47,8 @@ export function UserInfoTab({
   oauthAccounts = [],
 }: UserInfoTabProps) {
   const [unlinkingProvider, setUnlinkingProvider] = useState<string | null>(null)
+  const [unlinkTarget, setUnlinkTarget] = useState<string | null>(null)
+  const [unlinkedProviders, setUnlinkedProviders] = useState<Set<string>>(() => new Set())
   const [unlinkFeedback, setUnlinkFeedback] = useState<string | null>(null)
   const [email, setEmail] = useState(user.email || "")
   const [phone, setPhone] = useState(user.phone || user.phoneNumber || "")
@@ -330,13 +333,15 @@ export function UserInfoTab({
             </div>
           )}
 
-          {oauthAccounts.length === 0 ? (
+          {oauthAccounts.filter((a) => !unlinkedProviders.has(a.provider)).length === 0 ? (
             <div className="rounded-none border border-dashed border-border/60 bg-muted/10 p-4 font-mono text-xs text-muted-foreground">
               No external social providers linked. This user signs in using local credentials (email/phone + password or passkey).
             </div>
           ) : (
             <div className="space-y-2.5">
-              {oauthAccounts.map((acc) => {
+              {oauthAccounts
+                .filter((a) => !unlinkedProviders.has(a.provider))
+                .map((acc) => {
                 const rawUsername =
                   typeof acc.rawProfile?.username === "string"
                     ? `@${acc.rawProfile.username}`
@@ -381,15 +386,9 @@ export function UserInfoTab({
                       size="sm"
                       className="text-destructive hover:text-destructive font-mono text-xs gap-1.5 shrink-0 w-fit"
                       disabled={unlinkingProvider === acc.provider}
-                      onClick={async () => {
-                        if (!confirm(`Unlink ${acc.provider} from this user?`)) return
-                        setUnlinkingProvider(acc.provider)
+                      onClick={() => {
                         setUnlinkFeedback(null)
-                        const res = await adminUnlinkUserOAuthAction(user.id, acc.provider)
-                        setUnlinkingProvider(null)
-                        if (!res.success && res.message) {
-                          setUnlinkFeedback(res.message)
-                        }
+                        setUnlinkTarget(acc.provider)
                       }}
                     >
                       <RiDeleteBinLine className="size-3.5" />
@@ -400,6 +399,37 @@ export function UserInfoTab({
               })}
             </div>
           )}
+
+          <ConfirmDeleteDialog
+            open={Boolean(unlinkTarget)}
+            onOpenChange={(next) => {
+              if (!next) setUnlinkTarget(null)
+            }}
+            title="Unlink Social Provider"
+            description={
+              <>
+                Unlink <strong className="text-foreground uppercase">{unlinkTarget}</strong> from{" "}
+                <strong className="text-foreground">{user.email || user.phone || user.id}</strong>?
+                The user will no longer be able to sign in using this external provider.
+              </>
+            }
+            confirmText={unlinkTarget || "UNLINK"}
+            confirmLabel="provider code"
+            confirmButtonLabel="Unlink Provider"
+            onConfirm={async () => {
+              if (!unlinkTarget) return { success: false, message: "No provider selected" }
+              const target = unlinkTarget
+              setUnlinkingProvider(target)
+              setUnlinkFeedback(null)
+              const res = await adminUnlinkUserOAuthAction(user.id, target)
+              setUnlinkingProvider(null)
+              if (!res.success) {
+                return { success: false, message: res.message || "Failed to unlink provider." }
+              }
+              setUnlinkedProviders((prev) => new Set(prev).add(target))
+              return { success: true }
+            }}
+          />
         </CardContent>
       </Card>
 

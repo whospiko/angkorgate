@@ -37,6 +37,7 @@ import {
   updateJobTitleAction,
   deleteJobTitleAction,
 } from "../server/employees-actions"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface JobTitlesManagerProps {
   jobTitles: JobTitle[]
@@ -68,6 +69,7 @@ export function JobTitlesManager({
   const [editLoading, setEditLoading] = useState(false)
 
   const [deletingCode, setDeletingCode] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<JobTitle | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const availableCategories = useMemo(() => {
@@ -130,15 +132,20 @@ export function JobTitlesManager({
     }
   }
 
-  const handleDelete = async (code: string) => {
-    if (!confirm(`Are you sure you want to delete job title "${code}"?`)) return
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return { success: false, message: "No job title selected." }
+    const code = deleteTarget.code
     setDeletingCode(code)
     setActionError(null)
     try {
       const res = await deleteJobTitleAction(code)
       if (!res.success) {
-        setActionError(res.message || "Failed to delete job title (it may be assigned to an employee)")
+        return {
+          success: false,
+          message: res.message || "Failed to delete job title (it may be assigned to an employee)",
+        }
       }
+      return { success: true }
     } finally {
       setDeletingCode(null)
     }
@@ -342,7 +349,7 @@ export function JobTitlesManager({
                         size="icon-xs"
                         variant="ghost"
                         disabled={deletingCode === jt.code}
-                        onClick={() => handleDelete(jt.code)}
+                        onClick={() => setDeleteTarget(jt)}
                         className="text-destructive hover:bg-destructive/10"
                       >
                         <RiDeleteBinLine className="size-3.5" />
@@ -435,6 +442,25 @@ export function JobTitlesManager({
           </DialogContent>
         </Dialog>
       )}
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title="Delete Job Title"
+        description={
+          <>
+            Delete job title{" "}
+            <strong className="text-foreground">{deleteTarget?.name}</strong> (
+            <code className="font-mono text-foreground">{deleteTarget?.code}</code>)?
+          </>
+        }
+        confirmText={deleteTarget?.code || "DELETE"}
+        confirmLabel="job title code"
+        confirmButtonLabel="Delete Job Title"
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }

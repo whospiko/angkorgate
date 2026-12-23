@@ -32,6 +32,7 @@ import {
 } from "@remixicon/react"
 import { revokeApiKeyAction, deleteApiKeyAction } from "../server/api-keys-actions"
 import type { ApiKey } from "../types/api-keys.types"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface ApiKeysTableProps {
   apiKeys: ApiKey[]
@@ -44,6 +45,11 @@ export function ApiKeysTable({
 }: ApiKeysTableProps) {
   const [search, setSearch] = useState("")
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [confirmTarget, setConfirmTarget] = useState<
+    | { mode: "revoke"; key: ApiKey }
+    | { mode: "delete"; key: ApiKey }
+    | null
+  >(null)
 
   const filteredKeys = apiKeys.filter((k) => {
     const q = search.toLowerCase()
@@ -61,18 +67,21 @@ export function ApiKeysTable({
     setTimeout(() => setCopiedId(null), 2000)
   }
 
-  const handleRevoke = async (id: string) => {
-    if (confirm("Are you sure you want to revoke this API key immediately? Integration requests using this key will be refused.")) {
-      await revokeApiKeyAction(id)
-      if (onRefresh) onRefresh()
+  const handleConfirmAction = async () => {
+    if (!confirmTarget) return { success: false, message: "No API key selected." }
+    const { mode, key } = confirmTarget
+    const res =
+      mode === "revoke"
+        ? await revokeApiKeyAction(key.id)
+        : await deleteApiKeyAction(key.id)
+    if (!res.success) {
+      return {
+        success: false,
+        message: res.message || `Failed to ${mode} API key.`,
+      }
     }
-  }
-
-  const handleDelete = async (id: string) => {
-    if (confirm("Are you sure you want to permanently delete this API key?")) {
-      await deleteApiKeyAction(id)
-      if (onRefresh) onRefresh()
-    }
+    if (onRefresh) onRefresh()
+    return { success: true }
   }
 
   return (
@@ -253,7 +262,7 @@ export function ApiKeysTable({
                           <DropdownMenuSeparator />
                           {key.status === "ACTIVE" && (
                             <DropdownMenuItem
-                              onClick={() => handleRevoke(key.id)}
+                              onClick={() => setConfirmTarget({ mode: "revoke", key })}
                               className="gap-2 text-amber-500 cursor-pointer focus:text-amber-500"
                             >
                               <RiCloseCircleLine className="size-4" />
@@ -261,7 +270,7 @@ export function ApiKeysTable({
                             </DropdownMenuItem>
                           )}
                           <DropdownMenuItem
-                            onClick={() => handleDelete(key.id)}
+                            onClick={() => setConfirmTarget({ mode: "delete", key })}
                             className="gap-2 text-destructive cursor-pointer focus:text-destructive"
                           >
                             <RiDeleteBinLine className="size-4" />
@@ -277,6 +286,45 @@ export function ApiKeysTable({
           </TableBody>
         </Table>
       </div>
+
+      <ConfirmDeleteDialog
+        open={Boolean(confirmTarget)}
+        onOpenChange={(next) => {
+          if (!next) setConfirmTarget(null)
+        }}
+        title={
+          confirmTarget?.mode === "revoke" ? "Revoke API Key" : "Delete API Key"
+        }
+        description={
+          confirmTarget?.mode === "revoke" ? (
+            <>
+              Immediately revoke API key{" "}
+              <strong className="text-foreground">{confirmTarget.key.name}</strong>? Integration
+              requests using this key will be refused.
+            </>
+          ) : (
+            <>
+              Permanently delete API key{" "}
+              <strong className="text-foreground">{confirmTarget?.key.name}</strong>? This action
+              cannot be undone.
+            </>
+          )
+        }
+        confirmText={
+          confirmTarget?.mode === "revoke"
+            ? "REVOKE"
+            : confirmTarget?.key.name?.trim() || confirmTarget?.key.keyPrefix || "DELETE"
+        }
+        confirmLabel={
+          confirmTarget?.mode === "delete" && confirmTarget.key.name?.trim()
+            ? "key name"
+            : undefined
+        }
+        confirmButtonLabel={
+          confirmTarget?.mode === "revoke" ? "Revoke Key" : "Delete Key"
+        }
+        onConfirm={handleConfirmAction}
+      />
     </div>
   )
 }

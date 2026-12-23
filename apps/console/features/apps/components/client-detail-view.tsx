@@ -33,6 +33,7 @@ import { ScopesPanel } from "./detail/scopes-panel"
 import { SdkQuickstartPanel } from "./detail/sdk-quickstart-panel"
 import { RedirectSimulatorPanel } from "./detail/redirect-simulator-panel"
 import { KeycloakExportPanel } from "./detail/keycloak-export-panel"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import {
   buildKeycloakExportJson,
   getAppDetailHref,
@@ -294,14 +295,9 @@ export function ClientDetailView({
     }
   }
 
-  const handleDeleteApp = async () => {
-    if (
-      !confirm(
-        `Are you sure you want to permanently delete client application "${app.appCode}"?`
-      )
-    ) {
-      return
-    }
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+
+  const handleConfirmDeleteApp = async () => {
     setActionError(null)
     setDeletingApp(true)
     const res = await deleteAppAction(app.appCode)
@@ -309,9 +305,9 @@ export function ClientDetailView({
     if (res.success) {
       router.push("/apps")
       router.refresh()
-    } else {
-      setActionError(res.message || "Failed to delete application.")
+      return { success: true }
     }
+    return { success: false, message: res.message || "Failed to delete application." }
   }
 
   const handleRegenerate = async () => {
@@ -556,7 +552,7 @@ export function ClientDetailView({
             deletingApp={deletingApp}
             onReset={handleResetSettings}
             onSave={handleSaveSettings}
-            onDelete={handleDeleteApp}
+            onDelete={() => setDeleteDialogOpen(true)}
           />
         </TabsContent>
 
@@ -626,6 +622,27 @@ export function ClientDetailView({
           <KeycloakExportPanel appCode={app.appCode} exportJson={keycloakExportJson} />
         </TabsContent>
       </Tabs>
+
+      <ConfirmDeleteDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        title="Delete Client Application"
+        description={
+          <>
+            Permanently delete client application{" "}
+            <strong className="text-foreground">{app.name || app.appCode}</strong> (
+            <code className="font-mono text-foreground">{app.appCode}</code>)?
+          </>
+        }
+        confirmText={app.appCode}
+        confirmLabel="app code"
+        consequences={[
+          "OIDC configuration, client secrets, and user access assignments will be deleted immediately.",
+          "Existing applications relying on this Client ID will stop authenticating immediately.",
+        ]}
+        confirmButtonLabel={`Delete ${app.appCode}`}
+        onConfirm={handleConfirmDeleteApp}
+      />
     </div>
   )
 }

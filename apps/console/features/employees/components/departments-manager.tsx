@@ -36,6 +36,7 @@ import {
   updateDepartmentAction,
   deleteDepartmentAction,
 } from "../server/employees-actions"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface DepartmentsManagerProps {
   departments: Department[]
@@ -65,6 +66,7 @@ export function DepartmentsManager({
   const [editLoading, setEditLoading] = useState(false)
 
   const [deletingCode, setDeletingCode] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Department | null>(null)
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(
     null
   )
@@ -115,15 +117,17 @@ export function DepartmentsManager({
     }
   }
 
-  const handleDelete = async (code: string) => {
-    if (!confirm(`Are you sure you want to delete department "${code}"?`)) return
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return { success: false, message: "No department selected." }
+    const code = deleteTarget.code
     setDeletingCode(code)
     setFeedback(null)
     try {
       const res = await deleteDepartmentAction(code)
       if (!res.success) {
-        setFeedback({ type: "error", message: res.message || "Failed to delete department" })
+        return { success: false, message: res.message || "Failed to delete department" }
       }
+      return { success: true }
     } finally {
       setDeletingCode(null)
     }
@@ -312,7 +316,7 @@ export function DepartmentsManager({
                         size="icon-xs"
                         variant="ghost"
                         disabled={deletingCode === d.code}
-                        onClick={() => handleDelete(d.code)}
+                        onClick={() => setDeleteTarget(d)}
                         className="text-destructive hover:bg-destructive/10"
                       >
                         <RiDeleteBinLine className="size-3.5" />
@@ -413,6 +417,25 @@ export function DepartmentsManager({
           </DialogContent>
         </Dialog>
       )}
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title="Delete Department"
+        description={
+          <>
+            Delete department{" "}
+            <strong className="text-foreground">{deleteTarget?.name}</strong> (
+            <code className="font-mono text-foreground">{deleteTarget?.code}</code>)?
+          </>
+        }
+        confirmText={deleteTarget?.code || "DELETE"}
+        confirmLabel="department code"
+        confirmButtonLabel="Delete Department"
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }

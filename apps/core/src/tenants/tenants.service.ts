@@ -361,23 +361,25 @@ export class TenantsService {
             order: { createdAt: 'ASC' },
         });
 
-        return members.map((m) => ({
-            id: m.id,
-            tenantId: m.tenantId,
-            userId: m.userId,
-            role: m.role,
-            invitedByUserId: m.invitedByUserId ?? null,
-            createdAt: m.createdAt,
-            user: m.user
-                ? {
-                      id: m.user.id,
-                      email: m.user.email,
-                      fullName: m.user.fullName ?? null,
-                      avatarUrl: m.user.avatarUrl ?? null,
-                      isActive: m.user.isActive,
-                  }
-                : undefined,
-        }));
+        return members
+            .filter((m) => Boolean(m.user))
+            .map((m) => ({
+                id: m.id,
+                tenantId: m.tenantId,
+                userId: m.userId,
+                role: m.role,
+                invitedByUserId: m.invitedByUserId ?? null,
+                createdAt: m.createdAt,
+                user: m.user
+                    ? {
+                          id: m.user.id,
+                          email: m.user.email,
+                          fullName: m.user.fullName ?? null,
+                          avatarUrl: m.user.avatarUrl ?? null,
+                          isActive: m.user.isActive,
+                      }
+                    : undefined,
+            }));
     }
 
     async addMember(

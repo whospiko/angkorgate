@@ -24,6 +24,7 @@ import {
 import type { CacheStatus } from "../types/system.types"
 import { purgeCacheAction } from "../server/runtime-config-actions"
 import { StepUpVerificationDialog } from "@/features/auth/components/step-up-dialog"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface CacheMetricsViewProps {
   cache: CacheStatus
@@ -40,6 +41,7 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
   const [showRaw, setShowRaw] = React.useState(false)
   const [stepUpOpen, setStepUpOpen] = React.useState(false)
   const [pendingPurge, setPendingPurge] = React.useState(false)
+  const [purgeDialogOpen, setPurgeDialogOpen] = React.useState(false)
 
   const handleRefresh = () => {
     setRefreshing(true)
@@ -55,15 +57,17 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
     if (res.stepUpRequired) {
       setPendingPurge(true)
       setStepUpOpen(true)
-      return
+      return { success: true }
+    }
+    if (!res.success) {
+      return { success: false, message: res.message || "Failed to purge cache." }
     }
     setFeedback({
-      type: res.success ? "success" : "error",
+      type: "success",
       message: res.message,
     })
-    if (res.success) {
-      router.refresh()
-    }
+    router.refresh()
+    return { success: true }
   }
 
   return (
@@ -96,7 +100,7 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
             type="button"
             variant="destructive"
             size="sm"
-            onClick={handlePurge}
+            onClick={() => setPurgeDialogOpen(true)}
             disabled={purging}
             className="font-mono text-xs gap-1.5"
           >
@@ -275,6 +279,16 @@ export function CacheMetricsView({ cache }: CacheMetricsViewProps) {
           </CardContent>
         )}
       </Card>
+      <ConfirmDeleteDialog
+        open={purgeDialogOpen}
+        onOpenChange={setPurgeDialogOpen}
+        title="Purge System Cache"
+        description="Flush all cached RBAC, OIDC, and application entries? Subsequent requests will rebuild cache from the primary database."
+        confirmText="PURGE"
+        confirmButtonLabel="Purge Cache"
+        onConfirm={handlePurge}
+      />
+
       <StepUpVerificationDialog
         open={stepUpOpen}
         onOpenChange={(open) => {

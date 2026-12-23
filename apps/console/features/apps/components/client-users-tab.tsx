@@ -30,6 +30,7 @@ import {
   setAppUsersAction,
   updateAppAction,
 } from "../server/apps-actions"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface ClientUsersTabProps {
   appCode: string
@@ -58,6 +59,11 @@ export function ClientUsersTab({
   const [togglingPolicy, setTogglingPolicy] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [removingUserId, setRemovingUserId] = useState<string | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<
+    | { mode: "one"; user: AppAssignedUser }
+    | { mode: "all" }
+    | null
+  >(null)
   const [clearingAll, setClearingAll] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null
@@ -149,38 +155,32 @@ export function ClientUsersTab({
     setAssigning(false)
   }
 
-  const handleRemoveUser = async (user: AppAssignedUser) => {
-    setRemovingUserId(user.id)
+  const handleConfirmRemove = async () => {
+    if (!removeTarget) return { success: false, message: "No user target selected." }
     setFeedback(null)
 
-    const res = await removeAppUserAction(appCode, user.id)
-    setRemovingUserId(null)
+    if (removeTarget.mode === "one") {
+      const user = removeTarget.user
+      setRemovingUserId(user.id)
+      const res = await removeAppUserAction(appCode, user.id)
+      setRemovingUserId(null)
 
-    if (res.success) {
-      onAssignedUsersChange(assignedUsers.filter((u) => u.id !== user.id))
-      setFeedback({
-        type: "success",
-        text: `Removed ${user.email || user.fullName || user.id} from ${appCode}.`,
-      })
-    } else {
-      setFeedback({
-        type: "error",
-        text: res.message || "Failed to remove user assignment.",
-      })
+      if (res.success) {
+        onAssignedUsersChange(assignedUsers.filter((u) => u.id !== user.id))
+        setFeedback({
+          type: "success",
+          text: `Removed ${user.email || user.fullName || user.id} from ${appCode}.`,
+        })
+        return { success: true }
+      }
+      return {
+        success: false,
+        message: res.message || "Failed to remove user assignment.",
+      }
     }
-  }
 
-  const handleClearAll = async () => {
-    if (assignedUsers.length === 0) return
-    if (
-      !confirm(
-        `Remove all ${assignedUsers.length} assigned user(s) from "${appCode}"?`
-      )
-    ) {
-      return
-    }
+    if (assignedUsers.length === 0) return { success: true }
     setClearingAll(true)
-    setFeedback(null)
     const res = await setAppUsersAction(appCode, [])
     setClearingAll(false)
 
@@ -190,11 +190,11 @@ export function ClientUsersTab({
         type: "success",
         text: `Cleared all user assignments for ${appCode}.`,
       })
-    } else {
-      setFeedback({
-        type: "error",
-        text: res.message || "Failed to clear assigned users.",
-      })
+      return { success: true }
+    }
+    return {
+      success: false,
+      message: res.message || "Failed to clear assigned users.",
     }
   }
 
@@ -369,7 +369,7 @@ export function ClientUsersTab({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleClearAll}
+                onClick={() => setRemoveTarget({ mode: "all" })}
                 disabled={clearingAll}
                 className="h-9 px-2.5 font-mono text-xs text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/10"
               >
@@ -444,7 +444,7 @@ export function ClientUsersTab({
                       variant="ghost"
                       size="sm"
                       disabled={isRemoving}
-                      onClick={() => handleRemoveUser(user)}
+                      onClick={() => setRemoveTarget({ mode: "one", user })}
                       className="h-7 px-2 font-mono text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
                     >
                       {isRemoving ? (
@@ -463,6 +463,51 @@ export function ClientUsersTab({
           )}
         </div>
       </div>
+
+      <ConfirmDeleteDialog
+        open={Boolean(removeTarget)}
+        onOpenChange={(next) => {
+          if (!next) setRemoveTarget(null)
+        }}
+        title={
+          removeTarget?.mode === "all"
+            ? "Remove All Assigned Users"
+            : "Remove User Access"
+        }
+        description={
+          removeTarget?.mode === "all" ? (
+            <>
+              Remove all <strong className="text-foreground">{assignedUsers.length}</strong>{" "}
+              assigned user(s) from{" "}
+              <code className="font-mono text-foreground">{appCode}</code>?
+            </>
+          ) : (
+            <>
+              Remove{" "}
+              <strong className="text-foreground">
+                {removeTarget?.user.email ||
+                  removeTarget?.user.fullName ||
+                  removeTarget?.user.id}
+              </strong>{" "}
+              from <code className="font-mono text-foreground">{appCode}</code>?
+            </>
+          )
+        }
+        confirmText={
+          removeTarget?.mode === "all"
+            ? "REMOVE ALL"
+            : removeTarget?.user.email || removeTarget?.user.phone || "REMOVE"
+        }
+        confirmLabel={
+          removeTarget?.mode === "one" && removeTarget.user.email
+            ? "user email"
+            : undefined
+        }
+        confirmButtonLabel={
+          removeTarget?.mode === "all" ? "Remove All Users" : "Remove User"
+        }
+        onConfirm={handleConfirmRemove}
+      />
     </div>
   )
 }

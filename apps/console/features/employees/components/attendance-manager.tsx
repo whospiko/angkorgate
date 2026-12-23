@@ -64,6 +64,7 @@ import {
   updateAttendanceLogAction,
   updateAttendancePolicyAction,
 } from "../server/employees-actions"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import type {
   AttendanceLog,
   AttendancePolicy,
@@ -154,7 +155,8 @@ export function AttendanceManager({
   const [clockNote, setClockNote] = React.useState("")
   const [filterEmpId, setFilterEmpId] = React.useState("")
   const [showDeleted, setShowDeleted] = React.useState(false)
-  const [deletingLogId, setDeletingLogId] = React.useState<string | null>(null)
+  const [deleteLogTarget, setDeleteLogTarget] = React.useState<AttendanceLog | null>(null)
+  const [deletePolicyTarget, setDeletePolicyTarget] = React.useState<AttendancePolicy | null>(null)
   const [deleteReason, setDeleteReason] = React.useState("")
 
   // Edit Attendance Log Dialog State
@@ -262,19 +264,17 @@ export function AttendanceManager({
     router.push(`${pathname}${qs}`)
   }
 
-  const handleConfirmDeleteLog = (logId: string) => {
+  const handleConfirmDeleteLog = async () => {
+    if (!deleteLogTarget) return { success: false, message: "No attendance log selected." }
     setBanner(null)
-    startTransition(async () => {
-      const res = await softDeleteAttendanceLogAction(logId, deleteReason)
-      if (!res.success) {
-        setBanner({ type: "err", text: res.message || "Failed to delete attendance log" })
-        return
-      }
-      setDeletingLogId(null)
-      setDeleteReason("")
-      setBanner({ type: "ok", text: "Attendance log soft-deleted (audit tracked)." })
-      await refreshAttendanceData()
-    })
+    const res = await softDeleteAttendanceLogAction(deleteLogTarget.id, deleteReason)
+    if (!res.success) {
+      return { success: false, message: res.message || "Failed to delete attendance log" }
+    }
+    setDeleteReason("")
+    setBanner({ type: "ok", text: "Attendance log soft-deleted (audit tracked)." })
+    await refreshAttendanceData()
+    return { success: true }
   }
 
   const handleRestoreLog = (logId: string) => {
@@ -473,17 +473,16 @@ export function AttendanceManager({
     })
   }
 
-  const handleDeletePolicy = (id: string) => {
+  const handleConfirmDeletePolicy = async () => {
+    if (!deletePolicyTarget) return { success: false, message: "No policy selected." }
     setBanner(null)
-    startTransition(async () => {
-      const res = await deleteAttendancePolicyAction(id)
-      if (!res.success) {
-        setBanner({ type: "err", text: res.message || "Failed to delete policy" })
-        return
-      }
-      setBanner({ type: "ok", text: "Attendance policy deleted." })
-      await refreshAttendanceData()
-    })
+    const res = await deleteAttendancePolicyAction(deletePolicyTarget.id)
+    if (!res.success) {
+      return { success: false, message: res.message || "Failed to delete policy" }
+    }
+    setBanner({ type: "ok", text: "Attendance policy deleted." })
+    await refreshAttendanceData()
+    return { success: true }
   }
 
   const handleClock = (mode: "in" | "out") => {
@@ -857,37 +856,6 @@ export function AttendanceManager({
                                 <RiRefreshLine className="mr-1 size-3.5" />
                                 Restore
                               </Button>
-                            ) : deletingLogId === log.id ? (
-                              <div className="flex items-center justify-end gap-1.5">
-                                <Input
-                                  value={deleteReason}
-                                  onChange={(e) => setDeleteReason(e.target.value)}
-                                  placeholder="Reason (optional)"
-                                  className="h-7 w-32 text-[11px] font-mono"
-                                />
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="destructive"
-                                  disabled={isPending}
-                                  onClick={() => handleConfirmDeleteLog(log.id)}
-                                  className="h-7 px-2 font-mono text-[11px]"
-                                >
-                                  Confirm
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => {
-                                    setDeletingLogId(null)
-                                    setDeleteReason("")
-                                  }}
-                                  className="h-7 px-2 font-mono text-[11px]"
-                                >
-                                  Cancel
-                                </Button>
-                              </div>
                             ) : (
                               <div className="flex items-center justify-end gap-1">
                                 <Button
@@ -906,8 +874,8 @@ export function AttendanceManager({
                                   size="sm"
                                   disabled={isPending}
                                   onClick={() => {
-                                    setDeletingLogId(log.id)
                                     setDeleteReason("")
+                                    setDeleteLogTarget(log)
                                   }}
                                   title="Soft delete attendance log"
                                 >
@@ -1073,7 +1041,7 @@ export function AttendanceManager({
                           variant="ghost"
                           size="sm"
                           disabled={isPending}
-                          onClick={() => handleDeletePolicy(pol.id)}
+                          onClick={() => setDeletePolicyTarget(pol)}
                           className="text-rose-600 dark:text-rose-400 hover:text-rose-600"
                         >
                           <RiDeleteBinLine className="mr-1 size-3.5" />
@@ -1715,6 +1683,62 @@ export function AttendanceManager({
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteLogTarget)}
+        onOpenChange={(next) => {
+          if (!next) {
+            setDeleteLogTarget(null)
+            setDeleteReason("")
+          }
+        }}
+        title="Soft Delete Attendance Log"
+        description={
+          <>
+            Soft-delete attendance log for{" "}
+            <strong className="text-foreground">
+              {deleteLogTarget?.employee?.fullName ||
+                (deleteLogTarget?.clockInAt
+                  ? new Date(deleteLogTarget.clockInAt).toLocaleString()
+                  : "this record")}
+            </strong>
+            ? This action is audit-tracked and can be restored by an administrator.
+          </>
+        }
+        confirmText="DELETE"
+        confirmButtonLabel="Soft Delete Log"
+        onConfirm={handleConfirmDeleteLog}
+      >
+        <div className="space-y-1.5">
+          <Label className="font-mono text-[11px] text-muted-foreground">
+            Audit Reason (optional)
+          </Label>
+          <Input
+            value={deleteReason}
+            onChange={(e) => setDeleteReason(e.target.value)}
+            placeholder="e.g. Duplicate test punch"
+            className="h-8 font-mono text-xs"
+          />
+        </div>
+      </ConfirmDeleteDialog>
+
+      <ConfirmDeleteDialog
+        open={Boolean(deletePolicyTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeletePolicyTarget(null)
+        }}
+        title="Delete Attendance Policy"
+        description={
+          <>
+            Delete attendance policy{" "}
+            <strong className="text-foreground">{deletePolicyTarget?.name}</strong>?
+          </>
+        }
+        confirmText={deletePolicyTarget?.name?.trim() || "DELETE"}
+        confirmLabel={deletePolicyTarget?.name?.trim() ? "policy name" : undefined}
+        confirmButtonLabel="Delete Policy"
+        onConfirm={handleConfirmDeletePolicy}
+      />
     </div>
   )
 }

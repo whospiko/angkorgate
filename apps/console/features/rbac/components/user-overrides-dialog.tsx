@@ -30,6 +30,7 @@ import {
   setUserOverrideAction,
   clearUserOverrideAction,
 } from "../server/rbac-actions"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface UserOverridesDialogProps {
   allPermissions: Permission[]
@@ -58,6 +59,7 @@ export function UserOverridesDialog({
   // Form for adding a new override
   const [overridePermCode, setOverridePermCode] = useState("")
   const [overrideEffect, setOverrideEffect] = useState<"GRANT" | "REVOKE">("GRANT")
+  const [clearTargetCode, setClearTargetCode] = useState<string | null>(null)
 
   const handleFetchUser = async (targetId?: string) => {
     const idToFetch = (targetId || userId).trim()
@@ -105,18 +107,20 @@ export function UserOverridesDialog({
     }
   }
 
-  const handleClearOverride = async (code: string) => {
-    if (!queriedUserId) return
+  const handleConfirmClearOverride = async () => {
+    if (!queriedUserId || !clearTargetCode) {
+      return { success: false, message: "No override selected." }
+    }
     setSaving(true)
     setError(null)
 
-    const res = await clearUserOverrideAction(queriedUserId, code)
+    const res = await clearUserOverrideAction(queriedUserId, clearTargetCode)
     setSaving(false)
     if (res.success) {
       await handleFetchUser(queriedUserId)
-    } else {
-      setError(res.message || "Failed to clear override")
+      return { success: true }
     }
+    return { success: false, message: res.message || "Failed to clear override." }
   }
 
   return (
@@ -268,7 +272,7 @@ export function UserOverridesDialog({
                           size="icon"
                           className="size-7 text-destructive hover:text-destructive hover:bg-destructive/10"
                           disabled={saving}
-                          onClick={() => handleClearOverride(ov.permissionCode)}
+                          onClick={() => setClearTargetCode(ov.permissionCode)}
                           title="Clear Override"
                         >
                           <RiDeleteBinLine className="size-3.5" />
@@ -360,6 +364,25 @@ export function UserOverridesDialog({
           )}
         </div>
       </DialogContent>
+
+      <ConfirmDeleteDialog
+        open={Boolean(clearTargetCode)}
+        onOpenChange={(next) => {
+          if (!next) setClearTargetCode(null)
+        }}
+        title="Clear Permission Override"
+        description={
+          <>
+            Remove the explicit permission override for{" "}
+            <code className="font-mono text-foreground">{clearTargetCode}</code>? Effective access
+            will fall back to assigned roles.
+          </>
+        }
+        confirmText={clearTargetCode || "DELETE"}
+        confirmLabel="permission code"
+        confirmButtonLabel="Clear Override"
+        onConfirm={handleConfirmClearOverride}
+      />
     </Dialog>
   )
 }

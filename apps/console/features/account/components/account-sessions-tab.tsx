@@ -32,6 +32,7 @@ import {
   revokeOtherSessionsAction,
   logoutAllSessionsAction,
 } from "../server/account-actions"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 function getDeviceIcon(deviceType: SessionDeviceType) {
   switch (deviceType) {
@@ -57,6 +58,11 @@ export function AccountSessionsTab() {
     type: "success" | "error"
     message: string
   } | null>(null)
+  const [confirmTarget, setConfirmTarget] = useState<
+    | { mode: "one"; session: AccountSession }
+    | { mode: "others" }
+    | null
+  >(null)
 
   const loadSessions = useCallback(async () => {
     setLoading(true)
@@ -77,26 +83,27 @@ export function AccountSessionsTab() {
     }
   }, [])
 
-  const handleRevokeOne = async (sessionId: string) => {
-    setActionId(sessionId)
-    setFeedback(null)
-    const res = await revokeSessionAction(sessionId)
-    setActionId(null)
-
-    if (res.success) {
-      setFeedback({ type: "success", message: res.message || "Session terminated." })
-      setSessions((prev) => prev.filter((s) => s.id !== sessionId))
-    } else {
-      setFeedback({ type: "error", message: res.message || "Failed to terminate session." })
-    }
-  }
-
   const hasCurrentSession = sessions.some((s) => s.isCurrent)
   const otherSessionsCount = sessions.filter((s) => !s.isCurrent).length
 
-  const handleRevokeOthers = async () => {
-    setRevokingOthers(true)
+  const handleConfirmSessionAction = async () => {
+    if (!confirmTarget) return { success: false, message: "No session selected." }
     setFeedback(null)
+
+    if (confirmTarget.mode === "one") {
+      const sessionId = confirmTarget.session.id
+      setActionId(sessionId)
+      const res = await revokeSessionAction(sessionId)
+      setActionId(null)
+      if (res.success) {
+        setFeedback({ type: "success", message: res.message || "Session terminated." })
+        setSessions((prev) => prev.filter((s) => s.id !== sessionId))
+        return { success: true }
+      }
+      return { success: false, message: res.message || "Failed to terminate session." }
+    }
+
+    setRevokingOthers(true)
     const res = hasCurrentSession
       ? await revokeOtherSessionsAction()
       : await logoutAllSessionsAction()
@@ -108,12 +115,9 @@ export function AccountSessionsTab() {
         message: res.message || "Other sessions revoked.",
       })
       await loadSessions()
-    } else {
-      setFeedback({
-        type: "error",
-        message: res.message || "Failed to revoke sessions.",
-      })
+      return { success: true }
     }
+    return { success: false, message: res.message || "Failed to revoke sessions." }
   }
 
   return (
@@ -144,7 +148,7 @@ export function AccountSessionsTab() {
               <Button
                 variant="destructive"
                 size="sm"
-                onClick={handleRevokeOthers}
+                onClick={() => setConfirmTarget({ mode: "others" })}
                 disabled={revokingOthers}
                 className="font-mono text-xs gap-1"
               >
@@ -263,7 +267,7 @@ export function AccountSessionsTab() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleRevokeOne(session.id)}
+                        onClick={() => setConfirmTarget({ mode: "one", session })}
                         disabled={actionId === session.id}
                         className="text-xs font-mono text-destructive hover:text-destructive hover:bg-destructive/10 h-8 self-end sm:self-center shrink-0"
                       >
@@ -282,6 +286,34 @@ export function AccountSessionsTab() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDeleteDialog
+        open={Boolean(confirmTarget)}
+        onOpenChange={(next) => {
+          if (!next) setConfirmTarget(null)
+        }}
+        title={
+          confirmTarget?.mode === "others"
+            ? hasCurrentSession
+              ? "Revoke All Other Sessions"
+              : "Revoke All Sessions"
+            : "Revoke Device Session"
+        }
+        description={
+          confirmTarget?.mode === "others"
+            ? "Terminate all other active sessions across your devices?"
+            : "Terminate this browser or app session? That device will be signed out immediately."
+        }
+        confirmText="REVOKE"
+        confirmButtonLabel={
+          confirmTarget?.mode === "others"
+            ? hasCurrentSession
+              ? "Revoke All Other Sessions"
+              : "Revoke All Sessions"
+            : "Revoke Session"
+        }
+        onConfirm={handleConfirmSessionAction}
+      />
     </div>
   )
 }

@@ -26,6 +26,7 @@ import {
   createPublicHolidayAction,
   deletePublicHolidayAction,
 } from "../server/employees-actions"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface PublicHolidaysManagerProps {
   holidays: PublicHoliday[]
@@ -46,6 +47,7 @@ export function PublicHolidaysManager({
   const [isRecurring, setIsRecurring] = useState(false)
   const [creating, setCreating] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<PublicHoliday | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -76,17 +78,19 @@ export function PublicHolidaysManager({
     router.refresh()
   }
 
-  const handleDelete = async (id: string) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return { success: false, message: "No holiday selected." }
+    const id = deleteTarget.id
     setDeletingId(id)
     setError(null)
     const res = await deletePublicHolidayAction(id)
     setDeletingId(null)
 
     if (!res.success) {
-      setError(res.message || "Failed to delete public holiday")
-      return
+      return { success: false, message: res.message || "Failed to delete public holiday" }
     }
     router.refresh()
+    return { success: true }
   }
 
   return (
@@ -206,7 +210,7 @@ export function PublicHolidaysManager({
                       variant="ghost"
                       className="text-destructive hover:text-destructive"
                       disabled={deletingId === h.id}
-                      onClick={() => handleDelete(h.id)}
+                      onClick={() => setDeleteTarget(h)}
                       title="Delete holiday"
                     >
                       {deletingId === h.id ? (
@@ -222,6 +226,24 @@ export function PublicHolidaysManager({
           </Table>
         </div>
       )}
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title="Delete Public Holiday"
+        description={
+          <>
+            Delete public holiday{" "}
+            <strong className="text-foreground">{deleteTarget?.name}</strong> (
+            <code className="font-mono text-foreground">{deleteTarget?.date}</code>)?
+          </>
+        }
+        confirmText="DELETE"
+        confirmButtonLabel="Delete Holiday"
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }

@@ -36,6 +36,7 @@ import { deleteRoleAction, transferRoleWorkspaceAction } from "../server/rbac-ac
 import { CreateRoleDialog } from "./create-role-dialog"
 import { RolePermissionsDialog } from "./role-permissions-dialog"
 import { EditRoleDialog } from "./edit-role-dialog"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface RolesTableProps {
   roles: Role[]
@@ -56,6 +57,8 @@ export function RolesTable({
 }: RolesTableProps) {
   const { tenants, activeTenantId } = useTenantContext()
   const [loadingId, setLoadingId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Role | null>(null)
+  const [deletedRoleIds, setDeletedRoleIds] = useState<Set<string>>(() => new Set())
   const [search, setSearch] = useState("")
   const [workspaceFilter, setWorkspaceFilter] = useState("all")
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
@@ -99,24 +102,33 @@ export function RolesTable({
     return ["all", "_global", ...Array.from(codes).sort()]
   }, [apps, roles])
 
+  const visibleRoles = useMemo(
+    () => (deletedRoleIds.size === 0 ? roles : roles.filter((r) => !deletedRoleIds.has(r.id))),
+    [roles, deletedRoleIds]
+  )
+
   const filteredRoles = useMemo(
     () =>
       filterRbacRoles(
-        roles,
+        visibleRoles,
         selectedApp,
         search,
         showWorkspaceFilter ? workspaceFilter : "all"
       ),
-    [roles, selectedApp, search, showWorkspaceFilter, workspaceFilter]
+    [visibleRoles, selectedApp, search, showWorkspaceFilter, workspaceFilter]
   )
 
-  const handleDelete = async (id: string, code: string) => {
-    if (!confirm(`Delete role "${code}"? This will revoke this role from all assigned users.`)) {
-      return
-    }
-    setLoadingId(id)
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return { success: false, message: "No role selected." }
+    const targetId = deleteTarget.id
+    setLoadingId(targetId)
     try {
-      await deleteRoleAction(id)
+      const res = await deleteRoleAction(targetId)
+      if (!res.success) {
+        return { success: false, message: res.message || "Failed to delete role." }
+      }
+      setDeletedRoleIds((prev) => new Set(prev).add(targetId))
+      return { success: true }
     } finally {
       setLoadingId(null)
     }
@@ -526,7 +538,7 @@ export function RolesTable({
                           className="size-8 rounded-none text-destructive hover:text-destructive hover:bg-destructive/10 disabled:opacity-30 disabled:hover:bg-transparent"
                           disabled={r.isSystem || loadingId === r.id}
                           title={r.isSystem ? "System role cannot be deleted" : "Delete Role"}
-                          onClick={() => handleDelete(r.id, r.code)}
+                          onClick={() => setDeleteTarget(r)}
                         >
                           <RiDeleteBinLine className="size-4" />
                         </Button>
@@ -569,6 +581,25 @@ export function RolesTable({
         onConfirm={({ targetTenantId, appCode }) =>
           transferRoleWorkspaceAction(transferRole!.id, targetTenantId, appCode)
         }
+      />
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title="Delete RBAC Role"
+        description={
+          <>
+            Delete role <strong className="text-foreground">{deleteTarget?.name}</strong> (
+            <code className="font-mono text-foreground">{deleteTarget?.code}</code>)? This will
+            immediately revoke this role from all assigned users.
+          </>
+        }
+        confirmText={deleteTarget?.code || "DELETE"}
+        confirmLabel="role code"
+        confirmButtonLabel="Delete Role"
+        onConfirm={handleConfirmDelete}
       />
     </div>
   )

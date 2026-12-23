@@ -20,6 +20,7 @@ import {
   unlinkMyOAuthAccountAction,
 } from "../server/account-actions"
 import { AccountSettingGroup, AccountSettingRow } from "./account-setting-row"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface AccountLinkedTabProps {
   initialData: MyLinkedOAuthOverview
@@ -49,6 +50,7 @@ export function AccountLinkedTab({ initialData }: AccountLinkedTabProps) {
   const [data, setData] = useState<MyLinkedOAuthOverview>(initialData)
   const [refreshing, setRefreshing] = useState(false)
   const [busyProvider, setBusyProvider] = useState<string | null>(null)
+  const [unlinkTarget, setUnlinkTarget] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{
     type: "success" | "error"
     message: string
@@ -81,7 +83,9 @@ export function AccountLinkedTab({ initialData }: AccountLinkedTabProps) {
     })
   }
 
-  const handleUnlink = async (providerCode: string) => {
+  const handleConfirmUnlink = async () => {
+    if (!unlinkTarget) return { success: false, message: "No provider selected." }
+    const providerCode = unlinkTarget
     setBusyProvider(providerCode)
     setFeedback(null)
     const res = await unlinkMyOAuthAccountAction(providerCode)
@@ -92,11 +96,11 @@ export function AccountLinkedTab({ initialData }: AccountLinkedTabProps) {
         message: res.message || `${formatProviderName(providerCode)} unlinked.`,
       })
       await refresh()
-    } else {
-      setFeedback({
-        type: "error",
-        message: res.message || `Failed to unlink ${formatProviderName(providerCode)}.`,
-      })
+      return { success: true }
+    }
+    return {
+      success: false,
+      message: res.message || `Failed to unlink ${formatProviderName(providerCode)}.`,
     }
   }
 
@@ -186,7 +190,7 @@ export function AccountLinkedTab({ initialData }: AccountLinkedTabProps) {
                       variant="outline"
                       size="sm"
                       disabled={isBusy}
-                      onClick={() => handleUnlink(acc.provider)}
+                      onClick={() => setUnlinkTarget(acc.provider)}
                       className="h-8 gap-1.5 rounded-none border-destructive/40 font-mono text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
                       {isBusy ? (
@@ -240,6 +244,28 @@ export function AccountLinkedTab({ initialData }: AccountLinkedTabProps) {
           })}
         </AccountSettingGroup>
       ) : null}
+
+      <ConfirmDeleteDialog
+        open={Boolean(unlinkTarget)}
+        onOpenChange={(next) => {
+          if (!next) setUnlinkTarget(null)
+        }}
+        title="Unlink Social Identity"
+        description={
+          <>
+            Unlink{" "}
+            <strong className="text-foreground">
+              {unlinkTarget ? formatProviderName(unlinkTarget) : ""}
+            </strong>{" "}
+            from your account? You will no longer be able to sign in with this external provider
+            unless you re-link it later.
+          </>
+        }
+        confirmText={unlinkTarget || "UNLINK"}
+        confirmLabel="provider code"
+        confirmButtonLabel="Unlink Provider"
+        onConfirm={handleConfirmUnlink}
+      />
     </div>
   )
 }

@@ -36,6 +36,7 @@ import {
 } from "../server/rbac-actions"
 import { CreatePermissionDialog } from "./create-permission-dialog"
 import { PermissionDetailsDialog } from "./permission-details-dialog"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface PermissionsTableProps {
   permissions: Permission[]
@@ -62,6 +63,7 @@ export function PermissionsTable({
   const [workspaceFilter, setWorkspaceFilter] = useState<string>("all")
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
   const [deletingCode, setDeletingCode] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Permission | null>(null)
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [duplicatingPermission, setDuplicatingPermission] = useState<Permission | null>(null)
   const [transferPermission, setTransferPermission] = useState<Permission | null>(null)
@@ -139,13 +141,17 @@ export function PermissionsTable({
     [permissions, selectedApp, selectedResource, search, selectedAction, showWorkspaceFilter, workspaceFilter]
   )
 
-  const handleDelete = async (code: string) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return { success: false, message: "No permission selected." }
+    const code = deleteTarget.code
     setDeletingCode(code)
     const res = await deletePermissionAction(code)
     setDeletingCode(null)
     if (res.success) {
       router.refresh()
+      return { success: true }
     }
+    return { success: false, message: res.message || "Failed to delete permission." }
   }
 
   const handleCopyCode = (code: string) => {
@@ -503,7 +509,7 @@ export function PermissionsTable({
                             className="size-7 rounded-none text-muted-foreground hover:text-destructive"
                             aria-label={`Delete permission ${p.code}`}
                             disabled={deletingCode === p.code}
-                            onClick={() => handleDelete(p.code)}
+                            onClick={() => setDeleteTarget(p)}
                           >
                             <RiDeleteBinLine className="size-3.5" />
                           </Button>
@@ -551,6 +557,25 @@ export function PermissionsTable({
             appCode
           )
         }
+      />
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title="Delete Permission"
+        description={
+          <>
+            Permanently delete permission{" "}
+            <code className="font-mono text-foreground">{deleteTarget?.code}</code>? Roles and
+            user overrides referencing this permission will lose it immediately.
+          </>
+        }
+        confirmText={deleteTarget?.code || "DELETE"}
+        confirmLabel="permission code"
+        confirmButtonLabel="Delete Permission"
+        onConfirm={handleConfirmDelete}
       />
     </div>
   )

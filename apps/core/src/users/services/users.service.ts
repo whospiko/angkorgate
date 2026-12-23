@@ -24,6 +24,9 @@ import { UserAppAccessService } from '../../apps/user-app-access.service';
 import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { TenantScopeService } from '../../tenants/tenant-scope.service';
 import { TenantsService } from '../../tenants/tenants.service';
+import { Tenant } from '../../tenants/entities/tenant.entity';
+import { TenantMember } from '../../tenants/entities/tenant-member.entity';
+import { CacheService } from '../../cache/cache.service';
 import {
     generateDefaultCuteAvatarPath,
     isSafeAvatarUrl,
@@ -40,6 +43,7 @@ export class UsersService {
         @Optional() private readonly appAccess?: UserAppAccessService,
         @Optional() private readonly tenantScope?: TenantScopeService,
         @Optional() private readonly tenantsService?: TenantsService,
+        @Optional() private readonly cache?: CacheService,
     ) { }
 
     async assertUserAccess(targetUserId: string, actor?: ActorRequestContext): Promise<void> {
@@ -484,6 +488,11 @@ export class UsersService {
             // Unlink linked employee if present
             await manager.getRepository(Employee).update({ userId: id }, { userId: null });
 
+            // Detach tenant ownership & remove workspace memberships / app assignments
+            await manager.getRepository(Tenant).update({ ownerUserId: id }, { ownerUserId: null });
+            await manager.getRepository(TenantMember).delete({ userId: id });
+            await manager.getRepository(UserAppAccess).delete({ userId: id });
+
             // Invalidate refresh tokens for security
             await manager.getRepository(RefreshToken).update(
                 { userId: id, revokedAt: IsNull() },
@@ -495,7 +504,13 @@ export class UsersService {
             if (result.affected === 0) throw new NotFoundException(`User ${id} not found`);
         });
 
+        await Promise.allSettled([
+            this.cache?.del(`rbac:perms:${id}`),
+            this.cache?.del(`rbac:roles:${id}`),
+        ]);
+
         void this.audit.log({
+            actorId: actor?.userId ?? null,
             action: 'user.delete',
             entity: 'user',
             entityId: id,

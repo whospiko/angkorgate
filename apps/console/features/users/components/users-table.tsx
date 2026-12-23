@@ -43,6 +43,7 @@ import {
 } from "@remixicon/react"
 import { OAuthProviderIcon } from "@/components/oauth-provider-icon"
 import { UserAvatar } from "@/components/user-avatar"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import { TransferWorkspaceDialog, useTenantContext } from "@/features/tenants"
 import {
@@ -82,6 +83,12 @@ export function UsersTable({
   const [workspaceFilter, setWorkspaceFilter] = useState<string>("all")
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
   const [transferUser, setTransferUser] = useState<User | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<User | null>(null)
+  const [deletedUserIds, setDeletedUserIds] = useState<Set<string>>(() => new Set())
+  const [actionBanner, setActionBanner] = useState<{
+    type: "success" | "error"
+    message: string
+  } | null>(null)
 
   const tenantMap = useMemo(
     () => new Map(tenants.map((t) => [t.id, t])),
@@ -121,24 +128,33 @@ export function UsersTable({
     return ["all", "_global", ...Array.from(codes).sort()]
   }, [apps, users])
 
-  const roleOptions = useMemo(() => collectDistinctUserRoles(users), [users])
+  const visibleUsers = useMemo(
+    () => (deletedUserIds.size === 0 ? users : users.filter((u) => !deletedUserIds.has(u.id))),
+    [users, deletedUserIds]
+  )
+
+  const roleOptions = useMemo(() => collectDistinctUserRoles(visibleUsers), [visibleUsers])
 
   const filteredUsers = useMemo(
     () =>
-      filterDirectoryUsers(users, {
+      filterDirectoryUsers(visibleUsers, {
         selectedApp,
         workspaceFilter: showWorkspaceFilter ? workspaceFilter : "all",
         statusFilter,
         roleFilter,
         search,
       }),
-    [users, selectedApp, showWorkspaceFilter, workspaceFilter, statusFilter, roleFilter, search]
+    [visibleUsers, selectedApp, showWorkspaceFilter, workspaceFilter, statusFilter, roleFilter, search]
   )
 
   const handleToggle = async (userId: string, currentActive: boolean) => {
     setLoadingId(userId)
+    setActionBanner(null)
     try {
-      await toggleUserStatusAction(userId, !currentActive)
+      const res = await toggleUserStatusAction(userId, !currentActive)
+      if (!res.success) {
+        setActionBanner({ type: "error", message: res.message || "Failed to update user status" })
+      }
     } finally {
       setLoadingId(null)
     }
@@ -146,18 +162,38 @@ export function UsersTable({
 
   const handleUnlock = async (userId: string) => {
     setLoadingId(userId)
+    setActionBanner(null)
     try {
-      await unlockUserAction(userId)
+      const res = await unlockUserAction(userId)
+      if (!res.success) {
+        setActionBanner({ type: "error", message: res.message || "Failed to unlock user account" })
+      }
     } finally {
       setLoadingId(null)
     }
   }
 
-  const handleDelete = async (userId: string, email: string) => {
-    if (!confirm(`Are you sure you want to delete user "${email}"?`)) return
-    setLoadingId(userId)
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return { success: false, message: "No account selected" }
+    const targetId = deleteTarget.id
+    const targetLabel = deleteTarget.email || deleteTarget.phone || deleteTarget.fullName || targetId
+    setLoadingId(targetId)
+    setActionBanner(null)
     try {
-      await deleteUserAction(userId)
+      const res = await deleteUserAction(targetId)
+      if (!res.success) {
+        return { success: false, message: res.message || "Failed to delete user account." }
+      }
+      setDeletedUserIds((prev) => {
+        const next = new Set(prev)
+        next.add(targetId)
+        return next
+      })
+      setActionBanner({
+        type: "success",
+        message: `Account "${targetLabel}" has been deleted.`,
+      })
+      return { success: true }
     } finally {
       setLoadingId(null)
     }
@@ -267,13 +303,33 @@ export function UsersTable({
 
       <div className="font-mono text-xs text-muted-foreground shrink-0">
         Showing <strong className="text-foreground">{filteredUsers.length}</strong> of{" "}
-        <strong className="text-foreground">{users.length}</strong> users
+        <strong className="text-foreground">{visibleUsers.length}</strong> users
       </div>
     </div>
   )
 
   return (
     <div className="space-y-4">
+      {actionBanner && (
+        <div
+          role={actionBanner.type === "error" ? "alert" : "status"}
+          className={`flex items-center justify-between gap-2 rounded-none border px-3.5 py-2.5 font-mono text-xs ${
+            actionBanner.type === "success"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              : "border-destructive/40 bg-destructive/10 text-destructive"
+          }`}
+        >
+          <span>{actionBanner.message}</span>
+          <button
+            type="button"
+            onClick={() => setActionBanner(null)}
+            className="cursor-pointer opacity-75 hover:opacity-100"
+            aria-label="Dismiss notification"
+          >
+            <RiCloseLine className="size-4" />
+          </button>
+        </div>
+      )}
       {/* Standalone App Scope Filter Dropdown (hidden when controlled by UsersDirectoryView) */}
       {!isControlledApp && appFilters.length > 2 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -652,7 +708,7 @@ export function UsersTable({
                             <DropdownMenuSeparator />
                             <DropdownMenuGroup>
                               <DropdownMenuItem
-                                onClick={() => handleDelete(u.id, u.email || u.id)}
+                                onClick={() => setDeleteTarget(u)}
                                 className="text-destructive focus:text-destructive"
                               >
                                 <RiDeleteBinLine className="mr-2 size-4" /> Delete Account
@@ -682,6 +738,31 @@ export function UsersTable({
         onConfirm={({ targetTenantId }) =>
           transferUserWorkspaceAction(transferUser!.id, targetTenantId)
         }
+      />
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title="Delete User Account"
+        description={
+          <>
+            This will permanently deactivate and soft-delete{" "}
+            <strong className="text-foreground">
+              {deleteTarget?.email || deleteTarget?.phone || deleteTarget?.fullName || deleteTarget?.id}
+            </strong>
+            .
+          </>
+        }
+        confirmText={deleteTarget?.email || deleteTarget?.phone || deleteTarget?.id || "DELETE"}
+        confirmLabel={deleteTarget?.email ? "account email" : deleteTarget?.phone ? "phone number" : "user ID"}
+        consequences={[
+          "All active refresh sessions and workspace memberships will be revoked immediately.",
+          "Any linked employee record will be unlinked automatically.",
+        ]}
+        confirmButtonLabel="Delete Account"
+        onConfirm={handleConfirmDelete}
       />
     </div>
   )

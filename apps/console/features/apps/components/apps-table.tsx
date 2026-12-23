@@ -49,6 +49,7 @@ import {
 import { getAppDetailHref } from "../lib/client-detail.helpers"
 import { SecretDisplayField } from "@/components/secret-field"
 import { TransferWorkspaceDialog, useTenantContext } from "@/features/tenants"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface AppsTableProps {
   apps: AppSetting[]
@@ -60,6 +61,7 @@ export function AppsTable({ apps }: AppsTableProps) {
   const [loadingCode, setLoadingCode] = useState<string | null>(null)
   const [revealedSecret, setRevealedSecret] = useState<{ [code: string]: string }>({})
   const [transferApp, setTransferApp] = useState<AppSetting | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<AppSetting | null>(null)
   const [search, setSearch] = useState("")
   const [workspaceFilter, setWorkspaceFilter] = useState("all")
 
@@ -92,11 +94,17 @@ export function AppsTable({ apps }: AppsTableProps) {
     router.push(getAppDetailHref(appCode))
   }
 
-  const handleDelete = async (code: string) => {
-    if (!confirm(`Are you sure you want to delete client app "${code}"?`)) return
+  const handleConfirmDeleteApp = async () => {
+    if (!deleteTarget) return { success: false, message: "No application selected." }
+    const code = deleteTarget.appCode
     setLoadingCode(code)
     try {
-      await deleteAppAction(code)
+      const res = await deleteAppAction(code)
+      if (!res.success) {
+        return { success: false, message: res.message || "Failed to delete application." }
+      }
+      router.refresh()
+      return { success: true }
     } finally {
       setLoadingCode(null)
     }
@@ -400,7 +408,7 @@ export function AppsTable({ apps }: AppsTableProps) {
                       <DropdownMenuSeparator />
                       <DropdownMenuGroup>
                         <DropdownMenuItem
-                          onClick={() => handleDelete(app.appCode)}
+                          onClick={() => setDeleteTarget(app)}
                           className="text-destructive focus:text-destructive"
                         >
                           <RiDeleteBinLine className="mr-2 size-4" /> Delete Client
@@ -428,6 +436,29 @@ export function AppsTable({ apps }: AppsTableProps) {
         onConfirm={({ targetTenantId }) =>
           transferAppWorkspaceAction(transferApp!.appCode, targetTenantId)
         }
+      />
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title="Delete Client Application"
+        description={
+          <>
+            Permanently delete client application{" "}
+            <strong className="text-foreground">{deleteTarget?.name || deleteTarget?.appCode}</strong>{" "}
+            (<code className="font-mono text-foreground">{deleteTarget?.appCode}</code>)?
+          </>
+        }
+        confirmText={deleteTarget?.appCode || "DELETE"}
+        confirmLabel="app code"
+        consequences={[
+          "OIDC configuration, client secrets, and user access assignments will be deleted immediately.",
+          "Applications relying on this Client ID will stop authenticating.",
+        ]}
+        confirmButtonLabel="Delete Client"
+        onConfirm={handleConfirmDeleteApp}
       />
     </div>
   )

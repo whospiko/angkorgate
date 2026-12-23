@@ -24,6 +24,7 @@ import {
 } from "../server/oauth-providers-actions"
 import { OAuthProviderIcon } from "./provider-icon"
 import { EditOAuthProviderDialog } from "./edit-oauth-provider-dialog"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface OAuthProvidersTableProps {
   providers: OAuthProvider[]
@@ -36,6 +37,7 @@ export function OAuthProvidersTable({
 }: OAuthProvidersTableProps) {
   const [loadingCode, setLoadingCode] = useState<string | null>(null)
   const [editingProvider, setEditingProvider] = useState<OAuthProvider | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<OAuthProvider | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const handleToggle = async (code: string) => {
@@ -51,15 +53,17 @@ export function OAuthProvidersTable({
     }
   }
 
-  const handleDelete = async (code: string) => {
-    if (!confirm(`Delete OAuth provider "${code}"?`)) return
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return { success: false, message: "No provider selected." }
+    const code = deleteTarget.code
     setLoadingCode(code)
     setActionError(null)
     try {
       const res = await deleteOAuthProviderAction(code)
-      if (!res.success && res.message) {
-        setActionError(res.message)
+      if (!res.success) {
+        return { success: false, message: res.message || "Failed to delete OAuth provider." }
       }
+      return { success: true }
     } finally {
       setLoadingCode(null)
     }
@@ -164,7 +168,7 @@ export function OAuthProvidersTable({
                       size="icon"
                       className="size-8 text-destructive hover:text-destructive"
                       disabled={loadingCode === p.code}
-                      onClick={() => handleDelete(p.code)}
+                      onClick={() => setDeleteTarget(p)}
                       title={`Delete ${p.name}`}
                     >
                       <RiDeleteBinLine className="size-4" />
@@ -188,6 +192,26 @@ export function OAuthProvidersTable({
           }}
         />
       )}
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title="Delete OAuth Provider"
+        description={
+          <>
+            Delete external OAuth provider{" "}
+            <strong className="text-foreground">{deleteTarget?.name || deleteTarget?.code}</strong>{" "}
+            (<code className="font-mono text-foreground">{deleteTarget?.code}</code>)? Users will
+            no longer be able to sign in with this provider.
+          </>
+        }
+        confirmText={deleteTarget?.code || "DELETE"}
+        confirmLabel="provider code"
+        confirmButtonLabel="Delete Provider"
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }

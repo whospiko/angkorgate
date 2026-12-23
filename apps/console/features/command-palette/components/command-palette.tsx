@@ -45,6 +45,7 @@ import {
   type CommandUserMatch,
   type StaticCommandEntry,
 } from "../types/command-palette.types"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface PaletteRow {
   id: string
@@ -115,6 +116,7 @@ export function CommandPalette({
   const [maintenanceMode, setMaintenanceMode] = React.useState(
     initialMaintenanceMode
   )
+  const [purgeConfirmOpen, setPurgeConfirmOpen] = React.useState(false)
   const [users, setUsers] = React.useState<CommandUserMatch[]>([])
   const [employees, setEmployees] = React.useState<CommandEmployeeMatch[]>([])
   const [apps, setApps] = React.useState<CommandAppMatch[]>([])
@@ -235,14 +237,7 @@ export function CommandPalette({
       }
 
       if (entry.actionId === "purge-cache") {
-        setActionBusy(entry.id)
-        setFeedback(null)
-        const res = await purgeCacheAction()
-        setActionBusy(null)
-        setFeedback({
-          type: res.success ? "success" : "error",
-          message: res.message,
-        })
+        setPurgeConfirmOpen(true)
         return
       }
 
@@ -252,7 +247,7 @@ export function CommandPalette({
         window.dispatchEvent(new CustomEvent("angkorgate:open-command-help"))
       }
     },
-    [maintenanceMode, pathname, router]
+    [maintenanceMode, router]
   )
 
   const filteredStatic = React.useMemo(
@@ -404,6 +399,7 @@ export function CommandPalette({
   }, [rows])
 
   return (
+    <>
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={false}
@@ -556,5 +552,29 @@ export function CommandPalette({
         </div>
       </DialogContent>
     </Dialog>
+
+    <ConfirmDeleteDialog
+      open={purgeConfirmOpen}
+      onOpenChange={setPurgeConfirmOpen}
+      title="Purge System Cache"
+      description="Flush all cached RBAC, OIDC, and application entries? Subsequent requests will rebuild cache from the primary database."
+      confirmText="PURGE"
+      confirmButtonLabel="Purge Cache"
+      onConfirm={async () => {
+        setActionBusy("action:purge-cache")
+        setFeedback(null)
+        const res = await purgeCacheAction()
+        setActionBusy(null)
+        if (!res.success) {
+          return { success: false, message: res.message || "Failed to purge cache." }
+        }
+        setFeedback({
+          type: "success",
+          message: res.message,
+        })
+        return { success: true }
+      }}
+    />
+    </>
   )
 }

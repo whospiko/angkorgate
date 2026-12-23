@@ -64,6 +64,7 @@ import {
 } from "../server/employees-actions"
 import { downloadCsvFile } from "@/lib/csv-download"
 import { UserAvatar } from "@/components/user-avatar"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import { CreateEmployeeDialog } from "./create-employee-dialog"
 import { BulkImportEmployeesDialog } from "./bulk-import-employees-dialog"
 import { EditEmployeeDialog } from "./edit-employee-dialog"
@@ -174,6 +175,7 @@ export function EmployeesOverview({
   const [selectedViewEmployee, setSelectedViewEmployee] = useState<Employee | null>(null)
   const [selectedEditEmployee, setSelectedEditEmployee] = useState<Employee | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const [searchText, setSearchText] = useState(initialSearch)
@@ -268,20 +270,18 @@ export function EmployeesOverview({
     )
   }
 
-  const handleDelete = async (emp: Employee) => {
-    if (
-      !confirm(
-        `Are you sure you want to delete employee "${emp.fullName}" (${emp.employeeCode})?`
-      )
-    )
-      return
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return { success: false, message: "No employee selected." }
+    const emp = deleteTarget
     setDeletingId(emp.id)
     setActionError(null)
     try {
       const res = await deleteEmployeeAction(emp.id)
       if (!res.success) {
-        setActionError(res.message || "Failed to delete employee")
+        return { success: false, message: res.message || "Failed to delete employee" }
       }
+      router.refresh()
+      return { success: true }
     } finally {
       setDeletingId(null)
     }
@@ -811,7 +811,7 @@ export function EmployeesOverview({
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
                                     variant="destructive"
-                                    onClick={() => handleDelete(emp)}
+                                    onClick={() => setDeleteTarget(emp)}
                                   >
                                     <RiDeleteBinLine className="size-4" /> Delete
                                   </DropdownMenuItem>
@@ -924,6 +924,25 @@ export function EmployeesOverview({
           onOpenChange={(open) => !open && setSelectedEditEmployee(null)}
         />
       )}
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title="Delete Employee Record"
+        description={
+          <>
+            Delete employee{" "}
+            <strong className="text-foreground">{deleteTarget?.fullName}</strong> (
+            <code className="font-mono text-foreground">{deleteTarget?.employeeCode}</code>)?
+          </>
+        }
+        confirmText={deleteTarget?.employeeCode || "DELETE"}
+        confirmLabel="employee code"
+        confirmButtonLabel="Delete Employee"
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }

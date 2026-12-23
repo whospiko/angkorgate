@@ -76,6 +76,7 @@ import type {
   EmployeeDocument,
   EmployeeDocumentType,
 } from "../types/employees.types"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface EmployeeDetailsDialogProps {
   employee: Employee
@@ -119,6 +120,14 @@ export function EmployeeDetailsDialog({
   const [status, setStatus] = useState<EmploymentStatus>(employee.employmentStatus || "ACTIVE")
   const [statusLoading, setStatusLoading] = useState(false)
   const [feedbackError, setFeedbackError] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { kind: "position"; positionId: string; label: string }
+    | { kind: "attribute"; key: string }
+    | { kind: "schedule"; scheduleId: string; label: string }
+    | { kind: "override"; overrideId: string; date: string }
+    | { kind: "document"; docId: string; title: string }
+    | null
+  >(null)
 
   // User linking
   const [linkedUserId, setLinkedUserId] = useState<string | null>(employee.userId ?? null)
@@ -287,15 +296,64 @@ export function EmployeeDetailsDialog({
     }
   }
 
-  const handleRemovePosition = async (positionId: string) => {
+  const handleConfirmDeleteTarget = async () => {
+    if (!deleteTarget) return { success: false, message: "No item selected." }
     setFeedbackError(null)
-    const res = await removePositionAction(employee.id, positionId)
-    if (res.success) {
-      const refreshed = await getEmployeePositions(employee.id)
-      setPositions(refreshed)
-      if (expandedPosId === positionId) setExpandedPosId(null)
-    } else {
-      setFeedbackError(res.message || "Failed to remove position")
+
+    switch (deleteTarget.kind) {
+      case "position": {
+        const res = await removePositionAction(employee.id, deleteTarget.positionId)
+        if (!res.success) {
+          return { success: false, message: res.message || "Failed to remove position" }
+        }
+        const refreshed = await getEmployeePositions(employee.id)
+        setPositions(refreshed)
+        if (expandedPosId === deleteTarget.positionId) setExpandedPosId(null)
+        return { success: true }
+      }
+      case "attribute": {
+        if (!expandedPosId) return { success: false, message: "No position selected." }
+        const res = await deletePositionAttributeAction(
+          employee.id,
+          expandedPosId,
+          deleteTarget.key
+        )
+        if (!res.success) {
+          return { success: false, message: res.message || "Failed to delete position attribute" }
+        }
+        setPosAttrs((prev) => {
+          const next = { ...prev }
+          delete next[deleteTarget.key]
+          return next
+        })
+        return { success: true }
+      }
+      case "schedule": {
+        const res = await deleteScheduleAction(employee.id, deleteTarget.scheduleId)
+        if (!res.success) {
+          return { success: false, message: res.message || "Failed to delete schedule" }
+        }
+        setSchedules((prev) => prev.filter((s) => s.id !== deleteTarget.scheduleId))
+        return { success: true }
+      }
+      case "override": {
+        const res = await deleteScheduleOverrideAction(employee.id, deleteTarget.overrideId)
+        if (!res.success) {
+          return { success: false, message: res.message || "Failed to delete schedule override" }
+        }
+        setOverrides((prev) => prev.filter((o) => o.id !== deleteTarget.overrideId))
+        return { success: true }
+      }
+      case "document": {
+        setDocActionId(deleteTarget.docId)
+        const res = await deleteEmployeeDocumentAction(employee.id, deleteTarget.docId)
+        setDocActionId(null)
+        if (!res.success) {
+          return { success: false, message: res.message || "Failed to delete document" }
+        }
+        setDocuments((prev) => prev.filter((d) => d.id !== deleteTarget.docId))
+        return { success: true }
+      }
     }
   }
 
@@ -328,21 +386,6 @@ export function EmployeeDetailsDialog({
       setAttrValue("")
     } else {
       setFeedbackError(res.message || "Failed to set position attribute")
-    }
-  }
-
-  const handleDeletePositionAttribute = async (key: string) => {
-    if (!expandedPosId) return
-    setFeedbackError(null)
-    const res = await deletePositionAttributeAction(employee.id, expandedPosId, key)
-    if (res.success) {
-      setPosAttrs((prev) => {
-        const next = { ...prev }
-        delete next[key]
-        return next
-      })
-    } else {
-      setFeedbackError(res.message || "Failed to delete position attribute")
     }
   }
 
@@ -390,16 +433,6 @@ export function EmployeeDetailsDialog({
     }
   }
 
-  const handleDeleteSchedule = async (scheduleId: string) => {
-    setFeedbackError(null)
-    const res = await deleteScheduleAction(employee.id, scheduleId)
-    if (res.success) {
-      setSchedules((prev) => prev.filter((s) => s.id !== scheduleId))
-    } else {
-      setFeedbackError(res.message || "Failed to delete schedule")
-    }
-  }
-
   const handleAddOverride = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!ovDate) return
@@ -418,16 +451,6 @@ export function EmployeeDetailsDialog({
       setOvReason("")
     } else {
       setFeedbackError(res.message || "Failed to save schedule override")
-    }
-  }
-
-  const handleDeleteOverride = async (overrideId: string) => {
-    setFeedbackError(null)
-    const res = await deleteScheduleOverrideAction(employee.id, overrideId)
-    if (res.success) {
-      setOverrides((prev) => prev.filter((o) => o.id !== overrideId))
-    } else {
-      setFeedbackError(res.message || "Failed to delete schedule override")
     }
   }
 
@@ -582,18 +605,6 @@ export function EmployeeDetailsDialog({
       document.body.removeChild(a)
     } else {
       setFeedbackError(res.message || "Failed to download document")
-    }
-  }
-
-  const handleDeleteDocument = async (docId: string) => {
-    setFeedbackError(null)
-    setDocActionId(docId)
-    const res = await deleteEmployeeDocumentAction(employee.id, docId)
-    setDocActionId(null)
-    if (res.success) {
-      setDocuments((prev) => prev.filter((d) => d.id !== docId))
-    } else {
-      setFeedbackError(res.message || "Failed to delete document")
     }
   }
 
@@ -879,7 +890,13 @@ export function EmployeeDetailsDialog({
                         <Button
                           size="icon-xs"
                           variant="ghost"
-                          onClick={() => handleRemovePosition(pos.id)}
+                          onClick={() =>
+                            setDeleteTarget({
+                              kind: "position",
+                              positionId: pos.id,
+                              label: pos.jobTitle?.code || pos.jobTitle?.name || "position",
+                            })
+                          }
                           className="text-destructive hover:bg-destructive/10"
                         >
                           <RiDeleteBinLine className="size-3.5" />
@@ -900,7 +917,7 @@ export function EmployeeDetailsDialog({
                                 <span>{typeof v === "object" ? JSON.stringify(v) : String(v)}</span>
                                 <button
                                   type="button"
-                                  onClick={() => handleDeletePositionAttribute(k)}
+                                  onClick={() => setDeleteTarget({ kind: "attribute", key: k })}
                                   className="text-muted-foreground hover:text-destructive ml-1"
                                 >
                                   &times;
@@ -1067,7 +1084,13 @@ export function EmployeeDetailsDialog({
                           <Button
                             size="icon-xs"
                             variant="ghost"
-                            onClick={() => handleDeleteSchedule(s.id)}
+                            onClick={() =>
+                              setDeleteTarget({
+                                kind: "schedule",
+                                scheduleId: s.id,
+                                label: DAYS[s.dayOfWeek] || "shift",
+                              })
+                            }
                             className="text-destructive hover:bg-destructive/10"
                           >
                             <RiDeleteBinLine className="size-3.5" />
@@ -1135,7 +1158,13 @@ export function EmployeeDetailsDialog({
                     <Button
                       size="icon-xs"
                       variant="ghost"
-                      onClick={() => handleDeleteOverride(ov.id)}
+                      onClick={() =>
+                        setDeleteTarget({
+                          kind: "override",
+                          overrideId: ov.id,
+                          date: ov.date,
+                        })
+                      }
                       className="text-destructive hover:bg-destructive/10"
                     >
                       <RiDeleteBinLine className="size-3.5" />
@@ -1378,7 +1407,13 @@ export function EmployeeDetailsDialog({
                         size="icon-xs"
                         title="Delete"
                         disabled={docActionId === doc.id}
-                        onClick={() => handleDeleteDocument(doc.id)}
+                        onClick={() =>
+                          setDeleteTarget({
+                            kind: "document",
+                            docId: doc.id,
+                            title: doc.title,
+                          })
+                        }
                         className="text-destructive hover:text-destructive"
                       >
                         <RiDeleteBinLine className="size-3.5" />
@@ -1475,6 +1510,61 @@ export function EmployeeDetailsDialog({
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title={
+          deleteTarget?.kind === "position"
+            ? "Remove Position Assignment"
+            : deleteTarget?.kind === "attribute"
+              ? "Delete Position Attribute"
+              : deleteTarget?.kind === "schedule"
+                ? "Delete Work Schedule"
+                : deleteTarget?.kind === "override"
+                  ? "Delete Schedule Override"
+                  : "Delete Employee Document"
+        }
+        description={
+          deleteTarget?.kind === "position" ? (
+            <>
+              Remove position <strong className="text-foreground">{deleteTarget.label}</strong>{" "}
+              from {employee.fullName}?
+            </>
+          ) : deleteTarget?.kind === "attribute" ? (
+            <>
+              Delete dynamic attribute{" "}
+              <code className="font-mono text-foreground">{deleteTarget.key}</code>?
+            </>
+          ) : deleteTarget?.kind === "schedule" ? (
+            <>
+              Delete <strong className="text-foreground">{deleteTarget.label}</strong> shift
+              schedule for {employee.fullName}?
+            </>
+          ) : deleteTarget?.kind === "override" ? (
+            <>
+              Delete schedule override for{" "}
+              <code className="font-mono text-foreground">{deleteTarget.date}</code>?
+            </>
+          ) : (
+            <>
+              Delete employee document{" "}
+              <strong className="text-foreground">{deleteTarget?.title}</strong>?
+            </>
+          )
+        }
+        confirmText={
+          deleteTarget?.kind === "attribute"
+            ? deleteTarget.key
+            : deleteTarget?.kind === "override"
+              ? deleteTarget.date
+              : "DELETE"
+        }
+        confirmButtonLabel="Confirm Delete"
+        onConfirm={handleConfirmDeleteTarget}
+      />
     </Dialog>
   )
 }

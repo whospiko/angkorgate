@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import {
   RiFingerprintLine,
   RiAddLine,
@@ -62,6 +63,7 @@ export function PasskeyManager({
   const [renameTarget, setRenameTarget] = useState<Passkey | null>(null)
   const [renameValue, setRenameValue] = useState("")
   const [renaming, setRenaming] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Passkey | null>(null)
 
   // Custom Friendly Name on Registration
   const [namePromptOpen, setNamePromptOpen] = useState(false)
@@ -194,25 +196,20 @@ export function PasskeyManager({
   }
 
   // Handle Delete / Revoke
-  const handleDeletePasskey = async (passkey: Passkey) => {
-    if (!confirm(`Are you sure you want to revoke passkey "${passkey.friendlyName}"? It will no longer be able to authenticate.`)) {
-      return
-    }
+  const handleConfirmDeletePasskey = async () => {
+    if (!deleteTarget) return { success: false, message: "No passkey selected." }
+    const target = deleteTarget
+    const res =
+      isAdminView && userId
+        ? await adminRevokeUserPasskeyAction(userId, target.id)
+        : await deletePasskeyAction(target.id)
 
-    try {
-      const res = isAdminView && userId
-        ? await adminRevokeUserPasskeyAction(userId, passkey.id)
-        : await deletePasskeyAction(passkey.id)
-
-      if (res.success) {
-        setFeedback({ type: "success", text: `Passkey "${passkey.friendlyName}" revoked.` })
-        setPasskeys((prev) => prev.filter((p) => p.id !== passkey.id))
-      } else {
-        setFeedback({ type: "error", text: res.message || "Failed to revoke passkey." })
-      }
-    } catch (err: any) {
-      setFeedback({ type: "error", text: err.message || "Error revoking passkey." })
+    if (res.success) {
+      setFeedback({ type: "success", text: `Passkey "${target.friendlyName}" revoked.` })
+      setPasskeys((prev) => prev.filter((p) => p.id !== target.id))
+      return { success: true }
     }
+    return { success: false, message: res.message || "Failed to revoke passkey." }
   }
 
   // Handle Rename Submit
@@ -417,7 +414,7 @@ export function PasskeyManager({
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => handleDeletePasskey(passkey)}
+                    onClick={() => setDeleteTarget(passkey)}
                     className="size-8 text-destructive/80 hover:text-destructive hover:bg-destructive/10"
                     title={isAdminView ? "Admin Revoke Passkey" : "Delete Passkey"}
                   >
@@ -429,6 +426,25 @@ export function PasskeyManager({
           </div>
         )}
       </CardContent>
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        title={isAdminView ? "Revoke User Passkey" : "Delete Passkey"}
+        description={
+          <>
+            Revoke passkey{" "}
+            <strong className="text-foreground">{deleteTarget?.friendlyName}</strong>? It will no
+            longer be able to authenticate.
+          </>
+        }
+        confirmText={deleteTarget?.friendlyName?.trim() || "REVOKE"}
+        confirmLabel={deleteTarget?.friendlyName?.trim() ? "passkey name" : undefined}
+        confirmButtonLabel={isAdminView ? "Revoke Passkey" : "Delete Passkey"}
+        onConfirm={handleConfirmDeletePasskey}
+      />
 
       {/* Friendly Name Dialog on Creation */}
       <Dialog open={namePromptOpen} onOpenChange={setNamePromptOpen}>
