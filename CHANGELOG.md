@@ -10,6 +10,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.0] - 2026-12-23
+
+### Added
+- **Google-Style Multi-Account Switcher & OAuth/OIDC Account Chooser (`apps/core`, `apps/console`)**:
+  - Added an `HttpOnly` encrypted multi-account session vault (`angkorgate_accounts`, AES-256-GCM when secret is configured) with server-side token rotation on account switch, **Default** account tracking, **Add another account** flow (`/login?add_account=1`), **Sign out current account**, and **Sign out of all accounts** (`/oidc/session/clear`).
+  - Upgraded the avatar popover (`AccountSwitcherMenu`) in both Account Portal (`/account`) and Admin Console sidebar (`NavUser`), and added a Google-style **Choose an account** screen (`OidcAccountChooser`) on `/login?interaction=...` supporting `prompt=select_account` and multi-account OIDC sessions.
+- **Workspace Resource Transfer & Isolation Controls (`apps/core`, `apps/console`, `packages/sdk`, `packages/nestjs`)**:
+  - Added transfer endpoints, SDK/NestJS helpers, workspace badges/filters, and Console **Transfer Workspace** dialogs for migrating client apps, users, RBAC roles, and permissions between workspaces without breaking workspace isolation.
+
+### Changed
+- **IAM-Standard `GUEST` Default Role (`apps/core`, `apps/console`, `packages/sdk`)**:
+  - Replaced legacy `CUSTOMER` default seed and registration fallback role with `GUEST` (`Guest` / `guest@angkorgate.local`), including PostgreSQL migration `1700000047000-RenameDefaultCustomerRoleToGuest.ts` and automatic SQLite dev bootstrap migration.
+- **Compact Dropdown Scope Selectors (`apps/console`)**:
+  - Converted horizontal pill scope/filter bars across RBAC tables, `RolePermissionsDialog`, Users Directory/Table, and HR App Scope Bar into `<select>` dropdowns.
+
+### Fixed
+- **OIDC Account Switching Session Continuity (`apps/core`, `apps/console`)**:
+  - Scoped `TypeOrmOidcAdapter.revokeByGrantId(grantId)` by `modelName: this.name` so clearing prior session tokens during account switching no longer deletes the active `Interaction` row before `/oidc/auth/:uid` resumes, and normalized proxy redirect origins in `oidc-interaction.ts`.
+  - Verified with Core (`nest build`, **49 suites / 434 tests**) and Console (`tsc --noEmit`, `next build`, **48 suites / 204 tests**).
+
+---
+
 ## [0.8.8] - 2026-12-23
 
 ### Added
