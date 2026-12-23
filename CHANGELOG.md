@@ -10,6 +10,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.2] - 2026-12-24
+
+### Added
+- **Type-to-Confirm Delete Verification Across All Delete Actions (`apps/console`)**:
+  - Added reusable `<ConfirmDeleteDialog />` (`components/confirm-delete-dialog.tsx`) requiring exact confirmation text (account email, client `appCode`, workspace slug, role/permission/employee/department/job-title code, OAuth provider code, or action keyword such as `DELETE` / `REVOKE` / `REVOKE ALL` / `REMOVE ALL` / `PURGE` / `CLEAR`) before enabling destructive submission.
+  - Wired `<ConfirmDeleteDialog />` across all 26 destructive UI locations spanning Users, Account Portal, Client Apps, Workspaces, RBAC, OAuth Providers, API Keys, Webhooks, HR / Employees, System Cache / Dev Outbox, and Command Palette.
+
+### Fixed
+- **User Account Deletion (`apps/core`, `apps/console`)**:
+  - Fixed `UsersTable` silently swallowing `deleteUserAction` errors and relying on synchronous `window.confirm(...)` inside the dropdown menu, adding inline error reporting and immediate deleted-row removal.
+  - Replaced `window.confirm` / `alert` in `UserSecurityTab` with `<ConfirmDeleteDialog />`.
+  - Updated `UsersService.remove` to detach `Tenant.ownerUserId`, clean up `TenantMember` and `UserAppAccess` rows, evict RBAC cache keys, record `actorId` in `user.delete` audit logs, filter soft-deleted users in `TenantsService.listMembers`, and include `X-Tenant-Id` / `X-Tenant-Slug` / `X-App-Code` in CORS `allowedHeaders`.
+  - Verified with Core (**49 suites / 434 tests**, **168/168 `smoke:sqlite`**), Console (**50 suites / 209 tests**, `tsc --noEmit`, `next build`), and all SDK package builds/tests.
+
+---
+
 ## [0.9.1] - 2026-12-23
 
 ### Added
