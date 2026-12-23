@@ -5,9 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import {
   RiAppsLine,
   RiExternalLinkLine,
-  RiGlobalLine,
   RiInformationLine,
-  RiLockLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 
@@ -42,61 +40,47 @@ export function HrAppScopeBar({
   return (
     <div className="rounded-none border border-border/60 bg-card px-3.5 py-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mr-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <label
+            htmlFor="hr-scope-select"
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0"
+          >
             <RiAppsLine className="size-3.5 text-primary" />
             Target Application:
-          </span>
-
-        <button
-          type="button"
-          onClick={() => onSelectApp("all")}
-          className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors border ${
-            selectedApp === "all"
-              ? "bg-primary text-primary-foreground border-primary font-semibold"
-              : "bg-muted/50 text-muted-foreground border-border/50 hover:bg-muted hover:text-foreground"
-          }`}
-        >
-          All Apps{selectedApp === "all" && activeCount !== undefined ? ` (${activeCount})` : ""}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectApp("_global")}
-          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors border ${
-            selectedApp === "_global"
-              ? "bg-primary text-primary-foreground border-primary font-semibold"
-              : "bg-muted/50 text-muted-foreground border-border/50 hover:bg-muted hover:text-foreground"
-          }`}
-        >
-          <RiGlobalLine className="size-3" />
-          Shared / Global
-          {selectedApp === "_global" && activeCount !== undefined ? ` (${activeCount})` : ""}
-        </button>
-
-        {mergedScopes.map((item) => {
-          const isActive = selectedApp === item.code
-          const restricted = Boolean(item.setting?.requireAppAssignment)
-          return (
-            <button
-              key={item.code}
-              type="button"
-              onClick={() => onSelectApp(item.code)}
-              title={`${item.label} (${item.code})`}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors border cursor-pointer ${
-                isActive
-                  ? "bg-primary text-primary-foreground border-primary font-semibold"
-                  : "bg-muted/50 text-muted-foreground border-border/50 hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              {restricted && <RiLockLine className="size-3 opacity-80" />}
-              <span>{item.code}</span>
-              {isActive && activeCount !== undefined && (
-                <span className="opacity-75">({activeCount})</span>
-              )}
-            </button>
-          )
-        })}
+          </label>
+          <select
+            id="hr-scope-select"
+            aria-label="Filter HR records by target application"
+            value={selectedApp}
+            onChange={(e) => onSelectApp(e.target.value)}
+            className="h-9 min-w-[230px] rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
+          >
+            <option value="all">
+              All Apps
+              {selectedApp === "all" && activeCount !== undefined
+                ? ` (${activeCount})`
+                : ""}
+            </option>
+            <option value="_global">
+              Shared / Global
+              {selectedApp === "_global" && activeCount !== undefined
+                ? ` (${activeCount})`
+                : ""}
+            </option>
+            {mergedScopes.map((item) => {
+              const isActive = selectedApp === item.code
+              const restricted = Boolean(item.setting?.requireAppAssignment)
+              return (
+                <option key={item.code} value={item.code}>
+                  {item.code}
+                  {isActive && activeCount !== undefined
+                    ? ` (${activeCount})`
+                    : ""}
+                  {restricted ? " [Assigned Only]" : ""}
+                </option>
+              )
+            })}
+          </select>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0 font-mono text-[11px]">

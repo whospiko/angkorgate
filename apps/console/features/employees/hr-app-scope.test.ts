@@ -40,7 +40,7 @@ describe("features/employees: HR App Scoping Schemas & UI", () => {
     assert.equal(hol.appCode, null)
   })
 
-  test("HrAppScopeBar renders Target Application pills and cross-links", () => {
+  test("HrAppScopeBar renders Target Application dropdown and cross-links", () => {
     const html = renderToStaticMarkup(
       React.createElement(HrAppScopeBar, {
         apps: [
