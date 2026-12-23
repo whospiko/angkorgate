@@ -10,6 +10,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.1] - 2026-12-23
+
+### Added
+- **Global Header Application Switcher (`apps/console`)**:
+  - Added `<AppContextSwitcher />` (`All Apps`, `Platform Global`, and workspace applications) directly next to `<TenantSwitcher />` in `SiteHeader`, persisted via the `angkorgate_app` cookie and automatically cleared on workspace switch, account switch, or logout.
+
+### Changed
+- **Unified App Scope Across RBAC, Users & HR Views (`apps/console`)**:
+  - Updated `/rbac`, `/users`, `/employees`, and `/attendance` server pages to resolve `angkorgate_app` automatically alongside explicit `?app=` overrides.
+  - Replaced duplicate per-page `<select>` scope boxes in `RbacTabsView`, `UsersDirectoryView`, and `HrAppScopeBar` with compact active-scope indicators, **Clear scope** controls, and cross-links synced to `AppContextProvider`.
+  - Verified with Console ESLint (`0` errors on modified/added files), `tsc --noEmit`, `next build`, and **49 suites / 207 tests** passed.
+
+---
+
 ## [0.9.0] - 2026-12-23
 
 ### Added
