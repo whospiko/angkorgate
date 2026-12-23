@@ -463,7 +463,53 @@ export class OidcService implements OnModuleInit {
                 ),
             );
         }
+
+        const selectAccountPrompt = new interactionPolicy.Prompt(
+            { name: 'select_account', requestable: true },
+            new interactionPolicy.Check(
+                'multiple_accounts',
+                'Multiple signed-in accounts exist in the browser',
+                'account_selection_required',
+                (ctx: KoaContextWithOIDC) => {
+                    if (ctx.oidc.prompts?.has('none')) {
+                        return interactionPolicy.Check.NO_NEED_TO_PROMPT;
+                    }
+                    if (ctx.oidc.result?.login || ctx.oidc.result?.select_account) {
+                        return interactionPolicy.Check.NO_NEED_TO_PROMPT;
+                    }
+                    const rawCount = ctx.cookies?.get?.('angkorgate_account_count');
+                    const count = rawCount ? Number.parseInt(rawCount, 10) : 0;
+                    if (Number.isFinite(count) && count > 1 && ctx.oidc.session?.accountId) {
+                        return interactionPolicy.Check.REQUEST_PROMPT;
+                    }
+                    return interactionPolicy.Check.NO_NEED_TO_PROMPT;
+                },
+            ),
+        );
+        policy.add(selectAccountPrompt, 1);
+
         return policy;
+    }
+
+    buildLoginInteractionResult(
+        details: { prompt?: { name?: string }; params?: { prompt?: unknown } } | null | undefined,
+        accountId: string,
+    ): { login: { accountId: string; remember: boolean }; select_account?: Record<string, never> } {
+        const promptList = String(details?.params?.prompt || '')
+            .toLowerCase()
+            .split(/\s+/)
+            .filter(Boolean);
+        const includeSelectAccount =
+            details?.prompt?.name === 'select_account' ||
+            promptList.includes('select_account');
+
+        return {
+            ...(includeSelectAccount ? { select_account: {} } : {}),
+            login: {
+                accountId,
+                remember: true,
+            },
+        };
     }
 
     async resolveClientRbacMode(clientId?: string): Promise<AppRbacMode> {

@@ -210,12 +210,21 @@ export class OauthAuthController {
                     `${consoleUrl}/login?interaction=${encodeURIComponent(interactionUid)}&error=access_denied&error_description=${encodeURIComponent('Your account is not assigned to this application.')}`,
                 );
             }
-            const interactionResult = {
-                login: {
-                    accountId: result.userId,
-                    remember: true,
-                },
-            };
+            let interactionDetails: any = null;
+            try {
+                interactionDetails = await this.oidcService.oidc.Interaction?.find?.(interactionUid);
+            } catch {
+                interactionDetails = null;
+            }
+            const interactionResult =
+                typeof this.oidcService.buildLoginInteractionResult === 'function'
+                    ? this.oidcService.buildLoginInteractionResult(interactionDetails, result.userId)
+                    : {
+                          login: {
+                              accountId: result.userId,
+                              remember: true,
+                          },
+                      };
             return await this.oidcService.oidc.interactionFinished(
                 req,
                 res,

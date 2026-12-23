@@ -131,6 +131,35 @@ export class OidcController {
         return this.oidcService.callback()(req, res);
     }
 
+    @Get('session/clear')
+    @ApiOperation({ summary: 'Clear browser OIDC session cookie and redirect to Sign-In' })
+    @ApiResponse({ status: 302, description: 'OIDC session cleared and redirected to /login' })
+    async clearBrowserSession(@Req() req: Request, @Res() res: Response) {
+        const cookieDomain = this.config.get<string>('COOKIE_DOMAIN')?.trim() || undefined;
+        const clearOpts = {
+            path: '/',
+            ...(cookieDomain ? { domain: cookieDomain } : {}),
+        };
+        const rawSessionId = (req as Request & { cookies?: Record<string, string> }).cookies?._session;
+        if (rawSessionId) {
+            try {
+                const session = await this.oidcService.oidc.Session?.find?.(rawSessionId);
+                await session?.destroy?.();
+            } catch {
+                // Ignore expired or already destroyed OIDC session
+            }
+        }
+        res.clearCookie?.('_session', clearOpts);
+        res.clearCookie?.('_session.sig', clearOpts);
+        const signinUrl =
+            this.oidcService.getSigninUrl?.() ||
+            this.oidcService.getConsoleUrl?.() ||
+            this.config.get<string>('SIGNIN_URL')?.trim() ||
+            this.config.get<string>('CONSOLE_URL')?.trim() ||
+            'http://localhost:4000';
+        return res.redirect(`${signinUrl.replace(/\/+$/, '')}/login`);
+    }
+
     @Post(['introspect', 'token/introspection'])
     @ApiOperation({ summary: 'OAuth 2.0 Token Introspection Endpoint (RFC 7662)' })
     @ApiResponse({ status: 200, description: 'Active status and metadata of token' })
@@ -259,8 +288,8 @@ export class OidcController {
             }
         }
 
-        // Login prompt
-        if (promptName === 'login') {
+        // Login & Account Selection prompts
+        if (promptName === 'login' || promptName === 'select_account') {
             const signinUrl =
                 this.oidcService.getSigninUrl?.() ||
                 this.config.get<string>('SIGNIN_URL')?.trim() ||
@@ -277,6 +306,12 @@ export class OidcController {
                     prompt: details.prompt,
                     params: details.params,
                 });
+            }
+
+            if (promptName === 'select_account') {
+                return res.redirect(
+                    `${normalizedSigninUrl}/login?interaction=${encodeURIComponent(details.uid)}&prompt=select_account`,
+                );
             }
 
             const reasons = Array.isArray(details.prompt?.reasons) ? details.prompt.reasons : [];
@@ -355,12 +390,10 @@ export class OidcController {
             });
         }
 
-        const interactionResult = {
-            login: {
-                accountId: result.userId,
-                remember: true,
-            },
-        };
+        const interactionResult =
+            typeof this.oidcService.buildLoginInteractionResult === 'function'
+                ? this.oidcService.buildLoginInteractionResult(details, result.userId)
+                : { login: { accountId: result.userId, remember: true } };
 
         if (req.accepts('json') && !req.accepts('html')) {
             const redirectTo = await this.oidcService.oidc.interactionResult(req, res, interactionResult, {
@@ -453,12 +486,15 @@ export class OidcController {
             });
         }
 
-        const result = {
-            login: {
-                accountId: user.id,
-                remember: true,
-            },
-        };
+        const result =
+            typeof this.oidcService.buildLoginInteractionResult === 'function'
+                ? this.oidcService.buildLoginInteractionResult(details, user.id)
+                : {
+                      login: {
+                          accountId: user.id,
+                          remember: true,
+                      },
+                  };
 
         if (req.accepts('json') && !req.accepts('html')) {
             const redirectTo = await this.oidcService.oidc.interactionResult(req, res, result, {
@@ -501,15 +537,20 @@ export class OidcController {
             });
         }
 
+        const interactionResult =
+            typeof this.oidcService.buildLoginInteractionResult === 'function'
+                ? this.oidcService.buildLoginInteractionResult(details, userId)
+                : {
+                      login: {
+                          accountId: userId,
+                          remember: true,
+                      },
+                  };
+
         const redirectTo = await this.oidcService.oidc.interactionResult(
             req,
             res,
-            {
-                login: {
-                    accountId: userId,
-                    remember: true,
-                },
-            },
+            interactionResult,
             { mergeWithLastSubmission: false },
         );
 

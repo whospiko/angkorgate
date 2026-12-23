@@ -225,4 +225,52 @@ describe('OidcService', () => {
         const claims = await account.claims('id_token', 'openid profile');
         expect(claims.picture).toBe('http://localhost:8080/auth/avatars/cute/cute-9988776655443322.svg');
     });
+
+    it('configures select_account prompt when multiple accounts exist and respects prompt=none', async () => {
+        await service.onModuleInit();
+        const policy = (service as any).savedConfiguration.interactions.policy;
+        const selectPrompt = policy.get('select_account');
+        expect(selectPrompt).toBeDefined();
+
+        const multiCheck = selectPrompt.checks.get('multiple_accounts');
+        expect(multiCheck).toBeDefined();
+
+        // Triggers when >1 signed-in account and active session exists
+        expect(
+            await multiCheck.check({
+                oidc: { prompts: new Set(), session: { accountId: 'u-1' }, result: null },
+                cookies: { get: () => '2' },
+            }),
+        ).toBe(true);
+
+        // Does NOT trigger during prompt=none silent SSO
+        expect(
+            await multiCheck.check({
+                oidc: { prompts: new Set(['none']), session: { accountId: 'u-1' }, result: null },
+                cookies: { get: () => '3' },
+            }),
+        ).toBe(false);
+
+        // Does NOT trigger when user already completed selection in this interaction
+        expect(
+            await multiCheck.check({
+                oidc: {
+                    prompts: new Set(['select_account']),
+                    session: { accountId: 'u-1' },
+                    result: { select_account: {}, login: { accountId: 'u-2', remember: true } },
+                },
+                cookies: { get: () => '2' },
+            }),
+        ).toBe(false);
+
+        expect(
+            service.buildLoginInteractionResult(
+                { prompt: { name: 'select_account' }, params: {} },
+                'u-2',
+            ),
+        ).toEqual({
+            select_account: {},
+            login: { accountId: 'u-2', remember: true },
+        });
+    });
 });

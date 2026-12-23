@@ -119,6 +119,19 @@ describe('OidcController', () => {
             );
         });
 
+        it('redirects to console login with prompt=select_account on select_account prompt', async () => {
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'uid-select',
+                prompt: { name: 'select_account' },
+                params: { client_id: 'clinic-prod', prompt: 'select_account' },
+            });
+
+            await controller.interaction('uid-select', mockReq, mockRes);
+            expect(mockRes.redirect).toHaveBeenCalledWith(
+                'http://localhost:5173/login?interaction=uid-select&prompt=select_account',
+            );
+        });
+
         it('returns json interaction details when requested as json', async () => {
             mockReq.accepts.mockImplementation((type: string) => type === 'json');
             oidcService.oidc.interactionDetails.mockResolvedValue({
