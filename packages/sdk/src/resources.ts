@@ -113,6 +113,10 @@ import type {
   TenantMemberRecord,
   TenantMemberRole,
   TenantWorkspaceRecord,
+  TransferAppWorkspaceResult,
+  TransferPermissionWorkspaceResult,
+  TransferRoleWorkspaceResult,
+  TransferUserWorkspaceResult,
   UpdateApiKeyInput,
   UpdateAppSettingsInput,
   UpdateAttendanceLogInput,
@@ -1923,6 +1927,25 @@ export class UsersResource {
       { method: "PUT", token: tokenOrApiKey, body: { appCodes } }
     );
   }
+
+  transferWorkspace(
+    tokenOrApiKey: string,
+    userId: string,
+    targetTenantId: string,
+    sourceTenantId?: string
+  ): Promise<TransferUserWorkspaceResult> {
+    return this.transport.request<TransferUserWorkspaceResult>(
+      `/users/${enc(userId)}/transfer-workspace`,
+      {
+        method: "POST",
+        token: tokenOrApiKey,
+        body: {
+          targetTenantId,
+          ...(sourceTenantId ? { sourceTenantId } : {}),
+        },
+      }
+    );
+  }
 }
 
 export class RbacResource {
@@ -1966,6 +1989,25 @@ export class RbacResource {
       method: "DELETE",
       token: accessToken,
     });
+  }
+
+  transferRoleWorkspace(
+    accessToken: string,
+    id: string,
+    targetTenantId: string,
+    appCode?: string | null
+  ): Promise<TransferRoleWorkspaceResult> {
+    return this.transport.request<TransferRoleWorkspaceResult>(
+      `/rbac/roles/${enc(id)}/transfer-workspace`,
+      {
+        method: "POST",
+        token: accessToken,
+        body: {
+          targetTenantId,
+          ...(appCode !== undefined ? { appCode } : {}),
+        },
+      }
+    );
   }
 
   getRolePermissions(accessToken: string, id: string): Promise<string[]> {
@@ -2069,6 +2111,25 @@ export class RbacResource {
       method: "DELETE",
       token: accessToken,
     });
+  }
+
+  transferPermissionWorkspace(
+    accessToken: string,
+    code: string,
+    targetTenantId: string,
+    appCode?: string | null
+  ): Promise<TransferPermissionWorkspaceResult> {
+    return this.transport.request<TransferPermissionWorkspaceResult>(
+      `/rbac/permissions/${enc(code)}/transfer-workspace`,
+      {
+        method: "POST",
+        token: accessToken,
+        body: {
+          targetTenantId,
+          ...(appCode !== undefined ? { appCode } : {}),
+        },
+      }
+    );
   }
 
   exportBundle(accessToken: string, appCode?: string): Promise<RbacBundle> {
@@ -2421,6 +2482,21 @@ export class AppsResource {
     return this.transport.request<void>(
       `/admin/apps/${enc(code)}/users/${enc(userId)}`,
       { method: "DELETE", token: accessToken }
+    );
+  }
+
+  transferWorkspace(
+    accessToken: string,
+    code: string,
+    targetTenantId: string
+  ): Promise<TransferAppWorkspaceResult> {
+    return this.transport.request<TransferAppWorkspaceResult>(
+      `/admin/apps/${enc(code)}/transfer-workspace`,
+      {
+        method: "POST",
+        token: accessToken,
+        body: { targetTenantId },
+      }
     );
   }
 }

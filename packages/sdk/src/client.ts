@@ -74,6 +74,7 @@ import type {
   RevokeSessionsResult,
   ScheduleOverrideRecord,
   TeamRosterResult,
+  TransferUserWorkspaceResult,
   UpdateAttendanceLogInput,
   UpdateAttendancePolicyInput,
   UpdateDepartmentInput,
@@ -1894,6 +1895,20 @@ export class AngkorGateClient {
     appCodes: string[]
   ): Promise<UserAssignedAppRecord[]> {
     return this.users.setApps(tokenOrApiKey, userId, appCodes);
+  }
+
+  transferUserWorkspace(
+    tokenOrApiKey: string,
+    userId: string,
+    targetTenantId: string,
+    sourceTenantId?: string
+  ): Promise<TransferUserWorkspaceResult> {
+    return this.users.transferWorkspace(
+      tokenOrApiKey,
+      userId,
+      targetTenantId,
+      sourceTenantId
+    );
   }
 
   async getClientRbacMode(appCode?: string): Promise<AppRbacMode> {

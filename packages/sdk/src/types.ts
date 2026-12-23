@@ -1026,6 +1026,7 @@ export interface RoleRecord {
   id: string;
   code: string;
   appCode?: string | null;
+  tenantId?: string | null;
   name: string;
   description?: string | null;
   isSystem: boolean;
@@ -1045,11 +1046,34 @@ export interface PermissionRecord {
   id: string;
   code: string;
   appCode?: string | null;
+  tenantId?: string | null;
   resource?: string;
   action?: string;
   name?: string;
   description?: string | null;
   module?: string | null;
+}
+
+export interface TransferWorkspaceMeta {
+  previousTenantId: string | null;
+  targetTenantId: string;
+  targetTenantSlug: string;
+}
+
+export interface TransferAppWorkspaceResult extends TransferWorkspaceMeta {
+  app: AppRecord;
+}
+
+export interface TransferUserWorkspaceResult extends TransferWorkspaceMeta {
+  user: UserRecord;
+}
+
+export interface TransferRoleWorkspaceResult extends TransferWorkspaceMeta {
+  role: RoleRecord;
+}
+
+export interface TransferPermissionWorkspaceResult extends TransferWorkspaceMeta {
+  permission: PermissionRecord;
 }
 
 export interface CreatePermissionInput {

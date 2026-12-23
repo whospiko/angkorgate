@@ -68,6 +68,7 @@ import {
   type ScheduleOverrideRecord,
   type SystemHealthResult,
   type TeamRosterResult,
+  type TransferUserWorkspaceResult,
   type UpdateAttendanceLogInput,
   type UpdateAttendancePolicyInput,
   type UpdateDepartmentInput,
@@ -1228,6 +1229,21 @@ export class AngkorGateService {
   ): Promise<UserAssignedAppRecord[]> {
     const cred = await this.resolveServiceCredential(tokenOrApiKey);
     return this.client.users.setApps(cred, userId, appCodes);
+  }
+
+  async transferUserWorkspace(
+    userId: string,
+    targetTenantId: string,
+    sourceTenantId?: string,
+    tokenOrApiKey?: string
+  ): Promise<TransferUserWorkspaceResult> {
+    const cred = await this.resolveServiceCredential(tokenOrApiKey);
+    return this.client.users.transferWorkspace(
+      cred,
+      userId,
+      targetTenantId,
+      sourceTenantId
+    );
   }
 
   getSystemHealth(): Promise<SystemHealthResult> {
