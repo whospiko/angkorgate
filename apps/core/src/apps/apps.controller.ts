@@ -36,6 +36,7 @@ import { AppSetting } from './entities/app-setting.entity';
 import { CreateAppDto } from './dto/create-app.dto';
 import { UpdateAppSettingsDto } from './dto/update-app-settings.dto';
 import { SetAppUsersDto } from './dto/app-user-access.dto';
+import { TransferAppWorkspaceDto } from './dto/transfer-app-workspace.dto';
 import { ActorScope, type ActorRequestContext } from '../tenants/decorators/actor-scope.decorator';
 
 const SECRET_MASK = '••••••••';
@@ -369,5 +370,39 @@ export class AppsController {
             oldValue: { userId },
             ipAddress: ctx.ip ?? null,
         });
+    }
+
+    @Post(':code/transfer-workspace')
+    @HttpCode(HttpStatus.OK)
+    @Permissions('app:write')
+    @ApiOperation({
+        summary: 'Transfer only this application registration to another workspace',
+    })
+    @ApiParam({ name: 'code', description: 'Application code', example: 'clinic-prod' })
+    @ApiResponse({ status: 200, description: 'Application transferred to target workspace' })
+    @ApiResponse({ status: 403, description: 'Forbidden - lacks access to app or target workspace' })
+    @ApiResponse({ status: 404, description: 'Application or target workspace not found' })
+    async transferWorkspace(
+        @Param('code') code: string,
+        @Body() dto: TransferAppWorkspaceDto,
+        @CurrentUser('id') actorId?: string,
+        @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        const res = await this.apps.transferWorkspace(code, dto.targetTenantId, actor);
+        const ctx = req ? extractClientContext(req) : { ip: null };
+        void this.audit?.log({
+            actorId: actorId ?? null,
+            action: 'app.workspace.transferred',
+            entity: 'app_setting',
+            entityId: code,
+            oldValue: { tenantId: res.previousTenantId },
+            newValue: { tenantId: res.targetTenantId, tenantSlug: res.targetTenantSlug },
+            ipAddress: ctx.ip ?? null,
+        });
+        return {
+            ...res,
+            app: this.maskApp(res.app),
+        };
     }
 }

@@ -52,6 +52,87 @@ export class UsersService {
         await this.userRepo.update(userId, { primaryTenantId: tenantId });
     }
 
+    /**
+     * Transfers a user account from one workspace to another (`primaryTenantId` + `tenant_members`),
+     * leaving applications, roles, and permissions untouched.
+     */
+    async transferWorkspace(
+        userId: string,
+        targetTenantRef: string,
+        sourceTenantRef?: string,
+        actorId?: string,
+        actor?: ActorRequestContext,
+    ): Promise<{
+        user: UserResponseDto;
+        previousTenantId: string | null;
+        targetTenantId: string;
+        targetTenantSlug: string;
+    }> {
+        await this.assertUserAccess(userId, actor);
+        const user = await this.userRepo.findOne({ where: { id: userId } });
+        if (!user) {
+            throw new NotFoundException(`User ${userId} not found`);
+        }
+        if (!this.tenantScope || !this.tenantsService) {
+            throw new BadRequestException('Workspace service unavailable');
+        }
+
+        const scope = actor ? await this.tenantScope.resolveScope(actor) : null;
+        const targetTenant = await this.tenantScope.assertTargetTenantWritable(scope, targetTenantRef);
+
+        let sourceTenantId: string | null = null;
+        if (sourceTenantRef?.trim()) {
+            const sourceTenant = await this.tenantsService.findByRefOrFail(sourceTenantRef);
+            if (scope && !scope.isPlatformAdmin) {
+                await this.tenantsService.assertTenantAdmin(sourceTenant, scope.userId, scope.roles, false);
+            }
+            sourceTenantId = sourceTenant.id;
+        } else {
+            sourceTenantId = scope?.tenant?.id ?? user.primaryTenantId ?? null;
+        }
+
+        if (sourceTenantId && sourceTenantId !== targetTenant.id) {
+            const sourceTenant = await this.tenantsService.findByRef(sourceTenantId);
+            if (sourceTenant?.ownerUserId === userId) {
+                throw new BadRequestException(
+                    'Cannot transfer the primary workspace owner; transfer workspace ownership first',
+                );
+            }
+        }
+
+        const previousTenantId = user.primaryTenantId ?? sourceTenantId ?? null;
+        await this.userRepo.update(userId, { primaryTenantId: targetTenant.id });
+        await this.tenantsService.ensureMembership(
+            targetTenant.id,
+            userId,
+            'MEMBER',
+            actorId ?? scope?.userId ?? null,
+        );
+
+        if (sourceTenantId && sourceTenantId !== targetTenant.id) {
+            await this.tenantsService.removeMembership(sourceTenantId, userId);
+        }
+
+        const updated = await this.userRepo.findOne({ where: { id: userId } });
+        const dto = UserResponseDto.fromEntity(updated ?? { ...user, primaryTenantId: targetTenant.id });
+
+        void this.audit.log({
+            actorId: actorId ?? scope?.userId ?? null,
+            action: 'user.workspace.transferred',
+            entity: 'user',
+            entityId: userId,
+            oldValue: { tenantId: previousTenantId, removedMembershipTenantId: sourceTenantId },
+            newValue: { tenantId: targetTenant.id, tenantSlug: targetTenant.slug },
+        });
+
+        return {
+            user: dto,
+            previousTenantId,
+            targetTenantId: targetTenant.id,
+            targetTenantSlug: targetTenant.slug,
+        };
+    }
+
     async create(
         dto: CreateUserDto,
         actorId?: string,

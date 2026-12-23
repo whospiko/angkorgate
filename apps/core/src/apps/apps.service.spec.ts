@@ -1,10 +1,11 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { createMockRepository } from '../../test/mocks/repository.mock';
 import { CacheService } from '../cache/cache.service';
 import { RbacService } from '../rbac/services/rbac.service';
 import { ScopesService } from '../scopes/services/scopes.service';
+import { TenantScopeService } from '../tenants/tenant-scope.service';
 import { AppsService } from './apps.service';
 import { AppSetting } from './entities/app-setting.entity';
 import { UserAppAccessService } from './user-app-access.service';
@@ -27,6 +28,13 @@ describe('AppsService', () => {
     };
     let rbac: {
         findAllRoles: jest.Mock;
+    };
+    let tenantScope: {
+        resolveScope: jest.Mock;
+        assertAppAccess: jest.Mock;
+        assertTargetTenantWritable: jest.Mock;
+        resolveWritableTenantId: jest.Mock;
+        assertRoleAssignableByActor: jest.Mock;
     };
 
     beforeEach(async () => {
@@ -54,6 +62,26 @@ describe('AppsService', () => {
                 { code: 'STUDENT' },
             ]),
         };
+        tenantScope = {
+            resolveScope: jest.fn().mockResolvedValue({
+                userId: 'admin-1',
+                roles: ['SUPER_ADMIN'],
+                isPlatformAdmin: true,
+                tenant: null,
+                memberRole: 'PLATFORM_ADMIN',
+                canManageTenantAll: true,
+                accessibleAppCodes: null,
+                appOwnerFiltered: false,
+            }),
+            assertAppAccess: jest.fn(),
+            assertTargetTenantWritable: jest.fn().mockResolvedValue({
+                id: 'tenant-b',
+                slug: 'workspace-b',
+                isActive: true,
+            }),
+            resolveWritableTenantId: jest.fn().mockResolvedValue('tenant-a'),
+            assertRoleAssignableByActor: jest.fn(),
+        };
 
         const module = await Test.createTestingModule({
             providers: [
@@ -63,6 +91,7 @@ describe('AppsService', () => {
                 { provide: CacheService, useValue: cache },
                 { provide: UserAppAccessService, useValue: appAccess },
                 { provide: RbacService, useValue: rbac },
+                { provide: TenantScopeService, useValue: tenantScope },
             ],
         }).compile();
 
@@ -249,6 +278,46 @@ describe('AppsService', () => {
                     defaultRegisterRoles: ['NON_EXISTENT_ROLE'],
                 }),
             ).rejects.toThrow(BadRequestException);
+        });
+    });
+
+    describe('transferWorkspace', () => {
+        it('transfers ONLY the app tenantId to target workspace and invalidates cache', async () => {
+            repo.findOne
+                .mockResolvedValueOnce({
+                    id: 'app-1',
+                    appCode: 'clinic-web',
+                    name: 'Clinic Web',
+                    tenantId: 'tenant-a',
+                })
+                .mockResolvedValueOnce({
+                    id: 'app-1',
+                    appCode: 'clinic-web',
+                    name: 'Clinic Web',
+                    tenantId: 'tenant-b',
+                });
+            repo.update.mockResolvedValue({ affected: 1 });
+
+            const result = await service.transferWorkspace('clinic-web', 'workspace-b', {
+                userId: 'admin-1',
+                roles: ['SUPER_ADMIN'],
+            });
+
+            expect(tenantScope.assertTargetTenantWritable).toHaveBeenCalled();
+            expect(repo.update).toHaveBeenCalledWith('app-1', { tenantId: 'tenant-b' });
+            expect(cache.del).toHaveBeenCalledWith('apps:clinic-web');
+            expect(result.previousTenantId).toBe('tenant-a');
+            expect(result.targetTenantId).toBe('tenant-b');
+            expect(result.app.tenantId).toBe('tenant-b');
+        });
+
+        it('forbids transferring angkorgate-console', async () => {
+            await expect(
+                service.transferWorkspace('angkorgate-console', 'workspace-b', {
+                    userId: 'admin-1',
+                    roles: ['SUPER_ADMIN'],
+                }),
+            ).rejects.toThrow(ForbiddenException);
         });
     });
 });

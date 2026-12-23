@@ -38,6 +38,7 @@ import { CreateRoleDto } from '../dto/create-role.dto';
 import { UpdateRoleDto } from '../dto/update-role.dto';
 import { AssignRoleDto, BulkAssignRolesDto, UnassignRoleDto } from '../dto/assign-role.dto';
 import { SetRolePermissionsDto } from '../dto/set-role-permissions.dto';
+import { TransferRbacWorkspaceDto } from '../dto/transfer-rbac-workspace.dto';
 
 @ApiTags('RBAC - Roles')
 @ApiBearerAuth('bearerAuth')
@@ -151,6 +152,38 @@ export class RolesController {
             action: 'role.deleted',
             entity: 'role',
             entityId: id,
+            ipAddress,
+        });
+        return res;
+    }
+
+    @Post(':id/transfer-workspace')
+    @Permissions('role:write')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Transfer a custom role to another workspace' })
+    @ApiParam({ name: 'id', description: 'Role UUID' })
+    @ApiResponse({ status: 200, description: 'Role transferred to target workspace' })
+    @ApiResponse({ status: 403, description: 'System role or lacks access to target workspace' })
+    @ApiResponse({ status: 404, description: 'Role or workspace not found' })
+    async transferWorkspace(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() dto: TransferRbacWorkspaceDto,
+        @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        const res = await this.rbac.transferRoleWorkspace(id, dto, actor);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'role.workspace.transferred',
+            entity: 'role',
+            entityId: id,
+            oldValue: { tenantId: res.previousTenantId },
+            newValue: {
+                tenantId: res.targetTenantId,
+                tenantSlug: res.targetTenantSlug,
+                appCode: res.role.appCode ?? null,
+            },
             ipAddress,
         });
         return res;

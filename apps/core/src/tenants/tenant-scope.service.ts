@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Tenant } from './entities/tenant.entity';
@@ -446,6 +446,41 @@ export class TenantScopeService {
         if (blocked.length > 0) {
             throw new ForbiddenException(
                 `Insufficient privileges to assign platform role(s): ${blocked.join(', ')}`,
+            );
+        }
+    }
+
+    /**
+     * Resolves and validates that the actor has admin/owner permissions to transfer
+     * a resource into the specified active target workspace (by UUID or slug).
+     */
+    async assertTargetTenantWritable(
+        scope: ResolvedActorScope | null,
+        targetTenantRef: string,
+    ): Promise<Tenant> {
+        const target = await this.tenantsService.findByRefOrFail(targetTenantRef);
+        if (!target.isActive) {
+            throw new BadRequestException(`Target workspace "${target.slug}" is inactive`);
+        }
+        if (!scope || scope.isPlatformAdmin) {
+            return target;
+        }
+        await this.tenantsService.assertTenantAdmin(target, scope.userId, scope.roles, false);
+        return target;
+    }
+
+    /** Checks whether an appCode exists inside the specified target workspace. */
+    async assertAppBelongsToTenant(appCode: string, tenantId: string): Promise<void> {
+        const app = await this.appRepo.findOne({
+            where: { appCode },
+            select: { id: true, appCode: true, tenantId: true },
+        });
+        if (!app) {
+            throw new NotFoundException(`App ${appCode} not found`);
+        }
+        if (app.tenantId && app.tenantId !== tenantId) {
+            throw new BadRequestException(
+                `Application "${appCode}" does not belong to the target workspace`,
             );
         }
     }

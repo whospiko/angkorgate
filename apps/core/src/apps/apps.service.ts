@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
 import { AppSetting, type AppRbacMode } from './entities/app-setting.entity';
@@ -290,6 +290,43 @@ export class AppsService {
         const app = await this.findByCodeOrFail(code, actor);
         await this.repo.delete(app.id);
         await this.cache?.del(`apps:${code}`);
+    }
+
+    /**
+     * Transfers ONLY the client application registration (`tenantId`) to another workspace.
+     * Users, roles, and permissions remain in their own workspaces unless transferred separately.
+     */
+    async transferWorkspace(
+        code: string,
+        targetTenantRef: string,
+        actor?: ActorRequestContext,
+    ): Promise<{
+        app: AppSetting;
+        previousTenantId: string | null;
+        targetTenantId: string;
+        targetTenantSlug: string;
+    }> {
+        if (code === 'angkorgate-console') {
+            throw new ForbiddenException('Platform admin console client cannot be transferred');
+        }
+        const app = await this.findByCodeOrFail(code, actor);
+        const scope = await this.resolveActorScope(actor);
+        if (!this.tenantScope) {
+            throw new BadRequestException('Workspace service unavailable');
+        }
+        const targetTenant = await this.tenantScope.assertTargetTenantWritable(scope, targetTenantRef);
+        const previousTenantId = app.tenantId ?? null;
+
+        await this.repo.update(app.id, { tenantId: targetTenant.id });
+        await this.cache?.del(`apps:${code}`);
+
+        const updated = await this.findByCode(code);
+        return {
+            app: updated ?? { ...app, tenantId: targetTenant.id },
+            previousTenantId,
+            targetTenantId: targetTenant.id,
+            targetTenantSlug: targetTenant.slug,
+        };
     }
 
     /**

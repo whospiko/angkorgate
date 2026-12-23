@@ -515,4 +515,9 @@ export class TenantsService {
             );
         }
     }
+
+    /** Removes a user's membership row from a workspace without touching workspace ownership checks elsewhere. */
+    async removeMembership(tenantId: string, userId: string): Promise<void> {
+        await this.memberRepo.delete({ tenantId, userId });
+    }
 }

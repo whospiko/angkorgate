@@ -7,12 +7,29 @@ import { createMockRepository } from '../../../test/mocks/repository.mock';
 import { UsersService } from './users.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
+import { TenantScopeService } from '../../tenants/tenant-scope.service';
+import { TenantsService } from '../../tenants/tenants.service';
 
 describe('UsersService', () => {
     let service: UsersService;
     let repo: ReturnType<typeof createMockRepository>;
     let mockDataSource: any;
     let appAccessService: { validateAppCodes: jest.Mock; setUserApps: jest.Mock };
+    let tenantScopeService: {
+        resolveScope: jest.Mock;
+        assertUserManageAccess: jest.Mock;
+        assertTargetTenantWritable: jest.Mock;
+        resolveUserProvisioningTenantId: jest.Mock;
+        assertAppCodeWritable: jest.Mock;
+        getVisibleUserIds: jest.Mock;
+    };
+    let tenantsService: {
+        findByRefOrFail: jest.Mock;
+        findByRef: jest.Mock;
+        ensureMembership: jest.Mock;
+        removeMembership: jest.Mock;
+        assertTenantAdmin: jest.Mock;
+    };
 
     beforeEach(async () => {
         repo = createMockRepository<User>();
@@ -36,6 +53,34 @@ describe('UsersService', () => {
             validateAppCodes: jest.fn().mockResolvedValue([]),
             setUserApps: jest.fn().mockResolvedValue([]),
         };
+        tenantScopeService = {
+            resolveScope: jest.fn().mockResolvedValue({
+                userId: 'admin-1',
+                roles: ['SUPER_ADMIN'],
+                isPlatformAdmin: true,
+                tenant: { id: 'tenant-a', slug: 'workspace-a' },
+                memberRole: 'PLATFORM_ADMIN',
+                canManageTenantAll: true,
+                accessibleAppCodes: null,
+                appOwnerFiltered: false,
+            }),
+            assertUserManageAccess: jest.fn().mockResolvedValue(undefined),
+            assertTargetTenantWritable: jest.fn().mockResolvedValue({
+                id: 'tenant-b',
+                slug: 'workspace-b',
+                isActive: true,
+            }),
+            resolveUserProvisioningTenantId: jest.fn().mockReturnValue(null),
+            assertAppCodeWritable: jest.fn(),
+            getVisibleUserIds: jest.fn().mockResolvedValue(null),
+        };
+        tenantsService = {
+            findByRefOrFail: jest.fn().mockResolvedValue({ id: 'tenant-a', slug: 'workspace-a', ownerUserId: 'other-owner' }),
+            findByRef: jest.fn().mockResolvedValue({ id: 'tenant-a', slug: 'workspace-a', ownerUserId: 'other-owner' }),
+            ensureMembership: jest.fn().mockResolvedValue(undefined),
+            removeMembership: jest.fn().mockResolvedValue(undefined),
+            assertTenantAdmin: jest.fn().mockResolvedValue('OWNER'),
+        };
 
         const module = await Test.createTestingModule({
             providers: [
@@ -44,6 +89,8 @@ describe('UsersService', () => {
                 { provide: AuditService, useValue: { log: jest.fn() } },
                 { provide: DataSource, useValue: mockDataSource },
                 { provide: UserAppAccessService, useValue: appAccessService },
+                { provide: TenantScopeService, useValue: tenantScopeService },
+                { provide: TenantsService, useValue: tenantsService },
             ],
         }).compile();
 
@@ -241,6 +288,66 @@ describe('UsersService', () => {
                 expect.stringContaining('EXISTS'),
                 { filterAppCode: 'clinic-app' },
             );
+        });
+    });
+
+    describe('transferWorkspace', () => {
+        it('moves primaryTenantId and workspace membership from source to target workspace', async () => {
+            repo.findOne
+                .mockResolvedValueOnce({
+                    id: 'u-target',
+                    email: 'user@example.com',
+                    primaryTenantId: 'tenant-a',
+                })
+                .mockResolvedValueOnce({
+                    id: 'u-target',
+                    email: 'user@example.com',
+                    primaryTenantId: 'tenant-b',
+                });
+            repo.update.mockResolvedValue({ affected: 1 });
+
+            const result = await service.transferWorkspace(
+                'u-target',
+                'workspace-b',
+                undefined,
+                'admin-1',
+                { userId: 'admin-1', roles: ['SUPER_ADMIN'], tenantRef: 'tenant-a' },
+            );
+
+            expect(repo.update).toHaveBeenCalledWith('u-target', { primaryTenantId: 'tenant-b' });
+            expect(tenantsService.ensureMembership).toHaveBeenCalledWith(
+                'tenant-b',
+                'u-target',
+                'MEMBER',
+                'admin-1',
+            );
+            expect(tenantsService.removeMembership).toHaveBeenCalledWith('tenant-a', 'u-target');
+            expect(result.previousTenantId).toBe('tenant-a');
+            expect(result.targetTenantId).toBe('tenant-b');
+            expect(result.user.primaryTenantId).toBe('tenant-b');
+        });
+
+        it('rejects transferring the primary owner out of source workspace', async () => {
+            repo.findOne.mockResolvedValueOnce({
+                id: 'owner-1',
+                email: 'owner@example.com',
+                primaryTenantId: 'tenant-a',
+            });
+            tenantsService.findByRef.mockResolvedValueOnce({
+                id: 'tenant-a',
+                slug: 'workspace-a',
+                ownerUserId: 'owner-1',
+            });
+
+            await expect(
+                service.transferWorkspace(
+                    'owner-1',
+                    'workspace-b',
+                    undefined,
+                    'admin-1',
+                    { userId: 'admin-1', roles: ['SUPER_ADMIN'], tenantRef: 'tenant-a' },
+                ),
+            ).rejects.toThrow(BadRequestException);
         });
     });
 });

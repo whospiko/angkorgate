@@ -34,6 +34,7 @@ import { RbacService } from '../services/rbac.service';
 import { BulkCreatePermissionsDto, CreatePermissionDto } from '../dto/create-permission.dto';
 import { ImportRbacBundleDto } from '../dto/rbac-bundle.dto';
 import { OverridePermissionDto } from '../dto/override-permission.dto';
+import { TransferRbacWorkspaceDto } from '../dto/transfer-rbac-workspace.dto';
 
 @ApiTags('RBAC - Permissions')
 @ApiBearerAuth('bearerAuth')
@@ -139,6 +140,38 @@ export class PermissionsController {
             entityId: code,
             ipAddress,
         });
+    }
+
+    @Post('permissions/:code/transfer-workspace')
+    @Permissions('permission:write')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Transfer a permission to another workspace' })
+    @ApiParam({ name: 'code', description: 'Permission code (e.g. clinic:patients:read)' })
+    @ApiResponse({ status: 200, description: 'Permission transferred to target workspace' })
+    @ApiResponse({ status: 403, description: 'System permission or lacks access to target workspace' })
+    @ApiResponse({ status: 404, description: 'Permission or workspace not found' })
+    async transferPermissionWorkspace(
+        @Param('code') code: string,
+        @Body() dto: TransferRbacWorkspaceDto,
+        @Req() req?: Request,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        const res = await this.rbac.transferPermissionWorkspace(code, dto, actor);
+        const { actorId, ipAddress } = this.extractActor(req);
+        void this.audit?.log({
+            actorId,
+            action: 'permission.workspace.transferred',
+            entity: 'permission',
+            entityId: code,
+            oldValue: { tenantId: res.previousTenantId },
+            newValue: {
+                tenantId: res.targetTenantId,
+                tenantSlug: res.targetTenantSlug,
+                appCode: res.permission.appCode ?? null,
+            },
+            ipAddress,
+        });
+        return res;
     }
 
     @Get('export')

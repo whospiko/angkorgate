@@ -35,6 +35,7 @@ import { UserResponseDto } from "../dto/user-response.dto";
 import { UpdateUserDto } from "../dto/update-user.dto";
 import { QueryUsersDto } from "../dto/query-users.dto";
 import { AdminResetPasswordDto } from "../dto/admin-reset-password.dto";
+import { TransferUserWorkspaceDto } from "../dto/transfer-user-workspace.dto";
 import { PermissionsGuard } from "../../rbac/guards/permissions.guard";
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { UnifiedAuthGuard } from "../../auth/guards/unified-auth.guard";
@@ -348,5 +349,29 @@ export class UsersController {
         @ActorScope() actor?: ActorRequestContext,
     ): Promise<void> {
         return this.userService.remove(id, actor);
+    }
+
+    @Post(':id/transfer-workspace')
+    @HttpCode(HttpStatus.OK)
+    @Permissions('user:write')
+    @ApiOperation({ summary: 'Transfer a user account from one workspace to another' })
+    @ApiParam({ name: 'id', description: 'User UUID' })
+    @ApiResponse({ status: 200, description: 'User transferred to target workspace' })
+    @ApiResponse({ status: 400, description: 'Target workspace inactive or user owns source workspace' })
+    @ApiResponse({ status: 403, description: 'Forbidden - lacks access to user or target workspace' })
+    @ApiResponse({ status: 404, description: 'User or workspace not found' })
+    transferWorkspace(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() dto: TransferUserWorkspaceDto,
+        @CurrentUser('id') actorId?: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        return this.userService.transferWorkspace(
+            id,
+            dto.targetTenantId,
+            dto.sourceTenantId,
+            actorId,
+            actor,
+        );
     }
 }

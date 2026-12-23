@@ -1,12 +1,13 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Role } from '../entities/role.entity';
 import { Permission } from '../entities/permission.entity';
 import { RolePermission } from '../entities/role-permission.entity';
 import { UserRole } from '../entities/user-role.entity';
 import { UserPermissionOverride } from '../entities/user-permission-override.entity';
 import { createMockRepository } from '../../../test/mocks/repository.mock';
+import { TenantScopeService } from '../../tenants/tenant-scope.service';
 import { RbacService } from './rbac.service';
 
 describe('RbacService', () => {
@@ -16,6 +17,15 @@ describe('RbacService', () => {
     let rolePermRepo: ReturnType<typeof createMockRepository>;
     let userRoleRepo: ReturnType<typeof createMockRepository>;
     let overrideRepo: ReturnType<typeof createMockRepository>;
+    let tenantScope: {
+        resolveScope: jest.Mock;
+        assertTargetTenantWritable: jest.Mock;
+        assertAppBelongsToTenant: jest.Mock;
+        assertAppCodeWritable: jest.Mock;
+        resolveWritableTenantId: jest.Mock;
+        assertRoleAssignableByActor: jest.Mock;
+        assertUserManageAccess: jest.Mock;
+    };
 
     beforeEach(async () => {
         roleRepo = createMockRepository<Role>();
@@ -23,6 +33,28 @@ describe('RbacService', () => {
         rolePermRepo = createMockRepository<RolePermission>();
         userRoleRepo = createMockRepository<UserRole>();
         overrideRepo = createMockRepository<UserPermissionOverride>();
+        tenantScope = {
+            resolveScope: jest.fn().mockResolvedValue({
+                userId: 'admin-1',
+                roles: ['SUPER_ADMIN'],
+                isPlatformAdmin: true,
+                tenant: null,
+                memberRole: 'PLATFORM_ADMIN',
+                canManageTenantAll: true,
+                accessibleAppCodes: null,
+                appOwnerFiltered: false,
+            }),
+            assertTargetTenantWritable: jest.fn().mockResolvedValue({
+                id: 'tenant-b',
+                slug: 'workspace-b',
+                isActive: true,
+            }),
+            assertAppBelongsToTenant: jest.fn().mockResolvedValue(undefined),
+            assertAppCodeWritable: jest.fn(),
+            resolveWritableTenantId: jest.fn().mockResolvedValue('tenant-a'),
+            assertRoleAssignableByActor: jest.fn(),
+            assertUserManageAccess: jest.fn().mockResolvedValue(undefined),
+        };
 
         const module = await Test.createTestingModule({
             providers: [
@@ -35,6 +67,7 @@ describe('RbacService', () => {
                     provide: getRepositoryToken(UserPermissionOverride),
                     useValue: overrideRepo,
                 },
+                { provide: TenantScopeService, useValue: tenantScope },
             ],
         }).compile();
 
@@ -367,6 +400,100 @@ describe('RbacService', () => {
                 rolesSynced: 1,
                 skippedSystemRoles: ['ADMIN'],
             });
+        });
+    });
+
+    describe('transferRoleWorkspace & transferPermissionWorkspace', () => {
+        it('transfers a custom role to target workspace while optionally detaching appCode', async () => {
+            roleRepo.findOne
+                .mockResolvedValueOnce({
+                    id: 'r-custom',
+                    code: 'NURSE',
+                    name: 'Nurse',
+                    appCode: 'clinic-app',
+                    tenantId: 'tenant-a',
+                    isSystem: false,
+                })
+                .mockResolvedValueOnce({
+                    id: 'r-custom',
+                    code: 'NURSE',
+                    name: 'Nurse',
+                    appCode: null,
+                    tenantId: 'tenant-b',
+                    isSystem: false,
+                });
+            roleRepo.save.mockImplementation(async (r) => r);
+
+            const res = await service.transferRoleWorkspace(
+                'r-custom',
+                { targetTenantId: 'workspace-b', appCode: '_global' },
+                { userId: 'admin-1', roles: ['SUPER_ADMIN'] },
+            );
+
+            expect(roleRepo.save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    id: 'r-custom',
+                    tenantId: 'tenant-b',
+                    appCode: null,
+                }),
+            );
+            expect(res.previousTenantId).toBe('tenant-a');
+            expect(res.targetTenantId).toBe('tenant-b');
+        });
+
+        it('rejects transferring system or reserved roles', async () => {
+            roleRepo.findOne.mockResolvedValueOnce({
+                id: 'r-sys',
+                code: 'ADMIN',
+                isSystem: true,
+            });
+
+            await expect(
+                service.transferRoleWorkspace(
+                    'r-sys',
+                    { targetTenantId: 'workspace-b' },
+                    { userId: 'admin-1', roles: ['SUPER_ADMIN'] },
+                ),
+            ).rejects.toThrow(ForbiddenException);
+        });
+
+        it('transfers a permission to target workspace', async () => {
+            permRepo.findOne.mockResolvedValueOnce({
+                id: 'p-1',
+                code: 'clinic:patients:read',
+                appCode: 'clinic-app',
+                tenantId: 'tenant-a',
+                resource: 'patients',
+                action: 'read',
+            });
+            permRepo.save.mockImplementation(async (p) => p);
+
+            const res = await service.transferPermissionWorkspace(
+                'clinic:patients:read',
+                { targetTenantId: 'workspace-b' },
+                { userId: 'admin-1', roles: ['SUPER_ADMIN'] },
+            );
+
+            expect(res.previousTenantId).toBe('tenant-a');
+            expect(res.targetTenantId).toBe('tenant-b');
+            expect(res.permission.tenantId).toBe('tenant-b');
+            expect(res.permission.appCode).toBe('clinic-app');
+        });
+
+        it('rejects transferring platform system:* or tenant:* permissions', async () => {
+            permRepo.findOne.mockResolvedValueOnce({
+                id: 'p-sys',
+                code: 'system:config',
+                tenantId: null,
+            });
+
+            await expect(
+                service.transferPermissionWorkspace(
+                    'system:config',
+                    { targetTenantId: 'workspace-b' },
+                    { userId: 'admin-1', roles: ['SUPER_ADMIN'] },
+                ),
+            ).rejects.toThrow(ForbiddenException);
         });
     });
 });

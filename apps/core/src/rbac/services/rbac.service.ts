@@ -20,6 +20,7 @@ import { CreateRoleDto } from '../dto/create-role.dto';
 import { UpdateRoleDto } from '../dto/update-role.dto';
 import { CreatePermissionDto } from '../dto/create-permission.dto';
 import { ImportRbacBundleDto } from '../dto/rbac-bundle.dto';
+import { TransferRbacWorkspaceDto } from '../dto/transfer-rbac-workspace.dto';
 import { CacheService } from '../../cache/cache.service';
 import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { TenantScopeService, type ResolvedActorScope } from '../../tenants/tenant-scope.service';
@@ -58,6 +59,12 @@ export class RbacService {
         if (PLATFORM_RESERVED_ROLE_CODES.has(role.code.toUpperCase())) {
             return false;
         }
+        if (scope.tenant && role.tenantId && role.tenantId !== scope.tenant.id) {
+            return false;
+        }
+        if (scope.tenant && role.tenantId === scope.tenant.id && scope.canManageTenantAll) {
+            return true;
+        }
         if (role.appCode) {
             return Boolean(scope.accessibleAppCodes?.includes(role.appCode));
         }
@@ -77,6 +84,12 @@ export class RbacService {
         if (role.isSystem || PLATFORM_RESERVED_ROLE_CODES.has(role.code.toUpperCase())) {
             throw new ForbiddenException('System roles cannot be modified');
         }
+        if (scope.tenant && role.tenantId && role.tenantId !== scope.tenant.id) {
+            throw new ForbiddenException('Role belongs to another workspace');
+        }
+        if (scope.canManageTenantAll && scope.tenant && role.tenantId === scope.tenant.id) {
+            return;
+        }
         if (role.appCode) {
             if (!scope.accessibleAppCodes?.includes(role.appCode)) {
                 throw new ForbiddenException(`You do not have access to role "${role.code}"`);
@@ -93,6 +106,12 @@ export class RbacService {
             if (!scope.tenant) return true;
             return !perm.tenantId || perm.tenantId === scope.tenant.id;
         }
+        if (scope.tenant && perm.tenantId && perm.tenantId !== scope.tenant.id) {
+            return false;
+        }
+        if (scope.tenant && perm.tenantId === scope.tenant.id && scope.canManageTenantAll) {
+            return true;
+        }
         if (perm.appCode) {
             return Boolean(scope.accessibleAppCodes?.includes(perm.appCode));
         }
@@ -107,6 +126,12 @@ export class RbacService {
             if (scope.tenant && perm.tenantId && perm.tenantId !== scope.tenant.id) {
                 throw new ForbiddenException('Permission belongs to another workspace');
             }
+            return;
+        }
+        if (scope.tenant && perm.tenantId && perm.tenantId !== scope.tenant.id) {
+            throw new ForbiddenException('Permission belongs to another workspace');
+        }
+        if (scope.canManageTenantAll && scope.tenant && perm.tenantId === scope.tenant.id) {
             return;
         }
         if (perm.appCode) {
@@ -295,6 +320,62 @@ export class RbacService {
         await this.cache?.delByPattern('rbac:*');
     }
 
+    /**
+     * Transfers ONLY a custom role (`tenantId` and optional `appCode`) to another workspace.
+     */
+    async transferRoleWorkspace(
+        id: string,
+        dto: TransferRbacWorkspaceDto,
+        actor?: ActorRequestContext,
+    ): Promise<{
+        role: Role;
+        previousTenantId: string | null;
+        targetTenantId: string;
+        targetTenantSlug: string;
+    }> {
+        const scope = await this.resolveActorScope(actor);
+        const role = await this.findRoleByIdOrFail(id);
+        if (role.isSystem || PLATFORM_RESERVED_ROLE_CODES.has(role.code.toUpperCase())) {
+            throw new ForbiddenException('System roles cannot be transferred between workspaces');
+        }
+        if (scope) {
+            this.assertRoleWritable(scope, role);
+        }
+        if (!this.tenantScope) {
+            throw new BadRequestException('Workspace service unavailable');
+        }
+
+        const targetTenant = await this.tenantScope.assertTargetTenantWritable(
+            scope,
+            dto.targetTenantId,
+        );
+        let nextAppCode = role.appCode ?? null;
+        if (dto.appCode !== undefined) {
+            const trimmed = dto.appCode?.trim() || null;
+            nextAppCode = trimmed === '_global' || trimmed === 'global' ? null : trimmed;
+            if (nextAppCode) {
+                await this.tenantScope.assertAppBelongsToTenant(nextAppCode, targetTenant.id);
+            }
+        }
+
+        const previousTenantId = role.tenantId ?? null;
+        role.tenantId = targetTenant.id;
+        role.appCode = nextAppCode;
+        await this.roleRepo.save(role);
+        await this.cache?.delByPattern('rbac:*');
+
+        const updated = await this.roleRepo.findOne({
+            where: { id },
+            relations: { rolePermissions: { permission: true } },
+        });
+        return {
+            role: updated ?? role,
+            previousTenantId,
+            targetTenantId: targetTenant.id,
+            targetTenantSlug: targetTenant.slug,
+        };
+    }
+
     async setRolePermissions(
         roleId: string,
         permissionCodes: string[],
@@ -449,6 +530,60 @@ export class RbacService {
         }
         await this.permRepo.delete(p.id);
         await this.cache?.delByPattern('rbac:perms:*');
+    }
+
+    /**
+     * Transfers ONLY a permission (`tenantId` and optional `appCode`) to another workspace.
+     */
+    async transferPermissionWorkspace(
+        code: string,
+        dto: TransferRbacWorkspaceDto,
+        actor?: ActorRequestContext,
+    ): Promise<{
+        permission: Permission;
+        previousTenantId: string | null;
+        targetTenantId: string;
+        targetTenantSlug: string;
+    }> {
+        const scope = await this.resolveActorScope(actor);
+        const perm = await this.findPermissionByCodeOrFail(code);
+        if (perm.code.startsWith('tenant:') || perm.code.startsWith('system:')) {
+            throw new ForbiddenException(
+                'Platform system permissions cannot be transferred between workspaces',
+            );
+        }
+        if (scope) {
+            this.assertPermissionWritable(scope, perm);
+        }
+        if (!this.tenantScope) {
+            throw new BadRequestException('Workspace service unavailable');
+        }
+
+        const targetTenant = await this.tenantScope.assertTargetTenantWritable(
+            scope,
+            dto.targetTenantId,
+        );
+        let nextAppCode = perm.appCode ?? null;
+        if (dto.appCode !== undefined) {
+            const trimmed = dto.appCode?.trim() || null;
+            nextAppCode = trimmed === '_global' || trimmed === 'global' ? null : trimmed;
+            if (nextAppCode) {
+                await this.tenantScope.assertAppBelongsToTenant(nextAppCode, targetTenant.id);
+            }
+        }
+
+        const previousTenantId = perm.tenantId ?? null;
+        perm.tenantId = targetTenant.id;
+        perm.appCode = nextAppCode;
+        const saved = await this.permRepo.save(perm);
+        await this.cache?.delByPattern('rbac:*');
+
+        return {
+            permission: saved,
+            previousTenantId,
+            targetTenantId: targetTenant.id,
+            targetTenantSlug: targetTenant.slug,
+        };
     }
 
     async findPermissionByCodeOrFail(code: string, actor?: ActorRequestContext): Promise<Permission> {
