@@ -274,29 +274,33 @@ export function UsersTable({
 
   return (
     <div className="space-y-4">
-      {/* Standalone App Scope Filter Pills (hidden when controlled by UsersDirectoryView) */}
+      {/* Standalone App Scope Filter Dropdown (hidden when controlled by UsersDirectoryView) */}
       {!isControlledApp && appFilters.length > 2 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <RiAppsLine className="size-4 text-muted-foreground shrink-0 mr-1" />
-          <span className="font-mono text-[11px] text-muted-foreground mr-1">App Scope:</span>
-          {appFilters.map((appCode) => (
-            <button
-              key={appCode}
-              type="button"
-              onClick={() => handleAppChange(appCode)}
-              className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors cursor-pointer ${
-                selectedApp === appCode
-                  ? "bg-primary text-primary-foreground font-semibold"
-                  : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              {appCode === "all"
-                ? "All Users"
-                : appCode === "_global"
-                  ? "Global / Unassigned"
-                  : appCode}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <RiAppsLine className="size-4 text-muted-foreground shrink-0" />
+          <label
+            htmlFor="users-table-app-scope-select"
+            className="font-mono text-[11px] text-muted-foreground"
+          >
+            App Scope:
+          </label>
+          <select
+            id="users-table-app-scope-select"
+            aria-label="Filter users by app scope"
+            value={selectedApp}
+            onChange={(e) => handleAppChange(e.target.value)}
+            className="h-9 min-w-[200px] rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
+          >
+            {appFilters.map((appCode) => (
+              <option key={appCode} value={appCode}>
+                {appCode === "all"
+                  ? "All Users"
+                  : appCode === "_global"
+                    ? "Global / Unassigned"
+                    : appCode}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 

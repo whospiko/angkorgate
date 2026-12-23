@@ -7,10 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import {
   RiAppsLine,
   RiExternalLinkLine,
-  RiGlobalLine,
   RiGroupLine,
   RiInformationLine,
-  RiLockLine,
   RiShieldUserLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
@@ -116,60 +114,35 @@ export function UsersDirectoryView({
       {/* Compact Target Application Scope Bar */}
       <div className="rounded-none border border-border/60 bg-card px-3.5 py-2.5 space-y-2">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mr-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="users-scope-select"
+              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0"
+            >
               <RiAppsLine className="size-3.5 text-primary" />
               Target Application:
-            </span>
-
-            <button
-              type="button"
-              onClick={() => handleAppChange("all")}
-              className={`px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors border cursor-pointer ${
-                selectedApp === "all"
-                  ? "bg-primary text-primary-foreground border-primary font-semibold"
-                  : "bg-muted/40 text-muted-foreground border-border/50 hover:bg-muted hover:text-foreground"
-              }`}
+            </label>
+            <select
+              id="users-scope-select"
+              aria-label="Filter users by target application"
+              value={selectedApp}
+              onChange={(e) => handleAppChange(e.target.value)}
+              className="h-9 min-w-[240px] rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
             >
-              All Users ({users.length})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAppChange("_global")}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors border cursor-pointer ${
-                selectedApp === "_global"
-                  ? "bg-primary text-primary-foreground border-primary font-semibold"
-                  : "bg-muted/40 text-muted-foreground border-border/50 hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              <RiGlobalLine className="size-3" />
-              Global / Unassigned ({globalUsersCount})
-            </button>
-
-            {scopeItems.map((item) => {
-              const isActive = selectedApp === item.code
-              const restricted = Boolean(item.setting?.requireAppAssignment)
-              return (
-                <button
-                  key={item.code}
-                  type="button"
-                  onClick={() => handleAppChange(item.code)}
-                  title={`${item.label} (${item.code}) — ${
-                    restricted ? "Assigned Only" : "All Active Users"
-                  }`}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-none text-[11px] font-mono whitespace-nowrap transition-colors border cursor-pointer ${
-                    isActive
-                      ? "bg-primary text-primary-foreground border-primary font-semibold"
-                      : "bg-muted/40 text-muted-foreground border-border/50 hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  {restricted && <RiLockLine className="size-3 opacity-80" />}
-                  <span>{item.code}</span>
-                  <span className="opacity-75">({item.userCount})</span>
-                </button>
-              )
-            })}
+              <option value="all">All Users ({users.length})</option>
+              <option value="_global">
+                Global / Unassigned ({globalUsersCount})
+              </option>
+              {scopeItems.map((item) => {
+                const restricted = Boolean(item.setting?.requireAppAssignment)
+                return (
+                  <option key={item.code} value={item.code}>
+                    {item.code} ({item.userCount})
+                    {restricted ? " [Assigned Only]" : ""}
+                  </option>
+                )
+              })}
+            </select>
           </div>
 
           {/* Direct Related Links */}
