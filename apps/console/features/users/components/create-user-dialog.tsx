@@ -13,8 +13,10 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { RiUserAddLine, RiLoader4Line } from "@remixicon/react"
+import { Badge } from "@/components/ui/badge"
+import { RiBuilding2Line, RiUserAddLine, RiLoader4Line } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import { useTenantContext } from "@/features/tenants"
 import type { Role } from "@/features/rbac/types/rbac.types"
 import { createUserAction } from "../server/users-actions"
 import { pickDefaultUserRole, resolveUserRoleOptions } from "../lib/role-options"
@@ -31,6 +33,7 @@ export function CreateUserDialog({
   availableRoles,
   defaultAppCodes = [],
 }: CreateUserDialogProps = {}) {
+  const { activeTenant } = useTenantContext()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -107,6 +110,16 @@ export function CreateUserDialog({
           )}
 
           <div className="grid gap-4 py-4 font-mono text-xs">
+            <div className="flex items-center justify-between rounded-none border border-border/60 bg-muted/20 px-3 py-2">
+              <span className="text-muted-foreground">Target Workspace</span>
+              <Badge variant="outline" className="font-mono text-[11px] gap-1">
+                <RiBuilding2Line className="size-3 text-primary" />
+                {activeTenant
+                  ? `${activeTenant.name} (${activeTenant.slug})`
+                  : "Global Directory (All Workspaces)"}
+              </Badge>
+            </div>
+
             <div className="grid gap-2">
               <Label htmlFor="user-email">Email Address</Label>
               <Input

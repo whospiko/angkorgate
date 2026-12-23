@@ -17,12 +17,14 @@ import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   RiAddLine,
+  RiBuilding2Line,
   RiFileCopyLine,
   RiLoader4Line,
   RiSearchLine,
   RiShieldKeyholeLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import { useTenantContext } from "@/features/tenants"
 import type { Permission, Role } from "../types/rbac.types"
 import {
   buildDuplicateRoleCode,
@@ -56,6 +58,7 @@ export function CreateRoleDialog({
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : internalOpen
 
+  const { activeTenant } = useTenantContext()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const existingRoleCodes = useMemo(() => roles.map((r) => r.code), [roles])
@@ -89,6 +92,16 @@ export function CreateRoleDialog({
       : ""
   )
   const [appCode, setAppCode] = useState(initialTargetApp)
+  const suggestedRolePrefix = useMemo(() => {
+    const raw =
+      (appCode ? appCode.replace(/-(app|web|api|portal|service)$/i, "") : "") ||
+      (activeTenant && !activeTenant.isDefault ? activeTenant.slug : "")
+    const clean = raw
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+    return clean ? `${clean}_` : ""
+  }, [appCode, activeTenant])
   const [name, setName] = useState(
     initialDuplicateRole ? buildDuplicateRoleName(initialDuplicateRole.name) : ""
   )
@@ -266,6 +279,16 @@ export function CreateRoleDialog({
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto p-6 space-y-4 font-mono text-xs">
+            <div className="flex items-center justify-between rounded-none border border-border/60 bg-muted/20 px-3 py-2">
+              <span className="text-muted-foreground">Target Workspace</span>
+              <Badge variant="outline" className="font-mono text-[11px] gap-1">
+                <RiBuilding2Line className="size-3 text-primary" />
+                {activeTenant
+                  ? `${activeTenant.name} (${activeTenant.slug})`
+                  : "Default Workspace (default)"}
+              </Badge>
+            </div>
+
             {error && (
               <div className="font-mono text-xs text-destructive bg-destructive/10 p-2.5 rounded-none border border-destructive/20">
                 {error}
@@ -331,17 +354,36 @@ export function CreateRoleDialog({
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="create-role-code">Role Code (UPPER_SNAKE_CASE)</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="create-role-code">Role Code (UPPER_SNAKE_CASE)</Label>
+                {suggestedRolePrefix && !code.startsWith(suggestedRolePrefix) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCode((prev) =>
+                        prev.trim()
+                          ? `${suggestedRolePrefix}${prev.trim().replace(/^_+/, "")}`
+                          : suggestedRolePrefix
+                      )
+                    }
+                    className="font-mono text-[10px] text-primary hover:underline cursor-pointer"
+                  >
+                    + Prefix {suggestedRolePrefix}
+                  </button>
+                )}
+              </div>
               <Input
                 id="create-role-code"
-                placeholder="CLINIC_DOCTOR"
+                placeholder={suggestedRolePrefix ? `${suggestedRolePrefix}MANAGER` : "CLINIC_DOCTOR"}
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 className="rounded-none shadow-none"
                 required
               />
               <span className="text-[10px] text-muted-foreground">
-                Example: CLINIC_ADMIN, DOCTOR, SHORT_COURSE_STAFF
+                {suggestedRolePrefix
+                  ? `Recommended: prefix with ${suggestedRolePrefix} to avoid code conflicts across workspaces.`
+                  : "Example: CLINIC_ADMIN, DOCTOR, SHORT_COURSE_STAFF"}
               </span>
             </div>
 

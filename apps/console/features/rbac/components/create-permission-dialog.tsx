@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   RiAddLine,
+  RiBuilding2Line,
   RiFileCopyLine,
   RiLoader4Line,
   RiSearchLine,
@@ -25,6 +26,7 @@ import {
   RiStackLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import { useTenantContext } from "@/features/tenants"
 import type { CreatePermissionInput, Permission, Role } from "../types/rbac.types"
 import {
   buildClonedPermissionInputs,
@@ -85,6 +87,7 @@ export function CreatePermissionDialog({
   initialDuplicatePermission = null,
   trigger,
 }: CreatePermissionDialogProps) {
+  const { activeTenant } = useTenantContext()
   const [internalOpen, setInternalOpen] = useState(false)
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : internalOpen
@@ -452,6 +455,16 @@ export function CreatePermissionDialog({
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 font-mono text-xs">
+            <div className="flex items-center justify-between rounded-none border border-border/60 bg-muted/20 px-3 py-2">
+              <span className="text-muted-foreground">Target Workspace</span>
+              <Badge variant="outline" className="font-mono text-[11px] gap-1">
+                <RiBuilding2Line className="size-3 text-primary" />
+                {activeTenant
+                  ? `${activeTenant.name} (${activeTenant.slug})`
+                  : "Default Workspace (default)"}
+              </Badge>
+            </div>
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 border border-border/60 bg-muted/30 p-1">
               <button
                 type="button"
