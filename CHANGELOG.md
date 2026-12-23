@@ -10,6 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.8.7] - 2026-12-23
+
+### Fixed
+- **API-Key-Scoped Rate Limiting & Configurable Global Limit (`apps/core`)**:
+  - Updated `AppThrottlerGuard.getTracker()` to key non-sensitive Open API requests carrying `x-api-key` by a 16-char SHA-256 hash prefix (`apikey:<digest>`) instead of sharing a single IP bucket across client integrations, while keeping `/auth/*`, `/oidc/*`, and `/mfa/*` endpoints strictly tracked per client IP.
+  - Raised the global `ThrottlerModule` default limit in `AppModule` from `60` to `Math.max(60, Number(process.env.THROTTLE_LIMIT) || 300)` req/min/tracker while preserving stricter `@Throttle` overrides on sensitive auth routes.
+  - Verified with Core unit tests (**49 suites, 422 tests**), `oxlint` (`0` errors), and `nest build`.
+
+---
+
 ## [0.8.6] - 2026-12-22
 
 ### Added

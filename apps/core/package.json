@@ -1,6 +1,6 @@
 {
   "name": "angkorgate-core",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "description": "Open-source Identity and Access Management (IAM).",
   "author": "Heng Kakada",
   "private": true,
