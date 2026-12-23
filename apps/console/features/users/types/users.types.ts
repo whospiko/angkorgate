@@ -71,7 +71,7 @@ export const CreateUserSchema = z.object({
   phone: z.string().optional().or(z.literal("")),
   password: z.string().min(8, "Password must be at least 8 characters"),
   phoneNumber: z.string().optional(),
-  roles: z.array(z.string()).optional().default(["CUSTOMER"]),
+  roles: z.array(z.string()).optional().default(["GUEST"]),
   appCodes: z.array(z.string()).optional(),
   isActive: z.boolean().optional().default(true),
   isEmailVerified: z.boolean().optional().default(true),
@@ -101,7 +101,7 @@ export type AdminResetPasswordInput = z.input<typeof AdminResetPasswordSchema>
 
 export const InviteUserSchema = z.object({
   email: z.string().email("Valid email address is required"),
-  roles: z.array(z.string()).optional().default(["CUSTOMER"]),
+  roles: z.array(z.string()).optional().default(["GUEST"]),
   appCodes: z.array(z.string()).optional(),
   expiresInHours: z.coerce.number().int().min(1).max(168).optional().default(72),
 })

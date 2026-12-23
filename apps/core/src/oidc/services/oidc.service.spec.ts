@@ -214,7 +214,7 @@ describe('OidcService', () => {
             phone: null,
             isPhoneVerified: false,
         });
-        rbacService.getUserRoleCodes.mockResolvedValue(['CUSTOMER']);
+        rbacService.getUserRoleCodes.mockResolvedValue(['GUEST']);
         rbacService.getUserPermissions.mockResolvedValue([]);
 
         const findAccount = (service as any).savedConfiguration.findAccount;

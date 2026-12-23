@@ -1105,7 +1105,7 @@ export function SettingsBlade(props: SettingsBladeProps) {
 
                   {props.availableRoles.length === 0 ? (
                     <div className="rounded-none border border-dashed border-border/60 bg-background/50 p-3 font-mono text-xs text-muted-foreground">
-                      No roles loaded. Create a role in RBAC or leave empty to inherit the global default (CUSTOMER).
+                      No roles loaded. Create a role in RBAC or leave empty to inherit the global default (GUEST).
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">

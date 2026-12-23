@@ -57,7 +57,7 @@ describe('AppsService', () => {
         };
         rbac = {
             findAllRoles: jest.fn().mockResolvedValue([
-                { code: 'CUSTOMER' },
+                { code: 'GUEST' },
                 { code: 'PATIENT' },
                 { code: 'STUDENT' },
             ]),

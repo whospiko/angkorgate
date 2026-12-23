@@ -137,7 +137,7 @@ describe('AuthService - Configurable App-Scoped Self-Registration', () => {
             id: 'default',
             allowSelfRegistration: true,
             requireEmailVerificationOnRegister: true,
-            defaultRegisterRoles: ['CUSTOMER'],
+            defaultRegisterRoles: ['GUEST'],
         });
         roleRepo.find.mockResolvedValue([
             { id: 'r1', code: 'STUDENT' },
@@ -234,7 +234,7 @@ describe('AuthService - Configurable App-Scoped Self-Registration', () => {
             id: 'default',
             allowSelfRegistration: false,
             requireEmailVerificationOnRegister: true,
-            defaultRegisterRoles: ['CUSTOMER'],
+            defaultRegisterRoles: ['GUEST'],
         });
 
         await expect(

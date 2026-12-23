@@ -272,19 +272,19 @@ describe("UpdateBrandingSchema validation", () => {
     }
 
     // Default configuration (ADMIN only)
-    assert.equal(checkAccess(["CUSTOMER"]), false)
-    assert.equal(checkAccess(["CUSTOMER", "ADMIN"]), true)
+    assert.equal(checkAccess(["GUEST"]), false)
+    assert.equal(checkAccess(["GUEST", "ADMIN"]), true)
     assert.equal(checkAccess(["ADMIN"]), true)
 
     // Configured multi-role (ADMIN and MANAGER)
     const configuredRoles = ["ADMIN", "MANAGER"]
-    assert.equal(checkAccess(["CUSTOMER"], configuredRoles), false)
+    assert.equal(checkAccess(["GUEST"], configuredRoles), false)
     assert.equal(checkAccess(["MANAGER"], configuredRoles), true)
     assert.equal(checkAccess(["AUDITOR", "MANAGER"], configuredRoles), true)
 
-    // Admin adds CUSTOMER to allowed roles in the future
-    const expandedRoles = ["ADMIN", "CUSTOMER"]
-    assert.equal(checkAccess(["CUSTOMER"], expandedRoles), true)
+    // Admin adds GUEST to allowed roles in the future
+    const expandedRoles = ["ADMIN", "GUEST"]
+    assert.equal(checkAccess(["GUEST"], expandedRoles), true)
   })
 
   it("validates enableErpHrModules boolean toggle", () => {

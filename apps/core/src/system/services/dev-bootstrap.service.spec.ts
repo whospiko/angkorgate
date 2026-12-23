@@ -109,6 +109,7 @@ describe('DevBootstrapService', () => {
 
         return {
             service: new DevBootstrapService(dataSource, config),
+            roles,
             apps,
             users,
             scopes,
@@ -122,10 +123,13 @@ describe('DevBootstrapService', () => {
         delete process.env.SEED_DEMO_APPS;
         process.env.CREATE_DEV_ADMIN = 'false';
 
-        const { service, apps, users, scopes, permissions, systemConfigs } = buildService('sqlite');
+        const { service, apps, users, scopes, permissions, systemConfigs, roles } = buildService('sqlite');
         await service.bootstrap();
 
+        expect(roles._rows.map((r) => r.code)).toContain('GUEST');
+        expect(roles._rows.map((r) => r.code)).not.toContain('CUSTOMER');
         expect(systemConfigs._rows).toHaveLength(1);
+        expect(systemConfigs._rows[0].defaultRegisterRoles).toEqual(['GUEST']);
         expect(systemConfigs._rows[0].logoSize).toBeNull();
         expect(systemConfigs._rows[0].sidebarLogoSize).toBeNull();
 
@@ -154,6 +158,31 @@ describe('DevBootstrapService', () => {
         const appCodes = apps._rows.map((a) => a.appCode);
         expect(appCodes).toEqual(['angkorgate-console', 'demo-app']);
         expect(appCodes).not.toContain('clinic-app');
+    });
+
+    it('migrates legacy CUSTOMER default role to GUEST on existing SQLite DBs', async () => {
+        process.env.NODE_ENV = 'development';
+        process.env.CREATE_DEV_ADMIN = 'false';
+
+        const { service, roles, systemConfigs } = buildService('sqlite');
+        roles._rows.push({
+            id: 'role-legacy-customer',
+            code: 'CUSTOMER',
+            name: 'Customer',
+            description: 'Legacy customer role',
+            isSystem: true,
+            appCode: null,
+        });
+        systemConfigs._rows.push({
+            id: 'default',
+            defaultRegisterRoles: ['CUSTOMER'],
+        });
+
+        await service.bootstrap();
+
+        expect(roles._rows.map((r) => r.code)).toEqual(['GUEST']);
+        expect(roles._rows[0].name).toBe('Guest');
+        expect(systemConfigs._rows[0].defaultRegisterRoles).toEqual(['GUEST']);
     });
 
     it('ensures angkorgate-console on postgres boot without seeding dev users or demo apps', async () => {

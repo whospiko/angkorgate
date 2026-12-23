@@ -59,7 +59,7 @@ describe("features/users: users-directory.helpers", () => {
     assert.equal(filterDirectoryUsers(sampleUsers, { selectedApp: "sokha-pos" }).length, 1)
     assert.equal(filterDirectoryUsers(sampleUsers, { statusFilter: "unverified" }).length, 1)
     assert.equal(filterDirectoryUsers(sampleUsers, { statusFilter: "inactive" }).length, 1)
-    assert.equal(filterDirectoryUsers(sampleUsers, { roleFilter: "CUSTOMER" }).length, 1)
+    assert.equal(filterDirectoryUsers(sampleUsers, { roleFilter: "GUEST" }).length, 1)
     assert.equal(filterDirectoryUsers(sampleUsers, { search: "cashier" }).length, 1)
     assert.equal(filterDirectoryUsers(sampleUsers, { workspaceFilter: "t-clinic" }).length, 1)
     assert.equal(filterDirectoryUsers(sampleUsers, { workspaceFilter: "_global" }).length, 1)

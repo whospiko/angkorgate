@@ -137,7 +137,7 @@ export class UpdateBrandingDto {
     @IsBoolean()
     requireEmailVerificationOnRegister?: boolean;
 
-    @ApiPropertyOptional({ description: 'Default role codes assigned upon global self-registration', example: ['CUSTOMER'], isArray: true })
+    @ApiPropertyOptional({ description: 'Default role codes assigned upon global self-registration', example: ['GUEST'], isArray: true })
     @IsOptional()
     @IsArray()
     @IsString({ each: true })

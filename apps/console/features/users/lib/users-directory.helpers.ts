@@ -107,7 +107,7 @@ export function filterDirectoryUsers(
     if (statusFilter === "inactive" && u.isActive) return false
     if (statusFilter === "unverified" && u.isEmailVerified) return false
 
-    const effectiveRoles = u.roles && u.roles.length > 0 ? u.roles : ["CUSTOMER"]
+    const effectiveRoles = u.roles && u.roles.length > 0 ? u.roles : ["GUEST"]
     if (roleFilter !== "all" && !effectiveRoles.includes(roleFilter)) {
       return false
     }
@@ -134,7 +134,7 @@ export function getRoleBadgeTone(roleCode: string): "privileged" | "system" | "c
     roleCode === "HR" ||
     roleCode === "ACCOUNTING" ||
     roleCode === "RECEPTIONIST" ||
-    roleCode === "CUSTOMER"
+    roleCode === "GUEST"
   ) {
     return "system"
   }

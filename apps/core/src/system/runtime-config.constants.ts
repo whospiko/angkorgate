@@ -282,7 +282,7 @@ export const RUNTIME_SETTING_DEFINITIONS: RuntimeSettingDefinition[] = [
         key: 'PASSWORDLESS_AUTO_REGISTER',
         category: 'passwordless',
         label: 'Auto-Register Unknown Users',
-        description: 'Automatically provision a CUSTOMER account when an unknown email/phone requests a Magic Link or OTP.',
+        description: 'Automatically provision a GUEST account when an unknown email/phone requests a Magic Link or OTP.',
         inputType: 'boolean',
         defaultValue: 'false',
     },

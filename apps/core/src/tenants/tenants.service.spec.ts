@@ -170,7 +170,7 @@ describe('TenantsService & TenantScopeService', () => {
             scopeService.assertRoleAssignableByActor(devScope, ['ADMIN']),
         ).toThrow(ForbiddenException);
         expect(() =>
-            scopeService.assertRoleAssignableByActor(devScope, ['CUSTOMER', 'CASHIER']),
+            scopeService.assertRoleAssignableByActor(devScope, ['GUEST', 'CASHIER']),
         ).not.toThrow();
     });
 

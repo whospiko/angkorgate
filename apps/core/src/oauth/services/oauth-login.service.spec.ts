@@ -80,7 +80,7 @@ describe('OauthLoginService', () => {
                 isEmailVerified: false,
             }),
         );
-        expect(rbac.assignRoleToUser).toHaveBeenCalledWith('user-1', 'CUSTOMER', 'user-1');
+        expect(rbac.assignRoleToUser).toHaveBeenCalledWith('user-1', 'GUEST', 'user-1');
     });
 
     it('cleans up stale oauth link when linked user was soft-deleted and re-provisions', async () => {

@@ -156,7 +156,7 @@ Ideal for QA/UAT verification without provisioning PostgreSQL or Redis. Uses a s
 
 Choose either:
 - **`args: ["start"]` (Production-Parity UAT)**: Boots `/setup`, choose **SQLite** (`/data/angkorgate.sqlite`) + **In-Memory Cache**, test real admin onboarding, and `/setup` permanently locks with `403`.
-- **`args: ["start-dev"]` (Pre-Seeded QA UAT)**: Automatically seeds SQLite (`/data/angkorgate.sqlite`) with all 8 RBAC roles (`admin@angkorgate.local`, `developer@angkorgate.local`, `customer@angkorgate.local`, etc.) — always override `AG_BOOTSTRAP_ADMIN_PASSWORD` when exposed on HTTPS!
+- **`args: ["start-dev"]` (Pre-Seeded QA UAT)**: Automatically seeds SQLite (`/data/angkorgate.sqlite`) with all 8 RBAC roles (`admin@angkorgate.local`, `developer@angkorgate.local`, `guest@angkorgate.local`, etc.) — always override `AG_BOOTSTRAP_ADMIN_PASSWORD` when exposed on HTTPS!
 
 ```yaml
 # angkorgate-uat-sqlite.yaml

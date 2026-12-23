@@ -42,7 +42,7 @@ export const DEFAULT_ALLOWED_DASHBOARD_ROLES: string[] = [
     'RECEPTIONIST',
 ];
 
-export const DEFAULT_REGISTER_ROLES: string[] = ['CUSTOMER'];
+export const DEFAULT_REGISTER_ROLES: string[] = ['GUEST'];
 
 export const DEFAULT_SIDEBAR_GROUP_ROLES: Record<string, string[]> = {
     identity: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER'],

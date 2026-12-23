@@ -63,7 +63,7 @@ export class BrandingResponseDto {
     @ApiProperty({ description: 'Whether email verification is required on global self-registration', default: true })
     requireEmailVerificationOnRegister: boolean;
 
-    @ApiProperty({ description: 'Default role codes assigned on global self-registration', example: ['CUSTOMER'], isArray: true })
+    @ApiProperty({ description: 'Default role codes assigned on global self-registration', example: ['GUEST'], isArray: true })
     defaultRegisterRoles: string[];
 
     @ApiProperty({ description: 'Whether ERP & HR modules are enabled in the console', default: true })
@@ -105,7 +105,7 @@ export class BrandingResponseDto {
             requireEmailVerificationOnRegister: config.requireEmailVerificationOnRegister ?? true,
             defaultRegisterRoles: (config.defaultRegisterRoles && config.defaultRegisterRoles.length > 0)
                 ? config.defaultRegisterRoles
-                : ['CUSTOMER'],
+                : ['GUEST'],
             enableErpHrModules: config.enableErpHrModules ?? true,
             sidebarGroupRoles: config.sidebarGroupRoles ?? {},
             loginTemplate: isValidLoginTemplate(config.loginTemplate)

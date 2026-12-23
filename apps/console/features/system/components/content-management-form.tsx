@@ -265,7 +265,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
       ? branding.defaultRegisterRoles
       : initialBranding.defaultRegisterRoles && initialBranding.defaultRegisterRoles.length > 0
         ? initialBranding.defaultRegisterRoles
-        : ["CUSTOMER"]
+        : ["GUEST"]
   )
   const [enableErpHrModules, setEnableErpHrModules] = React.useState<boolean>(
     branding.enableErpHrModules ?? initialBranding.enableErpHrModules ?? true
@@ -301,7 +301,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
       { code: "ADMIN", name: "Administrator", description: "Full system administration & developer config" },
       { code: "MANAGER", name: "Operations Manager", description: "Operations and management oversight" },
       { code: "AUDITOR", name: "Security Auditor", description: "Audit trails and compliance reviewer" },
-      { code: "CUSTOMER", name: "Customer User", description: "End-user customer identity account" },
+      { code: "GUEST", name: "Guest", description: "Self-service account portal access only" },
     ]
   }, [allRoles])
 
@@ -675,7 +675,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
                   ))}
 
                   <p className="font-mono text-[11px] text-muted-foreground">
-                    Users with roles not selected above (e.g. CUSTOMER) are blocked on login and denied access to all /dashboard routes.
+                    Users with roles not selected above (e.g. GUEST) are blocked on login and denied access to all /dashboard routes.
                   </p>
                 </div>
 
@@ -947,7 +947,7 @@ export function ContentManagementForm({ initialBranding, allRoles }: ContentMana
 
                           <div className="flex flex-wrap gap-1.5 pt-1">
                             {availableRoles
-                              .filter((r) => r.code !== "CUSTOMER")
+                              .filter((r) => r.code !== "GUEST")
                               .map((role) => {
                                 const active = selectedRoles.includes(role.code)
                                 return (

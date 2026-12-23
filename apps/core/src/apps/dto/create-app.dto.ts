@@ -218,7 +218,7 @@ export class CreateAppDto {
 
     @ApiPropertyOptional({
         description: 'Default role codes assigned when a user self-registers via this application (inherits global default if omitted or empty)',
-        example: ['CUSTOMER'],
+        example: ['GUEST'],
         type: [String],
     })
     @IsOptional()

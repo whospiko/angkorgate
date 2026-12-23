@@ -555,7 +555,7 @@ export class PasswordlessService {
             isPhoneVerified: false,
         });
 
-        await this.rbac.assignRoleToUser(created.id, 'CUSTOMER', created.id);
+        await this.rbac.assignRoleToUser(created.id, 'GUEST', created.id);
         return created;
     }
 

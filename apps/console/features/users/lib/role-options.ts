@@ -11,7 +11,7 @@ const FALLBACK_ROLE_OPTIONS: ReadonlyArray<{
   code: string
   name: string
 }> = [
-  { code: "CUSTOMER", name: "Customer" },
+  { code: "GUEST", name: "Guest" },
   { code: "DEVELOPER", name: "Developer" },
   { code: "MANAGER", name: "Manager" },
   { code: "HR", name: "Human Resources" },
@@ -57,7 +57,7 @@ export function resolveUserRoleOptions(
 
 export function pickDefaultUserRole(
   options: UserRoleOption[],
-  preferredCode = "CUSTOMER"
+  preferredCode = "GUEST"
 ): string {
   return (
     options.find((o) => o.code === preferredCode)?.code ??

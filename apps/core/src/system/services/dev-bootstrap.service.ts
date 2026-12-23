@@ -89,8 +89,9 @@ export class DevBootstrapService {
             await this.ensureDefaultTenantSafely();
             this.printBanner(storage, shouldCreateAdmin);
         } else {
-            // Ensure first-party console client, clean removed scopes/permissions, system config, and dev users
+            // Ensure first-party console client, clean removed scopes/permissions, migrate legacy CUSTOMER -> GUEST, system config, and dev users
             await this.cleanupRemovedCustomerMetadataSafely();
+            await this.migrateCustomerRoleToGuestSafely();
             await this.ensureDeveloperScopedPermissions();
             await this.seedClientApps();
             await this.ensureSystemConfig(shouldCreateAdmin);
@@ -154,6 +155,34 @@ export class DevBootstrapService {
         } catch (err) {
             this.logger.debug(
                 `[DevBootstrap] Skipping DEVELOPER permission sync: ${(err as Error).message}`,
+            );
+        }
+    }
+
+    private async migrateCustomerRoleToGuestSafely(): Promise<void> {
+        try {
+            const roleRepo = this.dataSource.getRepository(Role);
+            const legacyRole = await roleRepo.findOne({ where: { code: 'CUSTOMER', isSystem: true } });
+            const guestRole = await roleRepo.findOne({ where: { code: 'GUEST' } });
+            if (legacyRole && !legacyRole.appCode && !guestRole) {
+                legacyRole.code = 'GUEST';
+                legacyRole.name = 'Guest';
+                legacyRole.description = 'Self-service account portal access only';
+                await roleRepo.save(legacyRole);
+                this.logger.log('[DevBootstrap] Migrated legacy default role CUSTOMER -> GUEST');
+            }
+
+            const configRepo = this.dataSource.getRepository(SystemConfig);
+            const config = await configRepo.findOne({ where: { id: 'default' } });
+            if (config?.defaultRegisterRoles?.includes('CUSTOMER')) {
+                config.defaultRegisterRoles = config.defaultRegisterRoles.map((r) =>
+                    r === 'CUSTOMER' ? 'GUEST' : r,
+                );
+                await configRepo.save(config);
+            }
+        } catch (err) {
+            this.logger.debug(
+                `[DevBootstrap] Skipping CUSTOMER -> GUEST role migration: ${(err as Error).message}`,
             );
         }
     }

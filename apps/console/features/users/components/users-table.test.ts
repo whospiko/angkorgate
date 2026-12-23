@@ -34,7 +34,7 @@ describe("features/users: UsersTable & DropdownMenu rendering", () => {
       oauthProviders: ["telegram"],
       isActive: true,
       isEmailVerified: false,
-      roles: ["CUSTOMER"],
+      roles: ["GUEST"],
       createdAt: "2026-11-22T00:00:00Z",
       updatedAt: "2026-11-22T00:00:00Z",
     },

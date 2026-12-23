@@ -54,7 +54,7 @@ describe('PasswordlessService', () => {
             id: 'user-1',
             email: 'alice@example.com',
             phone: '+85512345678',
-            roles: ['CUSTOMER'],
+            roles: ['GUEST'],
             mustChangePassword: false,
         },
     };

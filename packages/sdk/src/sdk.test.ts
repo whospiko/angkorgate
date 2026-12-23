@@ -169,7 +169,7 @@ describe("@angkorgate/sdk", () => {
       permissions: ["billing:read", "todos:write"],
     };
     assert.equal(hasRole(user, "admin"), true);
-    assert.equal(hasAnyRole(user, ["CUSTOMER", "ADMIN"]), true);
+    assert.equal(hasAnyRole(user, ["GUEST", "ADMIN"]), true);
     assert.equal(hasAllRoles(user, ["admin", "doctor"]), true);
     assert.equal(hasAllRoles(user, ["admin", "nurse"]), false);
     assert.equal(hasAllRoles(null, ["admin"]), false);

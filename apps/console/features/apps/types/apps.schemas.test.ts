@@ -117,10 +117,10 @@ describe("features/apps: Apps Schemas & Redirect URI Simulation", () => {
       const updated = UpdateAppSchema.parse({
         registrationEnabled: true,
         emailVerificationRequired: false,
-        defaultRegisterRoles: ["PATIENT", "CUSTOMER"],
+        defaultRegisterRoles: ["PATIENT", "GUEST"],
         autoAssignOnRegister: true,
       })
-      assert.deepStrictEqual(updated.defaultRegisterRoles, ["PATIENT", "CUSTOMER"])
+      assert.deepStrictEqual(updated.defaultRegisterRoles, ["PATIENT", "GUEST"])
       assert.strictEqual(updated.autoAssignOnRegister, true)
       assert.strictEqual(updated.emailVerificationRequired, false)
     })

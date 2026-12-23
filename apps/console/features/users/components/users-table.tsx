@@ -417,7 +417,7 @@ export function UsersTable({
                       : !u.email && !u.phone
                         ? `#${u.id.slice(0, 8)}`
                         : null
-                const rolesList = u.roles && u.roles.length > 0 ? u.roles : ["CUSTOMER"]
+                const rolesList = u.roles && u.roles.length > 0 ? u.roles : ["GUEST"]
 
                 return (
                   <TableRow key={u.id} className="font-mono text-xs hover:bg-muted/20">

@@ -90,7 +90,7 @@ describe("app/auth/callback/route: OAuth Ticket Callback Handler", () => {
             id: "customer-user-id",
             email: "user@example.com",
             phone: null,
-            roles: ["CUSTOMER"],
+            roles: ["GUEST"],
             mustChangePassword: false,
           }
         }

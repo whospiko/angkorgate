@@ -55,7 +55,7 @@ export function CreateEmployeeDialog({
 
   const staffRoles = roles
     .map((r) => ({ code: r.code, name: r.name, appCode: r.appCode }))
-    .filter((r) => r.code !== "CUSTOMER")
+    .filter((r) => r.code !== "GUEST")
     .filter((r) => !appCode || !r.appCode || r.appCode === appCode)
   const roleOptions =
     staffRoles.length > 0

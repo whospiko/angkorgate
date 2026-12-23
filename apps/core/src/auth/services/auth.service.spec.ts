@@ -77,7 +77,7 @@ describe('AuthService', () => {
         };
 
         rbac = {
-            getUserRoleCodes: jest.fn().mockResolvedValue(['CUSTOMER']),
+            getUserRoleCodes: jest.fn().mockResolvedValue(['GUEST']),
             getUserPermissions: jest.fn().mockResolvedValue([]),
             assignRoleToUser: jest.fn(),
         };
@@ -211,7 +211,7 @@ describe('AuthService', () => {
 
             expect(result.accessToken).toBe('signed.jwt.token');
             expect(result.refreshToken).toMatch(/^[A-Za-z0-9_-]{64}$/);
-            expect(result.user.roles).toEqual(['CUSTOMER']);
+            expect(result.user.roles).toEqual(['GUEST']);
             expect(users.setLastLogin).toHaveBeenCalledWith('u1');
         });
 
@@ -342,7 +342,7 @@ describe('AuthService', () => {
             const result = await service.completeMfaLogin('u1', '123456', {});
 
             expect(result.accessToken).toBe('signed.jwt.token');
-            expect(result.user.roles).toEqual(['CUSTOMER']);
+            expect(result.user.roles).toEqual(['GUEST']);
             expect(users.setLastLogin).toHaveBeenCalledWith('u1');
             expect(audit.log).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -732,7 +732,7 @@ describe('AuthService', () => {
                 isPhoneVerified: true,
                 createdAt: new Date('2026-01-01'),
             });
-            rbac.getUserRoleCodes.mockResolvedValue(['CUSTOMER']);
+            rbac.getUserRoleCodes.mockResolvedValue(['GUEST']);
             rbac.getUserPermissions.mockResolvedValue(['orders:read']);
             mfa.isEnabled.mockResolvedValue(false);
             passkeyRepo.count.mockResolvedValue(2);
@@ -800,7 +800,7 @@ describe('AuthService', () => {
             });
             users.update.mockResolvedValue({});
             employees.findByUserId.mockResolvedValue(null);
-            rbac.getUserRoleCodes.mockResolvedValue(['CUSTOMER']);
+            rbac.getUserRoleCodes.mockResolvedValue(['GUEST']);
             rbac.getUserPermissions.mockResolvedValue([]);
             mfa.isEnabled.mockResolvedValue(false);
             passkeyRepo.count.mockResolvedValue(0);

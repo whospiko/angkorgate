@@ -31,7 +31,7 @@ describe('Auth (e2e)', () => {
     // ─────────────────────────────────────────────────────────────
 
     describe('POST /auth/register', () => {
-        it('creates a user with default CUSTOMER role and requires email verification', async () => {
+        it('creates a user with default GUEST role and requires email verification', async () => {
             const res = await request(app.getHttpServer())
                 .post('/auth/register')
                 .send({
@@ -61,12 +61,12 @@ describe('Auth (e2e)', () => {
             );
             expect(tokens.length).toBeGreaterThan(0);
 
-            // Default CUSTOMER role assignment should exist
+            // Default GUEST role assignment should exist
             const roleRows = await dataSource.query(
                 `SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1`,
                 [body.userId],
             );
-            expect(roleRows.map((r: { code: string }) => r.code)).toContain('CUSTOMER');
+            expect(roleRows.map((r: { code: string }) => r.code)).toContain('GUEST');
         });
 
         it('rejects weak password', async () => {

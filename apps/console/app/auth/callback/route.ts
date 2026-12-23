@@ -241,7 +241,7 @@ export async function GET(request: NextRequest) {
     const hasAccess = await hasDashboardRoleAccess(user.roles)
 
     // 4. Route dashboard-authorized users to destination (default /dashboard);
-    //    route non-dashboard users (e.g. CUSTOMER) to self-service /account portal.
+    //    route non-dashboard users (e.g. GUEST) to self-service /account portal.
     const destination = resolvePostLoginDestination(hasAccess, targetRedirect)
 
     const response = NextResponse.redirect(new URL(destination, effectiveOrigin))

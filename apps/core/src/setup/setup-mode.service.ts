@@ -325,7 +325,7 @@ export class SetupModeService {
             allowedDashboardRoles: ['ADMIN'],
             allowSelfRegistration: true,
             requireEmailVerificationOnRegister: true,
-            defaultRegisterRoles: ['CUSTOMER'],
+            defaultRegisterRoles: ['GUEST'],
             enableErpHrModules: true,
             sidebarGroupRoles: {},
             loginTemplate: DEFAULT_LOGIN_TEMPLATE,

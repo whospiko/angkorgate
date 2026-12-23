@@ -44,8 +44,8 @@ export const SEED_ROLES: Array<{ code: string; name: string; description: string
         isSystem: true,
     },
     {
-        code: 'CUSTOMER',
-        name: 'Customer',
+        code: 'GUEST',
+        name: 'Guest',
         description: 'Self-service account portal access only',
         isSystem: true,
     },
@@ -114,7 +114,7 @@ export const SEED_ROLE_PERMISSIONS: Record<string, string[]> = {
     RECEPTIONIST: [
         'employee:read',
     ],
-    CUSTOMER: [], // self-service /account portal only
+    GUEST: [], // self-service /account portal only
 };
 
 export class SeedRbac1700000001100 implements MigrationInterface {

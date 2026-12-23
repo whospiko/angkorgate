@@ -38,7 +38,7 @@ export class OauthLoginService {
      *     → found: log them in (update last_login_at)
      *  2. Not found → look up users by email
      *     → found: link account to existing user (if allowed by policy)
-     *     → not found: auto-create user + customer + CUSTOMER role
+     *     → not found: auto-create user + GUEST role
      *  3. Return AuthResponseDto (same shape as /auth/login)
      */
     async loginWithProfile(
@@ -214,7 +214,7 @@ export class OauthLoginService {
                       app: null,
                       registrationEnabled: true,
                       emailVerificationRequired: true,
-                      roles: ['CUSTOMER'],
+                      roles: ['GUEST'],
                       autoAssignOnRegister: true,
                   };
 
@@ -244,7 +244,7 @@ export class OauthLoginService {
             ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
         });
 
-        const rolesToAssign = policy.roles.length > 0 ? policy.roles : ['CUSTOMER'];
+        const rolesToAssign = policy.roles.length > 0 ? policy.roles : ['GUEST'];
         if (typeof authWithPolicy.enrollRegisteredUser === 'function') {
             await authWithPolicy.enrollRegisteredUser(
                 user.id,
@@ -252,7 +252,7 @@ export class OauthLoginService {
                 rolesToAssign,
             );
         } else {
-            await this.rbac.assignRoleToUser(user.id, 'CUSTOMER', user.id);
+            await this.rbac.assignRoleToUser(user.id, 'GUEST', user.id);
         }
         await this.linkAccount(user.id, profile);
 

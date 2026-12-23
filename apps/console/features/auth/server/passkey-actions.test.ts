@@ -130,7 +130,7 @@ describe("features/auth: Passkey Server Actions", () => {
           user: {
             id: "u-cust",
             email: "customer@example.com",
-            roles: ["CUSTOMER"],
+            roles: ["GUEST"],
             mustChangePassword: false,
           },
         } as any

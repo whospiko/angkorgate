@@ -396,7 +396,7 @@ export class AuthService {
                 ? app.defaultRegisterRoles
                 : systemConfig?.defaultRegisterRoles && systemConfig.defaultRegisterRoles.length > 0
                   ? systemConfig.defaultRegisterRoles
-                  : ['CUSTOMER'];
+                  : ['GUEST'];
 
         const cleanCandidates = Array.from(
             new Set(candidateRoles.map((r) => String(r).trim()).filter(Boolean)),
@@ -411,8 +411,8 @@ export class AuthService {
             const existingCodes = new Set(existing.map((r) => r.code));
             roles = cleanCandidates.filter((c) => existingCodes.has(c));
             if (roles.length === 0) {
-                const customer = await this.roleRepo.findOne({ where: { code: 'CUSTOMER' } });
-                roles = customer ? ['CUSTOMER'] : [];
+                const guestRole = await this.roleRepo.findOne({ where: { code: 'GUEST' } });
+                roles = guestRole ? ['GUEST'] : [];
             }
         }
 
@@ -429,7 +429,7 @@ export class AuthService {
     async enrollRegisteredUser(
         userId: string,
         appCode?: string | null,
-        roles: string[] = ['CUSTOMER'],
+        roles: string[] = ['GUEST'],
     ): Promise<{ assignedRoles: string[]; enrolledAppCode: string | null }> {
         const assignedRoles: string[] = [];
         for (const roleCode of roles) {
@@ -504,7 +504,7 @@ export class AuthService {
         });
 
         // 2. Assign configured role(s) and enroll into application (if registering from an app)
-        const rolesToAssign = policy.roles.length > 0 ? policy.roles : ['CUSTOMER'];
+        const rolesToAssign = policy.roles.length > 0 ? policy.roles : ['GUEST'];
         const { assignedRoles, enrolledAppCode } = await this.enrollRegisteredUser(
             user.id,
             policy.app && policy.autoAssignOnRegister ? policy.app.appCode : null,
