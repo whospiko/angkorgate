@@ -62,6 +62,8 @@ interface PortalContextValue {
   visiblePortals: PortalDefinition[]
   connectedApps: ConnectedAppItem[]
   canManageApps: boolean
+  profilePortalHref: string
+  consolePortalHref: string
   switchPortal: (id: PortalId, navigate?: boolean) => void
 }
 
@@ -72,11 +74,15 @@ export function PortalProvider({
   connectedApps = [],
   userRoles = [],
   userPermissions = [],
+  profilePortalHref = "/account",
+  consolePortalHref = "/dashboard",
 }: {
   children: React.ReactNode
   connectedApps?: ConnectedAppItem[]
   userRoles?: string[]
   userPermissions?: string[]
+  profilePortalHref?: string
+  consolePortalHref?: string
 }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -143,6 +149,8 @@ export function PortalProvider({
         visiblePortals,
         connectedApps,
         canManageApps,
+        profilePortalHref,
+        consolePortalHref,
         switchPortal,
       }}
     >

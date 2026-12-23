@@ -77,6 +77,7 @@ interface AccountPortalShellProps {
   logoUrl?: string
   sidebarLogoSize?: number | null
   canAccessDashboard?: boolean
+  consolePortalHref?: string
 }
 
 interface NavItemConfig {
@@ -99,6 +100,7 @@ export function AccountPortalShell({
   logoUrl,
   sidebarLogoSize,
   canAccessDashboard = false,
+  consolePortalHref = "/dashboard",
 }: AccountPortalShellProps) {
   const searchParams = useSearchParams()
   const returnUrl = searchParams.get("return_url")
@@ -342,9 +344,15 @@ export function AccountPortalShell({
           {canAccessDashboard ? (
             <>
               <span>·</span>
-              <Link href="/dashboard" className="hover:text-foreground hover:underline">
-                Console
-              </Link>
+              {consolePortalHref.startsWith("/") ? (
+                <Link href={consolePortalHref} className="hover:text-foreground hover:underline">
+                  Console
+                </Link>
+              ) : (
+                <a href={consolePortalHref} className="hover:text-foreground hover:underline">
+                  Console
+                </a>
+              )}
             </>
           ) : null}
         </div>
@@ -507,13 +515,23 @@ export function AccountPortalShell({
           {/* Right: Admin Console link + Theme toggle + User menu */}
           <div className="flex shrink-0 items-center gap-1.5">
             {canAccessDashboard ? (
-              <Link
-                href="/dashboard"
-                className="hidden items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
-              >
-                <RiDashboardLine className="size-3.5 text-primary" />
-                <span>Admin Console</span>
-              </Link>
+              consolePortalHref.startsWith("/") ? (
+                <Link
+                  href={consolePortalHref}
+                  className="hidden items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
+                >
+                  <RiDashboardLine className="size-3.5 text-primary" />
+                  <span>Admin Console</span>
+                </Link>
+              ) : (
+                <a
+                  href={consolePortalHref}
+                  className="hidden items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
+                >
+                  <RiDashboardLine className="size-3.5 text-primary" />
+                  <span>Admin Console</span>
+                </a>
+              )
             ) : null}
 
             <Button
@@ -574,7 +592,13 @@ export function AccountPortalShell({
                 </DropdownMenuItem>
                 {canAccessDashboard ? (
                   <DropdownMenuItem
-                    render={<Link href="/dashboard" />}
+                    render={
+                      consolePortalHref.startsWith("/") ? (
+                        <Link href={consolePortalHref} />
+                      ) : (
+                        <a href={consolePortalHref} />
+                      )
+                    }
                     className="cursor-pointer"
                   >
                     <RiDashboardLine className="mr-2 size-4 text-primary" />

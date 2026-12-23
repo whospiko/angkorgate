@@ -4,6 +4,7 @@ import "server-only"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { apiClient, ApiError } from "@/lib/api-client"
+import { buildAuthCookieOptions } from "@/lib/auth-cookies"
 import { shouldUseSecureCookies } from "@/lib/env"
 import type { SystemHealth, CacheStatus, OpenApiSpec } from "../types/system.types"
 import {
@@ -425,22 +426,24 @@ export async function executeSetupAction(
         ? false
         : shouldUseSecureCookies()
 
-  cookieStore.set("angkorgate_token", setupData.tokens.accessToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: setupData.tokens.accessTokenExpiresIn || 900,
-  })
+  cookieStore.set(
+    "angkorgate_token",
+    setupData.tokens.accessToken,
+    buildAuthCookieOptions({
+      secure: isProd,
+      maxAge: setupData.tokens.accessTokenExpiresIn || 900,
+    })
+  )
 
   if (setupData.tokens.refreshToken) {
-    cookieStore.set("angkorgate_refresh_token", setupData.tokens.refreshToken, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      maxAge: setupData.tokens.refreshTokenExpiresIn || 604800,
-    })
+    cookieStore.set(
+      "angkorgate_refresh_token",
+      setupData.tokens.refreshToken,
+      buildAuthCookieOptions({
+        secure: isProd,
+        maxAge: setupData.tokens.refreshTokenExpiresIn || 604800,
+      })
+    )
   }
 
   cookieStore.set(
@@ -450,13 +453,10 @@ export async function executeSetupAction(
       email: setupData.user.email,
       roles: setupData.user.roles,
     }),
-    {
-      httpOnly: true,
+    buildAuthCookieOptions({
       secure: isProd,
-      sameSite: "lax",
-      path: "/",
       maxAge: setupData.tokens.refreshTokenExpiresIn || 604800,
-    }
+    })
   )
 
   redirect("/dashboard?welcome=1")

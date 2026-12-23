@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { apiClient } from "@/lib/api-client"
-import { getConsoleUrl, getCoreApiUrl, shouldUseSecureCookies } from "@/lib/env"
+import { buildAuthCookieOptions, buildClearCookieOptions } from "@/lib/auth-cookies"
+import { getConsoleUrl, getCoreApiUrl, getSigninUrl } from "@/lib/env"
+import { resolvePostLoginDestination } from "@/lib/subdomain-routing"
 import type { UserSummary } from "@/features/auth/types/auth.schemas"
 import type { BrandingConfig } from "@/features/system/types/branding.types"
 
@@ -46,6 +48,23 @@ function getPublicOrigin(request: NextRequest, fallbackWebUrl?: string): string 
   return request.url
 }
 
+async function hasDashboardRoleAccess(roles?: string[]): Promise<boolean> {
+  let branding: BrandingConfig | null = null
+  try {
+    branding = await apiClient.get<BrandingConfig>("/system/branding")
+  } catch {
+    // Backend fallback
+  }
+  const allowedRoles =
+    branding?.allowedDashboardRoles && branding.allowedDashboardRoles.length > 0
+      ? branding.allowedDashboardRoles
+      : ["ADMIN"]
+  const userRoles = roles || []
+  return userRoles.some((r) =>
+    allowedRoles.some((allowed: string) => allowed.toUpperCase() === r.toUpperCase())
+  )
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
   const ticket = searchParams.get("ticket")
@@ -72,7 +91,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (oidcError || !code || !tx || !state || state !== tx.state) {
-      const loginUrl = new URL("/login", originBase)
+      const loginUrl = new URL("/login", getSigninUrl() || originBase)
       if (oidcError) {
         loginUrl.searchParams.set("error", oidcError)
         if (oidcErrorDescription) {
@@ -85,7 +104,7 @@ export async function GET(request: NextRequest) {
         loginUrl.searchParams.set("redirect", tx.redirectTo)
       }
       const res = NextResponse.redirect(loginUrl)
-      res.cookies.delete("angkorgate_sso_tx")
+      res.cookies.delete({ name: "angkorgate_sso_tx", ...buildClearCookieOptions() })
       return res
     }
 
@@ -144,50 +163,45 @@ export async function GET(request: NextRequest) {
           token: sessionData.accessToken,
         }))
 
-      const response = NextResponse.redirect(new URL(targetRedirect, originBase))
-      const isProd = shouldUseSecureCookies()
+      const hasAccess = await hasDashboardRoleAccess(user.roles)
+      const destination = resolvePostLoginDestination(hasAccess, targetRedirect)
+      const response = NextResponse.redirect(new URL(destination, originBase))
 
-      response.cookies.delete("angkorgate_sso_tx")
-      response.cookies.set("angkorgate_token", sessionData.accessToken, {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 900,
-      })
+      response.cookies.delete({ name: "angkorgate_sso_tx", ...buildClearCookieOptions() })
+      response.cookies.set(
+        "angkorgate_token",
+        sessionData.accessToken,
+        buildAuthCookieOptions({ maxAge: 900 })
+      )
 
       if (sessionData.refreshToken) {
-        response.cookies.set("angkorgate_refresh_token", sessionData.refreshToken, {
-          httpOnly: true,
-          secure: isProd,
-          sameSite: "lax",
-          path: "/",
-          maxAge: 604800,
-        })
+        response.cookies.set(
+          "angkorgate_refresh_token",
+          sessionData.refreshToken,
+          buildAuthCookieOptions({ maxAge: 604800 })
+        )
       }
 
-      response.cookies.set("angkorgate_user", JSON.stringify(user), {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 604800,
-      })
+      response.cookies.set(
+        "angkorgate_user",
+        JSON.stringify(user),
+        buildAuthCookieOptions({ maxAge: 604800 })
+      )
 
       return response
     } catch (err) {
       console.error("OIDC SSO callback failed:", err)
-      const loginUrl = new URL("/login", originBase)
+      const loginUrl = new URL("/login", getSigninUrl() || originBase)
       loginUrl.searchParams.set("unauthorized", "1")
       loginUrl.searchParams.set("redirect", targetRedirect)
       const res = NextResponse.redirect(loginUrl)
-      res.cookies.delete("angkorgate_sso_tx")
+      res.cookies.delete({ name: "angkorgate_sso_tx", ...buildClearCookieOptions() })
       return res
     }
   }
 
   if (!ticket) {
-    return NextResponse.redirect(new URL("/login?error=missing_ticket", originBase))
+    return NextResponse.redirect(new URL("/login?error=missing_ticket", getSigninUrl() || originBase))
   }
 
   try {
@@ -224,65 +238,33 @@ export async function GET(request: NextRequest) {
     }
 
     // 3. Verify user has permission to access the admin dashboard
-    let branding: BrandingConfig | null = null
-    try {
-      branding = await apiClient.get<BrandingConfig>("/system/branding")
-    } catch {
-      // Backend fallback
-    }
-
-    const allowedRoles =
-      branding?.allowedDashboardRoles && branding.allowedDashboardRoles.length > 0
-        ? branding.allowedDashboardRoles
-        : ["ADMIN"]
-
-    const userRoles = user.roles || []
-    const hasAccess = userRoles.some((r) =>
-      allowedRoles.some((allowed: string) => allowed.toUpperCase() === r.toUpperCase())
-    )
+    const hasAccess = await hasDashboardRoleAccess(user.roles)
 
     // 4. Route dashboard-authorized users to destination (default /dashboard);
     //    route non-dashboard users (e.g. CUSTOMER) to self-service /account portal.
-    const destination = hasAccess
-      ? targetRedirect.startsWith("/") && !targetRedirect.startsWith("//")
-        ? targetRedirect
-        : "/dashboard"
-      : targetRedirect.startsWith("/account")
-      ? targetRedirect
-      : "/account"
+    const destination = resolvePostLoginDestination(hasAccess, targetRedirect)
 
     const response = NextResponse.redirect(new URL(destination, effectiveOrigin))
-    const isProd = shouldUseSecureCookies()
 
-    response.cookies.set("angkorgate_token", accessToken, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 900,
-    })
+    response.cookies.set("angkorgate_token", accessToken, buildAuthCookieOptions({ maxAge: 900 }))
 
     if (refreshToken) {
-      response.cookies.set("angkorgate_refresh_token", refreshToken, {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 604800,
-      })
+      response.cookies.set(
+        "angkorgate_refresh_token",
+        refreshToken,
+        buildAuthCookieOptions({ maxAge: 604800 })
+      )
     }
 
-    response.cookies.set("angkorgate_user", JSON.stringify(user), {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 604800,
-    })
+    response.cookies.set(
+      "angkorgate_user",
+      JSON.stringify(user),
+      buildAuthCookieOptions({ maxAge: 604800 })
+    )
 
     return response
   } catch (err) {
     console.error("OAuth ticket redemption failed:", err)
-    return NextResponse.redirect(new URL("/login?error=oauth_failed", originBase))
+    return NextResponse.redirect(new URL("/login?error=oauth_failed", getSigninUrl() || originBase))
   }
 }

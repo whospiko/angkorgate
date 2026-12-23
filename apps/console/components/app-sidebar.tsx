@@ -244,8 +244,15 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname()
   const { branding } = useBranding()
-  const { activePortal, portalMeta, visiblePortals, connectedApps, canManageApps, switchPortal } =
-    usePortal()
+  const {
+    activePortal,
+    portalMeta,
+    visiblePortals,
+    connectedApps,
+    canManageApps,
+    profilePortalHref,
+    switchPortal,
+  } = usePortal()
   const appName = branding?.appName || "AngkorGate"
   const logoUrl = branding?.logoUrl
   const sidebarLogoSize = branding?.sidebarLogoSize ?? null
@@ -289,10 +296,12 @@ export function AppSidebar({
   ])
 
   const navSecondary = React.useMemo(() => {
-    const items = filterSecondaryNavItems(NAV_SECONDARY_ITEMS, userPermissions, userRoles)
+    const items = filterSecondaryNavItems(NAV_SECONDARY_ITEMS, userPermissions, userRoles).map(
+      (item) => (item.url === "/account" ? { ...item, url: profilePortalHref } : item)
+    )
     if (portalMeta.includeSecondaryHealth) return items
-    return items.filter((item) => item.url === "/account")
-  }, [portalMeta.includeSecondaryHealth, userPermissions, userRoles])
+    return items.filter((item) => item.url === profilePortalHref)
+  }, [portalMeta.includeSecondaryHealth, profilePortalHref, userPermissions, userRoles])
 
   const displayUser = {
     name: currentUser?.fullName || currentUser?.email?.split("@")[0] || "Administrator",

@@ -1,7 +1,8 @@
 "use server"
 
 import { apiClient, ApiError } from "@/lib/api-client"
-import { shouldUseSecureCookies } from "@/lib/env"
+import { buildAuthCookieOptions } from "@/lib/auth-cookies"
+import { resolvePostLoginDestination } from "@/lib/subdomain-routing"
 import type { Passkey, PasskeyAuthOptionsResponse } from "../types/passkey.types"
 import type { AuthSuccessData } from "../types/auth.schemas"
 
@@ -181,53 +182,36 @@ export async function verifyPasskeyAuthAction(
     allowedRoles.some((allowed: string) => allowed.toUpperCase() === r.toUpperCase())
   )
 
-  const defaultPath = hasAccess ? "/dashboard" : "/account"
-  let targetPath = defaultPath
-
-  if (
-    typeof redirectUrl === "string" &&
-    redirectUrl.startsWith("/") &&
-    !redirectUrl.startsWith("//")
-  ) {
-    if (!hasAccess && !redirectUrl.startsWith("/account")) {
-      targetPath = "/account"
-    } else {
-      targetPath = redirectUrl
-    }
-  }
+  const targetPath = resolvePostLoginDestination(hasAccess, redirectUrl)
 
   try {
     const { cookies } = await import("next/headers")
     const cookieStore = await cookies()
-    const isProd = shouldUseSecureCookies()
 
     // Set cookies
-    cookieStore.set("angkorgate_token", authData.accessToken, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      maxAge: authData.accessTokenExpiresIn || 900,
-    })
+    cookieStore.set(
+      "angkorgate_token",
+      authData.accessToken,
+      buildAuthCookieOptions({ maxAge: authData.accessTokenExpiresIn || 900 })
+    )
 
     if (authData.refreshToken) {
-      cookieStore.set("angkorgate_refresh_token", authData.refreshToken, {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: "lax",
-        path: "/",
-        maxAge: authData.refreshTokenExpiresIn || 7 * 24 * 60 * 60,
-      })
+      cookieStore.set(
+        "angkorgate_refresh_token",
+        authData.refreshToken,
+        buildAuthCookieOptions({ maxAge: authData.refreshTokenExpiresIn || 7 * 24 * 60 * 60 })
+      )
     }
 
     if (authData.user) {
-      cookieStore.set("angkorgate_user", JSON.stringify(authData.user), {
-        httpOnly: false,
-        secure: isProd,
-        sameSite: "lax",
-        path: "/",
-        maxAge: authData.refreshTokenExpiresIn || 7 * 24 * 60 * 60,
-      })
+      cookieStore.set(
+        "angkorgate_user",
+        JSON.stringify(authData.user),
+        buildAuthCookieOptions({
+          httpOnly: false,
+          maxAge: authData.refreshTokenExpiresIn || 7 * 24 * 60 * 60,
+        })
+      )
     }
   } catch {
     // Non-request context (e.g. unit testing)

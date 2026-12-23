@@ -18,6 +18,11 @@ import {
   getMaintenanceModeAction,
   BrandingProvider,
 } from "@/features/system"
+import {
+  getConsolePortalHref,
+  getProfilePortalHref,
+  getSigninPortalHref,
+} from "@/lib/env"
 import { CommandPalette } from "@/features/command-palette"
 
 export const dynamic = "force-dynamic"
@@ -35,7 +40,7 @@ export default async function DashboardLayout({
   const currentUser = await getCurrentUser()
 
   if (!currentUser) {
-    redirect("/login?unauthorized=1")
+    redirect(getSigninPortalHref("/login?unauthorized=1"))
   }
 
   const [branding, maintenanceStatus, userPermissions, allApps, tenants, activeTenantId] =
@@ -84,8 +89,11 @@ export default async function DashboardLayout({
   )
 
   if (!hasAccess) {
-    redirect("/account")
+    redirect(getProfilePortalHref("/account"))
   }
+
+  const profilePortalHref = getProfilePortalHref("/account")
+  const consolePortalHref = getConsolePortalHref("/dashboard")
 
   return (
     <BrandingProvider initialBranding={branding}>
@@ -98,6 +106,8 @@ export default async function DashboardLayout({
           connectedApps={connectedApps}
           userRoles={userRoles}
           userPermissions={userPermissions}
+          profilePortalHref={profilePortalHref}
+          consolePortalHref={consolePortalHref}
         >
         <div className="[--header-height:calc(--spacing(12))] min-h-svh flex flex-col">
         <SidebarProvider className="flex flex-col flex-1">

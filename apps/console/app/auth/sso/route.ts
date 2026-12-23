@@ -1,6 +1,7 @@
 import crypto from "node:crypto"
 import { NextResponse, type NextRequest } from "next/server"
-import { getConsoleUrl, shouldUseSecureCookies } from "@/lib/env"
+import { buildAuthCookieOptions } from "@/lib/auth-cookies"
+import { getConsoleUrl, resolveSafePortalRedirect } from "@/lib/env"
 
 function toBase64Url(buf: Buffer): string {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
@@ -8,10 +9,7 @@ function toBase64Url(buf: Buffer): string {
 
 export async function GET(request: NextRequest) {
   const redirectParam = request.nextUrl.searchParams.get("redirect") || "/account"
-  const safeRedirect =
-    redirectParam.startsWith("/") && !redirectParam.startsWith("//")
-      ? redirectParam
-      : "/account"
+  const safeRedirect = resolveSafePortalRedirect(redirectParam, "/account")
 
   const consoleOrigin = (() => {
     const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()
@@ -50,13 +48,7 @@ export async function GET(request: NextRequest) {
   response.cookies.set(
     "angkorgate_sso_tx",
     JSON.stringify({ codeVerifier, state, redirectTo: safeRedirect, callbackUri }),
-    {
-      httpOnly: true,
-      secure: shouldUseSecureCookies(),
-      sameSite: "lax",
-      path: "/",
-      maxAge: 300,
-    }
+    buildAuthCookieOptions({ maxAge: 300 })
   )
 
   return response

@@ -10,7 +10,7 @@
     "lint": "./node_modules/.bin/eslint",
     "format": "./node_modules/.bin/prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "./node_modules/.bin/tsc --noEmit",
-    "test": "./node_modules/.bin/tsx --test \"features/**/*.test.ts\"",
+    "test": "./node_modules/.bin/tsx --test \"features/**/*.test.ts\" \"lib/**/*.test.ts\"",
     "shadcn": "./node_modules/.bin/shadcn"
   },
   "dependencies": {

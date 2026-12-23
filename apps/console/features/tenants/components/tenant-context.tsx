@@ -58,10 +58,12 @@ export function TenantProvider({
       const normalized = nextId?.trim() || null
       setActiveTenantId(normalized)
       if (typeof document !== "undefined") {
+        const cookieDomain = process.env.NEXT_PUBLIC_COOKIE_DOMAIN?.trim()
+        const domainAttr = cookieDomain ? `; domain=${cookieDomain}` : ""
         if (!normalized) {
-          document.cookie = "angkorgate_tenant=; path=/; max-age=0; samesite=lax"
+          document.cookie = `angkorgate_tenant=; path=/${domainAttr}; max-age=0; samesite=lax`
         } else {
-          document.cookie = `angkorgate_tenant=${encodeURIComponent(normalized)}; path=/; max-age=2592000; samesite=lax`
+          document.cookie = `angkorgate_tenant=${encodeURIComponent(normalized)}; path=/${domainAttr}; max-age=2592000; samesite=lax`
         }
       }
       await setActiveTenantCookieAction(normalized)

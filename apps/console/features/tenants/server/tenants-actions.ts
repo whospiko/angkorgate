@@ -16,6 +16,8 @@ import {
   type UpdateTenantInput,
 } from "../types/tenants.types"
 
+import { buildAuthCookieOptions, buildClearCookieOptions } from "@/lib/auth-cookies"
+
 export async function getActiveTenantCookie(): Promise<string | null> {
   try {
     const cookieStore = await cookies()
@@ -32,18 +34,19 @@ export async function setActiveTenantCookieAction(
   const cookieStore = await cookies()
   const normalized = tenantId?.trim() || null
   if (!normalized || normalized === "all") {
-    cookieStore.delete(TENANT_COOKIE_NAME)
+    cookieStore.delete({ name: TENANT_COOKIE_NAME, ...buildClearCookieOptions() })
     revalidatePath("/", "layout")
     return { success: true, activeTenantId: null }
   }
 
-  cookieStore.set(TENANT_COOKIE_NAME, normalized, {
-    httpOnly: false,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  })
+  cookieStore.set(
+    TENANT_COOKIE_NAME,
+    normalized,
+    buildAuthCookieOptions({
+      httpOnly: false,
+      maxAge: 60 * 60 * 24 * 30,
+    })
+  )
   revalidatePath("/", "layout")
   return { success: true, activeTenantId: normalized }
 }

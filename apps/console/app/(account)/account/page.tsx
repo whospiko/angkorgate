@@ -9,6 +9,7 @@ import {
 } from "@/features/account"
 import { getBranding } from "@/features/system"
 import { AccountPortalShell } from "@/features/account/components/account-portal-shell"
+import { getConsolePortalHref, getSigninPortalHref } from "@/lib/env"
 
 export const dynamic = "force-dynamic"
 
@@ -32,7 +33,7 @@ export default async function AccountPage() {
   ])
 
   if (!profile) {
-    redirect("/auth/sso?redirect=/account")
+    redirect(getSigninPortalHref("/auth/sso?redirect=/account"))
   }
   const allowedRoles =
     branding?.allowedDashboardRoles && branding.allowedDashboardRoles.length > 0
@@ -56,6 +57,7 @@ export default async function AccountPage() {
       logoUrl={branding?.logoUrl ?? undefined}
       sidebarLogoSize={branding?.sidebarLogoSize ?? null}
       canAccessDashboard={canAccessDashboard}
+      consolePortalHref={getConsolePortalHref("/dashboard")}
     />
   )
 }

@@ -37,6 +37,7 @@ import {
   RiUserLine,
 } from "@remixicon/react"
 import { logoutAction } from "@/features/auth"
+import { usePortal } from "@/components/portal-context"
 
 export interface NavUserProps {
   user: {
@@ -49,6 +50,7 @@ export interface NavUserProps {
 
 export function NavUser({ user }: NavUserProps) {
   const { isMobile } = useSidebar()
+  const { profilePortalHref } = usePortal()
   const [isPending, startTransition] = useTransition()
   const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
@@ -146,9 +148,18 @@ export function NavUser({ user }: NavUserProps) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem render={<Link href="/account" />} className="cursor-pointer">
+              <DropdownMenuItem
+                render={
+                  profilePortalHref.startsWith("/") ? (
+                    <Link href={profilePortalHref} />
+                  ) : (
+                    <a href={profilePortalHref} />
+                  )
+                }
+                className="cursor-pointer"
+              >
                 <RiUserLine className="size-4 text-primary" />
-                <span>My Account & Security</span>
+                <span>My Account &amp; Security</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

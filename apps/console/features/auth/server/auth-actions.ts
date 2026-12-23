@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation"
 import { cookies } from "next/headers"
 import { apiClient, ApiError } from "@/lib/api-client"
-import { shouldUseSecureCookies } from "@/lib/env"
+import { buildAuthCookieOptions, buildClearCookieOptions } from "@/lib/auth-cookies"
+import { extractHostname, getConsoleUrl, getSigninUrl } from "@/lib/env"
+import { resolvePostLoginDestination } from "@/lib/subdomain-routing"
 import { getBranding } from "@/features/system/server/system-actions"
 import { getPublicAuthMethods } from "@/features/system/server/runtime-config-actions"
 import {
@@ -39,33 +41,26 @@ async function establishSessionAndRedirect(
   )
 
   const cookieStore = await cookies()
-  const isProd = shouldUseSecureCookies()
 
-  cookieStore.set("angkorgate_token", authData.accessToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: authData.accessTokenExpiresIn || 900,
-  })
+  cookieStore.set(
+    "angkorgate_token",
+    authData.accessToken,
+    buildAuthCookieOptions({ maxAge: authData.accessTokenExpiresIn || 900 })
+  )
 
   if (authData.refreshToken) {
-    cookieStore.set("angkorgate_refresh_token", authData.refreshToken, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      maxAge: authData.refreshTokenExpiresIn || 604800,
-    })
+    cookieStore.set(
+      "angkorgate_refresh_token",
+      authData.refreshToken,
+      buildAuthCookieOptions({ maxAge: authData.refreshTokenExpiresIn || 604800 })
+    )
   }
 
-  cookieStore.set("angkorgate_user", JSON.stringify(authData.user), {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: authData.refreshTokenExpiresIn || 604800,
-  })
+  cookieStore.set(
+    "angkorgate_user",
+    JSON.stringify(authData.user),
+    buildAuthCookieOptions({ maxAge: authData.refreshTokenExpiresIn || 604800 })
+  )
 
   if (
     externalRedirectUrl &&
@@ -74,21 +69,10 @@ async function establishSessionAndRedirect(
     redirect(externalRedirectUrl.trim())
   }
 
-  // Non-dashboard users (e.g. CUSTOMER) route to the self-service /account portal.
-  const defaultPath = hasAccess ? "/dashboard" : "/account"
-  let targetPath = defaultPath
-
-  if (
-    typeof rawRedirect === "string" &&
-    rawRedirect.startsWith("/") &&
-    !rawRedirect.startsWith("//")
-  ) {
-    if (!hasAccess && !rawRedirect.startsWith("/account")) {
-      targetPath = "/account"
-    } else {
-      targetPath = rawRedirect
-    }
-  }
+  const targetPath = resolvePostLoginDestination(
+    hasAccess,
+    typeof rawRedirect === "string" ? rawRedirect : null
+  )
 
   redirect(targetPath)
 }
@@ -259,13 +243,17 @@ export async function logoutAction(): Promise<void> {
     }
   }
 
-  cookieStore.delete("angkorgate_token")
-  cookieStore.delete("angkorgate_refresh_token")
-  cookieStore.delete("angkorgate_user")
-  cookieStore.delete("angkorgate_session")
-  cookieStore.delete("angkorgate_tenant")
+  const clearOpts = buildClearCookieOptions()
+  cookieStore.delete({ name: "angkorgate_token", ...clearOpts })
+  cookieStore.delete({ name: "angkorgate_refresh_token", ...clearOpts })
+  cookieStore.delete({ name: "angkorgate_user", ...clearOpts })
+  cookieStore.delete({ name: "angkorgate_session", ...clearOpts })
+  cookieStore.delete({ name: "angkorgate_tenant", ...clearOpts })
 
-  redirect("/login")
+  const signinUrl = getSigninUrl()
+  const hasDedicatedSignin =
+    extractHostname(signinUrl) !== extractHostname(getConsoleUrl())
+  redirect(hasDedicatedSignin ? `${signinUrl}/login` : "/login")
 }
 
 export async function getCurrentUser(): Promise<UserSummary | null> {

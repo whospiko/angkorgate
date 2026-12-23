@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { getCoreApiUrl, shouldUseSecureCookies } from "@/lib/env"
+import { buildAuthCookieOptions, buildClearCookieOptions } from "@/lib/auth-cookies"
+import { getConsoleUrl, getCoreApiUrl, getProfileUrl, getSigninUrl } from "@/lib/env"
+import { resolveSubdomainRouteDecision } from "@/lib/subdomain-routing"
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
@@ -96,37 +98,31 @@ function applyRefreshedCookies(
   response: NextResponse,
   data: RefreshedAuthData
 ) {
-  const isProd = shouldUseSecureCookies()
-  response.cookies.set("angkorgate_token", data.accessToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: data.accessTokenExpiresIn || 900,
-  })
-  response.cookies.set("angkorgate_refresh_token", data.refreshToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: data.refreshTokenExpiresIn || 7 * 24 * 60 * 60,
-  })
+  response.cookies.set(
+    "angkorgate_token",
+    data.accessToken,
+    buildAuthCookieOptions({ maxAge: data.accessTokenExpiresIn || 900 })
+  )
+  response.cookies.set(
+    "angkorgate_refresh_token",
+    data.refreshToken,
+    buildAuthCookieOptions({ maxAge: data.refreshTokenExpiresIn || 7 * 24 * 60 * 60 })
+  )
   if (data.user) {
-    response.cookies.set("angkorgate_user", JSON.stringify(data.user), {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      maxAge: data.refreshTokenExpiresIn || 7 * 24 * 60 * 60,
-    })
+    response.cookies.set(
+      "angkorgate_user",
+      JSON.stringify(data.user),
+      buildAuthCookieOptions({ maxAge: data.refreshTokenExpiresIn || 7 * 24 * 60 * 60 })
+    )
   }
 }
 
 function clearAuthCookies(response: NextResponse) {
-  response.cookies.delete("angkorgate_token")
-  response.cookies.delete("angkorgate_refresh_token")
-  response.cookies.delete("angkorgate_user")
-  response.cookies.delete("angkorgate_session")
+  const clearOpts = buildClearCookieOptions()
+  response.cookies.delete({ name: "angkorgate_token", ...clearOpts })
+  response.cookies.delete({ name: "angkorgate_refresh_token", ...clearOpts })
+  response.cookies.delete({ name: "angkorgate_user", ...clearOpts })
+  response.cookies.delete({ name: "angkorgate_session", ...clearOpts })
 }
 
 export async function middleware(request: NextRequest) {
@@ -155,12 +151,45 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
+  const needsAuthCheck =
+    isProtected ||
+    pathname === "/login" ||
+    pathname === "/" ||
+    pathname === "/account" ||
+    pathname.startsWith("/account/")
+
   // Attempt transparent refresh if access token is missing/expired and refresh token exists
-  if (!isValidToken && refreshToken && (isProtected || pathname === "/login" || pathname === "/")) {
+  if (!isValidToken && refreshToken && needsAuthCheck) {
     refreshedData = await tryRefreshSession(request, refreshToken)
     if (refreshedData) {
       isValidToken = true
     }
+  }
+
+  // Host-aware multi-subdomain routing (`auth.`, `signin.`, `profile.`) when configured
+  const subdomainDecision = resolveSubdomainRouteDecision({
+    requestUrl: request.url,
+    requestHost: request.headers.get("x-forwarded-host") || request.headers.get("host"),
+    requestProto: request.headers.get("x-forwarded-proto"),
+    pathname,
+    search,
+    isValidToken,
+    isProtected,
+    hasInteraction,
+    hasOidcError,
+    consoleUrl: getConsoleUrl(),
+    signinUrl: getSigninUrl(),
+    profileUrl: getProfileUrl(),
+  })
+
+  if (subdomainDecision) {
+    const response = NextResponse.redirect(subdomainDecision.redirectTo)
+    if (!isValidToken) {
+      clearAuthCookies(response)
+    } else if (refreshedData) {
+      applyRefreshedCookies(response, refreshedData)
+    }
+    return response
   }
 
   // Redirect unauthenticated requests targeting protected routes to /login with unauthorized signal
