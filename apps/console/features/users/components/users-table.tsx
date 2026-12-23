@@ -39,11 +39,12 @@ import {
   RiShieldCheckLine,
   RiRestartLine,
   RiArrowLeftRightLine,
+  RiBuilding2Line,
 } from "@remixicon/react"
 import { OAuthProviderIcon } from "@/components/oauth-provider-icon"
 import { UserAvatar } from "@/components/user-avatar"
 import type { AppSetting } from "@/features/apps/types/apps.types"
-import { TransferWorkspaceDialog } from "@/features/tenants"
+import { TransferWorkspaceDialog, useTenantContext } from "@/features/tenants"
 import {
   collectDistinctUserRoles,
   filterDirectoryUsers,
@@ -73,12 +74,20 @@ export function UsersTable({
   selectedApp: controlledSelectedApp,
   onSelectedAppChange,
 }: UsersTableProps) {
+  const { tenants, activeTenantId } = useTenantContext()
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("all")
   const [roleFilter, setRoleFilter] = useState<string>("all")
+  const [workspaceFilter, setWorkspaceFilter] = useState<string>("all")
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
   const [transferUser, setTransferUser] = useState<User | null>(null)
+
+  const tenantMap = useMemo(
+    () => new Map(tenants.map((t) => [t.id, t])),
+    [tenants]
+  )
+  const showWorkspaceFilter = !activeTenantId && tenants.length > 1
 
   const isControlledApp = controlledSelectedApp !== undefined
   const selectedApp = isControlledApp ? controlledSelectedApp : internalSelectedApp
@@ -118,11 +127,12 @@ export function UsersTable({
     () =>
       filterDirectoryUsers(users, {
         selectedApp,
+        workspaceFilter: showWorkspaceFilter ? workspaceFilter : "all",
         statusFilter,
         roleFilter,
         search,
       }),
-    [users, selectedApp, statusFilter, roleFilter, search]
+    [users, selectedApp, showWorkspaceFilter, workspaceFilter, statusFilter, roleFilter, search]
   )
 
   const handleToggle = async (userId: string, currentActive: boolean) => {
@@ -163,7 +173,10 @@ export function UsersTable({
       : null
 
   const hasActiveFilters =
-    Boolean(search) || statusFilter !== "all" || roleFilter !== "all"
+    Boolean(search) ||
+    statusFilter !== "all" ||
+    roleFilter !== "all" ||
+    (showWorkspaceFilter && workspaceFilter !== "all")
 
   const statusTabs: Array<{ id: UserStatusFilter; label: string }> = [
     { id: "all", label: "All" },
@@ -216,6 +229,23 @@ export function UsersTable({
           ))}
         </select>
 
+        {showWorkspaceFilter && (
+          <select
+            aria-label="Filter by workspace"
+            value={workspaceFilter}
+            onChange={(e) => setWorkspaceFilter(e.target.value)}
+            className="h-9 rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
+          >
+            <option value="all">All Workspaces</option>
+            {tenants.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name} ({t.slug})
+              </option>
+            ))}
+            <option value="_global">Unassigned / Global</option>
+          </select>
+        )}
+
         {hasActiveFilters && (
           <Button
             type="button"
@@ -226,6 +256,7 @@ export function UsersTable({
               setSearch("")
               setStatusFilter("all")
               setRoleFilter("all")
+              setWorkspaceFilter("all")
             }}
           >
             <RiRestartLine className="mr-1 size-3.5" />
@@ -316,6 +347,7 @@ export function UsersTable({
                       setSearch("")
                       setStatusFilter("all")
                       setRoleFilter("all")
+                      setWorkspaceFilter("all")
                     }}
                     className="font-mono text-xs"
                   >
@@ -363,6 +395,7 @@ export function UsersTable({
                 <TableHead className="font-mono text-xs">User</TableHead>
                 <TableHead className="font-mono text-xs">Auth Method</TableHead>
                 <TableHead className="font-mono text-xs">Status &amp; Verification</TableHead>
+                <TableHead className="font-mono text-xs">Workspace</TableHead>
                 <TableHead className="font-mono text-xs">App Access</TableHead>
                 <TableHead className="font-mono text-xs">Roles</TableHead>
                 <TableHead className="font-mono text-xs text-right">Actions</TableHead>
@@ -467,6 +500,42 @@ export function UsersTable({
                           </span>
                         )}
                       </div>
+                    </TableCell>
+
+                    <TableCell>
+                      {(() => {
+                        const userTenant = u.primaryTenantId
+                          ? tenantMap.get(u.primaryTenantId)
+                          : undefined
+                        if (userTenant) {
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (showWorkspaceFilter) setWorkspaceFilter(userTenant.id)
+                              }}
+                              title={`${userTenant.name} (${userTenant.slug})`}
+                              className={showWorkspaceFilter ? "inline-flex cursor-pointer" : "inline-flex"}
+                            >
+                              <Badge
+                                variant="outline"
+                                className="font-mono text-[10px] gap-1 border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                              >
+                                <RiBuilding2Line className="size-3" />
+                                {userTenant.slug}
+                              </Badge>
+                            </button>
+                          )
+                        }
+                        return (
+                          <Badge
+                            variant="secondary"
+                            className="font-mono text-[10px] text-muted-foreground"
+                          >
+                            Global
+                          </Badge>
+                        )
+                      })()}
                     </TableCell>
 
                     <TableCell>

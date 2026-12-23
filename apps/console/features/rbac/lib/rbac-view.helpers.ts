@@ -77,7 +77,8 @@ export function buildRbacScopeItems(
 export function filterRbacRoles(
   roles: Role[],
   selectedApp = "all",
-  search = ""
+  search = "",
+  selectedWorkspace = "all"
 ): Role[] {
   const q = search.trim().toLowerCase()
   return roles.filter((r) => {
@@ -88,6 +89,13 @@ export function filterRbacRoles(
           ? !r.appCode
           : r.appCode === selectedApp
     if (!matchApp) return false
+    const matchWorkspace =
+      selectedWorkspace === "all"
+        ? true
+        : selectedWorkspace === "_global"
+          ? !r.tenantId
+          : r.tenantId === selectedWorkspace
+    if (!matchWorkspace) return false
     if (!q) return true
     return (
       r.code.toLowerCase().includes(q) ||
@@ -103,7 +111,8 @@ export function filterRbacPermissions(
   selectedApp = "all",
   selectedResource = "all",
   search = "",
-  selectedAction = "all"
+  selectedAction = "all",
+  selectedWorkspace = "all"
 ): Permission[] {
   const q = search.trim().toLowerCase()
   const actionFilter = selectedAction.trim().toLowerCase()
@@ -115,6 +124,13 @@ export function filterRbacPermissions(
           ? !p.appCode
           : p.appCode === selectedApp
     if (!matchApp) return false
+    const matchWorkspace =
+      selectedWorkspace === "all"
+        ? true
+        : selectedWorkspace === "_global"
+          ? !p.tenantId
+          : p.tenantId === selectedWorkspace
+    if (!matchWorkspace) return false
     if (selectedResource !== "all" && p.resource !== selectedResource) return false
     if (actionFilter !== "all" && p.action.toLowerCase() !== actionFilter) return false
     if (!q) return true

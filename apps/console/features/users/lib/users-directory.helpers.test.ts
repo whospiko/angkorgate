@@ -30,6 +30,7 @@ describe("features/users: users-directory.helpers", () => {
       isEmailVerified: false,
       roles: ["CASHIER"],
       appCodes: ["sokha-pos"],
+      primaryTenantId: "t-sokha",
       createdAt: "2026-12-01T00:00:00Z",
       updatedAt: "2026-12-01T00:00:00Z",
     },
@@ -40,6 +41,7 @@ describe("features/users: users-directory.helpers", () => {
       isEmailVerified: true,
       roles: [],
       appCodes: ["clinic-app"],
+      primaryTenantId: "t-clinic",
       createdAt: "2026-12-01T00:00:00Z",
       updatedAt: "2026-12-01T00:00:00Z",
     },
@@ -59,6 +61,8 @@ describe("features/users: users-directory.helpers", () => {
     assert.equal(filterDirectoryUsers(sampleUsers, { statusFilter: "inactive" }).length, 1)
     assert.equal(filterDirectoryUsers(sampleUsers, { roleFilter: "CUSTOMER" }).length, 1)
     assert.equal(filterDirectoryUsers(sampleUsers, { search: "cashier" }).length, 1)
+    assert.equal(filterDirectoryUsers(sampleUsers, { workspaceFilter: "t-clinic" }).length, 1)
+    assert.equal(filterDirectoryUsers(sampleUsers, { workspaceFilter: "_global" }).length, 1)
   })
 
   test("buildUserScopeItems aggregates counts and extra appCodes safely", () => {

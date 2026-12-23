@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import {
   RiAppsLine,
   RiArrowLeftRightLine,
+  RiBuilding2Line,
   RiCheckLine,
   RiDeleteBinLine,
   RiFileAddLine,
@@ -28,7 +29,7 @@ import {
   RiShieldKeyholeLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
-import { TransferWorkspaceDialog } from "@/features/tenants"
+import { TransferWorkspaceDialog, useTenantContext } from "@/features/tenants"
 import { filterRbacRoles } from "../lib/rbac-view.helpers"
 import type { Role, Permission } from "../types/rbac.types"
 import { deleteRoleAction, transferRoleWorkspaceAction } from "../server/rbac-actions"
@@ -53,12 +54,20 @@ export function RolesTable({
   selectedApp: controlledSelectedApp,
   onSelectedAppChange,
 }: RolesTableProps) {
+  const { tenants, activeTenantId } = useTenantContext()
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
+  const [workspaceFilter, setWorkspaceFilter] = useState("all")
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
   const [copiedRoleCode, setCopiedRoleCode] = useState<string | null>(null)
   const [duplicatingRole, setDuplicatingRole] = useState<Role | null>(null)
   const [transferRole, setTransferRole] = useState<Role | null>(null)
+
+  const tenantMap = useMemo(
+    () => new Map(tenants.map((t) => [t.id, t])),
+    [tenants]
+  )
+  const showWorkspaceFilter = !activeTenantId && tenants.length > 1
 
   const isControlledApp = controlledSelectedApp !== undefined
   const selectedApp = isControlledApp ? controlledSelectedApp : internalSelectedApp
@@ -91,8 +100,14 @@ export function RolesTable({
   }, [apps, roles])
 
   const filteredRoles = useMemo(
-    () => filterRbacRoles(roles, selectedApp, search),
-    [roles, selectedApp, search]
+    () =>
+      filterRbacRoles(
+        roles,
+        selectedApp,
+        search,
+        showWorkspaceFilter ? workspaceFilter : "all"
+      ),
+    [roles, selectedApp, search, showWorkspaceFilter, workspaceFilter]
   )
 
   const handleDelete = async (id: string, code: string) => {
@@ -163,13 +178,32 @@ export function RolesTable({
                   className="pl-9 h-9 font-mono text-xs bg-background"
                 />
               </div>
-              {search && (
+              {showWorkspaceFilter && (
+                <select
+                  aria-label="Filter roles by workspace"
+                  value={workspaceFilter}
+                  onChange={(e) => setWorkspaceFilter(e.target.value)}
+                  className="h-9 rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
+                >
+                  <option value="all">All Workspaces</option>
+                  {tenants.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.slug})
+                    </option>
+                  ))}
+                  <option value="_global">Platform Global</option>
+                </select>
+              )}
+              {(search || workspaceFilter !== "all") && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => setSearch("")}
+                  onClick={() => {
+                    setSearch("")
+                    setWorkspaceFilter("all")
+                  }}
                 >
                   <RiRestartLine className="mr-1 size-3.5" />
                   Reset
@@ -248,13 +282,32 @@ export function RolesTable({
                   className="pl-9 h-9 font-mono text-xs bg-background"
                 />
               </div>
-              {search && (
+              {showWorkspaceFilter && (
+                <select
+                  aria-label="Filter roles by workspace"
+                  value={workspaceFilter}
+                  onChange={(e) => setWorkspaceFilter(e.target.value)}
+                  className="h-9 rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
+                >
+                  <option value="all">All Workspaces</option>
+                  {tenants.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.slug})
+                    </option>
+                  ))}
+                  <option value="_global">Platform Global</option>
+                </select>
+              )}
+              {(search || workspaceFilter !== "all") && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => setSearch("")}
+                  onClick={() => {
+                    setSearch("")
+                    setWorkspaceFilter("all")
+                  }}
                 >
                   <RiRestartLine className="mr-1 size-3.5" />
                   Reset
@@ -316,37 +369,61 @@ export function RolesTable({
                     </TableCell>
 
                     <TableCell>
-                      {r.appCode ? (
-                        <button
-                          type="button"
-                          onClick={() => handleAppChange(r.appCode!)}
-                          title={scopedAppName ? `${scopedAppName} (${r.appCode})` : r.appCode}
-                          className="inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Badge
-                            variant="outline"
-                            className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {r.appCode ? (
+                          <button
+                            type="button"
+                            onClick={() => handleAppChange(r.appCode!)}
+                            title={scopedAppName ? `${scopedAppName} (${r.appCode})` : r.appCode}
+                            className="inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <RiAppsLine className="mr-1 size-3" />
-                            {r.appCode}
-                          </Badge>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleAppChange("_global")}
-                          title="Platform-wide role for AngkorGate Console / Directory"
-                          className="inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Badge
-                            variant="secondary"
-                            className="font-mono text-[10px] text-muted-foreground hover:text-foreground"
+                            <Badge
+                              variant="outline"
+                              className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+                            >
+                              <RiAppsLine className="mr-1 size-3" />
+                              {r.appCode}
+                            </Badge>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleAppChange("_global")}
+                            title="Platform-wide role for AngkorGate Console / Directory"
+                            className="inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <RiGlobalLine className="mr-1 size-3" />
-                            Platform Global
-                          </Badge>
-                        </button>
-                      )}
+                            <Badge
+                              variant="secondary"
+                              className="font-mono text-[10px] text-muted-foreground hover:text-foreground"
+                            >
+                              <RiGlobalLine className="mr-1 size-3" />
+                              Platform Global
+                            </Badge>
+                          </button>
+                        )}
+                        {(() => {
+                          const roleTenant = r.tenantId ? tenantMap.get(r.tenantId) : undefined
+                          if (!roleTenant) return null
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (showWorkspaceFilter) setWorkspaceFilter(roleTenant.id)
+                              }}
+                              title={`Workspace: ${roleTenant.name} (${roleTenant.slug})`}
+                              className={showWorkspaceFilter ? "inline-flex cursor-pointer" : "inline-flex"}
+                            >
+                              <Badge
+                                variant="outline"
+                                className="font-mono text-[10px] gap-1 border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                              >
+                                <RiBuilding2Line className="size-3" />
+                                {roleTenant.slug}
+                              </Badge>
+                            </button>
+                          )
+                        })()}
+                      </div>
                     </TableCell>
 
                     <TableCell className="whitespace-normal">

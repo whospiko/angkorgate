@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +35,9 @@ import {
   RiEyeLine,
   RiGroupLine,
   RiArrowLeftRightLine,
+  RiBuilding2Line,
+  RiSearchLine,
+  RiRestartLine,
 } from "@remixicon/react"
 import type { AppSetting } from "../types/apps.types"
 import {
@@ -44,7 +48,7 @@ import {
 } from "../server/apps-actions"
 import { getAppDetailHref } from "../lib/client-detail.helpers"
 import { SecretDisplayField } from "@/components/secret-field"
-import { TransferWorkspaceDialog } from "@/features/tenants"
+import { TransferWorkspaceDialog, useTenantContext } from "@/features/tenants"
 
 interface AppsTableProps {
   apps: AppSetting[]
@@ -52,9 +56,37 @@ interface AppsTableProps {
 
 export function AppsTable({ apps }: AppsTableProps) {
   const router = useRouter()
+  const { tenants, activeTenantId } = useTenantContext()
   const [loadingCode, setLoadingCode] = useState<string | null>(null)
   const [revealedSecret, setRevealedSecret] = useState<{ [code: string]: string }>({})
   const [transferApp, setTransferApp] = useState<AppSetting | null>(null)
+  const [search, setSearch] = useState("")
+  const [workspaceFilter, setWorkspaceFilter] = useState("all")
+
+  const tenantMap = useMemo(
+    () => new Map(tenants.map((t) => [t.id, t])),
+    [tenants]
+  )
+  const showWorkspaceFilter = !activeTenantId && tenants.length > 1
+
+  const filteredApps = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return apps.filter((app) => {
+      if (showWorkspaceFilter && workspaceFilter !== "all") {
+        if (workspaceFilter === "_global") {
+          if (app.tenantId) return false
+        } else if (app.tenantId !== workspaceFilter) {
+          return false
+        }
+      }
+      if (!q) return true
+      return (
+        app.appCode.toLowerCase().includes(q) ||
+        app.name.toLowerCase().includes(q) ||
+        Boolean(app.description && app.description.toLowerCase().includes(q))
+      )
+    })
+  }, [apps, search, showWorkspaceFilter, workspaceFilter])
 
   const handleOpenDetails = (appCode: string) => {
     router.push(getAppDetailHref(appCode))
@@ -110,62 +142,149 @@ export function AppsTable({ apps }: AppsTableProps) {
 
   return (
     <div className="rounded-none border border-border/50 bg-card overflow-hidden">
-      <Table>
-        <TableHeader>
-          <TableRow className="bg-muted/30">
-            <TableHead className="font-mono text-xs">Client ID</TableHead>
-            <TableHead className="font-mono text-xs">Name</TableHead>
-            <TableHead className="font-mono text-xs">Client Type</TableHead>
-            <TableHead className="font-mono text-xs">Flows & Capabilities</TableHead>
-            <TableHead className="font-mono text-xs">Scopes</TableHead>
-            <TableHead className="font-mono text-xs">Redirect URIs</TableHead>
-            <TableHead className="font-mono text-xs text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {apps.map((app) => {
-            const redirectCount = (app.validRedirectUris || app.allowedRedirectUrls || []).length
-            const scopesCount = app.allowedScopes ? app.allowedScopes.length : 0
-            const detailHref = getAppDetailHref(app.appCode)
-            const usersHref = getAppDetailHref(app.appCode, "users")
-
-            return (
-              <TableRow
-                key={app.appCode}
-                className="font-mono text-xs hover:bg-muted/40 cursor-pointer"
-                onClick={() => handleOpenDetails(app.appCode)}
+      {(apps.length > 3 || showWorkspaceFilter) && (
+        <div className="border-b border-border/50 bg-muted/20 px-4 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-1 flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[200px] max-w-sm">
+              <RiSearchLine className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+              <Input
+                placeholder="Search applications by name or client ID..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9 h-9 font-mono text-xs bg-background"
+              />
+            </div>
+            {showWorkspaceFilter && (
+              <select
+                aria-label="Filter apps by workspace"
+                value={workspaceFilter}
+                onChange={(e) => setWorkspaceFilter(e.target.value)}
+                className="h-9 rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
               >
-                <TableCell className="font-semibold text-foreground">
-                  <div className="flex items-center gap-2">
+                <option value="all">All Workspaces</option>
+                {tenants.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.slug})
+                  </option>
+                ))}
+                <option value="_global">Unassigned / Global</option>
+              </select>
+            )}
+            {(search || workspaceFilter !== "all") && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-9 px-2.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setSearch("")
+                  setWorkspaceFilter("all")
+                }}
+              >
+                <RiRestartLine className="mr-1 size-3.5" />
+                Reset
+              </Button>
+            )}
+          </div>
+          <div className="font-mono text-xs text-muted-foreground shrink-0">
+            Showing <strong className="text-foreground">{filteredApps.length}</strong> of{" "}
+            <strong className="text-foreground">{apps.length}</strong> apps
+          </div>
+        </div>
+      )}
+
+      {filteredApps.length === 0 ? (
+        <div className="flex flex-col items-center justify-center p-10 text-center">
+          <RiKey2Line className="size-10 text-muted-foreground/60 mb-3" />
+          <h3 className="font-heading text-base font-semibold">No Matching Applications</h3>
+          <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
+            No client applications match your current search or workspace filter.
+          </p>
+        </div>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/30">
+              <TableHead className="font-mono text-xs">Client ID</TableHead>
+              <TableHead className="font-mono text-xs">Name</TableHead>
+              <TableHead className="font-mono text-xs">Workspace</TableHead>
+              <TableHead className="font-mono text-xs">Client Type</TableHead>
+              <TableHead className="font-mono text-xs">Flows & Capabilities</TableHead>
+              <TableHead className="font-mono text-xs">Scopes</TableHead>
+              <TableHead className="font-mono text-xs">Redirect URIs</TableHead>
+              <TableHead className="font-mono text-xs text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredApps.map((app) => {
+              const redirectCount = (app.validRedirectUris || app.allowedRedirectUrls || []).length
+              const scopesCount = app.allowedScopes ? app.allowedScopes.length : 0
+              const detailHref = getAppDetailHref(app.appCode)
+              const usersHref = getAppDetailHref(app.appCode, "users")
+              const appTenant = app.tenantId ? tenantMap.get(app.tenantId) : undefined
+
+              return (
+                <TableRow
+                  key={app.appCode}
+                  className="font-mono text-xs hover:bg-muted/40 cursor-pointer"
+                  onClick={() => handleOpenDetails(app.appCode)}
+                >
+                  <TableCell className="font-semibold text-foreground">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={detailHref}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-mono px-2 py-0.5 rounded-none bg-muted text-xs border border-border/40 hover:border-primary/50 hover:text-primary transition-colors"
+                      >
+                        {app.appCode}
+                      </Link>
+                    </div>
+                  </TableCell>
+
+                  <TableCell className="font-sans font-medium text-sm">
                     <Link
                       href={detailHref}
                       onClick={(e) => e.stopPropagation()}
-                      className="font-mono px-2 py-0.5 rounded-none bg-muted text-xs border border-border/40 hover:border-primary/50 hover:text-primary transition-colors"
+                      className="text-foreground hover:text-primary hover:underline transition-colors"
                     >
-                      {app.appCode}
+                      {app.name}
                     </Link>
-                  </div>
-                </TableCell>
+                    {revealedSecret[app.appCode] && (
+                      <div className="mt-1.5 max-w-[260px]" onClick={(e) => e.stopPropagation()}>
+                        <SecretDisplayField
+                          value={revealedSecret[app.appCode]}
+                          maskedDots={20}
+                          requireStepUp={true}
+                          copyable={true}
+                        />
+                      </div>
+                    )}
+                  </TableCell>
 
-                <TableCell className="font-sans font-medium text-sm">
-                  <Link
-                    href={detailHref}
-                    onClick={(e) => e.stopPropagation()}
-                    className="text-foreground hover:text-primary hover:underline transition-colors"
-                  >
-                    {app.name}
-                  </Link>
-                  {revealedSecret[app.appCode] && (
-                    <div className="mt-1.5 max-w-[260px]" onClick={(e) => e.stopPropagation()}>
-                      <SecretDisplayField
-                        value={revealedSecret[app.appCode]}
-                        maskedDots={20}
-                        requireStepUp={true}
-                        copyable={true}
-                      />
-                    </div>
-                  )}
-                </TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    {appTenant ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (showWorkspaceFilter) setWorkspaceFilter(appTenant.id)
+                        }}
+                        title={`${appTenant.name} (${appTenant.slug})`}
+                        className={showWorkspaceFilter ? "inline-flex cursor-pointer" : "inline-flex"}
+                      >
+                        <Badge
+                          variant="outline"
+                          className="font-mono text-[10px] gap-1 border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        >
+                          <RiBuilding2Line className="size-3" />
+                          {appTenant.slug}
+                        </Badge>
+                      </button>
+                    ) : (
+                      <Badge variant="secondary" className="font-mono text-[10px] text-muted-foreground">
+                        Global
+                      </Badge>
+                    )}
+                  </TableCell>
 
                 <TableCell>
                   {app.isPublicClient ? (
@@ -295,6 +414,7 @@ export function AppsTable({ apps }: AppsTableProps) {
           })}
         </TableBody>
       </Table>
+      )}
 
       <TransferWorkspaceDialog
         open={Boolean(transferApp)}

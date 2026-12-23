@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import {
   RiAppsLine,
   RiArrowLeftRightLine,
+  RiBuilding2Line,
   RiCheckLine,
   RiDeleteBinLine,
   RiFileAddLine,
@@ -26,7 +27,7 @@ import {
   RiSearchLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
-import { TransferWorkspaceDialog } from "@/features/tenants"
+import { TransferWorkspaceDialog, useTenantContext } from "@/features/tenants"
 import { filterRbacPermissions } from "../lib/rbac-view.helpers"
 import type { Permission, Role } from "../types/rbac.types"
 import {
@@ -54,14 +55,22 @@ export function PermissionsTable({
   onSelectedAppChange,
 }: PermissionsTableProps) {
   const router = useRouter()
+  const { tenants, activeTenantId } = useTenantContext()
   const [search, setSearch] = useState("")
   const [selectedResource, setSelectedResource] = useState<string>("all")
   const [selectedAction, setSelectedAction] = useState<string>("all")
+  const [workspaceFilter, setWorkspaceFilter] = useState<string>("all")
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
   const [deletingCode, setDeletingCode] = useState<string | null>(null)
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [duplicatingPermission, setDuplicatingPermission] = useState<Permission | null>(null)
   const [transferPermission, setTransferPermission] = useState<Permission | null>(null)
+
+  const tenantMap = useMemo(
+    () => new Map(tenants.map((t) => [t.id, t])),
+    [tenants]
+  )
+  const showWorkspaceFilter = !activeTenantId && tenants.length > 1
 
   const isControlledApp = controlledSelectedApp !== undefined
   const selectedApp = isControlledApp ? controlledSelectedApp : internalSelectedApp
@@ -124,9 +133,10 @@ export function PermissionsTable({
         selectedApp,
         selectedResource,
         search,
-        selectedAction
+        selectedAction,
+        showWorkspaceFilter ? workspaceFilter : "all"
       ),
-    [permissions, selectedApp, selectedResource, search, selectedAction]
+    [permissions, selectedApp, selectedResource, search, selectedAction, showWorkspaceFilter, workspaceFilter]
   )
 
   const handleDelete = async (code: string) => {
@@ -165,7 +175,10 @@ export function PermissionsTable({
   }
 
   const hasFilters =
-    Boolean(search) || selectedResource !== "all" || selectedAction !== "all"
+    Boolean(search) ||
+    selectedResource !== "all" ||
+    selectedAction !== "all" ||
+    (showWorkspaceFilter && workspaceFilter !== "all")
 
   const filterHeader = (
     <div className="border-b border-border/50 bg-muted/20 px-4 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -193,6 +206,23 @@ export function PermissionsTable({
             </option>
           ))}
         </select>
+
+        {showWorkspaceFilter && (
+          <select
+            aria-label="Filter permissions by workspace"
+            value={workspaceFilter}
+            onChange={(e) => setWorkspaceFilter(e.target.value)}
+            className="h-9 rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
+          >
+            <option value="all">All Workspaces</option>
+            {tenants.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name} ({t.slug})
+              </option>
+            ))}
+            <option value="_global">Platform Global</option>
+          </select>
+        )}
 
         {actions.length > 0 && (
           <div className="flex flex-wrap items-center border border-border/60 bg-background p-0.5">
@@ -234,6 +264,7 @@ export function PermissionsTable({
               setSearch("")
               setSelectedResource("all")
               setSelectedAction("all")
+              setWorkspaceFilter("all")
             }}
           >
             <RiRestartLine className="mr-1 size-3.5" />
@@ -330,22 +361,46 @@ export function PermissionsTable({
                     </TableCell>
 
                     <TableCell>
-                      {p.appCode ? (
-                        <button
-                          type="button"
-                          onClick={() => handleAppChange(p.appCode!)}
-                          className="inline-flex cursor-pointer"
-                        >
-                          <Badge
-                            variant="outline"
-                            className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {p.appCode ? (
+                          <button
+                            type="button"
+                            onClick={() => handleAppChange(p.appCode!)}
+                            className="inline-flex cursor-pointer"
                           >
-                            {p.appCode}
-                          </Badge>
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-muted-foreground">Global</span>
-                      )}
+                            <Badge
+                              variant="outline"
+                              className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+                            >
+                              {p.appCode}
+                            </Badge>
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground">Global</span>
+                        )}
+                        {(() => {
+                          const permTenant = p.tenantId ? tenantMap.get(p.tenantId) : undefined
+                          if (!permTenant) return null
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (showWorkspaceFilter) setWorkspaceFilter(permTenant.id)
+                              }}
+                              title={`Workspace: ${permTenant.name} (${permTenant.slug})`}
+                              className={showWorkspaceFilter ? "inline-flex cursor-pointer" : "inline-flex"}
+                            >
+                              <Badge
+                                variant="outline"
+                                className="font-mono text-[10px] gap-1 border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                              >
+                                <RiBuilding2Line className="size-3" />
+                                {permTenant.slug}
+                              </Badge>
+                            </button>
+                          )
+                        })()}
+                      </div>
                     </TableCell>
 
                     <TableCell>

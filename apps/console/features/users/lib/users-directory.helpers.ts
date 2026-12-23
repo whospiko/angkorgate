@@ -73,12 +73,14 @@ export function filterDirectoryUsers(
   users: User[],
   filters: {
     selectedApp?: string
+    workspaceFilter?: string
     statusFilter?: UserStatusFilter
     roleFilter?: string
     search?: string
   }
 ): User[] {
   const selectedApp = filters.selectedApp || "all"
+  const workspaceFilter = filters.workspaceFilter || "all"
   const statusFilter = filters.statusFilter || "all"
   const roleFilter = filters.roleFilter || "all"
   const q = (filters.search || "").trim().toLowerCase()
@@ -92,6 +94,14 @@ export function filterDirectoryUsers(
           ? userAppCodes.length === 0
           : userAppCodes.includes(selectedApp)
     if (!matchApp) return false
+
+    const matchWorkspace =
+      workspaceFilter === "all"
+        ? true
+        : workspaceFilter === "_global"
+          ? !u.primaryTenantId
+          : u.primaryTenantId === workspaceFilter
+    if (!matchWorkspace) return false
 
     if (statusFilter === "active" && !u.isActive) return false
     if (statusFilter === "inactive" && u.isActive) return false

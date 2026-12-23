@@ -11,13 +11,13 @@ import {
 
 describe("features/rbac: rbac-view.helpers", () => {
   const sampleRoles: Role[] = [
-    { id: "r-1", code: "ADMIN", name: "Administrator", appCode: null, isSystem: true, permissions: ["users:read"] },
-    { id: "r-2", code: "CASHIER", name: "Cashier", appCode: "sokha-pos", isSystem: false, permissions: [] },
+    { id: "r-1", code: "ADMIN", name: "Administrator", appCode: null, tenantId: null, isSystem: true, permissions: ["users:read"] },
+    { id: "r-2", code: "CASHIER", name: "Cashier", appCode: "sokha-pos", tenantId: "t-sokha", isSystem: false, permissions: [] },
   ]
 
   const samplePermissions: Permission[] = [
-    { id: "p-1", code: "users:read", resource: "users", action: "read", appCode: null },
-    { id: "p-2", code: "pos:checkout", resource: "pos", action: "write", appCode: "sokha-pos" },
+    { id: "p-1", code: "users:read", resource: "users", action: "read", appCode: null, tenantId: null },
+    { id: "p-2", code: "pos:checkout", resource: "pos", action: "write", appCode: "sokha-pos", tenantId: "t-sokha" },
   ]
 
   test("resolveRbacTab and buildRbacUrl normalize defaults cleanly", () => {
@@ -43,5 +43,9 @@ describe("features/rbac: rbac-view.helpers", () => {
     assert.equal(filterRbacPermissions(samplePermissions, "sokha-pos", "pos").length, 1)
     assert.equal(filterRbacPermissions(samplePermissions, "_global", "all", "users:read").length, 1)
     assert.equal(filterRbacPermissions(samplePermissions, "all", "all", "", "write").length, 1)
+    assert.equal(filterRbacRoles(sampleRoles, "all", "", "t-sokha").length, 1)
+    assert.equal(filterRbacRoles(sampleRoles, "all", "", "_global").length, 1)
+    assert.equal(filterRbacPermissions(samplePermissions, "all", "all", "", "all", "t-sokha").length, 1)
+    assert.equal(filterRbacPermissions(samplePermissions, "all", "all", "", "all", "_global").length, 1)
   })
 })
