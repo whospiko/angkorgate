@@ -33,11 +33,18 @@ import {
   RiGlobalLine,
   RiEyeLine,
   RiGroupLine,
+  RiArrowLeftRightLine,
 } from "@remixicon/react"
 import type { AppSetting } from "../types/apps.types"
-import { deleteAppAction, regenerateSecretAction, toggleAppFeatureAction } from "../server/apps-actions"
+import {
+  deleteAppAction,
+  regenerateSecretAction,
+  toggleAppFeatureAction,
+  transferAppWorkspaceAction,
+} from "../server/apps-actions"
 import { getAppDetailHref } from "../lib/client-detail.helpers"
 import { SecretDisplayField } from "@/components/secret-field"
+import { TransferWorkspaceDialog } from "@/features/tenants"
 
 interface AppsTableProps {
   apps: AppSetting[]
@@ -47,6 +54,7 @@ export function AppsTable({ apps }: AppsTableProps) {
   const router = useRouter()
   const [loadingCode, setLoadingCode] = useState<string | null>(null)
   const [revealedSecret, setRevealedSecret] = useState<{ [code: string]: string }>({})
+  const [transferApp, setTransferApp] = useState<AppSetting | null>(null)
 
   const handleOpenDetails = (appCode: string) => {
     router.push(getAppDetailHref(appCode))
@@ -246,6 +254,11 @@ export function AppsTable({ apps }: AppsTableProps) {
                         <DropdownMenuItem render={<Link href={usersHref} />}>
                           <RiGroupLine className="mr-2 size-4" /> Manage Users
                         </DropdownMenuItem>
+                        {app.appCode !== "angkorgate-console" && (
+                          <DropdownMenuItem onClick={() => setTransferApp(app)}>
+                            <RiArrowLeftRightLine className="mr-2 size-4" /> Transfer Workspace
+                          </DropdownMenuItem>
+                        )}
                         {!app.isPublicClient && (
                           <DropdownMenuItem onClick={() => handleRegenerate(app.appCode)}>
                             <RiRefreshLine className="mr-2 size-4" /> Rotate Secret
@@ -282,6 +295,20 @@ export function AppsTable({ apps }: AppsTableProps) {
           })}
         </TableBody>
       </Table>
+
+      <TransferWorkspaceDialog
+        open={Boolean(transferApp)}
+        onOpenChange={(next) => {
+          if (!next) setTransferApp(null)
+        }}
+        resourceKind="app"
+        resourceLabel={transferApp?.name || ""}
+        resourceIdentifier={transferApp?.appCode || ""}
+        currentTenantId={transferApp?.tenantId}
+        onConfirm={({ targetTenantId }) =>
+          transferAppWorkspaceAction(transferApp!.appCode, targetTenantId)
+        }
+      />
     </div>
   )
 }

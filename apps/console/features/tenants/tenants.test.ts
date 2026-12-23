@@ -9,6 +9,7 @@ import {
   TenantProvider,
   TenantsManager,
   TenantSwitcher,
+  TransferWorkspaceDialog,
   UpdateTenantSchema,
   type TenantWorkspace,
 } from "./index"
@@ -169,5 +170,51 @@ describe("features/tenants: Schemas & Workspace Isolation UI", () => {
       adminGroups[0]?.items.map((i) => i.url),
       ["/audit", "/settings/environment"]
     )
+  })
+
+  it("renders TransferWorkspaceDialog cleanly for app, user, role, and permission", () => {
+    const mockRouter = {
+      back: () => {},
+      forward: () => {},
+      refresh: () => {},
+      push: () => {},
+      replace: () => {},
+      prefetch: () => {},
+    } as unknown as AppRouterInstance
+
+    const htmlClosed = renderToStaticMarkup(
+      React.createElement(TransferWorkspaceDialog, {
+        open: false,
+        onOpenChange: () => {},
+        resourceKind: "app",
+        resourceLabel: "Clinic App",
+        resourceIdentifier: "clinic-app",
+        onConfirm: async () => ({ success: true }),
+      })
+    )
+    assert.equal(htmlClosed, "")
+
+    const htmlOpen = renderToStaticMarkup(
+      React.createElement(
+        AppRouterContext.Provider,
+        { value: mockRouter },
+        React.createElement(TenantProvider, {
+          initialTenants: SAMPLE_TENANTS,
+          initialActiveTenantId: "t-default",
+          isPlatformAdmin: true,
+          children: React.createElement(TransferWorkspaceDialog, {
+            open: true,
+            onOpenChange: () => {},
+            resourceKind: "role",
+            resourceLabel: "Clinic Doctor",
+            resourceIdentifier: "CLINIC_DOCTOR",
+            currentTenantId: "t-default",
+            currentAppCode: "clinic-app",
+            onConfirm: async () => ({ success: true }),
+          }),
+        })
+      )
+    )
+    assert.equal(typeof htmlOpen, "string")
   })
 })

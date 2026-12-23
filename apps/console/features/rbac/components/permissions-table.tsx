@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import {
   RiAppsLine,
+  RiArrowLeftRightLine,
   RiCheckLine,
   RiDeleteBinLine,
   RiFileAddLine,
@@ -25,9 +26,13 @@ import {
   RiSearchLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import { TransferWorkspaceDialog } from "@/features/tenants"
 import { filterRbacPermissions } from "../lib/rbac-view.helpers"
 import type { Permission, Role } from "../types/rbac.types"
-import { deletePermissionAction } from "../server/rbac-actions"
+import {
+  deletePermissionAction,
+  transferPermissionWorkspaceAction,
+} from "../server/rbac-actions"
 import { CreatePermissionDialog } from "./create-permission-dialog"
 import { PermissionDetailsDialog } from "./permission-details-dialog"
 
@@ -56,6 +61,7 @@ export function PermissionsTable({
   const [deletingCode, setDeletingCode] = useState<string | null>(null)
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [duplicatingPermission, setDuplicatingPermission] = useState<Permission | null>(null)
+  const [transferPermission, setTransferPermission] = useState<Permission | null>(null)
 
   const isControlledApp = controlledSelectedApp !== undefined
   const selectedApp = isControlledApp ? controlledSelectedApp : internalSelectedApp
@@ -411,6 +417,24 @@ export function PermissionsTable({
                         >
                           <RiFileAddLine className="size-3.5" />
                         </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 rounded-none text-muted-foreground hover:text-primary disabled:opacity-30"
+                          disabled={
+                            p.code.startsWith("tenant:") || p.code.startsWith("system:")
+                          }
+                          title={
+                            p.code.startsWith("tenant:") || p.code.startsWith("system:")
+                              ? "Platform system permission cannot be transferred"
+                              : `Transfer ${p.code} to another workspace`
+                          }
+                          aria-label={`Transfer permission ${p.code} workspace`}
+                          onClick={() => setTransferPermission(p)}
+                        >
+                          <RiArrowLeftRightLine className="size-3.5" />
+                        </Button>
                         <PermissionDetailsDialog permission={p} roles={roles} />
                         {p.appCode && (
                           <Button
@@ -448,6 +472,25 @@ export function PermissionsTable({
         roles={roles}
         defaultAppCode={
           selectedApp !== "all" && selectedApp !== "_global" ? selectedApp : ""
+        }
+      />
+
+      <TransferWorkspaceDialog
+        open={Boolean(transferPermission)}
+        onOpenChange={(next) => {
+          if (!next) setTransferPermission(null)
+        }}
+        resourceKind="permission"
+        resourceLabel={transferPermission?.code || ""}
+        resourceIdentifier={transferPermission?.code || ""}
+        currentTenantId={transferPermission?.tenantId}
+        currentAppCode={transferPermission?.appCode}
+        onConfirm={({ targetTenantId, appCode }) =>
+          transferPermissionWorkspaceAction(
+            transferPermission!.code,
+            targetTenantId,
+            appCode
+          )
         }
       />
     </div>

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
   RiAppsLine,
+  RiArrowLeftRightLine,
   RiCheckLine,
   RiDeleteBinLine,
   RiFileAddLine,
@@ -27,9 +28,10 @@ import {
   RiShieldKeyholeLine,
 } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import { TransferWorkspaceDialog } from "@/features/tenants"
 import { filterRbacRoles } from "../lib/rbac-view.helpers"
 import type { Role, Permission } from "../types/rbac.types"
-import { deleteRoleAction } from "../server/rbac-actions"
+import { deleteRoleAction, transferRoleWorkspaceAction } from "../server/rbac-actions"
 import { CreateRoleDialog } from "./create-role-dialog"
 import { RolePermissionsDialog } from "./role-permissions-dialog"
 import { EditRoleDialog } from "./edit-role-dialog"
@@ -56,6 +58,7 @@ export function RolesTable({
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
   const [copiedRoleCode, setCopiedRoleCode] = useState<string | null>(null)
   const [duplicatingRole, setDuplicatingRole] = useState<Role | null>(null)
+  const [transferRole, setTransferRole] = useState<Role | null>(null)
 
   const isControlledApp = controlledSelectedApp !== undefined
   const selectedApp = isControlledApp ? controlledSelectedApp : internalSelectedApp
@@ -416,6 +419,25 @@ export function RolesTable({
                         >
                           <RiFileAddLine className="size-4" />
                         </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 rounded-none text-muted-foreground hover:text-primary disabled:opacity-30"
+                          disabled={
+                            Boolean(r.isSystem) ||
+                            ["SUPER_ADMIN", "ADMIN", "DEVELOPER"].includes(r.code.toUpperCase())
+                          }
+                          title={
+                            r.isSystem
+                              ? "System role cannot be transferred"
+                              : `Transfer role ${r.code} to another workspace`
+                          }
+                          aria-label={`Transfer role ${r.code} workspace`}
+                          onClick={() => setTransferRole(r)}
+                        >
+                          <RiArrowLeftRightLine className="size-4" />
+                        </Button>
                         <EditRoleDialog role={r} apps={apps} />
                         <Button
                           variant="ghost"
@@ -450,6 +472,21 @@ export function RolesTable({
         roles={roles}
         defaultAppCode={
           selectedApp !== "all" && selectedApp !== "_global" ? selectedApp : ""
+        }
+      />
+
+      <TransferWorkspaceDialog
+        open={Boolean(transferRole)}
+        onOpenChange={(next) => {
+          if (!next) setTransferRole(null)
+        }}
+        resourceKind="role"
+        resourceLabel={transferRole?.name || ""}
+        resourceIdentifier={transferRole?.code || ""}
+        currentTenantId={transferRole?.tenantId}
+        currentAppCode={transferRole?.appCode}
+        onConfirm={({ targetTenantId, appCode }) =>
+          transferRoleWorkspaceAction(transferRole!.id, targetTenantId, appCode)
         }
       />
     </div>

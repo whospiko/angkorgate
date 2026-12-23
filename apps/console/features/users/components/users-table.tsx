@@ -38,10 +38,12 @@ import {
   RiExternalLinkLine,
   RiShieldCheckLine,
   RiRestartLine,
+  RiArrowLeftRightLine,
 } from "@remixicon/react"
 import { OAuthProviderIcon } from "@/components/oauth-provider-icon"
 import { UserAvatar } from "@/components/user-avatar"
 import type { AppSetting } from "@/features/apps/types/apps.types"
+import { TransferWorkspaceDialog } from "@/features/tenants"
 import {
   collectDistinctUserRoles,
   filterDirectoryUsers,
@@ -49,7 +51,12 @@ import {
   type UserStatusFilter,
 } from "../lib/users-directory.helpers"
 import type { User } from "../types/users.types"
-import { toggleUserStatusAction, unlockUserAction, deleteUserAction } from "../server/users-actions"
+import {
+  toggleUserStatusAction,
+  unlockUserAction,
+  deleteUserAction,
+  transferUserWorkspaceAction,
+} from "../server/users-actions"
 
 interface UsersTableProps {
   users: User[]
@@ -71,6 +78,7 @@ export function UsersTable({
   const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("all")
   const [roleFilter, setRoleFilter] = useState<string>("all")
   const [internalSelectedApp, setInternalSelectedApp] = useState<string>(initialAppFilter || "all")
+  const [transferUser, setTransferUser] = useState<User | null>(null)
 
   const isControlledApp = controlledSelectedApp !== undefined
   const selectedApp = isControlledApp ? controlledSelectedApp : internalSelectedApp
@@ -564,6 +572,9 @@ export function UsersTable({
                               <DropdownMenuItem onClick={() => handleUnlock(u.id)}>
                                 <RiLockUnlockLine className="mr-2 size-4" /> Reset Failed Attempts
                               </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setTransferUser(u)}>
+                                <RiArrowLeftRightLine className="mr-2 size-4" /> Transfer Workspace
+                              </DropdownMenuItem>
                             </DropdownMenuGroup>
                             <DropdownMenuSeparator />
                             <DropdownMenuGroup>
@@ -585,6 +596,20 @@ export function UsersTable({
           </Table>
         )}
       </Card>
+
+      <TransferWorkspaceDialog
+        open={Boolean(transferUser)}
+        onOpenChange={(next) => {
+          if (!next) setTransferUser(null)
+        }}
+        resourceKind="user"
+        resourceLabel={transferUser?.fullName || transferUser?.email || "User"}
+        resourceIdentifier={transferUser?.email || transferUser?.phone || transferUser?.id || ""}
+        currentTenantId={transferUser?.primaryTenantId}
+        onConfirm={({ targetTenantId }) =>
+          transferUserWorkspaceAction(transferUser!.id, targetTenantId)
+        }
+      />
     </div>
   )
 }

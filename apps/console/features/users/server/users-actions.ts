@@ -559,3 +559,32 @@ export async function acceptInviteAction(
     return { success: false, message }
   }
 }
+
+export async function transferUserWorkspaceAction(
+  userId: string,
+  targetTenantId: string,
+  sourceTenantId?: string
+): Promise<{ success: boolean; message?: string; data?: User }> {
+  try {
+    const res = await apiClient.post<{ user?: User }>(
+      `/users/${encodeURIComponent(userId)}/transfer-workspace`,
+      {
+        targetTenantId,
+        ...(sourceTenantId ? { sourceTenantId } : {}),
+      }
+    )
+    revalidatePath("/users")
+    revalidatePath(`/users/${encodeURIComponent(userId)}`)
+    revalidatePath("/tenants")
+    revalidatePath("/dashboard")
+    return { success: true, data: res?.user }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to transfer user workspace",
+    }
+  }
+}

@@ -13,6 +13,7 @@ import {
   RiAddLine,
   RiAlertLine,
   RiApps2Line,
+  RiArrowLeftRightLine,
   RiArrowRightSLine,
   RiCheckLine,
   RiCpuLine,
@@ -36,6 +37,8 @@ import {
 } from "@remixicon/react"
 import type { Role } from "@/features/rbac"
 import type { AppRbacMode } from "../../types/apps.types"
+import { transferAppWorkspaceAction } from "../../server/apps-actions"
+import { TransferWorkspaceDialog } from "@/features/tenants"
 import {
   mergeUniqueUris,
   resolveFlowPreset,
@@ -45,6 +48,7 @@ import { UriListEditor } from "./uri-list-editor"
 
 export interface SettingsBladeProps {
   appCode: string
+  tenantId?: string | null
   activeSection: AppSettingsSection
   onSectionChange: (section: AppSettingsSection) => void
   // Identity
@@ -142,6 +146,7 @@ function SectionIcon({ section, active }: { section: AppSettingsSection; active?
 
 export function SettingsBlade(props: SettingsBladeProps) {
   const [copiedRegisterUrl, setCopiedRegisterUrl] = React.useState(false)
+  const [transferOpen, setTransferOpen] = React.useState(false)
 
   const activePreset = resolveFlowPreset({
     isPublicClient: props.isPublicClient,
@@ -1163,33 +1168,73 @@ export function SettingsBlade(props: SettingsBladeProps) {
           )}
 
           {props.activeSection === "danger" && (
-            <Card className="rounded-none border-destructive/35 bg-destructive/5 shadow-none">
-              <CardHeader className="pb-2">
-                <CardTitle className="font-heading text-base font-semibold text-destructive">
-                  Delete Client Application
-                </CardTitle>
-                <CardDescription className="font-sans text-xs">
-                  This permanently removes <code className="font-mono text-foreground">{props.appCode}</code>, its OIDC configuration, secrets, and user access assignments. Existing applications relying on this Client ID will stop authenticating immediately.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-2">
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  className="gap-1.5 rounded-none font-mono text-xs"
-                  onClick={props.onDelete}
-                  disabled={props.deletingApp}
-                >
-                  {props.deletingApp ? (
-                    <RiLoader4Line className="size-3.5 animate-spin" />
-                  ) : (
-                    <RiDeleteBinLine className="size-3.5" />
-                  )}
-                  Delete {props.appCode}
-                </Button>
-              </CardContent>
-            </Card>
+            <div className="space-y-4">
+              {props.appCode !== "angkorgate-console" && (
+                <Card className="rounded-none border-border/60 bg-card shadow-none">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="font-heading text-base font-semibold flex items-center gap-2">
+                      <RiArrowLeftRightLine className="size-4 text-primary" />
+                      Transfer to Another Workspace
+                    </CardTitle>
+                    <CardDescription className="font-sans text-xs">
+                      Moves ONLY <code className="font-mono text-foreground">{props.appCode}</code> to another tenant workspace. Users, roles, and permissions stay in their current workspace unless transferred separately.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 rounded-none font-mono text-xs"
+                      onClick={() => setTransferOpen(true)}
+                    >
+                      <RiArrowLeftRightLine className="size-3.5" />
+                      Transfer {props.appCode}
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
+
+              <Card className="rounded-none border-destructive/35 bg-destructive/5 shadow-none">
+                <CardHeader className="pb-2">
+                  <CardTitle className="font-heading text-base font-semibold text-destructive">
+                    Delete Client Application
+                  </CardTitle>
+                  <CardDescription className="font-sans text-xs">
+                    This permanently removes <code className="font-mono text-foreground">{props.appCode}</code>, its OIDC configuration, secrets, and user access assignments. Existing applications relying on this Client ID will stop authenticating immediately.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-2">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    className="gap-1.5 rounded-none font-mono text-xs"
+                    onClick={props.onDelete}
+                    disabled={props.deletingApp}
+                  >
+                    {props.deletingApp ? (
+                      <RiLoader4Line className="size-3.5 animate-spin" />
+                    ) : (
+                      <RiDeleteBinLine className="size-3.5" />
+                    )}
+                    Delete {props.appCode}
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <TransferWorkspaceDialog
+                open={transferOpen}
+                onOpenChange={setTransferOpen}
+                resourceKind="app"
+                resourceLabel={props.name}
+                resourceIdentifier={props.appCode}
+                currentTenantId={props.tenantId}
+                onConfirm={({ targetTenantId }) =>
+                  transferAppWorkspaceAction(props.appCode, targetTenantId)
+                }
+              />
+            </div>
           )}
         </div>
       </div>

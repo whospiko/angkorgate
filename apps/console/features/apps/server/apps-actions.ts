@@ -283,3 +283,28 @@ export async function removeAppUserAction(
     }
   }
 }
+
+export async function transferAppWorkspaceAction(
+  code: string,
+  targetTenantId: string
+): Promise<{ success: boolean; message?: string; data?: AppSetting }> {
+  try {
+    const res = await apiClient.post<{ app?: AppSetting }>(
+      `/admin/apps/${encodeURIComponent(code)}/transfer-workspace`,
+      { targetTenantId }
+    )
+    revalidatePath("/apps")
+    revalidatePath(`/apps/${encodeURIComponent(code)}`)
+    revalidatePath("/tenants")
+    revalidatePath("/dashboard")
+    return { success: true, data: res?.app }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to transfer application workspace",
+    }
+  }
+}

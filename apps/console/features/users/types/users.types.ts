@@ -43,6 +43,7 @@ export interface User {
   lockedUntil?: string | null
   roles?: string[]
   appCodes?: string[]
+  primaryTenantId?: string | null
   lastLoginAt?: string | null
   createdAt?: string
   updatedAt?: string

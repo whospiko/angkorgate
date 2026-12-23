@@ -503,6 +503,7 @@ export function ClientDetailView({
         <TabsContent value="settings" className="m-0">
           <SettingsBlade
             appCode={app.appCode}
+            tenantId={app.tenantId}
             activeSection={settingsSection}
             onSectionChange={setSettingsSection}
             name={name}

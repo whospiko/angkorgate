@@ -4,6 +4,7 @@ export interface Permission {
   id: string
   code: string
   appCode?: string | null
+  tenantId?: string | null
   resource: string
   action: string
   description?: string | null
@@ -20,6 +21,7 @@ export interface Role {
   id: string
   code: string
   appCode?: string | null
+  tenantId?: string | null
   name: string
   description?: string | null
   isSystem?: boolean

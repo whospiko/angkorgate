@@ -354,3 +354,57 @@ export async function replaceUserRolesAction(
     return { success: false, message: error.message || "Failed to replace user roles" }
   }
 }
+
+export async function transferRoleWorkspaceAction(
+  roleId: string,
+  targetTenantId: string,
+  appCode?: string | null
+): Promise<{ success: boolean; message?: string; data?: Role }> {
+  try {
+    const res = await apiClient.post<{ role?: Role }>(
+      `/rbac/roles/${encodeURIComponent(roleId)}/transfer-workspace`,
+      {
+        targetTenantId,
+        ...(appCode !== undefined ? { appCode } : {}),
+      }
+    )
+    revalidatePath("/rbac")
+    revalidatePath("/tenants")
+    return { success: true, data: res?.role }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to transfer role workspace",
+    }
+  }
+}
+
+export async function transferPermissionWorkspaceAction(
+  code: string,
+  targetTenantId: string,
+  appCode?: string | null
+): Promise<{ success: boolean; message?: string; data?: Permission }> {
+  try {
+    const res = await apiClient.post<{ permission?: Permission }>(
+      `/rbac/permissions/${encodeURIComponent(code)}/transfer-workspace`,
+      {
+        targetTenantId,
+        ...(appCode !== undefined ? { appCode } : {}),
+      }
+    )
+    revalidatePath("/rbac")
+    revalidatePath("/tenants")
+    return { success: true, data: res?.permission }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to transfer permission workspace",
+    }
+  }
+}

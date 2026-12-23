@@ -21,10 +21,16 @@ import {
   RiLinksLine,
   RiDeleteBinLine,
   RiLockPasswordLine,
+  RiArrowLeftRightLine,
 } from "@remixicon/react"
 import { OAuthProviderIcon } from "@/components/oauth-provider-icon"
 import type { User, LinkedAccount, LinkedSocialAccount } from "../types/users.types"
-import { updateUserAction, adminUnlinkUserOAuthAction } from "../server/users-actions"
+import {
+  updateUserAction,
+  adminUnlinkUserOAuthAction,
+  transferUserWorkspaceAction,
+} from "../server/users-actions"
+import { TransferWorkspaceDialog, useTenantContext } from "@/features/tenants"
 import { createEmployeeAction } from "@/features/employees/server/employees-actions"
 import type { EmploymentType } from "@/features/employees/types/employees.types"
 
@@ -64,6 +70,9 @@ export function UserInfoTab({
 
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [transferOpen, setTransferOpen] = useState(false)
+  const { tenants, activeTenantId } = useTenantContext()
+  const assignedTenant = tenants.find((t) => t.id === (user.primaryTenantId ?? activeTenantId)) ?? null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -552,7 +561,30 @@ export function UserInfoTab({
 
       {/* Readonly Account Metadata */}
       <Card className="border-border/50 bg-muted/10 shadow-none">
-        <CardContent className="pt-4 pb-4">
+        <CardContent className="pt-4 pb-4 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/50 pb-4">
+            <div className="font-mono text-xs space-y-1">
+              <span className="text-muted-foreground block text-[11px]">Workspace Assignment</span>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="font-mono text-xs gap-1">
+                  <RiBuildingLine className="size-3.5" />
+                  {assignedTenant
+                    ? `${assignedTenant.name} (${assignedTenant.slug})`
+                    : user.primaryTenantId || "Unassigned / Global"}
+                </Badge>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5 rounded-none font-mono text-xs w-fit"
+              onClick={() => setTransferOpen(true)}
+            >
+              <RiArrowLeftRightLine className="size-3.5" />
+              Transfer Workspace
+            </Button>
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 font-mono text-xs">
             <div>
               <span className="text-muted-foreground block text-[11px]">User UUID</span>
@@ -579,6 +611,18 @@ export function UserInfoTab({
           </div>
         </CardContent>
       </Card>
+
+      <TransferWorkspaceDialog
+        open={transferOpen}
+        onOpenChange={setTransferOpen}
+        resourceKind="user"
+        resourceLabel={user.fullName || user.email || "User"}
+        resourceIdentifier={user.email || user.phone || user.id}
+        currentTenantId={user.primaryTenantId}
+        onConfirm={({ targetTenantId }) =>
+          transferUserWorkspaceAction(user.id, targetTenantId)
+        }
+      />
     </div>
   )
 }
