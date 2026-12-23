@@ -49,8 +49,19 @@ services:
       - "127.0.0.1:8080:8080"
     command: ["start"]
     environment:
-      # Optional: set --hostname or AG_PUBLIC_URL when serving behind a domain reverse proxy
+      # Single-domain reverse proxy example:
       # AG_PUBLIC_URL: https://auth.example.com
+      #
+      # Multi-subdomain standard IAM topology example (auth / signin / id / profile):
+      # CONSOLE_URL: https://auth.example.com
+      # SIGNIN_URL: https://signin.example.com
+      # PROFILE_URL: https://profile.example.com
+      # PUBLIC_CORE_URL: https://id.example.com
+      # OIDC_ISSUER: https://id.example.com/oidc
+      # APP_WEB_URL: https://signin.example.com
+      # COOKIE_DOMAIN: .example.com
+      # WEBAUTHN_RP_ID: example.com
+      # WEBAUTHN_ORIGINS: https://auth.example.com,https://signin.example.com,https://profile.example.com
       # TRUST_PROXY: "1"
       PORT: "8080"
     volumes:

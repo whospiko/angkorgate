@@ -214,21 +214,35 @@ fi
 export OIDC_ISSUER="${OIDC_ISSUER:-${EFFECTIVE_PUBLIC_URL}/oidc}"
 export APP_WEB_URL="${APP_WEB_URL:-${EFFECTIVE_PUBLIC_URL}}"
 export CONSOLE_URL="${CONSOLE_URL:-${EFFECTIVE_PUBLIC_URL}}"
+export SIGNIN_URL="${SIGNIN_URL:-${CONSOLE_URL}}"
+export PROFILE_URL="${PROFILE_URL:-${CONSOLE_URL}}"
 export TRUST_PROXY="${TRUST_PROXY:-1}"
 
 if [[ -n "$RAW_PUBLIC_URL" ]]; then
   export PUBLIC_CORE_URL="${PUBLIC_CORE_URL:-${RAW_PUBLIC_URL}}"
   export AG_PUBLIC_URL="${RAW_PUBLIC_URL}"
 fi
+if [[ -n "${COOKIE_DOMAIN:-}" ]]; then
+  export COOKIE_DOMAIN="${COOKIE_DOMAIN}"
+fi
 
-# WebAuthn defaults covering localhost, 127.0.0.1, and any configured --hostname
+# WebAuthn defaults covering localhost, 127.0.0.1, --hostname, and any multi-subdomain origins
 PUBLIC_HOST_PORT="${EFFECTIVE_PUBLIC_URL#http://}"
 PUBLIC_HOST_PORT="${PUBLIC_HOST_PORT#https://}"
 PUBLIC_HOST="${PUBLIC_HOST_PORT%%:*}"
 PUBLIC_HOST="${PUBLIC_HOST%%/*}"
 
 export WEBAUTHN_RP_ID="${WEBAUTHN_RP_ID:-${PUBLIC_HOST:-localhost}}"
-export WEBAUTHN_ORIGINS="${WEBAUTHN_ORIGINS:-http://localhost:${GATEWAY_PORT},http://127.0.0.1:${GATEWAY_PORT},${EFFECTIVE_PUBLIC_URL}}"
+if [[ -z "${WEBAUTHN_ORIGINS:-}" ]]; then
+  DEFAULT_WEBAUTHN_ORIGINS="http://localhost:${GATEWAY_PORT},http://127.0.0.1:${GATEWAY_PORT},${EFFECTIVE_PUBLIC_URL}"
+  for extra_origin in "${CONSOLE_URL:-}" "${SIGNIN_URL:-}" "${PROFILE_URL:-}" "${PUBLIC_CORE_URL:-}"; do
+    extra_origin="${extra_origin%/}"
+    if [[ -n "$extra_origin" && ",$DEFAULT_WEBAUTHN_ORIGINS," != *",$extra_origin,"* ]]; then
+      DEFAULT_WEBAUTHN_ORIGINS="${DEFAULT_WEBAUTHN_ORIGINS},${extra_origin}"
+    fi
+  done
+  export WEBAUTHN_ORIGINS="$DEFAULT_WEBAUTHN_ORIGINS"
+fi
 
 # Match production defaults on first boot: disable Passkey and Passwordless sign-in unless explicitly enabled
 export WEBAUTHN_ENABLED="${WEBAUTHN_ENABLED:-false}"
