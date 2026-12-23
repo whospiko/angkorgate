@@ -17,6 +17,7 @@ import {
 } from "../types/tenants.types"
 
 import { buildAuthCookieOptions, buildClearCookieOptions } from "@/lib/auth-cookies"
+import { APP_COOKIE_NAME } from "@/features/apps/types/apps.types"
 
 export async function getActiveTenantCookie(): Promise<string | null> {
   try {
@@ -35,6 +36,7 @@ export async function setActiveTenantCookieAction(
   const normalized = tenantId?.trim() || null
   if (!normalized || normalized === "all") {
     cookieStore.delete({ name: TENANT_COOKIE_NAME, ...buildClearCookieOptions() })
+    cookieStore.delete({ name: APP_COOKIE_NAME, ...buildClearCookieOptions() })
     revalidatePath("/", "layout")
     return { success: true, activeTenantId: null }
   }
@@ -47,6 +49,7 @@ export async function setActiveTenantCookieAction(
       maxAge: 60 * 60 * 24 * 30,
     })
   )
+  cookieStore.delete({ name: APP_COOKIE_NAME, ...buildClearCookieOptions() })
   revalidatePath("/", "layout")
   return { success: true, activeTenantId: normalized }
 }

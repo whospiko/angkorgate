@@ -24,63 +24,40 @@ export function HrAppScopeBar({
   onSelectApp,
   scopeLabel = "records",
   activeCount,
-  extraCodes = [],
 }: HrAppScopeBarProps) {
-  const knownCodes = new Set(apps.map((a) => a.appCode))
-  const mergedScopes = [
-    ...apps.map((a) => ({ code: a.appCode, label: a.name, setting: a })),
-    ...Array.from(new Set(extraCodes))
-      .filter((c) => c && !knownCodes.has(c))
-      .sort()
-      .map((code) => ({ code, label: code, setting: undefined })),
-  ]
-
   const activeSetting = apps.find((a) => a.appCode === selectedApp)
+  const scopeTitle =
+    selectedApp === "all"
+      ? `All Apps${activeCount !== undefined ? ` (${activeCount})` : ""}`
+      : selectedApp === "_global"
+        ? `Shared / Global${activeCount !== undefined ? ` (${activeCount})` : ""}`
+        : `${selectedApp}${activeCount !== undefined ? ` (${activeCount})` : ""}${
+            activeSetting?.requireAppAssignment ? " [Assigned Only]" : ""
+          }`
 
   return (
     <div className="rounded-none border border-border/60 bg-card px-3.5 py-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <label
-            htmlFor="hr-scope-select"
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0"
-          >
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-muted-foreground shrink-0">
             <RiAppsLine className="size-3.5 text-primary" />
-            Target Application:
-          </label>
-          <select
-            id="hr-scope-select"
-            aria-label="Filter HR records by target application"
-            value={selectedApp}
-            onChange={(e) => onSelectApp(e.target.value)}
-            className="h-9 min-w-[230px] rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
+            Scope:
+          </span>
+          <Badge
+            variant="outline"
+            className="rounded-none border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[11px] text-primary"
           >
-            <option value="all">
-              All Apps
-              {selectedApp === "all" && activeCount !== undefined
-                ? ` (${activeCount})`
-                : ""}
-            </option>
-            <option value="_global">
-              Shared / Global
-              {selectedApp === "_global" && activeCount !== undefined
-                ? ` (${activeCount})`
-                : ""}
-            </option>
-            {mergedScopes.map((item) => {
-              const isActive = selectedApp === item.code
-              const restricted = Boolean(item.setting?.requireAppAssignment)
-              return (
-                <option key={item.code} value={item.code}>
-                  {item.code}
-                  {isActive && activeCount !== undefined
-                    ? ` (${activeCount})`
-                    : ""}
-                  {restricted ? " [Assigned Only]" : ""}
-                </option>
-              )
-            })}
-          </select>
+            {scopeTitle}
+          </Badge>
+          {selectedApp !== "all" && (
+            <button
+              type="button"
+              onClick={() => onSelectApp("all")}
+              className="cursor-pointer border border-border px-2 py-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              Clear scope
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0 font-mono text-[11px]">

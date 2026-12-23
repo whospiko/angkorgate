@@ -22,7 +22,7 @@ import {
 } from "@/features/employees"
 
 import { requireErpHrAccess } from "@/lib/module-guards"
-import { getApps } from "@/features/apps"
+import { getActiveAppCookie, getApps, resolveEffectiveAppScope } from "@/features/apps"
 import { getRoles } from "@/features/rbac"
 import { getUsers } from "@/features/users"
 
@@ -55,7 +55,8 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
   })
 
   const page = params.page ? Math.max(1, parseInt(params.page, 10) || 1) : 1
-  const selectedApp = params.app?.trim() || "all"
+  const cookieApp = await getActiveAppCookie()
+  const selectedApp = resolveEffectiveAppScope(params.app, cookieApp)
   const appScopeParam = selectedApp !== "all" ? selectedApp : undefined
 
   const [departments, departmentTree, orgChart, leaveRequests, leavePolicies, publicHolidays, initialRoster, initialAttendance, jobTitles, employeesData, expiringDocuments, roles, usersData, apps] = await Promise.all([

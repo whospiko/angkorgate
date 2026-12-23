@@ -73,6 +73,7 @@ import type {
   Department,
   Employee,
 } from "../types/employees.types"
+import { useAppContext } from "@/features/apps/components/app-context"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import { GpsMapPicker } from "./gps-map-picker"
 import { HrAppScopeBadge, HrAppScopeBar, HrAppScopeSelect } from "./hr-app-scope-bar"
@@ -115,6 +116,7 @@ export function AttendanceManager({
 }: AttendanceManagerProps) {
   const router = useRouter()
   const pathname = usePathname()
+  const { switchApp } = useAppContext()
   const [selectedApp, setSelectedApp] = React.useState(initialAppFilter || "all")
   const [policies, setPolicies] = React.useState<AttendancePolicy[]>(initialPolicies)
   const [logs, setLogs] = React.useState<AttendanceLog[]>(initialLogs)
@@ -255,6 +257,7 @@ export function AttendanceManager({
 
   const handleSelectApp = (nextApp: string) => {
     setSelectedApp(nextApp)
+    void switchApp(nextApp)
     const qs = nextApp && nextApp !== "all" ? `?app=${encodeURIComponent(nextApp)}` : ""
     router.push(`${pathname}${qs}`)
   }

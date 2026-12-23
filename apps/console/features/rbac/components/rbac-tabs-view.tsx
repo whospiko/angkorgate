@@ -14,9 +14,9 @@ import {
 } from "@remixicon/react"
 import type { Role, Permission } from "../types/rbac.types"
 import type { User } from "@/features/users/types/users.types"
+import { useAppContext } from "@/features/apps/components/app-context"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import {
-  buildRbacScopeItems,
   buildRbacUrl,
   resolveRbacTab,
   type RbacTab,
@@ -47,6 +47,7 @@ export function RbacTabsView({
   defaultTab = "roles",
   initialAppFilter = "all",
 }: RbacTabsViewProps) {
+  const { switchApp } = useAppContext()
   const [activeTab, setActiveTab] = useState<RbacTab>(() => resolveRbacTab(defaultTab))
   const [selectedApp, setSelectedApp] = useState<string>(initialAppFilter || "all")
   const [prevDefaultTab, setPrevDefaultTab] = useState(defaultTab)
@@ -75,12 +76,8 @@ export function RbacTabsView({
   const handleAppChange = (nextApp: string) => {
     setSelectedApp(nextApp)
     syncUrlParams(activeTab, nextApp)
+    void switchApp(nextApp)
   }
-
-  const scopeItems = useMemo(
-    () => buildRbacScopeItems(apps, roles, permissions),
-    [apps, roles, permissions]
-  )
 
   const activeAppSetting = useMemo(
     () => apps.find((a) => a.appCode === selectedApp),
@@ -200,34 +197,30 @@ export function RbacTabsView({
             </button>
           </div>
 
-          {/* Scope Selector Dropdown */}
-          <div className="flex flex-wrap items-center gap-2">
-            <label
-              htmlFor="rbac-scope-select"
-              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0"
+          {/* Global Scope Status & Cross-Links */}
+          <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px]">
+            <Badge
+              variant="outline"
+              className="inline-flex items-center gap-1.5 rounded-none border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[11px] text-primary"
             >
-              <RiAppsLine className="size-3.5 text-primary" />
-              Scope:
-            </label>
-            <select
-              id="rbac-scope-select"
-              aria-label="Filter RBAC by application scope"
-              value={selectedApp}
-              onChange={(e) => handleAppChange(e.target.value)}
-              className="h-9 min-w-[220px] rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
-            >
-              <option value="all">
-                All ({roles.length}R · {permissions.length}P)
-              </option>
-              <option value="_global">
-                Platform Global ({globalRolesCount}R · {globalPermsCount}P)
-              </option>
-              {scopeItems.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.code} ({item.roleCount}R · {item.permissionCount}P)
-                </option>
-              ))}
-            </select>
+              <RiAppsLine className="size-3" />
+              <span>
+                {selectedApp === "all"
+                  ? `All Apps (${roles.length}R · ${permissions.length}P)`
+                  : selectedApp === "_global"
+                    ? `Platform Global (${globalRolesCount}R · ${globalPermsCount}P)`
+                    : `${selectedApp} (${scopedRolesCount}R · ${scopedPermsCount}P)`}
+              </span>
+            </Badge>
+            {selectedApp !== "all" && (
+              <button
+                type="button"
+                onClick={() => handleAppChange("all")}
+                className="cursor-pointer border border-border px-2 py-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                Clear scope
+              </button>
+            )}
           </div>
         </div>
 

@@ -65,6 +65,15 @@ export function TenantProvider({
         } else {
           document.cookie = `angkorgate_tenant=${encodeURIComponent(normalized)}; path=/${domainAttr}; max-age=2592000; samesite=lax`
         }
+        // Reset global application filter when switching workspaces so stale apps from another tenant don't linger
+        document.cookie = `angkorgate_app=; path=/${domainAttr}; max-age=0; samesite=lax`
+      }
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href)
+        if (url.searchParams.has("app")) {
+          url.searchParams.delete("app")
+          window.history.replaceState(null, "", url.toString())
+        }
       }
       await setActiveTenantCookieAction(normalized)
       startTransition(() => {

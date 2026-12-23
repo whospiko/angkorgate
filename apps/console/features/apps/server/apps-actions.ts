@@ -1,15 +1,51 @@
 "use server"
 
+import { cookies } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { apiClient, ApiError } from "@/lib/api-client"
-import type {
-  AppSetting,
-  AppUsersResponse,
-  AssignAppUserResponse,
-  CreateAppInput,
-  UpdateAppInput,
+import { buildAuthCookieOptions, buildClearCookieOptions } from "@/lib/auth-cookies"
+import {
+  APP_COOKIE_NAME,
+  type AppSetting,
+  type AppUsersResponse,
+  type AssignAppUserResponse,
+  type CreateAppInput,
+  type UpdateAppInput,
 } from "../types/apps.types"
+
+export async function getActiveAppCookie(): Promise<string> {
+  try {
+    const cookieStore = await cookies()
+    const val = cookieStore.get(APP_COOKIE_NAME)?.value?.trim()
+    return val || "all"
+  } catch {
+    return "all"
+  }
+}
+
+export async function setActiveAppCookieAction(
+  appCode: string | null
+): Promise<{ success: boolean; activeAppCode: string }> {
+  const cookieStore = await cookies()
+  const normalized = appCode?.trim() || "all"
+  if (normalized === "all") {
+    cookieStore.delete({ name: APP_COOKIE_NAME, ...buildClearCookieOptions() })
+    revalidatePath("/", "layout")
+    return { success: true, activeAppCode: "all" }
+  }
+
+  cookieStore.set(
+    APP_COOKIE_NAME,
+    normalized,
+    buildAuthCookieOptions({
+      httpOnly: false,
+      maxAge: 60 * 60 * 24 * 30,
+    })
+  )
+  revalidatePath("/", "layout")
+  return { success: true, activeAppCode: normalized }
+}
 
 export async function getApps(): Promise<AppSetting[]> {
   try {

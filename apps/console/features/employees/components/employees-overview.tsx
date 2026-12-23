@@ -76,6 +76,7 @@ import { LeaveQueueManager } from "./leave-queue-manager"
 import { PublicHolidaysManager } from "./public-holidays-manager"
 import type { Role } from "@/features/rbac/types/rbac.types"
 import type { User } from "@/features/users/types/users.types"
+import { useAppContext } from "@/features/apps/components/app-context"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import { HrAppScopeBadge, HrAppScopeBar } from "./hr-app-scope-bar"
 import {
@@ -168,6 +169,7 @@ export function EmployeesOverview({
 }: EmployeesOverviewProps) {
   const router = useRouter()
   const pathname = usePathname()
+  const { switchApp } = useAppContext()
 
   const [selectedViewEmployee, setSelectedViewEmployee] = useState<Employee | null>(null)
   const [selectedEditEmployee, setSelectedEditEmployee] = useState<Employee | null>(null)
@@ -244,6 +246,7 @@ export function EmployeesOverview({
     setSelectedApp(nextApp)
     setDeptFilter("")
     setJtFilter("")
+    void switchApp(nextApp)
     pushFilters({ app: nextApp, departmentCode: "", jobTitleCode: "", page: 1 })
   }
 

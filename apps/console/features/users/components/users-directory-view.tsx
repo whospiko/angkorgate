@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { EntraPageHeader } from "@/components/entra-page-header"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -11,10 +11,11 @@ import {
   RiInformationLine,
   RiShieldUserLine,
 } from "@remixicon/react"
+import { useAppContext } from "@/features/apps/components/app-context"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import type { Role } from "@/features/rbac/types/rbac.types"
 import { useTenantContext } from "@/features/tenants"
-import { buildUsersUrl, buildUserScopeItems } from "../lib/users-directory.helpers"
+import { buildUsersUrl } from "../lib/users-directory.helpers"
 import type { User } from "../types/users.types"
 import { CreateUserDialog } from "./create-user-dialog"
 import { InviteUserDialog } from "./invite-user-dialog"
@@ -36,20 +37,22 @@ export function UsersDirectoryView({
   initialAppFilter = "all",
 }: UsersDirectoryViewProps) {
   const { isPlatformAdmin } = useTenantContext()
+  const { switchApp } = useAppContext()
   const [selectedApp, setSelectedApp] = useState<string>(initialAppFilter || "all")
+  const [prevInitialAppFilter, setPrevInitialAppFilter] = useState(initialAppFilter)
 
-  useEffect(() => {
+  if (initialAppFilter !== prevInitialAppFilter) {
+    setPrevInitialAppFilter(initialAppFilter)
     setSelectedApp(initialAppFilter || "all")
-  }, [initialAppFilter])
+  }
 
   const handleAppChange = (nextApp: string) => {
     setSelectedApp(nextApp)
     if (typeof window !== "undefined") {
       window.history.replaceState(null, "", buildUsersUrl(nextApp))
     }
+    void switchApp(nextApp)
   }
-
-  const scopeItems = useMemo(() => buildUserScopeItems(apps, users), [apps, users])
 
   const activeAppSetting = useMemo(
     () => apps.find((a) => a.appCode === selectedApp),
@@ -111,38 +114,33 @@ export function UsersDirectoryView({
         }
       />
 
-      {/* Compact Target Application Scope Bar */}
+      {/* Compact Application Scope Indicator & Cross-Links */}
       <div className="rounded-none border border-border/60 bg-card px-3.5 py-2.5 space-y-2">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <label
-              htmlFor="users-scope-select"
-              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0"
-            >
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+            <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-muted-foreground shrink-0">
               <RiAppsLine className="size-3.5 text-primary" />
-              Target Application:
-            </label>
-            <select
-              id="users-scope-select"
-              aria-label="Filter users by target application"
-              value={selectedApp}
-              onChange={(e) => handleAppChange(e.target.value)}
-              className="h-9 min-w-[240px] rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
+              Scope:
+            </span>
+            <Badge
+              variant="outline"
+              className="rounded-none border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[11px] text-primary"
             >
-              <option value="all">All Users ({users.length})</option>
-              <option value="_global">
-                Global / Unassigned ({globalUsersCount})
-              </option>
-              {scopeItems.map((item) => {
-                const restricted = Boolean(item.setting?.requireAppAssignment)
-                return (
-                  <option key={item.code} value={item.code}>
-                    {item.code} ({item.userCount})
-                    {restricted ? " [Assigned Only]" : ""}
-                  </option>
-                )
-              })}
-            </select>
+              {selectedApp === "all"
+                ? `All Users (${users.length})`
+                : selectedApp === "_global"
+                  ? `Global / Unassigned (${globalUsersCount})`
+                  : `${selectedApp}${activeAppSetting?.requireAppAssignment ? " [Assigned Only]" : ""}`}
+            </Badge>
+            {selectedApp !== "all" && (
+              <button
+                type="button"
+                onClick={() => handleAppChange("all")}
+                className="cursor-pointer border border-border px-2 py-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                Clear scope
+              </button>
+            )}
           </div>
 
           {/* Direct Related Links */}

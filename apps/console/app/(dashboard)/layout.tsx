@@ -3,7 +3,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { PortalProvider } from "@/components/portal-context"
 import { SiteBreadcrumbBar, SiteHeader } from "@/components/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
-import { getApps } from "@/features/apps"
+import { AppContextProvider, getActiveAppCookie, getApps } from "@/features/apps"
 import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
 import { getSignedInAccounts } from "@/features/auth/server/account-vault-server"
 import { getLeaveRequests } from "@/features/employees"
@@ -44,7 +44,7 @@ export default async function DashboardLayout({
     redirect(getSigninPortalHref("/login?unauthorized=1"))
   }
 
-  const [branding, maintenanceStatus, userPermissions, allApps, tenants, activeTenantId, signedInAccounts] =
+  const [branding, maintenanceStatus, userPermissions, allApps, tenants, activeTenantId, activeAppCode, signedInAccounts] =
     await Promise.all([
       getBranding(),
       getMaintenanceModeAction(),
@@ -52,6 +52,7 @@ export default async function DashboardLayout({
       getApps().catch(() => []),
       getTenants(),
       getActiveTenantCookie(),
+      getActiveAppCookie(),
       getSignedInAccounts(),
     ])
 
@@ -104,6 +105,10 @@ export default async function DashboardLayout({
         initialActiveTenantId={activeTenantId}
         isPlatformAdmin={isPlatformAdmin}
       >
+        <AppContextProvider
+          initialApps={allApps}
+          initialActiveAppCode={activeAppCode}
+        >
         <PortalProvider
           connectedApps={connectedApps}
           userRoles={userRoles}
@@ -146,6 +151,7 @@ export default async function DashboardLayout({
         </SidebarProvider>
         </div>
         </PortalProvider>
+        </AppContextProvider>
       </TenantProvider>
     </BrandingProvider>
   )

@@ -67,6 +67,7 @@ function clearAllAuthAndVaultCookies(
   cookieStore.delete({ name: "angkorgate_user", ...clearOpts })
   cookieStore.delete({ name: "angkorgate_session", ...clearOpts })
   cookieStore.delete({ name: "angkorgate_tenant", ...clearOpts })
+  cookieStore.delete({ name: "angkorgate_app", ...clearOpts })
   cookieStore.delete({ name: ACCOUNT_VAULT_COOKIE, ...clearOpts })
   cookieStore.delete({ name: ACCOUNT_COUNT_COOKIE, ...clearOpts })
 }
@@ -132,8 +133,9 @@ export async function switchAccountAction(
     JSON.stringify(nextUser),
     buildAuthCookieOptions({ maxAge: refreshMaxAge })
   )
-  // Reset tenant context cookie so switched user doesn't retain stale tenant selection
+  // Reset tenant & app context cookies so switched user doesn't retain stale scope selection
   cookieStore.delete({ name: "angkorgate_tenant", ...buildClearCookieOptions() })
+  cookieStore.delete({ name: "angkorgate_app", ...buildClearCookieOptions() })
 
   const nextVault = upsertAccountInVault(vault, {
     id: nextUser.id,

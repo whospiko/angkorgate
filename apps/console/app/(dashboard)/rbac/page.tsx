@@ -1,4 +1,4 @@
-import { getApps } from "@/features/apps"
+import { getActiveAppCookie, getApps, resolveEffectiveAppScope } from "@/features/apps"
 import { getPermissions, getRoles, RbacTabsView } from "@/features/rbac"
 import { getUsers } from "@/features/users"
 
@@ -17,7 +17,8 @@ export default async function RbacPage({ searchParams }: RbacPageProps) {
   const resolvedParams = searchParams ? await searchParams : undefined
   const defaultTab =
     resolvedParams?.tab === "permissions" ? "permissions" : "roles"
-  const initialAppFilter = resolvedParams?.app?.trim() || "all"
+  const cookieApp = await getActiveAppCookie()
+  const initialAppFilter = resolveEffectiveAppScope(resolvedParams?.app, cookieApp)
 
   const [roles, permissions, usersData, apps] = await Promise.all([
     getRoles(),

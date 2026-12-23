@@ -2,7 +2,7 @@ import {
   getUsers,
   UsersDirectoryView,
 } from "@/features/users"
-import { getApps } from "@/features/apps"
+import { getActiveAppCookie, getApps, resolveEffectiveAppScope } from "@/features/apps"
 import { getRoles } from "@/features/rbac"
 
 export const metadata = {
@@ -17,7 +17,8 @@ interface UsersPageProps {
 
 export default async function UsersPage({ searchParams }: UsersPageProps) {
   const resolvedParams = searchParams ? await searchParams : undefined
-  const initialAppFilter = resolvedParams?.app?.trim() || "all"
+  const cookieApp = await getActiveAppCookie()
+  const initialAppFilter = resolveEffectiveAppScope(resolvedParams?.app, cookieApp)
 
   const [usersData, apps, roles] = await Promise.all([
     getUsers({ page: 1, limit: 100 }),

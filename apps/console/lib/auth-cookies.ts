@@ -46,6 +46,7 @@ export const AUTH_COOKIE_NAMES = [
   "angkorgate_user",
   "angkorgate_session",
   "angkorgate_tenant",
+  "angkorgate_app",
   "angkorgate_accounts",
   "angkorgate_account_count",
 ] as const

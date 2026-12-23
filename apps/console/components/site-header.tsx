@@ -14,6 +14,7 @@ import { AppLauncherMenu, portalIcon, usePortal } from "@/components/portal-cont
 import { SearchForm } from "@/components/search-form"
 import { CommandPaletteHelpButton } from "@/features/command-palette"
 import { TenantSwitcher, useTenantContext } from "@/features/tenants"
+import { AppContextSwitcher } from "@/features/apps"
 import { useBranding } from "@/features/system"
 import {
   Breadcrumb,
@@ -116,6 +117,10 @@ export function SiteHeader() {
             className="mx-1 hidden data-vertical:h-4 data-vertical:self-auto sm:block"
           />
           <TenantSwitcher />
+          <span className="hidden select-none font-mono text-xs text-muted-foreground/60 sm:inline">
+            /
+          </span>
+          <AppContextSwitcher />
         </div>
 
         <div className="flex min-w-0 flex-1 items-center justify-center px-1 sm:px-4">

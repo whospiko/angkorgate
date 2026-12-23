@@ -40,7 +40,7 @@ describe("features/employees: HR App Scoping Schemas & UI", () => {
     assert.equal(hol.appCode, null)
   })
 
-  test("HrAppScopeBar renders Target Application dropdown and cross-links", () => {
+  test("HrAppScopeBar renders active Scope badge and cross-links", () => {
     const html = renderToStaticMarkup(
       React.createElement(HrAppScopeBar, {
         apps: [
@@ -73,12 +73,21 @@ describe("features/employees: HR App Scoping Schemas & UI", () => {
       })
     )
 
-    assert.match(html, /Target Application:/)
-    assert.match(html, /Shared \/ Global/)
+    assert.match(html, /Scope:/)
+    assert.match(html, /Clear scope/)
     assert.match(html, /clinic-app/)
     assert.match(html, /\/users\?app=clinic-app/)
     assert.match(html, /\/rbac\?app=clinic-app/)
     assert.match(html, /\/apps\/clinic-app/)
+
+    const globalHtml = renderToStaticMarkup(
+      React.createElement(HrAppScopeBar, {
+        apps: [],
+        selectedApp: "_global",
+        onSelectApp: () => {},
+      })
+    )
+    assert.match(globalHtml, /Shared \/ Global/)
   })
 
   test("HrAppScopeBadge distinguishes Global vs appCode", () => {

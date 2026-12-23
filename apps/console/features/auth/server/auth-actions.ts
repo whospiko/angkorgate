@@ -256,6 +256,7 @@ export async function logoutAction(): Promise<void> {
   cookieStore.delete({ name: "angkorgate_user", ...clearOpts })
   cookieStore.delete({ name: "angkorgate_session", ...clearOpts })
   cookieStore.delete({ name: "angkorgate_tenant", ...clearOpts })
+  cookieStore.delete({ name: "angkorgate_app", ...clearOpts })
   cookieStore.delete({ name: ACCOUNT_VAULT_COOKIE, ...clearOpts })
   cookieStore.delete({ name: ACCOUNT_COUNT_COOKIE, ...clearOpts })
 

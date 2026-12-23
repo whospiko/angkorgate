@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { Scope } from "@/features/scopes"
 
+export const APP_COOKIE_NAME = "angkorgate_app"
 export const APP_RBAC_MODES = ["APP_LOCAL", "CENTRALIZED"] as const
 export type AppRbacMode = (typeof APP_RBAC_MODES)[number]
 

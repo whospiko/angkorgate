@@ -17,7 +17,7 @@ import {
   getEmployees,
 } from "@/features/employees"
 
-import { getApps } from "@/features/apps"
+import { getActiveAppCookie, getApps, resolveEffectiveAppScope } from "@/features/apps"
 import { requireErpHrAccess } from "@/lib/module-guards"
 
 export const metadata = {
@@ -37,7 +37,8 @@ export default async function AttendancePage({ searchParams }: AttendancePagePro
   })
 
   const params = (await searchParams) || {}
-  const selectedApp = params.app?.trim() || "all"
+  const cookieApp = await getActiveAppCookie()
+  const selectedApp = resolveEffectiveAppScope(params.app, cookieApp)
   const appScopeParam = selectedApp !== "all" ? selectedApp : undefined
 
   const [policies, logs, summary, employeesData, departments, apps] = await Promise.all([
@@ -128,18 +129,16 @@ export default async function AttendancePage({ searchParams }: AttendancePagePro
         }
       />
 
-      <div className="[&>div>div:first-child>div:first-child]:hidden [&>div>div:first-child]:justify-end [&>div>div:first-child]:border [&>div>div:first-child]:border-border [&>div>div:first-child]:bg-card [&>div>div:first-child]:px-3 [&>div>div:first-child]:py-2">
-        <AttendanceManager
-          key={selectedApp}
-          initialPolicies={policies}
-          initialLogs={logs}
-          initialSummary={summary}
-          employees={employeesData.items}
-          departments={departments}
-          apps={apps}
-          initialAppFilter={selectedApp}
-        />
-      </div>
+      <AttendanceManager
+        key={selectedApp}
+        initialPolicies={policies}
+        initialLogs={logs}
+        initialSummary={summary}
+        employees={employeesData.items}
+        departments={departments}
+        apps={apps}
+        initialAppFilter={selectedApp}
+      />
     </div>
   )
 }
