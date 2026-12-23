@@ -68,7 +68,11 @@ import { MaintenanceMiddleware } from './system/middleware/maintenance.middlewar
       },
     }),
     ThrottlerModule.forRoot([
-      { name: 'default', ttl: 60_000, limit: 60 }, // global default: 60 req/min/IP
+      {
+        name: 'default',
+        ttl: 60_000,
+        limit: Math.max(60, Number(process.env.THROTTLE_LIMIT) || 300),
+      }, // global default: 300 req/min/tracker (auth routes override with stricter @Throttle)
     ]),
     UsersModule,
     CommonModule,
