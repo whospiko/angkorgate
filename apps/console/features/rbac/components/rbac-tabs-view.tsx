@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge"
 import {
   RiAppsLine,
   RiExternalLinkLine,
-  RiGlobalLine,
   RiGroupLine,
   RiInformationLine,
   RiKey2Line,
@@ -201,59 +200,34 @@ export function RbacTabsView({
             </button>
           </div>
 
-          {/* Scope Selector */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mr-1">
+          {/* Scope Selector Dropdown */}
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="rbac-scope-select"
+              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground shrink-0"
+            >
               <RiAppsLine className="size-3.5 text-primary" />
               Scope:
-            </span>
-
-            <button
-              type="button"
-              onClick={() => handleAppChange("all")}
-              className={`px-2.5 py-1 rounded-none font-mono text-[11px] transition-colors border cursor-pointer ${
-                selectedApp === "all"
-                  ? "border-primary bg-primary/10 text-primary font-semibold"
-                  : "border-border/50 bg-muted/30 text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
+            </label>
+            <select
+              id="rbac-scope-select"
+              aria-label="Filter RBAC by application scope"
+              value={selectedApp}
+              onChange={(e) => handleAppChange(e.target.value)}
+              className="h-9 min-w-[220px] rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
             >
-              All ({roles.length}R · {permissions.length}P)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAppChange("_global")}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-none font-mono text-[11px] transition-colors border cursor-pointer ${
-                selectedApp === "_global"
-                  ? "border-primary bg-primary/10 text-primary font-semibold"
-                  : "border-border/50 bg-muted/30 text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              <RiGlobalLine className="size-3" />
-              Platform Global ({globalRolesCount}R · {globalPermsCount}P)
-            </button>
-
-            {scopeItems.map((item) => {
-              const isSelected = selectedApp === item.code
-              return (
-                <button
-                  key={item.code}
-                  type="button"
-                  onClick={() => handleAppChange(item.code)}
-                  title={`${item.label} (${item.code})`}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-none font-mono text-[11px] transition-colors border cursor-pointer ${
-                    isSelected
-                      ? "border-primary bg-primary/10 text-primary font-semibold"
-                      : "border-border/50 bg-muted/30 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  <span>{item.code}</span>
-                  <span className="opacity-75">
-                    ({item.roleCount}R · {item.permissionCount}P)
-                  </span>
-                </button>
-              )
-            })}
+              <option value="all">
+                All ({roles.length}R · {permissions.length}P)
+              </option>
+              <option value="_global">
+                Platform Global ({globalRolesCount}R · {globalPermsCount}P)
+              </option>
+              {scopeItems.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.code} ({item.roleCount}R · {item.permissionCount}P)
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 

@@ -385,52 +385,58 @@ export function RolePermissionsDialog({
             </div>
           )}
 
-          {/* App Scope Filter Pills */}
-          {appFilters.length > 2 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground mr-1">
-                Scope:
-              </span>
-              {appFilters.map((appCode) => (
-                <button
-                  key={appCode}
-                  type="button"
-                  onClick={() => {
-                    setSelectedAppFilter(appCode)
+          {/* Scope & Resource Filter Dropdowns */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {appFilters.length > 2 && (
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="role-perms-scope-select"
+                  className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground shrink-0"
+                >
+                  Scope:
+                </label>
+                <select
+                  id="role-perms-scope-select"
+                  value={selectedAppFilter}
+                  onChange={(e) => {
+                    setSelectedAppFilter(e.target.value)
                     setSelectedResource("all")
                   }}
-                  className={`px-2 py-0.5 rounded-none text-[11px] font-mono transition-colors ${
-                    selectedAppFilter === appCode
-                      ? "bg-primary text-primary-foreground font-semibold"
-                      : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
+                  className="h-9 flex-1 rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
                 >
-                  {appCode === "all"
-                    ? "All Scopes"
-                    : appCode === "_global"
-                      ? "Platform Global"
-                      : appCode}
-                </button>
-              ))}
-            </div>
-          )}
+                  {appFilters.map((appCode) => (
+                    <option key={appCode} value={appCode}>
+                      {appCode === "all"
+                        ? "All Scopes"
+                        : appCode === "_global"
+                          ? "Platform Global"
+                          : appCode}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-          {/* Resource Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5 max-h-20 overflow-y-auto">
-            {resources.map((res) => (
-              <button
-                key={res}
-                type="button"
-                onClick={() => setSelectedResource(res)}
-                className={`px-2.5 py-1 rounded-none text-[11px] font-mono transition-colors ${
-                  selectedResource === res
-                    ? "bg-primary text-primary-foreground font-semibold shadow-none"
-                    : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="role-perms-resource-select"
+                className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground shrink-0"
               >
-                {res === "all" ? "All Resources" : res}
-              </button>
-            ))}
+                Resource:
+              </label>
+              <select
+                id="role-perms-resource-select"
+                value={selectedResource}
+                onChange={(e) => setSelectedResource(e.target.value)}
+                className="h-9 flex-1 rounded-none border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none"
+              >
+                {resources.map((res) => (
+                  <option key={res} value={res}>
+                    {res === "all" ? "All Resources" : res}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
