@@ -35,6 +35,7 @@ import {
 } from "@remixicon/react"
 import { portalIcon, usePortal } from "@/components/portal-context"
 import { BrandLogo, useBranding } from "@/features/system"
+import type { SignedInAccountSummary } from "@/features/auth"
 import { cn } from "@/lib/utils"
 import {
   filterNavGroups,
@@ -234,12 +235,16 @@ export interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   } | null
   userPermissions?: string[]
   pendingLeaveCount?: number
+  signedInAccounts?: SignedInAccountSummary[]
+  signinPortalHref?: string
 }
 
 export function AppSidebar({
   currentUser,
   userPermissions = [],
   pendingLeaveCount = 0,
+  signedInAccounts = [],
+  signinPortalHref = "/login",
   ...props
 }: AppSidebarProps) {
   const pathname = usePathname()
@@ -304,6 +309,7 @@ export function AppSidebar({
   }, [portalMeta.includeSecondaryHealth, profilePortalHref, userPermissions, userRoles])
 
   const displayUser = {
+    id: currentUser?.id,
     name: currentUser?.fullName || currentUser?.email?.split("@")[0] || "Administrator",
     email: currentUser?.email || "admin@angkorgate.local",
     avatar: resolveUserAvatarUrl(
@@ -311,6 +317,7 @@ export function AppSidebar({
       currentUser?.id || currentUser?.email
     ),
     role: currentUser?.roles?.join(", ") || "ADMIN",
+    roles: currentUser?.roles || [],
   }
 
   const isOverviewActive = pathname === "/dashboard"
@@ -451,7 +458,11 @@ export function AppSidebar({
         <NavSecondary items={navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={displayUser} />
+        <NavUser
+          user={displayUser}
+          signedInAccounts={signedInAccounts}
+          signinPortalHref={signinPortalHref}
+        />
       </SidebarFooter>
     </Sidebar>
   )

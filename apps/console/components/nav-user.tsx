@@ -1,7 +1,6 @@
 "use client"
 
-import { useState, useEffect, useTransition } from "react"
-import Link from "next/link"
+import { useSyncExternalStore } from "react"
 import { useTheme } from "next-themes"
 import {
   Avatar,
@@ -11,10 +10,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -26,46 +22,42 @@ import {
 import { Switch } from "@/components/ui/switch"
 import {
   RiArrowUpDownLine,
-  RiSparklingLine,
-  RiCheckboxCircleLine,
-  RiBankCardLine,
-  RiNotificationLine,
-  RiLogoutBoxLine,
-  RiLoader4Line,
   RiSunLine,
   RiMoonLine,
-  RiUserLine,
 } from "@remixicon/react"
-import { logoutAction } from "@/features/auth"
+import { AccountSwitcherMenu, type SignedInAccountSummary } from "@/features/auth"
 import { usePortal } from "@/components/portal-context"
 
 export interface NavUserProps {
   user: {
+    id?: string
     name: string
     email: string
     avatar?: string
     role?: string
+    roles?: string[]
   }
+  signedInAccounts?: SignedInAccountSummary[]
+  signinPortalHref?: string
 }
 
-export function NavUser({ user }: NavUserProps) {
+const emptySubscribe = () => () => {}
+
+export function NavUser({
+  user,
+  signedInAccounts = [],
+  signinPortalHref = "/login",
+}: NavUserProps) {
   const { isMobile } = useSidebar()
   const { profilePortalHref } = usePortal()
-  const [isPending, startTransition] = useTransition()
   const { resolvedTheme, setTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
 
   const isDark = mounted ? resolvedTheme === "dark" : true
-
-  const handleLogout = () => {
-    startTransition(async () => {
-      await logoutAction()
-    })
-  }
 
   const initials = user.name
     ? user.name
@@ -102,109 +94,59 @@ export function NavUser({ user }: NavUserProps) {
               <AvatarFallback className="font-mono text-xs">{initials}</AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{user.name}</span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="truncate font-medium">{user.name}</span>
+                {signedInAccounts.length > 1 ? (
+                  <span className="shrink-0 border border-primary/40 bg-primary/15 px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-primary">
+                    {signedInAccounts.length}
+                  </span>
+                ) : null}
+              </div>
               <span className="truncate text-xs text-muted-foreground font-mono">{user.email}</span>
             </div>
             <RiArrowUpDownLine className="ml-auto size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="min-w-56 rounded-none"
+            className="w-80 rounded-none border-border bg-card p-0 shadow-none"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}
           >
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="p-0 font-normal">
-                <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                  <Avatar>
-                    {user.avatar ? (
-                      <AvatarImage
-                        src={user.avatar}
-                        alt={user.name}
-                        keepMounted
-                        className="data-[loading]:hidden data-[error]:hidden"
-                      />
-                    ) : null}
-                    <AvatarFallback className="font-mono text-xs">{initials}</AvatarFallback>
-                  </Avatar>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">{user.name}</span>
-                    <span className="truncate text-xs text-muted-foreground font-mono">{user.email}</span>
-                    {user.role && (
-                      <span className="mt-0.5 inline-block text-[10px] font-mono font-medium uppercase text-primary">
-                        {user.role}
-                      </span>
+            <AccountSwitcherMenu
+              activeUser={{
+                id: user.id,
+                fullName: user.name,
+                email: user.email,
+                avatarUrl: user.avatar,
+                roles: user.roles ?? (user.role ? user.role.split(",").map((r) => r.trim()) : []),
+              }}
+              signedInAccounts={signedInAccounts}
+              currentPortal="dashboard"
+              manageAccountHref={profilePortalHref}
+              addAccountHref={`${signinPortalHref}?add_account=1&redirect=${encodeURIComponent("/dashboard")}`}
+              middleItems={
+                <DropdownMenuItem
+                  className="flex cursor-pointer items-center justify-between rounded-none px-3 py-2"
+                  onClick={() => setTheme(isDark ? "light" : "dark")}
+                >
+                  <div className="flex items-center gap-2">
+                    {isDark ? (
+                      <RiMoonLine className="size-4 text-primary" />
+                    ) : (
+                      <RiSunLine className="size-4 text-amber-500" />
                     )}
+                    <span className="font-mono text-xs">
+                      {isDark ? "Dark Mode" : "Light Mode"}
+                    </span>
                   </div>
-                </div>
-              </DropdownMenuLabel>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <RiSparklingLine />
-                Upgrade to Pro
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                render={
-                  profilePortalHref.startsWith("/") ? (
-                    <Link href={profilePortalHref} />
-                  ) : (
-                    <a href={profilePortalHref} />
-                  )
-                }
-                className="cursor-pointer"
-              >
-                <RiUserLine className="size-4 text-primary" />
-                <span>My Account &amp; Security</span>
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                className="flex items-center justify-between cursor-pointer py-1.5"
-                onClick={() => setTheme(isDark ? "light" : "dark")}
-              >
-                <div className="flex items-center gap-2">
-                  {isDark ? (
-                    <RiMoonLine className="size-4 text-primary" />
-                  ) : (
-                    <RiSunLine className="size-4 text-amber-500" />
-                  )}
-                  <span className="font-mono text-xs">
-                    {isDark ? "Dark Mode" : "Light Mode"}
-                  </span>
-                </div>
-                <Switch
-                  checked={isDark}
-                  onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-                  className="pointer-events-none scale-75"
-                />
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={isPending}
-                onClick={handleLogout}
-              >
-                {isPending ? (
-                  <>
-                    <RiLoader4Line className="size-4 animate-spin" />
-                    Signing out...
-                  </>
-                ) : (
-                  <>
-                    <RiLogoutBoxLine className="size-4" />
-                    Log out
-                  </>
-                )}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
+                  <Switch
+                    checked={isDark}
+                    onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
+                    className="pointer-events-none scale-75"
+                  />
+                </DropdownMenuItem>
+              }
+            />
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

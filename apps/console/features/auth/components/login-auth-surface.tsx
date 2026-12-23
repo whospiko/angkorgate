@@ -15,6 +15,7 @@ import { BrandLogo, type PublicAuthMethods } from "@/features/system"
 import type { PublicOAuthProvider } from "@/features/oauth-providers"
 import {
   RiAlertLine,
+  RiArrowLeftLine,
   RiCheckDoubleLine,
   RiEyeLine,
   RiEyeOffLine,
@@ -39,6 +40,7 @@ import {
   type ResolvedLoginTemplateCustomization,
 } from "../types/login-customization"
 import { OAuthProviders } from "./oauth-providers"
+import { OidcAccountChooser } from "./oidc-account-chooser"
 import { PasswordlessLogin } from "./passwordless-login"
 import { LoginStatusBanners } from "./login-status-banners"
 import {
@@ -249,6 +251,29 @@ export function LoginAuthSurface({
 
   const submitButtonStyleClass = getButtonStyleClass(style.buttonStyle)
 
+  if (!isEditor && controller.isChoosingAccountView) {
+    return (
+      <OidcAccountChooser
+        appName={appName}
+        targetAppName={controller.activeApp?.name}
+        targetAppCode={controller.appParam}
+        logo={
+          !hideLogo ? (
+            <LoginBrandMark logoUrl={logoUrl} logoSize={logoSize} appName={appName} />
+          ) : null
+        }
+        accounts={controller.signedInAccounts}
+        selectedAccountId={controller.selectedOidcAccountId}
+        loading={controller.activeLoading}
+        errorMessage={controller.activeErrorMessage}
+        isAppAccessDenied={controller.isAppAccessDenied}
+        deniedAccountEmail={controller.deniedAccountEmail}
+        onSelectAccount={controller.handleSelectOidcAccount}
+        onUseAnotherAccount={controller.handleSwitchAccount}
+      />
+    )
+  }
+
   if (!isEditor && controller.isResumingSsoView && existingOidcSession) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-none border border-border/80 bg-muted/20 p-6 text-center">
@@ -341,6 +366,8 @@ export function LoginAuthSurface({
 
   const hasAnyBanner = Boolean(
     controller.interactionParam ||
+      controller.addAccountMode ||
+      (controller.signedInAccounts.length > 0 && controller.useDifferentAccount) ||
       (controller.isUnauthorized && !controller.state?.message) ||
       (controller.isExpired && !controller.state?.message) ||
       controller.activeErrorMessage
@@ -467,6 +494,7 @@ export function LoginAuthSurface({
                   id="email"
                   name="email"
                   type="email"
+                  defaultValue={controller.loginHintEmail || undefined}
                   placeholder="admin@angkorgate.local"
                   autoComplete="email"
                   required
@@ -733,6 +761,22 @@ export function LoginAuthSurface({
   return (
     <div className="flex flex-col gap-5">
       {hasAnyBanner && !hasCredentialsBlock && statusBanners}
+
+      {!isEditor &&
+      controller.interactionParam &&
+      controller.useDifferentAccount &&
+      controller.signedInAccounts.length > 0 ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={controller.handleBackToAccountChooser}
+          className="w-fit justify-start gap-1.5 rounded-none px-0 font-mono text-xs text-muted-foreground hover:text-foreground"
+        >
+          <RiArrowLeftLine className="size-3.5" />
+          <span>Back to signed-in accounts ({controller.signedInAccounts.length})</span>
+        </Button>
+      ) : null}
 
       {visibleBlocks.map((blockId) => {
         const content = renderBlockContent(blockId)

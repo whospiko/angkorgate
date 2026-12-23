@@ -9,7 +9,12 @@ import {
 import type { PublicAppAuthContext, PublicAuthMethods } from "@/features/system"
 import type { PublicOAuthProvider } from "@/features/oauth-providers"
 import { getPublicCoreUrl } from "@/lib/env"
+import {
+  loginAndSaveAccountForOidcAction,
+  prepareOidcAccountAction,
+} from "../server/account-switcher-actions"
 import { loginAction } from "../server/auth-actions"
+import type { SignedInAccountSummary } from "../lib/account-vault"
 import {
   getPasskeyAuthOptionsAction,
   verifyPasskeyAuthAction,
@@ -33,6 +38,7 @@ export interface UseLoginControllerOptions {
   oauthProviders?: PublicOAuthProvider[]
   authMethods?: PublicAuthMethods
   existingOidcSession?: ExistingOidcSession | null
+  signedInAccounts?: SignedInAccountSummary[]
 }
 
 export interface LoginController {
@@ -47,6 +53,11 @@ export interface LoginController {
   setUseDifferentAccount: React.Dispatch<React.SetStateAction<boolean>>
   ssoResuming: boolean
   isResumingSsoView: boolean
+  isChoosingAccountView: boolean
+  signedInAccounts: SignedInAccountSummary[]
+  selectedOidcAccountId: string | null
+  addAccountMode: boolean
+  loginHintEmail: string | null
   redirectParam: string
   interactionParam: string | null
   appParam: string | null
@@ -63,6 +74,8 @@ export interface LoginController {
   anyAltAuthEnabled: boolean
   handlePasskeySignIn: () => Promise<void>
   handleInteractionSubmit: (e: React.FormEvent<HTMLFormElement>) => Promise<void>
+  handleSelectOidcAccount: (accountId: string) => Promise<void>
+  handleBackToAccountChooser: () => void
   handleSwitchAccount: () => void
 }
 
@@ -77,6 +90,7 @@ export function useLoginController({
   oauthProviders = [],
   authMethods = DEFAULT_AUTH_METHODS,
   existingOidcSession = null,
+  signedInAccounts = [],
 }: UseLoginControllerOptions): LoginController {
   const [state, formAction, isPending] = useActionState(loginAction, null)
   const [showPassword, setShowPassword] = useState(false)
@@ -102,8 +116,13 @@ export function useLoginController({
   const errorParam = searchParams.get("error")
   const errorDescriptionParam = searchParams.get("error_description")
   const switchParam = searchParams.get("switch") === "1"
+  const promptParam = (searchParams.get("prompt") || "").trim().toLowerCase()
+  const isSelectAccountPrompt = promptParam === "select_account"
+  const addAccountMode = searchParams.get("add_account") === "1"
+  const loginHintEmail = searchParams.get("login_hint")?.trim() || null
 
   const [interactionPending, setInteractionPending] = useState(false)
+  const [selectedOidcAccountId, setSelectedOidcAccountId] = useState<string | null>(null)
   const [interactionError, setInteractionError] = useState<string | null>(null)
   const [appAccessDenied, setAppAccessDenied] = useState(false)
   const [deniedAccountEmail, setDeniedAccountEmail] = useState<string | null>(null)
@@ -111,7 +130,9 @@ export function useLoginController({
   const [passkeyLoading, setPasskeyLoading] = useState(false)
   const [passkeyError, setPasskeyError] = useState<string | null>(null)
   const [passwordlessMode, setPasswordlessMode] = useState(false)
-  const [useDifferentAccount, setUseDifferentAccount] = useState(switchParam)
+  const [useDifferentAccount, setUseDifferentAccount] = useState(
+    switchParam && signedInAccounts.length <= 1
+  )
   const [ssoResuming, setSsoResuming] = useState(false)
   const ssoResumeStartedRef = useRef(false)
 
@@ -120,6 +141,7 @@ export function useLoginController({
 
   const isUnauthorized =
     !interactionParam &&
+    !addAccountMode &&
     !activeUrlError &&
     (searchParams.get("unauthorized") === "1" ||
       (Boolean(searchParams.get("redirect")) &&
@@ -127,12 +149,25 @@ export function useLoginController({
         searchParams.get("redirect") !== "/dashboard"))
   const isExpired = searchParams.get("expired") === "1"
 
+  const shouldShowAccountChooser = Boolean(
+    interactionParam &&
+      !useDifferentAccount &&
+      signedInAccounts.length > 0 &&
+      (signedInAccounts.length >= 2 ||
+        isSelectAccountPrompt ||
+        switchParam ||
+        appAccessDenied ||
+        Boolean(urlOidcError))
+  )
+
   useEffect(() => {
     if (
       !interactionParam ||
       !existingOidcSession ||
+      shouldShowAccountChooser ||
       useDifferentAccount ||
       switchParam ||
+      isSelectAccountPrompt ||
       urlOidcError
     ) {
       return
@@ -153,8 +188,10 @@ export function useLoginController({
       })
       .catch((err) => {
         setSsoResuming(false)
-        setUseDifferentAccount(true)
         const denied = isAppAccessDeniedError(err)
+        if (signedInAccounts.length === 0) {
+          setUseDifferentAccount(true)
+        }
         setAppAccessDenied(denied)
         setDeniedAccountEmail(denied ? existingOidcSession.email : null)
         setInteractionError(
@@ -166,8 +203,11 @@ export function useLoginController({
   }, [
     existingOidcSession,
     interactionParam,
+    shouldShowAccountChooser,
+    signedInAccounts.length,
     useDifferentAccount,
     switchParam,
+    isSelectAccountPrompt,
     urlOidcError,
   ])
 
@@ -266,6 +306,27 @@ export function useLoginController({
 
     try {
       const coreUrl = getPublicCoreUrl()
+
+      // First authenticate via Console server action so the account is persisted into
+      // the Google-style Multi-Account Vault, then complete OIDC via token-login.
+      const vaultLogin = await loginAndSaveAccountForOidcAction(email, password)
+      if (vaultLogin.success && vaultLogin.accessToken) {
+        const nextUrl = await completeOidcInteractionWithToken(
+          interactionParam,
+          vaultLogin.accessToken
+        )
+        window.location.href = nextUrl
+        return
+      }
+
+      if (!vaultLogin.mfaRequired) {
+        setInteractionError(
+          vaultLogin.message || "Authentication failed. Please check credentials."
+        )
+        setInteractionPending(false)
+        return
+      }
+
       const res = await fetch(
         `${coreUrl}/oidc/interaction/${interactionParam}/login`,
         {
@@ -291,14 +352,16 @@ export function useLoginController({
         return
       }
 
-      if (data.redirectTo) {
-        window.location.href = data.redirectTo.startsWith("http")
+      const targetUrl = data.redirectTo
+        ? data.redirectTo.startsWith("http")
           ? data.redirectTo
           : `${coreUrl}${data.redirectTo}`
-      } else {
-        window.location.href = `${coreUrl}/oidc/auth/${interactionParam}`
-      }
+        : `${coreUrl}/oidc/auth/${interactionParam}`
+      window.location.assign(new URL(targetUrl, window.location.origin).toString())
     } catch (err: unknown) {
+      const denied = isAppAccessDeniedError(err)
+      setAppAccessDenied(denied)
+      setDeniedAccountEmail(denied ? email || null : null)
       setInteractionError(
         err instanceof Error
           ? err.message
@@ -306,6 +369,58 @@ export function useLoginController({
       )
       setInteractionPending(false)
     }
+  }
+
+  const handleSelectOidcAccount = async (accountId: string) => {
+    if (!interactionParam) return
+    setSelectedOidcAccountId(accountId)
+    setInteractionPending(true)
+    setInteractionError(null)
+    setAppAccessDenied(false)
+    setDeniedAccountEmail(null)
+    setDismissedUrlError(true)
+
+    try {
+      const prep = await prepareOidcAccountAction(accountId)
+      if (!prep.success || !prep.accessToken) {
+        setSelectedOidcAccountId(null)
+        setInteractionPending(false)
+        if (prep.requiresReauth) {
+          setUseDifferentAccount(true)
+        }
+        setInteractionError(
+          prep.message || "Session expired. Please sign in again."
+        )
+        return
+      }
+
+      const nextUrl = await completeOidcInteractionWithToken(
+        interactionParam,
+        prep.accessToken
+      )
+      window.location.assign(nextUrl)
+    } catch (err: unknown) {
+      setSelectedOidcAccountId(null)
+      setInteractionPending(false)
+      const denied = isAppAccessDeniedError(err)
+      const chosenAcc = signedInAccounts.find((a) => a.id === accountId)
+      setAppAccessDenied(denied)
+      setDeniedAccountEmail(denied ? chosenAcc?.email ?? null : null)
+      setInteractionError(
+        err instanceof Error
+          ? err.message
+          : "Failed to authorize with selected account."
+      )
+    }
+  }
+
+  const handleBackToAccountChooser = () => {
+    setUseDifferentAccount(false)
+    setPasswordlessMode(false)
+    setInteractionError(null)
+    setPasskeyError(null)
+    setAppAccessDenied(false)
+    setDeniedAccountEmail(null)
   }
 
   const handleSwitchAccount = () => {
@@ -349,11 +464,23 @@ export function useLoginController({
     anyPasswordlessEnabled ||
     oauthProviders.length > 0
 
+  const isChoosingAccountView = Boolean(
+    interactionParam &&
+      !useDifferentAccount &&
+      signedInAccounts.length > 0 &&
+      (signedInAccounts.length >= 2 ||
+        isSelectAccountPrompt ||
+        switchParam ||
+        isAppAccessDenied)
+  )
+
   const isResumingSsoView = Boolean(
     interactionParam &&
       existingOidcSession &&
+      !isChoosingAccountView &&
       !useDifferentAccount &&
       !switchParam &&
+      !isSelectAccountPrompt &&
       !urlOidcError &&
       ssoResuming
   )
@@ -370,6 +497,11 @@ export function useLoginController({
     setUseDifferentAccount,
     ssoResuming,
     isResumingSsoView,
+    isChoosingAccountView,
+    signedInAccounts,
+    selectedOidcAccountId,
+    addAccountMode,
+    loginHintEmail,
     redirectParam,
     interactionParam,
     appParam,
@@ -386,6 +518,8 @@ export function useLoginController({
     anyAltAuthEnabled,
     handlePasskeySignIn,
     handleInteractionSubmit,
+    handleSelectOidcAccount,
+    handleBackToAccountChooser,
     handleSwitchAccount,
   }
 }

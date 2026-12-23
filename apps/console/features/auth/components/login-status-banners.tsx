@@ -1,10 +1,12 @@
 "use client"
 
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
   RiAlertLine,
   RiShieldKeyholeLine,
   RiTimerLine,
+  RiUserAddLine,
 } from "@remixicon/react"
 import type { LoginController } from "../hooks/use-login-controller"
 
@@ -22,6 +24,7 @@ export interface LoginStatusBannersProps {
     | "handleSwitchAccount"
     | "setUseDifferentAccount"
   > & {
+    addAccountMode?: boolean
     activeApp?: LoginController["activeApp"]
   }
 }
@@ -29,6 +32,26 @@ export interface LoginStatusBannersProps {
 export function LoginStatusBanners({ controller }: LoginStatusBannersProps) {
   return (
     <div className="space-y-3">
+      {controller.addAccountMode && !controller.interactionParam && (
+        <div className="flex items-start gap-2.5 rounded-none border border-primary/40 bg-primary/10 p-3 font-mono text-xs text-primary shadow-none">
+          <RiUserAddLine className="mt-0.5 size-4 shrink-0" />
+          <div className="flex-1 space-y-1">
+            <div className="text-[11px] font-semibold uppercase tracking-wider">
+              Add Another Account
+            </div>
+            <div className="text-xs leading-relaxed text-foreground/90">
+              Your existing signed-in accounts will remain active so you can switch between them at any time.
+            </div>
+            <Link
+              href={controller.redirectParam || "/account"}
+              className="inline-block pt-0.5 text-[11px] font-semibold text-primary underline underline-offset-4"
+            >
+              Cancel &amp; return
+            </Link>
+          </div>
+        </div>
+      )}
+
       {controller.interactionParam && (
         <div className="flex items-start gap-2.5 rounded-none border border-primary/40 bg-primary/10 p-3 font-mono text-xs text-primary shadow-none">
           <RiShieldKeyholeLine className="mt-0.5 size-4 shrink-0" />

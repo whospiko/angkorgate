@@ -2,6 +2,7 @@ import { Suspense } from "react"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { getCurrentUser, LoginForm } from "@/features/auth"
+import { getSignedInAccounts } from "@/features/auth/server/account-vault-server"
 import { getPublicOAuthConfig } from "@/features/oauth-providers"
 import {
   getSetupStatus,
@@ -26,9 +27,10 @@ export default async function LoginPage({
   const interactionUid = resolvedParams?.interaction
   const appParam = resolvedParams?.app
 
-  const [branding, authMethods] = await Promise.all([
+  const [branding, authMethods, signedInAccounts] = await Promise.all([
     getBranding(),
     getPublicAuthMethods(appParam, interactionUid),
+    getSignedInAccounts(),
   ])
 
   const oauthConfig = await getPublicOAuthConfig(
@@ -71,6 +73,7 @@ export default async function LoginPage({
         oauthWebUrl={oauthConfig.webUrl}
         authMethods={authMethods}
         existingOidcSession={existingOidcSession}
+        signedInAccounts={signedInAccounts}
       />
     </Suspense>
   )

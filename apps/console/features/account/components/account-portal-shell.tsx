@@ -10,8 +10,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -24,7 +22,7 @@ import {
 } from "@/components/ui/sheet"
 import { UserAvatar } from "@/components/user-avatar"
 import { BrandLogo } from "@/features/system"
-import { logoutAction } from "@/features/auth"
+import { AccountSwitcherMenu, type SignedInAccountSummary } from "@/features/auth"
 import {
   RiArrowLeftLine,
   RiBriefcase4Line,
@@ -35,7 +33,6 @@ import {
   RiFileCopyLine,
   RiHome4Line,
   RiLinksLine,
-  RiLogoutBoxLine,
   RiMacbookLine,
   RiMenuLine,
   RiMoonLine,
@@ -78,6 +75,8 @@ interface AccountPortalShellProps {
   sidebarLogoSize?: number | null
   canAccessDashboard?: boolean
   consolePortalHref?: string
+  signinPortalHref?: string
+  signedInAccounts?: SignedInAccountSummary[]
 }
 
 interface NavItemConfig {
@@ -101,6 +100,8 @@ export function AccountPortalShell({
   sidebarLogoSize,
   canAccessDashboard = false,
   consolePortalHref = "/dashboard",
+  signinPortalHref = "/login",
+  signedInAccounts = [],
 }: AccountPortalShellProps) {
   const searchParams = useSearchParams()
   const returnUrl = searchParams.get("return_url")
@@ -211,10 +212,6 @@ export function AccountPortalShell({
   const handleSelectSearchItem = (item: AccountSearchItem) => {
     setSearchQuery("")
     navigateToSection(item.section, item.action ?? null)
-  }
-
-  const handleLogout = async () => {
-    await logoutAction()
   }
 
   const handleCopyAccountId = () => {
@@ -553,7 +550,7 @@ export function AccountPortalShell({
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={<button type="button" />}
-                className="flex cursor-pointer items-center gap-2 rounded-none focus:outline-none focus:ring-2 focus:ring-ring"
+                className="relative flex cursor-pointer items-center gap-2 rounded-none focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 <UserAvatar
                   src={profile.avatarUrl}
@@ -563,65 +560,72 @@ export function AccountPortalShell({
                   className="size-8 border border-border bg-muted"
                   fallbackClassName="text-xs font-bold text-primary font-mono"
                 />
+                {signedInAccounts.length > 1 ? (
+                  <span className="border border-primary/40 bg-primary/15 px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-primary">
+                    {signedInAccounts.length}
+                  </span>
+                ) : null}
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60 border-border bg-card">
-                <DropdownMenuLabel className="font-normal">
-                  <div className="flex flex-col space-y-1">
-                    <p className="truncate text-sm font-medium leading-none">
-                      {profile.fullName || "Account User"}
-                    </p>
-                    <p className="truncate font-mono text-xs leading-none text-muted-foreground">
-                      {profile.email}
-                    </p>
-                  </div>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator className="bg-border" />
-                <DropdownMenuItem
-                  onClick={() => navigateToSection("profile")}
-                  className="cursor-pointer"
-                >
-                  <RiUserLine className="mr-2 size-4 text-primary" />
-                  <span>Personal info</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => navigateToSection("security")}
-                  className="cursor-pointer"
-                >
-                  <RiShieldKeyholeLine className="mr-2 size-4 text-primary" />
-                  <span>Security &amp; sign-in</span>
-                </DropdownMenuItem>
-                {canAccessDashboard ? (
-                  <DropdownMenuItem
-                    render={
-                      consolePortalHref.startsWith("/") ? (
-                        <Link href={consolePortalHref} />
-                      ) : (
-                        <a href={consolePortalHref} />
-                      )
-                    }
-                    className="cursor-pointer"
-                  >
-                    <RiDashboardLine className="mr-2 size-4 text-primary" />
-                    <span>Admin Console</span>
-                  </DropdownMenuItem>
-                ) : null}
-                {returnUrl ? (
-                  <DropdownMenuItem
-                    render={<a href={returnUrl} />}
-                    className="cursor-pointer"
-                  >
-                    <RiExternalLinkLine className="mr-2 size-4 text-primary" />
-                    <span>Back to {clientAppName}</span>
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuSeparator className="bg-border" />
-                <DropdownMenuItem
-                  onClick={handleLogout}
-                  className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
-                >
-                  <RiLogoutBoxLine className="mr-2 size-4" />
-                  <span>Log Out</span>
-                </DropdownMenuItem>
+              <DropdownMenuContent
+                align="end"
+                className="w-80 rounded-none border-border bg-card p-0 shadow-none"
+              >
+                <AccountSwitcherMenu
+                  activeUser={{
+                    id: profile.id,
+                    fullName: profile.fullName,
+                    email: profile.email,
+                    avatarUrl: profile.avatarUrl,
+                    roles: profile.roles,
+                  }}
+                  signedInAccounts={signedInAccounts}
+                  currentPortal="account"
+                  manageAccountHref="/account"
+                  addAccountHref={`${signinPortalHref}?add_account=1&redirect=${encodeURIComponent("/account")}`}
+                  onManageAccountClick={() => navigateToSection("home")}
+                  middleItems={
+                    <>
+                      <DropdownMenuItem
+                        onClick={() => navigateToSection("profile")}
+                        className="cursor-pointer rounded-none px-3 py-2"
+                      >
+                        <RiUserLine className="mr-2 size-4 text-primary" />
+                        <span>Personal info</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => navigateToSection("security")}
+                        className="cursor-pointer rounded-none px-3 py-2"
+                      >
+                        <RiShieldKeyholeLine className="mr-2 size-4 text-primary" />
+                        <span>Security &amp; sign-in</span>
+                      </DropdownMenuItem>
+                      {canAccessDashboard ? (
+                        <DropdownMenuItem
+                          render={
+                            consolePortalHref.startsWith("/") ? (
+                              <Link href={consolePortalHref} />
+                            ) : (
+                              <a href={consolePortalHref} />
+                            )
+                          }
+                          className="cursor-pointer rounded-none px-3 py-2"
+                        >
+                          <RiDashboardLine className="mr-2 size-4 text-primary" />
+                          <span>Admin Console</span>
+                        </DropdownMenuItem>
+                      ) : null}
+                      {returnUrl ? (
+                        <DropdownMenuItem
+                          render={<a href={returnUrl} />}
+                          className="cursor-pointer rounded-none px-3 py-2"
+                        >
+                          <RiExternalLinkLine className="mr-2 size-4 text-primary" />
+                          <span>Back to {clientAppName}</span>
+                        </DropdownMenuItem>
+                      ) : null}
+                    </>
+                  }
+                />
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

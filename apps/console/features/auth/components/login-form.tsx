@@ -9,6 +9,7 @@ import {
   useLoginController,
   type ExistingOidcSession,
 } from "../hooks/use-login-controller"
+import type { SignedInAccountSummary } from "../lib/account-vault"
 import {
   resolveEffectiveCustomization,
   type LoginCustomizationMap,
@@ -40,6 +41,7 @@ export interface LoginFormProps extends React.ComponentProps<"div"> {
   oauthWebUrl?: string | null
   authMethods?: PublicAuthMethods
   existingOidcSession?: ExistingOidcSession | null
+  signedInAccounts?: SignedInAccountSummary[]
   branding?: LoginBrandingProps
 }
 
@@ -79,6 +81,7 @@ export function LoginForm({
   oauthWebUrl,
   authMethods = DEFAULT_AUTH_METHODS,
   existingOidcSession = null,
+  signedInAccounts = [],
   ...props
 }: LoginFormProps) {
   const router = useRouter()
@@ -131,6 +134,7 @@ export function LoginForm({
     oauthProviders,
     authMethods,
     existingOidcSession,
+    signedInAccounts,
   })
 
   const handleSelectPreviewTemplate = (nextTemplate: LoginTemplateId) => {

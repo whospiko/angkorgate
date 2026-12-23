@@ -7,6 +7,7 @@ import {
   getMyWorkspaceAction,
   getPendingEmailChangeAction,
 } from "@/features/account"
+import { getSignedInAccounts } from "@/features/auth/server/account-vault-server"
 import { getBranding } from "@/features/system"
 import { AccountPortalShell } from "@/features/account/components/account-portal-shell"
 import { getConsolePortalHref, getSigninPortalHref } from "@/lib/env"
@@ -22,6 +23,7 @@ export default async function AccountPage() {
     linkedOAuth,
     pendingEmail,
     sessions,
+    signedInAccounts,
   ] = await Promise.all([
     getMyProfile(),
     getMyWorkspaceAction(),
@@ -30,6 +32,7 @@ export default async function AccountPage() {
     getMyLinkedOAuthAccountsAction(),
     getPendingEmailChangeAction(),
     getMySessionsAction(),
+    getSignedInAccounts(),
   ])
 
   if (!profile) {
@@ -58,6 +61,8 @@ export default async function AccountPage() {
       sidebarLogoSize={branding?.sidebarLogoSize ?? null}
       canAccessDashboard={canAccessDashboard}
       consolePortalHref={getConsolePortalHref("/dashboard")}
+      signinPortalHref={getSigninPortalHref("/login")}
+      signedInAccounts={signedInAccounts}
     />
   )
 }

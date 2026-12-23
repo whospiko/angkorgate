@@ -5,6 +5,7 @@ import { SiteBreadcrumbBar, SiteHeader } from "@/components/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { getApps } from "@/features/apps"
 import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
+import { getSignedInAccounts } from "@/features/auth/server/account-vault-server"
 import { getLeaveRequests } from "@/features/employees"
 import {
   getActiveTenantCookie,
@@ -43,7 +44,7 @@ export default async function DashboardLayout({
     redirect(getSigninPortalHref("/login?unauthorized=1"))
   }
 
-  const [branding, maintenanceStatus, userPermissions, allApps, tenants, activeTenantId] =
+  const [branding, maintenanceStatus, userPermissions, allApps, tenants, activeTenantId, signedInAccounts] =
     await Promise.all([
       getBranding(),
       getMaintenanceModeAction(),
@@ -51,6 +52,7 @@ export default async function DashboardLayout({
       getApps().catch(() => []),
       getTenants(),
       getActiveTenantCookie(),
+      getSignedInAccounts(),
     ])
 
   const connectedApps: ConnectedAppItem[] = allApps
@@ -117,6 +119,8 @@ export default async function DashboardLayout({
               currentUser={currentUser}
               userPermissions={userPermissions}
               pendingLeaveCount={pendingLeaveRequests.length}
+              signedInAccounts={signedInAccounts}
+              signinPortalHref={getSigninPortalHref("/login")}
             />
             <SidebarInset className="flex-1 min-w-0 overflow-x-hidden flex flex-col">
               <SiteBreadcrumbBar />
