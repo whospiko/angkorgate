@@ -73,6 +73,13 @@ export class OidcService implements OnModuleInit {
             });
         }
 
+        const cookieDomain = this.config.get<string>('COOKIE_DOMAIN')?.trim() || undefined;
+        const cookieDefaults = {
+            path: '/',
+            sameSite: 'lax' as const,
+            ...(cookieDomain ? { domain: cookieDomain } : {}),
+        };
+
         const configuration: Configuration = {
             adapter: (name: string) => this.adapterService.createAdapter(name),
 
@@ -82,14 +89,8 @@ export class OidcService implements OnModuleInit {
 
             cookies: {
                 keys: [cookieSecret],
-                short: {
-                    path: '/',
-                    sameSite: 'lax',
-                },
-                long: {
-                    path: '/',
-                    sameSite: 'lax',
-                },
+                short: { ...cookieDefaults },
+                long: { ...cookieDefaults },
             },
 
             clients: staticClients,
@@ -553,6 +554,17 @@ export class OidcService implements OnModuleInit {
             this.config.get<string>('APP_WEB_URL') ||
             'http://localhost:4000'
         ).replace(/\/+$/, '');
+    }
+
+    /**
+     * Hosted Sign-In / Sign-Up origin for OIDC interactions (falls back to Console URL).
+     */
+    getSigninUrl(): string {
+        const configured = this.config.get<string>('SIGNIN_URL')?.trim();
+        if (configured) {
+            return configured.replace(/\/+$/, '');
+        }
+        return this.getConsoleUrl();
     }
 
     getOidcTtl(

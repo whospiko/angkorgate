@@ -457,6 +457,20 @@ describe('OidcController', () => {
             );
         });
 
+        it('redirects interaction prompt to dedicated SIGNIN_URL when configured', async () => {
+            oidcService.getSigninUrl = jest.fn(() => 'https://signin.example.com');
+            oidcService.oidc.interactionDetails.mockResolvedValue({
+                uid: 'uid-sub',
+                prompt: { name: 'login' },
+                params: { client_id: 'clinic-prod' },
+            });
+
+            await controller.interaction('uid-sub', mockReq, mockRes);
+            expect(mockRes.redirect).toHaveBeenCalledWith(
+                'https://signin.example.com/login?interaction=uid-sub',
+            );
+        });
+
         it('returns public interaction context when interaction exists', async () => {
             oidcService.getPublicInteractionContext.mockResolvedValue({
                 uid: 'uid-1',

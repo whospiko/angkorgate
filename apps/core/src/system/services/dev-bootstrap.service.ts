@@ -249,6 +249,9 @@ export class DevBootstrapService {
         ];
         const configured = [
             this.config.get<string>('CONSOLE_URL'),
+            this.config.get<string>('SIGNIN_URL'),
+            this.config.get<string>('PROFILE_URL'),
+            this.config.get<string>('PUBLIC_CORE_URL'),
             this.config.get<string>('APP_WEB_URL'),
             this.config.get<string>('AG_PUBLIC_URL'),
         ]

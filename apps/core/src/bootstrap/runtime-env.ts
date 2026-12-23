@@ -255,19 +255,45 @@ export function applyServerUrlToEnv(
     const parsed = new URL(normalized);
 
     if (overwrite || !process.env.AG_PUBLIC_URL?.trim()) {
-        process.env.OIDC_ISSUER = `${normalized}/oidc`;
-        process.env.APP_WEB_URL = normalized;
-        process.env.CONSOLE_URL = normalized;
-        process.env.PUBLIC_CORE_URL = normalized;
+        if (overwrite || !process.env.OIDC_ISSUER?.trim()) {
+            process.env.OIDC_ISSUER = `${normalized}/oidc`;
+        }
+        if (overwrite || !process.env.APP_WEB_URL?.trim()) {
+            process.env.APP_WEB_URL = normalized;
+        }
+        if (overwrite || !process.env.CONSOLE_URL?.trim()) {
+            process.env.CONSOLE_URL = normalized;
+        }
+        if (overwrite || !process.env.PUBLIC_CORE_URL?.trim()) {
+            process.env.PUBLIC_CORE_URL = normalized;
+        }
         process.env.AG_PUBLIC_URL = normalized;
-        process.env.WEBAUTHN_RP_ID = parsed.hostname;
+        if (overwrite || !process.env.WEBAUTHN_RP_ID?.trim()) {
+            process.env.WEBAUTHN_RP_ID = parsed.hostname;
+        }
+
+        const extraOrigins = [
+            parsed.origin,
+            process.env.CONSOLE_URL,
+            process.env.SIGNIN_URL,
+            process.env.PROFILE_URL,
+            process.env.PUBLIC_CORE_URL,
+        ]
+            .map((v) => {
+                try {
+                    return v?.trim() ? new URL(v.trim()).origin : null;
+                } catch {
+                    return null;
+                }
+            })
+            .filter((v): v is string => Boolean(v));
 
         const existingOrigins = (process.env.WEBAUTHN_ORIGINS || '')
             .split(',')
             .map((s) => s.trim())
             .filter(Boolean);
         process.env.WEBAUTHN_ORIGINS = Array.from(
-            new Set([parsed.origin, ...existingOrigins]),
+            new Set([...extraOrigins, ...existingOrigins]),
         ).join(',');
     }
 

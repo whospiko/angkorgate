@@ -261,11 +261,14 @@ export class OidcController {
 
         // Login prompt
         if (promptName === 'login') {
-            const consoleUrl =
+            const signinUrl =
+                this.oidcService.getSigninUrl?.() ||
+                this.config.get<string>('SIGNIN_URL')?.trim() ||
                 this.oidcService.getConsoleUrl?.() ||
                 this.config.get<string>('CONSOLE_URL') ||
                 this.config.get<string>('APP_WEB_URL') ||
                 'http://localhost:4000';
+            const normalizedSigninUrl = signinUrl.replace(/\/+$/, '');
 
             // Support JSON clients requesting interaction details
             if (req.accepts('json') && !req.accepts('html')) {
@@ -279,17 +282,17 @@ export class OidcController {
             const reasons = Array.isArray(details.prompt?.reasons) ? details.prompt.reasons : [];
             if (reasons.includes('app_access_denied')) {
                 return res.redirect(
-                    `${consoleUrl}/login?interaction=${encodeURIComponent(details.uid)}&error=access_denied&error_description=${encodeURIComponent('Your account is not assigned to this application.')}`,
+                    `${normalizedSigninUrl}/login?interaction=${encodeURIComponent(details.uid)}&error=access_denied&error_description=${encodeURIComponent('Your account is not assigned to this application.')}`,
                 );
             }
 
             const screenHint = String(details.params?.screen_hint || '').toLowerCase();
             const promptParam = String(details.params?.prompt || '').toLowerCase();
             if (screenHint === 'signup' || promptParam === 'create') {
-                return res.redirect(`${consoleUrl}/register?interaction=${encodeURIComponent(details.uid)}`);
+                return res.redirect(`${normalizedSigninUrl}/register?interaction=${encodeURIComponent(details.uid)}`);
             }
 
-            return res.redirect(`${consoleUrl}/login?interaction=${details.uid}`);
+            return res.redirect(`${normalizedSigninUrl}/login?interaction=${details.uid}`);
         }
 
         return res.status(HttpStatus.BAD_REQUEST).json({
