@@ -46,6 +46,7 @@ import {
   type StaticCommandEntry,
 } from "../types/command-palette.types"
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
+import { useInterfaceTheme } from "@/components/theme-provider"
 
 interface PaletteRow {
   id: string
@@ -68,6 +69,12 @@ function getStaticIcon(entry: StaticCommandEntry): React.ReactNode {
       return <RiDeleteBinLine className="size-4 text-rose-500" />
     case "action:open-help":
       return <RiQuestionLine className="size-4 text-primary" />
+    case "action:theme-entra-slate":
+    case "action:theme-linear-midnight":
+    case "action:theme-tokyo-night":
+    case "action:theme-catppuccin":
+    case "action:theme-supabase-emerald":
+      return <RiPaletteLine className="size-4 text-primary" />
     case "nav:apps":
       return <RiApps2Line className="size-4 text-muted-foreground" />
     case "nav:audit":
@@ -104,6 +111,7 @@ export function CommandPalette({
 }) {
   const router = useRouter()
   const pathname = usePathname()
+  const { setUiTheme } = useInterfaceTheme()
 
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
@@ -245,9 +253,18 @@ export function CommandPalette({
         setOpen(false)
         setQuery("")
         window.dispatchEvent(new CustomEvent("angkorgate:open-command-help"))
+        return
+      }
+
+      if (entry.actionId === "switch-ui-theme" && entry.uiThemeId) {
+        setUiTheme(entry.uiThemeId)
+        setFeedback({
+          type: "success",
+          message: `Switched interface theme to ${entry.title.replace("Theme: ", "")}.`,
+        })
       }
     },
-    [maintenanceMode, router]
+    [maintenanceMode, router, setUiTheme]
   )
 
   const filteredStatic = React.useMemo(

@@ -50,6 +50,7 @@ import {
   type LoginTemplateId,
 } from "../types/branding.types"
 import { useBranding } from "./branding-provider"
+import { InterfaceThemeGallery } from "@/components/interface-theme-switcher"
 import { LoginTemplatePicker } from "./login-template-picker"
 import { ContentLivePreview } from "./content-management/content-live-preview"
 import { LogoSizeControl } from "./content-management/logo-size-control"
@@ -82,6 +83,8 @@ function SectionIcon({
   switch (section) {
     case "identity":
       return <RiPaletteLine className={cls} />
+    case "appearance":
+      return <RiImageLine className={cls} />
     case "login":
       return <RiLayoutLine className={cls} />
     case "access":
@@ -824,6 +827,23 @@ export function ContentManagementForm({
                 />
               </div>
             </div>
+          )}
+
+          {activeSection === "appearance" && (
+            <Card className="rounded-none border border-border/80 shadow-none">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-heading text-base font-semibold">
+                  <RiPaletteLine className="size-4 text-primary" />
+                  Console Interface Themes
+                </CardTitle>
+                <CardDescription className="font-mono text-xs">
+                  Switch between curated developer and enterprise palettes. Applies instantly across the console and Account Portal in both Light and Dark mode.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <InterfaceThemeGallery />
+              </CardContent>
+            </Card>
           )}
 
           {activeSection === "login" && (

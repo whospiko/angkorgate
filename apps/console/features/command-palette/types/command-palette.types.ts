@@ -1,4 +1,5 @@
 import { z } from "zod"
+import type { UiThemeId } from "@/lib/ui-themes"
 
 export const CommandSearchQuerySchema = z.object({
   query: z.string().trim().max(120),
@@ -39,7 +40,13 @@ export interface StaticCommandEntry {
   subtitle: string
   keywords: string[]
   href?: string
-  actionId?: "create-api-key" | "toggle-maintenance" | "purge-cache" | "open-help"
+  actionId?:
+    | "create-api-key"
+    | "toggle-maintenance"
+    | "purge-cache"
+    | "open-help"
+    | "switch-ui-theme"
+  uiThemeId?: UiThemeId
   platformAdminOnly?: boolean
 }
 
@@ -78,6 +85,51 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "View keyboard shortcuts, search tips, and quick actions",
     keywords: ["help", "guide", "shortcuts", "cheat", "docs", "?"],
     actionId: "open-help",
+  },
+  {
+    id: "action:theme-entra-slate",
+    group: "action",
+    title: "Theme: Entra Slate (Default)",
+    subtitle: "Switch interface theme to Microsoft Entra cobalt slate",
+    keywords: ["theme", "entra", "slate", "default", "blue", "palette"],
+    actionId: "switch-ui-theme",
+    uiThemeId: "entra-slate",
+  },
+  {
+    id: "action:theme-linear-midnight",
+    group: "action",
+    title: "Theme: Linear Midnight",
+    subtitle: "Switch interface theme to obsidian zinc & electric indigo",
+    keywords: ["theme", "linear", "midnight", "indigo", "zinc", "dark", "palette"],
+    actionId: "switch-ui-theme",
+    uiThemeId: "linear-midnight",
+  },
+  {
+    id: "action:theme-tokyo-night",
+    group: "action",
+    title: "Theme: Tokyo Night",
+    subtitle: "Switch interface theme to Tokyo Night twilight slate & blue",
+    keywords: ["theme", "tokyo", "night", "twilight", "blue", "palette"],
+    actionId: "switch-ui-theme",
+    uiThemeId: "tokyo-night",
+  },
+  {
+    id: "action:theme-catppuccin",
+    group: "action",
+    title: "Theme: Catppuccin",
+    subtitle: "Switch interface theme to Catppuccin Mocha / Latte mauve",
+    keywords: ["theme", "catppuccin", "mocha", "latte", "mauve", "purple", "palette"],
+    actionId: "switch-ui-theme",
+    uiThemeId: "catppuccin",
+  },
+  {
+    id: "action:theme-supabase-emerald",
+    group: "action",
+    title: "Theme: Supabase Emerald",
+    subtitle: "Switch interface theme to deep graphite & emerald accent",
+    keywords: ["theme", "supabase", "emerald", "green", "graphite", "palette"],
+    actionId: "switch-ui-theme",
+    uiThemeId: "supabase-emerald",
   },
   // Direct Navigation
   {

@@ -21,6 +21,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { UserAvatar } from "@/components/user-avatar"
+import { InterfaceThemeSwitcher } from "@/components/interface-theme-switcher"
 import { BrandLogo } from "@/features/system"
 import { AccountSwitcherMenu, type SignedInAccountSummary } from "@/features/auth"
 import {
@@ -530,6 +531,8 @@ export function AccountPortalShell({
                 </a>
               )
             ) : null}
+
+            <InterfaceThemeSwitcher />
 
             <Button
               type="button"

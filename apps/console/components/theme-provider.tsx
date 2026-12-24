@@ -2,6 +2,14 @@
 
 import * as React from "react"
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes"
+import {
+  DEFAULT_UI_THEME,
+  UI_THEMES,
+  UI_THEME_STORAGE_KEY,
+  resolveUiThemeId,
+  type UiThemeDefinition,
+  type UiThemeId,
+} from "@/lib/ui-themes"
 
 // Suppress false-positive React 19 warnings about inline <script> tags from next-themes
 if (typeof window !== "undefined" && process.env.NODE_ENV === "development") {
@@ -12,6 +20,77 @@ if (typeof window !== "undefined" && process.env.NODE_ENV === "development") {
     }
     originalError.apply(console, args)
   }
+}
+
+interface InterfaceThemeContextValue {
+  uiTheme: UiThemeId
+  setUiTheme: (next: UiThemeId) => void
+  themes: readonly UiThemeDefinition[]
+}
+
+const InterfaceThemeContext = React.createContext<InterfaceThemeContextValue>({
+  uiTheme: DEFAULT_UI_THEME,
+  setUiTheme: () => {},
+  themes: UI_THEMES,
+})
+
+function subscribeUiThemeStore(callback: () => void) {
+  window.addEventListener("storage", callback)
+  window.addEventListener("angkorgate:ui-theme-change", callback)
+  return () => {
+    window.removeEventListener("storage", callback)
+    window.removeEventListener("angkorgate:ui-theme-change", callback)
+  }
+}
+
+function getUiThemeSnapshot(): UiThemeId {
+  return resolveUiThemeId(window.localStorage.getItem(UI_THEME_STORAGE_KEY))
+}
+
+function getUiThemeServerSnapshot(): UiThemeId {
+  return DEFAULT_UI_THEME
+}
+
+function InterfaceThemeProvider({ children }: { children: React.ReactNode }) {
+  const uiTheme = React.useSyncExternalStore(
+    subscribeUiThemeStore,
+    getUiThemeSnapshot,
+    getUiThemeServerSnapshot
+  )
+
+  React.useEffect(() => {
+    document.documentElement.dataset.uiTheme = uiTheme
+  }, [uiTheme])
+
+  const setUiTheme = React.useCallback((next: UiThemeId) => {
+    const resolved = resolveUiThemeId(next)
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.uiTheme = resolved
+    }
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(UI_THEME_STORAGE_KEY, resolved)
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+      window.dispatchEvent(new Event("angkorgate:ui-theme-change"))
+    }
+  }, [])
+
+  const value = React.useMemo<InterfaceThemeContextValue>(
+    () => ({ uiTheme, setUiTheme, themes: UI_THEMES }),
+    [uiTheme, setUiTheme]
+  )
+
+  return (
+    <InterfaceThemeContext.Provider value={value}>
+      {children}
+    </InterfaceThemeContext.Provider>
+  )
+}
+
+export function useInterfaceTheme(): InterfaceThemeContextValue {
+  return React.useContext(InterfaceThemeContext)
 }
 
 function ThemeProvider({
@@ -26,8 +105,10 @@ function ThemeProvider({
       disableTransitionOnChange
       {...props}
     >
-      <ThemeHotkey />
-      {children}
+      <InterfaceThemeProvider>
+        <ThemeHotkey />
+        {children}
+      </InterfaceThemeProvider>
     </NextThemesProvider>
   )
 }

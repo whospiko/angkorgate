@@ -64,6 +64,7 @@ describe("features/system: ContentManagementForm & Helpers", () => {
   test("resolveContentSection normalizes section params cleanly", () => {
     assert.equal(resolveContentSection(undefined), "identity")
     assert.equal(resolveContentSection("unknown"), "identity")
+    assert.equal(resolveContentSection("APPEARANCE"), "appearance")
     assert.equal(resolveContentSection("LOGIN"), "login")
     assert.equal(resolveContentSection(" access "), "access")
     assert.equal(resolveContentSection("modules"), "modules")
@@ -104,13 +105,14 @@ describe("features/system: ContentManagementForm & Helpers", () => {
   test("getContentSectionBadge formats live summary badges", () => {
     const snap = extractContentSnapshot(sampleBranding)
     assert.equal(getContentSectionBadge("identity", snap), "Logo set")
+    assert.equal(getContentSectionBadge("appearance", snap), "5 Themes")
     assert.equal(getContentSectionBadge("login", snap), "Editorial")
     assert.equal(getContentSectionBadge("access", snap), "2 roles · Open")
     assert.equal(getContentSectionBadge("modules", snap), "IAM + HR")
   })
 
   test("renders each ContentManagementForm section cleanly on SSR while keeping all serialized form inputs", () => {
-    const sections = ["identity", "login", "access", "modules"] as const
+    const sections = ["identity", "appearance", "login", "access", "modules"] as const
     for (const section of sections) {
       const html = ReactDOMServer.renderToString(
         React.createElement(ContentManagementForm, {
@@ -136,6 +138,17 @@ describe("features/system: ContentManagementForm & Helpers", () => {
     )
     assert.ok(identityHtml.includes("Application Identity"))
     assert.ok(identityHtml.includes("Live Brand Preview"))
+
+    const appearanceHtml = ReactDOMServer.renderToString(
+      React.createElement(ContentManagementForm, {
+        initialBranding: sampleBranding,
+        allRoles: sampleRoles,
+        defaultSection: "appearance",
+      })
+    )
+    assert.ok(appearanceHtml.includes("Console Interface Themes"))
+    assert.ok(appearanceHtml.includes("Tokyo Night"))
+    assert.ok(appearanceHtml.includes("Catppuccin"))
 
     const loginHtml = ReactDOMServer.renderToString(
       React.createElement(ContentManagementForm, {

@@ -11,6 +11,7 @@ import {
 
 export type ContentSettingsSection =
   | "identity"
+  | "appearance"
   | "login"
   | "access"
   | "modules"
@@ -26,6 +27,11 @@ export const CONTENT_SECTION_ITEMS: readonly ContentSectionMeta[] = [
     id: "identity",
     label: "Identity & Logos",
     description: "App name, org & sizing",
+  },
+  {
+    id: "appearance",
+    label: "Interface Themes",
+    description: "Console color themes",
   },
   {
     id: "login",
@@ -48,6 +54,8 @@ export function resolveContentSection(
   raw?: string | null
 ): ContentSettingsSection {
   switch (raw?.trim().toLowerCase()) {
+    case "appearance":
+      return "appearance"
     case "login":
       return "login"
     case "access":
@@ -165,6 +173,8 @@ export function getContentSectionBadge(
   switch (section) {
     case "identity":
       return snapshot.logoUrl ? "Logo set" : "Default"
+    case "appearance":
+      return "5 Themes"
     case "login": {
       const opt = LOGIN_TEMPLATE_OPTIONS.find(
         (item) => item.id === snapshot.loginTemplate

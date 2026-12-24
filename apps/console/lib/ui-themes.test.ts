@@ -1,0 +1,63 @@
+import test, { describe } from "node:test"
+import assert from "node:assert/strict"
+import React from "react"
+import ReactDOMServer from "react-dom/server"
+import {
+  DEFAULT_UI_THEME,
+  UI_THEMES,
+  getUiThemePreloadScript,
+  isUiThemeId,
+  resolveUiThemeId,
+} from "./ui-themes"
+import {
+  InterfaceThemeGallery,
+  InterfaceThemeSwitcher,
+} from "@/components/interface-theme-switcher"
+
+describe("lib/ui-themes & InterfaceThemeSwitcher", () => {
+  test("provides 5 curated themes including Entra Slate and 4 modern presets", () => {
+    assert.equal(UI_THEMES.length, 5)
+    assert.deepStrictEqual(
+      UI_THEMES.map((t) => t.id),
+      [
+        "entra-slate",
+        "linear-midnight",
+        "tokyo-night",
+        "catppuccin",
+        "supabase-emerald",
+      ]
+    )
+  })
+
+  test("isUiThemeId and resolveUiThemeId validate theme IDs safely", () => {
+    assert.equal(isUiThemeId("tokyo-night"), true)
+    assert.equal(isUiThemeId("catppuccin"), true)
+    assert.equal(isUiThemeId("unknown-theme"), false)
+    assert.equal(resolveUiThemeId("  linear-midnight  "), "linear-midnight")
+    assert.equal(resolveUiThemeId("invalid"), DEFAULT_UI_THEME)
+    assert.equal(resolveUiThemeId(null), DEFAULT_UI_THEME)
+  })
+
+  test("getUiThemePreloadScript includes storage key and valid theme IDs", () => {
+    const script = getUiThemePreloadScript()
+    assert.ok(script.includes("angkorgate_ui_theme"))
+    assert.ok(script.includes("tokyo-night"))
+    assert.ok(script.includes("catppuccin"))
+  })
+
+  test("renders InterfaceThemeSwitcher and InterfaceThemeGallery cleanly on SSR", () => {
+    const switcherHtml = ReactDOMServer.renderToString(
+      React.createElement(InterfaceThemeSwitcher)
+    )
+    assert.ok(switcherHtml.includes("Entra Slate"))
+
+    const galleryHtml = ReactDOMServer.renderToString(
+      React.createElement(InterfaceThemeGallery)
+    )
+    assert.ok(galleryHtml.includes("Entra Slate"))
+    assert.ok(galleryHtml.includes("Linear Midnight"))
+    assert.ok(galleryHtml.includes("Tokyo Night"))
+    assert.ok(galleryHtml.includes("Catppuccin"))
+    assert.ok(galleryHtml.includes("Supabase Emerald"))
+  })
+})

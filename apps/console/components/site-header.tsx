@@ -11,6 +11,7 @@ import {
   RiSunLine,
 } from "@remixicon/react"
 import { AppLauncherMenu, portalIcon, usePortal } from "@/components/portal-context"
+import { InterfaceThemeSwitcher } from "@/components/interface-theme-switcher"
 import { SearchForm } from "@/components/search-form"
 import { CommandPaletteHelpButton } from "@/features/command-palette"
 import { TenantSwitcher, useTenantContext } from "@/features/tenants"
@@ -128,6 +129,8 @@ export function SiteHeader() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          <InterfaceThemeSwitcher />
+
           <Tooltip>
             <TooltipTrigger
               render={
