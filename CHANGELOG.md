@@ -10,6 +10,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.3] - 2026-12-24
+
+### Added
+- **Multi-Theme Console Interface & Theme Gallery (`apps/console`)**:
+  - Added 4 curated Light + Dark interface themes (`linear-midnight`, `tokyo-night`, `catppuccin`, `supabase-emerald`) alongside default `entra-slate` in `lib/ui-themes.ts` and `app/globals.css`.
+  - Added `<InterfaceThemeProvider />` with `localStorage` persistence (`angkorgate_ui_theme`), cross-tab sync, and a pre-paint `<script>` in `app/layout.tsx` to eliminate theme flash.
+  - Added `<InterfaceThemeSwitcher />` to `SiteHeader` and `AccountPortalShell`, `<InterfaceThemeGallery />` to `/settings/content`, and `switch-ui-theme` actions to the `Cmd/Ctrl+K` Command Palette (`features/command-palette`).
+
+### Changed
+- **Sectioned `/settings/content` Settings Blade (`apps/console`)**:
+  - Redesigned `/settings/content` (`ContentManagementForm`) into 5 focused sections (`Identity & Logos`, `Interface Themes`, `Login Screen`, `Access & Sign-Up`, and `Modules & Sidebar`) with sticky Save/Discard dirty-state controls, `<ContentLivePreview />`, and `<LogoSizeControl />`.
+  - Added unit and SSR rendering tests covering UI themes (`lib/ui-themes.test.ts`) and content management sections (`content-management.test.ts`).
+
+---
+
 ## [0.9.2] - 2026-12-24
 
 ### Added
