@@ -11,21 +11,31 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { requirePlatformAdmin } from "@/features/auth"
 import { getBranding, ContentManagementForm } from "@/features/system"
+import { resolveContentSection } from "@/features/system/components/content-management/content-management.helpers"
 import { getRoles } from "@/features/rbac"
 
 export const dynamic = "force-dynamic"
 
 export const metadata = {
   title: "Content Management & Branding | AngkorGate",
-  description: "Configure application logo, name, organization, appearance, and dashboard access roles",
+  description:
+    "Configure application logo, name, organization, appearance, and dashboard access roles",
 }
 
-export default async function ContentManagementPage() {
+interface ContentManagementPageProps {
+  searchParams?: Promise<{
+    section?: string
+  }>
+}
+
+export default async function ContentManagementPage({
+  searchParams,
+}: ContentManagementPageProps) {
   await requirePlatformAdmin()
-  const [branding, roles] = await Promise.all([
-    getBranding(),
-    getRoles(),
-  ])
+  const resolvedSearchParams = searchParams ? await searchParams : undefined
+  const defaultSection = resolveContentSection(resolvedSearchParams?.section)
+
+  const [branding, roles] = await Promise.all([getBranding(), getRoles()])
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -95,9 +105,11 @@ export default async function ContentManagementPage() {
         }
       />
 
-      <div className="[&>div>div:first-child]:hidden">
-        <ContentManagementForm initialBranding={branding} allRoles={roles} />
-      </div>
+      <ContentManagementForm
+        initialBranding={branding}
+        allRoles={roles}
+        defaultSection={defaultSection}
+      />
     </div>
   )
 }

@@ -166,6 +166,7 @@ export interface LoginTemplatePickerProps {
   onChange: (templateId: LoginTemplateId) => void
   loginCustomization?: LoginCustomizationMap | null
   error?: string
+  className?: string
 }
 
 function hasTemplateCustomization(
@@ -190,13 +191,14 @@ export function LoginTemplatePicker({
   onChange,
   loginCustomization,
   error,
+  className,
 }: LoginTemplatePickerProps) {
   const selectedOption =
     LOGIN_TEMPLATE_OPTIONS.find((item) => item.id === value) ??
     LOGIN_TEMPLATE_OPTIONS[0]
 
   return (
-    <div className="pt-4 border-t border-border/50 space-y-3">
+    <div className={cn("pt-4 border-t border-border/50 space-y-3", className)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-0.5">
           <div className="font-heading text-sm font-semibold flex items-center gap-2 text-foreground">
