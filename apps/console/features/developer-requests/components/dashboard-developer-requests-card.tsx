@@ -86,7 +86,7 @@ export function DashboardDeveloperRequestsCard({
             </Badge>
           </CardTitle>
           <CardDescription className="font-mono text-[11px]">
-            Approve to grant DEVELOPER role immediately or reject with a notification alert.
+            Approve to grant DEVELOPER role and auto-create their starter workspace (if requested), or reject with a notification alert.
           </CardDescription>
         </div>
         <Button

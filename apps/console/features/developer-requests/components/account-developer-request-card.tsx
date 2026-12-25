@@ -15,10 +15,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import {
+  RiApps2Line,
   RiArrowRightLine,
+  RiBuilding2Line,
   RiCheckboxCircleLine,
   RiCloseCircleLine,
   RiCodeBoxLine,
+  RiKey2Line,
   RiLoader4Line,
   RiTimeLine,
 } from "@remixicon/react"
@@ -140,15 +143,31 @@ export function AccountDeveloperRequestCard({
             </Badge>
           </div>
           <CardDescription className="font-mono text-xs">
-            Your account can manage OIDC clients, API keys, webhooks, and developer tools.
+            Your account can create and own isolated Workspaces, register OIDC Applications, manage API keys, and configure webhooks.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-wrap items-center gap-2">
           <Button
+            className="gap-1.5 rounded-none font-mono text-xs"
+            render={<Link href="/tenants" />}
+          >
+            <RiBuilding2Line className="size-3.5" />
+            <span>Create Workspace</span>
+          </Button>
+          <Button
+            variant="outline"
+            className="gap-1.5 rounded-none font-mono text-xs"
+            render={<Link href="/apps" />}
+          >
+            <RiApps2Line className="size-3.5" />
+            <span>Create App</span>
+          </Button>
+          <Button
+            variant="ghost"
             className="gap-1.5 rounded-none font-mono text-xs"
             render={<Link href={consoleHref} />}
           >
-            <span>Open Admin / Developer Console</span>
+            <span>Open Developer Console</span>
             <RiArrowRightLine className="size-3.5" />
           </Button>
         </CardContent>
@@ -199,13 +218,13 @@ export function AccountDeveloperRequestCard({
           <CardContent className="space-y-2 border-t border-amber-500/20 pt-4 font-mono text-xs">
             {latest.organizationName && (
               <p>
-                <span className="text-muted-foreground">Organization:</span>{" "}
+                <span className="text-muted-foreground">Starter Workspace:</span>{" "}
                 <span className="text-foreground">{latest.organizationName}</span>
               </p>
             )}
             {latest.intendedApp && (
               <p>
-                <span className="text-muted-foreground">Target App / API:</span>{" "}
+                <span className="text-muted-foreground">First App / Integration:</span>{" "}
                 <span className="text-foreground">{latest.intendedApp}</span>
               </p>
             )}
@@ -223,10 +242,46 @@ export function AccountDeveloperRequestCard({
               Request Developer Account
             </CardTitle>
             <CardDescription className="font-mono text-xs">
-              Upgrade your account to the DEVELOPER role to create API keys, inspect OIDC discovery, and manage integrations. An administrator will review your request.
+              Upgrade to a Developer account so you can create your own isolated Workspaces, register OAuth/OIDC Applications, and manage API keys &amp; webhooks. An administrator will review your request.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="flex items-start gap-2.5 rounded-none border border-border/60 bg-muted/15 p-3">
+                <RiBuilding2Line className="mt-0.5 size-4 shrink-0 text-primary" />
+                <div className="space-y-0.5">
+                  <div className="font-heading text-xs font-semibold text-foreground">
+                    Your Workspaces
+                  </div>
+                  <p className="font-sans text-[11px] leading-snug text-muted-foreground">
+                    Create &amp; own isolated team workspaces with full control.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 rounded-none border border-border/60 bg-muted/15 p-3">
+                <RiApps2Line className="mt-0.5 size-4 shrink-0 text-primary" />
+                <div className="space-y-0.5">
+                  <div className="font-heading text-xs font-semibold text-foreground">
+                    Your Applications
+                  </div>
+                  <p className="font-sans text-[11px] leading-snug text-muted-foreground">
+                    Register OIDC clients, secrets, redirect URIs &amp; app roles.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 rounded-none border border-border/60 bg-muted/15 p-3">
+                <RiKey2Line className="mt-0.5 size-4 shrink-0 text-primary" />
+                <div className="space-y-0.5">
+                  <div className="font-heading text-xs font-semibold text-foreground">
+                    API Keys &amp; Webhooks
+                  </div>
+                  <p className="font-sans text-[11px] leading-snug text-muted-foreground">
+                    Generate scoped keys and connect external integrations.
+                  </p>
+                </div>
+              </div>
+            </div>
+
             {latest?.status === "REJECTED" && (
               <div className="space-y-1 rounded-none border border-destructive/35 bg-destructive/10 p-3 font-mono text-xs text-destructive">
                 <div className="font-semibold">Previous Request Declined</div>
@@ -246,23 +301,26 @@ export function AccountDeveloperRequestCard({
                     htmlFor="dev-req-org"
                     className="font-mono text-xs font-medium"
                   >
-                    Organization / Team
+                    Starter Workspace Name
                   </Label>
                   <Input
                     id="dev-req-org"
                     value={organizationName}
                     onChange={(e) => setOrganizationName(e.target.value)}
-                    placeholder="e.g. KrongDevs"
+                    placeholder="e.g. KrongDevs Workspace"
                     maxLength={120}
                     className="h-9 rounded-none font-mono text-xs"
                   />
+                  <p className="font-sans text-[11px] text-muted-foreground">
+                    Optional — auto-created for you as OWNER when approved.
+                  </p>
                 </div>
                 <div className="space-y-1.5">
                   <Label
                     htmlFor="dev-req-app"
                     className="font-mono text-xs font-medium"
                   >
-                    Target App or Integration
+                    First App or Integration
                   </Label>
                   <Input
                     id="dev-req-app"
@@ -272,6 +330,9 @@ export function AccountDeveloperRequestCard({
                     maxLength={120}
                     className="h-9 rounded-none font-mono text-xs"
                   />
+                  <p className="font-sans text-[11px] text-muted-foreground">
+                    You can create unlimited apps inside your workspace after approval.
+                  </p>
                 </div>
               </div>
 

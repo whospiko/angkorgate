@@ -78,6 +78,9 @@ describe("features/developer-requests", () => {
       })
     )
     assert.ok(formHtml.includes("Request Developer Account"))
+    assert.ok(formHtml.includes("Your Workspaces"))
+    assert.ok(formHtml.includes("Your Applications"))
+    assert.ok(formHtml.includes("Starter Workspace Name"))
 
     const pendingHtml = renderWithRouter(
       React.createElement(AccountDeveloperRequestCard, {
@@ -105,6 +108,8 @@ describe("features/developer-requests", () => {
       })
     )
     assert.ok(approvedHtml.includes("Developer Access Active"))
+    assert.ok(approvedHtml.includes("Create Workspace"))
+    assert.ok(approvedHtml.includes("Create App"))
   })
 
   test("DashboardDeveloperRequestsCard and AdminView render approval actions cleanly on SSR", () => {

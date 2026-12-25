@@ -267,7 +267,7 @@ export function DeveloperRequestsAdminView({
                               variant="secondary"
                               className="rounded-none font-mono text-[10px]"
                             >
-                              {item.organizationName}
+                              Workspace: {item.organizationName}
                             </Badge>
                           )}
                           {item.intendedApp && (
