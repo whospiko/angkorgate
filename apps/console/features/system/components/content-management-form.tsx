@@ -20,6 +20,8 @@ import {
   RiAlertLine,
   RiCheckLine,
   RiCloseLine,
+  RiCodeSSlashLine,
+  RiFontFamily,
   RiImageLine,
   RiLayoutLine,
   RiLoader4Line,
@@ -50,6 +52,7 @@ import {
   type LoginTemplateId,
 } from "../types/branding.types"
 import { useBranding } from "./branding-provider"
+import { InterfaceFontGallery } from "@/components/interface-font-switcher"
 import { InterfaceThemeGallery } from "@/components/interface-theme-switcher"
 import { LoginTemplatePicker } from "./login-template-picker"
 import { ContentLivePreview } from "./content-management/content-live-preview"
@@ -830,20 +833,40 @@ export function ContentManagementForm({
           )}
 
           {activeSection === "appearance" && (
-            <Card className="rounded-none border border-border/80 shadow-none">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 font-heading text-base font-semibold">
-                  <RiPaletteLine className="size-4 text-primary" />
-                  Console Interface Themes
-                </CardTitle>
-                <CardDescription className="font-mono text-xs">
-                  Switch between curated developer and enterprise palettes. Applies instantly across the console and Account Portal in both Light and Dark mode.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <InterfaceThemeGallery />
-              </CardContent>
-            </Card>
+            <div className="space-y-6">
+              <Card className="rounded-none border border-border/80 shadow-none">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 font-heading text-base font-semibold">
+                    <RiPaletteLine className="size-4 text-primary" />
+                    Console Interface Themes
+                  </CardTitle>
+                  <CardDescription className="font-mono text-xs">
+                    Switch between curated developer and enterprise palettes. Applies instantly across the console and Account Portal in both Light and Dark mode.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <InterfaceThemeGallery />
+                </CardContent>
+              </Card>
+
+              <Card className="rounded-none border border-border/80 shadow-none">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 font-heading text-base font-semibold">
+                    <RiFontFamily className="size-4 text-primary" />
+                    Typography &amp; Font Styles
+                  </CardTitle>
+                  <CardDescription className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                    <RiCodeSSlashLine className="size-3.5 text-muted-foreground" />
+                    <span>
+                      Pick your preferred UI typeface and monospace font. Saved locally per browser with zero flash on reload and Khmer fallback support.
+                    </span>
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <InterfaceFontGallery />
+                </CardContent>
+              </Card>
+            </div>
           )}
 
           {activeSection === "login" && (

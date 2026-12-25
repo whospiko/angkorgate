@@ -30,8 +30,8 @@ export const CONTENT_SECTION_ITEMS: readonly ContentSectionMeta[] = [
   },
   {
     id: "appearance",
-    label: "Interface Themes",
-    description: "Console color themes",
+    label: "Themes & Fonts",
+    description: "Palettes & typography",
   },
   {
     id: "login",
@@ -174,7 +174,7 @@ export function getContentSectionBadge(
     case "identity":
       return snapshot.logoUrl ? "Logo set" : "Default"
     case "appearance":
-      return "5 Themes"
+      return "5 Themes · 6 Fonts"
     case "login": {
       const opt = LOGIN_TEMPLATE_OPTIONS.find(
         (item) => item.id === snapshot.loginTemplate
