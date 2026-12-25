@@ -278,7 +278,7 @@ export function AccountPortalShell({
     {
       id: "developer",
       label: "Developer access",
-      description: "Request upgrade to the DEVELOPER role",
+      description: "Create your own workspaces, apps, and API keys",
       icon: <RiCodeBoxLine className="size-4" />,
       badgeClass:
         "border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",

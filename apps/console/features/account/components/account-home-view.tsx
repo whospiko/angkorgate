@@ -315,7 +315,7 @@ export function AccountHomeView({
                 Need Developer Access?
               </h2>
               <p className="font-mono text-xs text-muted-foreground">
-                Request an upgrade to the DEVELOPER role to create API keys, webhooks, and OIDC integrations. Admins are notified instantly.
+                Request a Developer account to create your own isolated Workspaces, register OIDC Apps, and manage API keys. Admins are notified instantly.
               </p>
             </div>
           </div>

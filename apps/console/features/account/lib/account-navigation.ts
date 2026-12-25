@@ -117,9 +117,9 @@ export const ACCOUNT_SEARCH_ITEMS: AccountSearchItem[] = [
   {
     id: "developer-access",
     title: "Developer access",
-    description: "Request upgrade to the DEVELOPER role for API keys and OIDC apps",
+    description: "Request Developer access to create your own workspaces, apps, and API keys",
     section: "developer",
-    keywords: ["developer", "request", "upgrade", "api", "oidc", "role", "access"],
+    keywords: ["developer", "request", "upgrade", "workspace", "tenant", "api", "oidc", "role", "access"],
   },
   {
     id: "workspace-attendance",
