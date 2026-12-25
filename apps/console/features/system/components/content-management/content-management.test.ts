@@ -105,7 +105,7 @@ describe("features/system: ContentManagementForm & Helpers", () => {
   test("getContentSectionBadge formats live summary badges", () => {
     const snap = extractContentSnapshot(sampleBranding)
     assert.equal(getContentSectionBadge("identity", snap), "Logo set")
-    assert.equal(getContentSectionBadge("appearance", snap), "5 Themes")
+    assert.equal(getContentSectionBadge("appearance", snap), "5 Themes · 6 Fonts")
     assert.equal(getContentSectionBadge("login", snap), "Editorial")
     assert.equal(getContentSectionBadge("access", snap), "2 roles · Open")
     assert.equal(getContentSectionBadge("modules", snap), "IAM + HR")
@@ -149,6 +149,9 @@ describe("features/system: ContentManagementForm & Helpers", () => {
     assert.ok(appearanceHtml.includes("Console Interface Themes"))
     assert.ok(appearanceHtml.includes("Tokyo Night"))
     assert.ok(appearanceHtml.includes("Catppuccin"))
+    assert.ok(appearanceHtml.includes("Typography &amp; Font Styles"))
+    assert.ok(appearanceHtml.includes("Kantumruy Pro"))
+    assert.ok(appearanceHtml.includes("Fira Code"))
 
     const loginHtml = ReactDOMServer.renderToString(
       React.createElement(ContentManagementForm, {
