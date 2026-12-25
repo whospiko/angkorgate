@@ -10,6 +10,20 @@ import {
   type UiThemeDefinition,
   type UiThemeId,
 } from "@/lib/ui-themes"
+import {
+  DEFAULT_UI_FONT,
+  DEFAULT_UI_MONO_FONT,
+  UI_FONTS,
+  UI_FONT_STORAGE_KEY,
+  UI_MONO_FONTS,
+  UI_MONO_FONT_STORAGE_KEY,
+  resolveUiFontId,
+  resolveUiMonoFontId,
+  type UiFontDefinition,
+  type UiFontId,
+  type UiMonoFontDefinition,
+  type UiMonoFontId,
+} from "@/lib/ui-fonts"
 
 // Suppress false-positive React 19 warnings about inline <script> tags from next-themes
 if (typeof window !== "undefined" && process.env.NODE_ENV === "development") {
@@ -93,6 +107,141 @@ export function useInterfaceTheme(): InterfaceThemeContextValue {
   return React.useContext(InterfaceThemeContext)
 }
 
+interface InterfaceFontContextValue {
+  uiFont: UiFontId
+  setUiFont: (next: UiFontId) => void
+  fonts: readonly UiFontDefinition[]
+  uiMonoFont: UiMonoFontId
+  setUiMonoFont: (next: UiMonoFontId) => void
+  monoFonts: readonly UiMonoFontDefinition[]
+  resetFonts: () => void
+}
+
+const InterfaceFontContext = React.createContext<InterfaceFontContextValue>({
+  uiFont: DEFAULT_UI_FONT,
+  setUiFont: () => {},
+  fonts: UI_FONTS,
+  uiMonoFont: DEFAULT_UI_MONO_FONT,
+  setUiMonoFont: () => {},
+  monoFonts: UI_MONO_FONTS,
+  resetFonts: () => {},
+})
+
+function subscribeUiFontStore(callback: () => void) {
+  window.addEventListener("storage", callback)
+  window.addEventListener("angkorgate:ui-font-change", callback)
+  return () => {
+    window.removeEventListener("storage", callback)
+    window.removeEventListener("angkorgate:ui-font-change", callback)
+  }
+}
+
+function getUiFontSnapshot(): UiFontId {
+  return resolveUiFontId(window.localStorage.getItem(UI_FONT_STORAGE_KEY))
+}
+
+function getUiFontServerSnapshot(): UiFontId {
+  return DEFAULT_UI_FONT
+}
+
+function subscribeUiMonoFontStore(callback: () => void) {
+  window.addEventListener("storage", callback)
+  window.addEventListener("angkorgate:ui-mono-font-change", callback)
+  return () => {
+    window.removeEventListener("storage", callback)
+    window.removeEventListener("angkorgate:ui-mono-font-change", callback)
+  }
+}
+
+function getUiMonoFontSnapshot(): UiMonoFontId {
+  return resolveUiMonoFontId(
+    window.localStorage.getItem(UI_MONO_FONT_STORAGE_KEY)
+  )
+}
+
+function getUiMonoFontServerSnapshot(): UiMonoFontId {
+  return DEFAULT_UI_MONO_FONT
+}
+
+function InterfaceFontProvider({ children }: { children: React.ReactNode }) {
+  const uiFont = React.useSyncExternalStore(
+    subscribeUiFontStore,
+    getUiFontSnapshot,
+    getUiFontServerSnapshot
+  )
+  const uiMonoFont = React.useSyncExternalStore(
+    subscribeUiMonoFontStore,
+    getUiMonoFontSnapshot,
+    getUiMonoFontServerSnapshot
+  )
+
+  React.useEffect(() => {
+    document.documentElement.dataset.uiFont = uiFont
+  }, [uiFont])
+
+  React.useEffect(() => {
+    document.documentElement.dataset.uiMonoFont = uiMonoFont
+  }, [uiMonoFont])
+
+  const setUiFont = React.useCallback((next: UiFontId) => {
+    const resolved = resolveUiFontId(next)
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.uiFont = resolved
+    }
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(UI_FONT_STORAGE_KEY, resolved)
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+      window.dispatchEvent(new Event("angkorgate:ui-font-change"))
+    }
+  }, [])
+
+  const setUiMonoFont = React.useCallback((next: UiMonoFontId) => {
+    const resolved = resolveUiMonoFontId(next)
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.uiMonoFont = resolved
+    }
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(UI_MONO_FONT_STORAGE_KEY, resolved)
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+      window.dispatchEvent(new Event("angkorgate:ui-mono-font-change"))
+    }
+  }, [])
+
+  const resetFonts = React.useCallback(() => {
+    setUiFont(DEFAULT_UI_FONT)
+    setUiMonoFont(DEFAULT_UI_MONO_FONT)
+  }, [setUiFont, setUiMonoFont])
+
+  const value = React.useMemo<InterfaceFontContextValue>(
+    () => ({
+      uiFont,
+      setUiFont,
+      fonts: UI_FONTS,
+      uiMonoFont,
+      setUiMonoFont,
+      monoFonts: UI_MONO_FONTS,
+      resetFonts,
+    }),
+    [uiFont, setUiFont, uiMonoFont, setUiMonoFont, resetFonts]
+  )
+
+  return (
+    <InterfaceFontContext.Provider value={value}>
+      {children}
+    </InterfaceFontContext.Provider>
+  )
+}
+
+export function useInterfaceFont(): InterfaceFontContextValue {
+  return React.useContext(InterfaceFontContext)
+}
+
 function ThemeProvider({
   children,
   ...props
@@ -106,8 +255,10 @@ function ThemeProvider({
       {...props}
     >
       <InterfaceThemeProvider>
-        <ThemeHotkey />
-        {children}
+        <InterfaceFontProvider>
+          <ThemeHotkey />
+          {children}
+        </InterfaceFontProvider>
       </InterfaceThemeProvider>
     </NextThemesProvider>
   )

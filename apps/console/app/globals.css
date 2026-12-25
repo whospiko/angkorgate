@@ -38,7 +38,12 @@
     --sidebar-accent-foreground: #201F1E;
     --sidebar-border: #E1DFDD;
     --sidebar-ring: #0F6CBD;
-    --font-heading: var(--font-sans);
+    --app-font-sans: var(--font-face-google-sans), var(--font-face-kantumruy-pro), ui-sans-serif, system-ui, sans-serif;
+    --app-font-mono: var(--font-face-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+    --app-font-heading: var(--app-font-sans);
+    --font-sans: var(--app-font-sans);
+    --font-mono: var(--app-font-mono);
+    --font-heading: var(--app-font-heading);
     --shadow-color: #000000;
     --shadow-opacity: 0;
     --shadow-blur: 0px;
@@ -92,7 +97,6 @@
     --sidebar-border: #292827;
     --sidebar-ring: #4F9DFD;
     --radius: 0px;
-    --font-heading: var(--font-sans);
     --shadow-color: #000000;
     --shadow-opacity: 0;
     --shadow-blur: 0px;
@@ -393,10 +397,68 @@ html.dark[data-ui-theme="supabase-emerald"] {
     --sidebar-ring: #3ECF8E;
 }
 
+/* ── Curated Interface Font Styles (UI + Mono) ──────────────────────── */
+
+html[data-ui-font="google-sans"] {
+    --app-font-sans: var(--font-face-google-sans), var(--font-face-kantumruy-pro), ui-sans-serif, system-ui, sans-serif;
+    --app-font-heading: var(--app-font-sans);
+}
+
+html[data-ui-font="inter"] {
+    --app-font-sans: var(--font-face-inter), var(--font-face-kantumruy-pro), ui-sans-serif, system-ui, sans-serif;
+    --app-font-heading: var(--app-font-sans);
+}
+
+html[data-ui-font="geist"] {
+    --app-font-sans: var(--font-face-geist), var(--font-face-kantumruy-pro), ui-sans-serif, system-ui, sans-serif;
+    --app-font-heading: var(--app-font-sans);
+}
+
+html[data-ui-font="plus-jakarta"] {
+    --app-font-sans: var(--font-face-plus-jakarta), var(--font-face-kantumruy-pro), ui-sans-serif, system-ui, sans-serif;
+    --app-font-heading: var(--app-font-sans);
+}
+
+html[data-ui-font="ibm-plex"] {
+    --app-font-sans: var(--font-face-ibm-plex), var(--font-face-kantumruy-pro), ui-sans-serif, system-ui, sans-serif;
+    --app-font-heading: var(--app-font-sans);
+}
+
+html[data-ui-font="kantumruy-pro"] {
+    --app-font-sans: var(--font-face-kantumruy-pro), var(--font-face-google-sans), ui-sans-serif, system-ui, sans-serif;
+    --app-font-heading: var(--app-font-sans);
+}
+
+html[data-ui-font="kantumruy-pro"] body {
+    line-height: 1.65;
+}
+
+html[data-ui-font="kantumruy-pro"] .tracking-tight,
+html[data-ui-font="kantumruy-pro"] .tracking-wide,
+html[data-ui-font="kantumruy-pro"] .tracking-wider {
+    letter-spacing: 0em;
+}
+
+html[data-ui-mono-font="jetbrains-mono"] {
+    --app-font-mono: var(--font-face-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html[data-ui-mono-font="geist-mono"] {
+    --app-font-mono: var(--font-face-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html[data-ui-mono-font="fira-code"] {
+    --app-font-mono: var(--font-face-fira-code), ui-monospace, SFMono-Regular, monospace;
+}
+
+html[data-ui-mono-font="ibm-plex-mono"] {
+    --app-font-mono: var(--font-face-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
 @theme inline {
-    --font-mono: var(--font-mono);
-    --font-sans: var(--font-sans);
-    --font-heading: var(--font-heading);
+    --font-mono: var(--app-font-mono);
+    --font-sans: var(--app-font-sans);
+    --font-heading: var(--app-font-heading);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
