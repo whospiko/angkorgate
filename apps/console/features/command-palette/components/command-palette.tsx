@@ -13,11 +13,13 @@ import {
   RiApps2Line,
   RiBriefcase4Line,
   RiCheckLine,
+  RiCodeSSlashLine,
   RiCornerDownLeftLine,
   RiDashboardLine,
   RiDeleteBinLine,
   RiFileList3Line,
   RiFingerprintLine,
+  RiFontFamily,
   RiKey2Line,
   RiLoader4Line,
   RiLockLine,
@@ -46,7 +48,7 @@ import {
   type StaticCommandEntry,
 } from "../types/command-palette.types"
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
-import { useInterfaceTheme } from "@/components/theme-provider"
+import { useInterfaceFont, useInterfaceTheme } from "@/components/theme-provider"
 
 interface PaletteRow {
   id: string
@@ -75,6 +77,18 @@ function getStaticIcon(entry: StaticCommandEntry): React.ReactNode {
     case "action:theme-catppuccin":
     case "action:theme-supabase-emerald":
       return <RiPaletteLine className="size-4 text-primary" />
+    case "action:font-google-sans":
+    case "action:font-inter":
+    case "action:font-geist":
+    case "action:font-plus-jakarta":
+    case "action:font-ibm-plex":
+    case "action:font-kantumruy-pro":
+      return <RiFontFamily className="size-4 text-primary" />
+    case "action:mono-jetbrains-mono":
+    case "action:mono-geist-mono":
+    case "action:mono-fira-code":
+    case "action:mono-ibm-plex-mono":
+      return <RiCodeSSlashLine className="size-4 text-primary" />
     case "nav:apps":
       return <RiApps2Line className="size-4 text-muted-foreground" />
     case "nav:audit":
@@ -112,6 +126,7 @@ export function CommandPalette({
   const router = useRouter()
   const pathname = usePathname()
   const { setUiTheme } = useInterfaceTheme()
+  const { setUiFont, setUiMonoFont } = useInterfaceFont()
 
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
@@ -262,9 +277,27 @@ export function CommandPalette({
           type: "success",
           message: `Switched interface theme to ${entry.title.replace("Theme: ", "")}.`,
         })
+        return
+      }
+
+      if (entry.actionId === "switch-ui-font" && entry.uiFontId) {
+        setUiFont(entry.uiFontId)
+        setFeedback({
+          type: "success",
+          message: `Switched UI font to ${entry.title.replace("Font: ", "")}.`,
+        })
+        return
+      }
+
+      if (entry.actionId === "switch-ui-mono-font" && entry.uiMonoFontId) {
+        setUiMonoFont(entry.uiMonoFontId)
+        setFeedback({
+          type: "success",
+          message: `Switched monospace font to ${entry.title.replace("Mono: ", "")}.`,
+        })
       }
     },
-    [maintenanceMode, router, setUiTheme]
+    [maintenanceMode, router, setUiFont, setUiMonoFont, setUiTheme]
   )
 
   const filteredStatic = React.useMemo(

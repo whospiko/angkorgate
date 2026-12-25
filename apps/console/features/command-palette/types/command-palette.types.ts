@@ -1,4 +1,5 @@
 import { z } from "zod"
+import type { UiFontId, UiMonoFontId } from "@/lib/ui-fonts"
 import type { UiThemeId } from "@/lib/ui-themes"
 
 export const CommandSearchQuerySchema = z.object({
@@ -46,7 +47,11 @@ export interface StaticCommandEntry {
     | "purge-cache"
     | "open-help"
     | "switch-ui-theme"
+    | "switch-ui-font"
+    | "switch-ui-mono-font"
   uiThemeId?: UiThemeId
+  uiFontId?: UiFontId
+  uiMonoFontId?: UiMonoFontId
   platformAdminOnly?: boolean
 }
 
@@ -130,6 +135,96 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     keywords: ["theme", "supabase", "emerald", "green", "graphite", "palette"],
     actionId: "switch-ui-theme",
     uiThemeId: "supabase-emerald",
+  },
+  {
+    id: "action:font-google-sans",
+    group: "action",
+    title: "Font: Google Sans (Default)",
+    subtitle: "Switch UI font to Google Sans with Khmer support",
+    keywords: ["font", "typography", "google", "sans", "default"],
+    actionId: "switch-ui-font",
+    uiFontId: "google-sans",
+  },
+  {
+    id: "action:font-inter",
+    group: "action",
+    title: "Font: Inter",
+    subtitle: "Switch UI font to Inter (Linear / Stripe / GitHub style)",
+    keywords: ["font", "typography", "inter", "modern", "sans"],
+    actionId: "switch-ui-font",
+    uiFontId: "inter",
+  },
+  {
+    id: "action:font-geist",
+    group: "action",
+    title: "Font: Geist",
+    subtitle: "Switch UI font to Geist (Vercel / Next.js style)",
+    keywords: ["font", "typography", "geist", "vercel", "sharp", "sans"],
+    actionId: "switch-ui-font",
+    uiFontId: "geist",
+  },
+  {
+    id: "action:font-plus-jakarta",
+    group: "action",
+    title: "Font: Plus Jakarta Sans",
+    subtitle: "Switch UI font to Plus Jakarta Sans geometric SaaS typeface",
+    keywords: ["font", "typography", "jakarta", "friendly", "sans"],
+    actionId: "switch-ui-font",
+    uiFontId: "plus-jakarta",
+  },
+  {
+    id: "action:font-ibm-plex",
+    group: "action",
+    title: "Font: IBM Plex Sans",
+    subtitle: "Switch UI font to IBM Plex Sans enterprise console typeface",
+    keywords: ["font", "typography", "ibm", "plex", "enterprise", "sans"],
+    actionId: "switch-ui-font",
+    uiFontId: "ibm-plex",
+  },
+  {
+    id: "action:font-kantumruy-pro",
+    group: "action",
+    title: "Font: Kantumruy Pro (Khmer)",
+    subtitle: "Switch UI font to Kantumruy Pro bilingual Khmer + Latin",
+    keywords: ["font", "typography", "kantumruy", "khmer", "cambodia", "bilingual"],
+    actionId: "switch-ui-font",
+    uiFontId: "kantumruy-pro",
+  },
+  {
+    id: "action:mono-jetbrains-mono",
+    group: "action",
+    title: "Mono: JetBrains Mono (Default)",
+    subtitle: "Switch monospace font for IDs, keys & labels to JetBrains Mono",
+    keywords: ["mono", "font", "code", "jetbrains", "default"],
+    actionId: "switch-ui-mono-font",
+    uiMonoFontId: "jetbrains-mono",
+  },
+  {
+    id: "action:mono-geist-mono",
+    group: "action",
+    title: "Mono: Geist Mono",
+    subtitle: "Switch monospace font to Geist Mono",
+    keywords: ["mono", "font", "code", "geist", "minimal"],
+    actionId: "switch-ui-mono-font",
+    uiMonoFontId: "geist-mono",
+  },
+  {
+    id: "action:mono-fira-code",
+    group: "action",
+    title: "Mono: Fira Code",
+    subtitle: "Switch monospace font to Fira Code with ligatures",
+    keywords: ["mono", "font", "code", "fira", "ligatures"],
+    actionId: "switch-ui-mono-font",
+    uiMonoFontId: "fira-code",
+  },
+  {
+    id: "action:mono-ibm-plex-mono",
+    group: "action",
+    title: "Mono: IBM Plex Mono",
+    subtitle: "Switch monospace font to IBM Plex Mono",
+    keywords: ["mono", "font", "code", "ibm", "plex", "technical"],
+    actionId: "switch-ui-mono-font",
+    uiMonoFontId: "ibm-plex-mono",
   },
   // Direct Navigation
   {
