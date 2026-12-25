@@ -14,6 +14,7 @@ import { AppLauncherMenu, portalIcon, usePortal } from "@/components/portal-cont
 import { InterfaceThemeSwitcher } from "@/components/interface-theme-switcher"
 import { SearchForm } from "@/components/search-form"
 import { CommandPaletteHelpButton } from "@/features/command-palette"
+import { NotificationBell } from "@/features/notifications"
 import { TenantSwitcher, useTenantContext } from "@/features/tenants"
 import { AppContextSwitcher } from "@/features/apps"
 import { useBranding } from "@/features/system"
@@ -40,6 +41,7 @@ const routeTitles: Record<string, string> = {
   "/tenants": "Workspaces & tenants",
   "/apps": "App registrations",
   "/users": "All users",
+  "/developer-requests": "Developer requests",
   "/rbac": "Roles & admins",
   "/oauth-providers": "External providers",
   "/oidc": "OIDC discovery",
@@ -129,6 +131,7 @@ export function SiteHeader() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          <NotificationBell />
           <InterfaceThemeSwitcher />
 
           <Tooltip>
