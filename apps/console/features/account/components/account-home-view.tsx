@@ -8,6 +8,7 @@ import {
   RiArrowRightLine,
   RiBriefcase4Line,
   RiCheckLine,
+  RiCodeBoxLine,
   RiFileCopyLine,
   RiFingerprintLine,
   RiLinksLine,
@@ -53,6 +54,9 @@ export function AccountHomeView({
   const displayName = profile.fullName?.trim() || profile.email || "Account User"
   const activeShift = workspace?.attendance?.find((a) => !a.clockOutAt)
   const linkedCount = linkedOAuth.accounts.length
+  const isDeveloperOrAdmin = (profile.roles || []).some((role) =>
+    ["DEVELOPER", "ADMIN", "SUPER_ADMIN"].includes(role.toUpperCase())
+  )
 
   const summaryCards: Array<{
     id: string
@@ -299,6 +303,33 @@ export function AccountHomeView({
           </div>
         </div>
       </section>
+
+      {!isDeveloperOrAdmin && (
+        <section className="flex flex-col gap-3 rounded-none border border-primary/35 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-none border border-primary/30 bg-primary/10 text-primary">
+              <RiCodeBoxLine className="size-4" />
+            </div>
+            <div className="space-y-0.5">
+              <h2 className="font-heading text-sm font-semibold text-foreground">
+                Need Developer Access?
+              </h2>
+              <p className="font-mono text-xs text-muted-foreground">
+                Request an upgrade to the DEVELOPER role to create API keys, webhooks, and OIDC integrations. Admins are notified instantly.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => onNavigate("developer")}
+            className="shrink-0 gap-1.5 rounded-none font-mono text-xs"
+          >
+            <span>Request Developer Account</span>
+            <RiArrowRightLine className="size-3.5" />
+          </Button>
+        </section>
+      )}
 
       {/* 2x2 Summary Cards */}
       <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">

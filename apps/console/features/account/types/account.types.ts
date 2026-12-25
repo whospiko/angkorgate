@@ -14,6 +14,7 @@ export type AccountSectionId =
   | "sessions"
   | "linked"
   | "workspace"
+  | "developer"
 
 export type AccountQuickAction =
   | "edit-avatar"

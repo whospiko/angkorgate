@@ -17,6 +17,7 @@ const VALID_SECTIONS: ReadonlySet<AccountSectionId> = new Set([
   "sessions",
   "linked",
   "workspace",
+  "developer",
 ])
 
 /**
@@ -112,6 +113,13 @@ export const ACCOUNT_SEARCH_ITEMS: AccountSearchItem[] = [
     description: "Connect or unlink Google, GitHub, Discord, and other social logins",
     section: "linked",
     keywords: ["oauth", "social", "google", "github", "discord", "telegram", "providers"],
+  },
+  {
+    id: "developer-access",
+    title: "Developer access",
+    description: "Request upgrade to the DEVELOPER role for API keys and OIDC apps",
+    section: "developer",
+    keywords: ["developer", "request", "upgrade", "api", "oidc", "role", "access"],
   },
   {
     id: "workspace-attendance",

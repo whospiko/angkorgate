@@ -24,11 +24,14 @@ import { UserAvatar } from "@/components/user-avatar"
 import { InterfaceThemeSwitcher } from "@/components/interface-theme-switcher"
 import { BrandLogo } from "@/features/system"
 import { AccountSwitcherMenu, type SignedInAccountSummary } from "@/features/auth"
+import { NotificationBell } from "@/features/notifications"
+import { AccountDeveloperRequestCard } from "@/features/developer-requests"
 import {
   RiArrowLeftLine,
   RiBriefcase4Line,
   RiCheckLine,
   RiCloseLine,
+  RiCodeBoxLine,
   RiDashboardLine,
   RiExternalLinkLine,
   RiFileCopyLine,
@@ -271,6 +274,14 @@ export function AccountPortalShell({
       badgeClass:
         "border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400",
       badgeCount: pendingApprovalsCount || undefined,
+    },
+    {
+      id: "developer",
+      label: "Developer access",
+      description: "Request upgrade to the DEVELOPER role",
+      icon: <RiCodeBoxLine className="size-4" />,
+      badgeClass:
+        "border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
     },
   ]
 
@@ -532,6 +543,7 @@ export function AccountPortalShell({
               )
             ) : null}
 
+            <NotificationBell />
             <InterfaceThemeSwitcher />
 
             <Button
@@ -744,6 +756,13 @@ export function AccountPortalShell({
                 initialData={workspaceData}
                 canAccessDashboard={canAccessDashboard}
                 userEmail={profile.email}
+              />
+            ) : null}
+
+            {activeSection === "developer" ? (
+              <AccountDeveloperRequestCard
+                userRoles={profile.roles}
+                consoleHref={consolePortalHref}
               />
             ) : null}
           </div>
