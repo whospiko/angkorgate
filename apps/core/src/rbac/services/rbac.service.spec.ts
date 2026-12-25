@@ -496,4 +496,90 @@ describe('RbacService', () => {
             ).rejects.toThrow(ForbiddenException);
         });
     });
+
+    // ─────────── Per-app role & permission scoping ───────────
+
+    describe('per-app RBAC scoping for multi-app accounts', () => {
+        it('scopes getUserRoleCodes to global + requested appCode and keeps console unscoped', async () => {
+            const andWhere = jest.fn().mockReturnThis();
+            const getRawMany = jest.fn().mockResolvedValue([
+                { code: 'DEVELOPER' },
+                { code: 'CLINIC_ADMIN' },
+            ]);
+            userRoleRepo.createQueryBuilder.mockReturnValue({
+                innerJoin: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere,
+                select: jest.fn().mockReturnThis(),
+                getRawMany,
+            });
+
+            const clinicRoles = await service.getUserRoleCodes('u-1', 'clinic-app');
+            expect(clinicRoles).toEqual(['DEVELOPER', 'CLINIC_ADMIN']);
+            expect(andWhere).toHaveBeenCalledWith(
+                '(r.app_code IS NULL OR r.app_code = :appCode)',
+                { appCode: 'clinic-app' },
+            );
+
+            andWhere.mockClear();
+            await service.getUserRoleCodes('u-1', 'angkorgate-console');
+            expect(andWhere).not.toHaveBeenCalled();
+        });
+
+        it('getUserAppRoleCodes returns strictly app-scoped roles and [] for console', async () => {
+            const andWhere = jest.fn().mockReturnThis();
+            const getRawMany = jest.fn().mockResolvedValue([{ code: 'CLINIC_ADMIN' }]);
+            userRoleRepo.createQueryBuilder.mockReturnValue({
+                innerJoin: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere,
+                select: jest.fn().mockReturnThis(),
+                getRawMany,
+            });
+
+            const appOnly = await service.getUserAppRoleCodes('u-1', 'clinic-app');
+            expect(appOnly).toEqual(['CLINIC_ADMIN']);
+            expect(andWhere).toHaveBeenCalledWith('r.app_code = :appCode', {
+                appCode: 'clinic-app',
+            });
+
+            expect(await service.getUserAppRoleCodes('u-1', 'angkorgate-console')).toEqual([]);
+        });
+
+        it('scopes getUserPermissions role perms and overrides to global + appCode', async () => {
+            const roleAndWhere = jest.fn().mockReturnThis();
+            const overrideAndWhere = jest.fn().mockReturnThis();
+            rolePermRepo.createQueryBuilder.mockReturnValue({
+                innerJoin: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere: roleAndWhere,
+                select: jest.fn().mockReturnThis(),
+                getRawMany: jest.fn().mockResolvedValue([
+                    { code: 'clinic:patients:read' },
+                    { code: 'clinic:patients:delete' },
+                ]),
+            });
+            overrideRepo.createQueryBuilder.mockReturnValue({
+                innerJoin: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere: overrideAndWhere,
+                select: jest.fn().mockReturnThis(),
+                getRawMany: jest.fn().mockResolvedValue([
+                    { code: 'clinic:reports:export', effect: 'GRANT' },
+                    { code: 'clinic:patients:delete', effect: 'REVOKE' },
+                ]),
+            });
+
+            const perms = await service.getUserPermissions('u-1', 'clinic-app');
+            expect(perms.sort()).toEqual(['clinic:patients:read', 'clinic:reports:export']);
+            expect(roleAndWhere).toHaveBeenCalledWith(
+                '(r.app_code IS NULL OR r.app_code = :appCode)',
+                { appCode: 'clinic-app' },
+            );
+            expect(overrideAndWhere).toHaveBeenCalledWith(
+                '(p.app_code IS NULL OR p.app_code = :appCode)',
+                { appCode: 'clinic-app' },
+            );
+        });
+    });
 });

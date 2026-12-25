@@ -26,6 +26,15 @@ import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.d
 import { TenantScopeService, type ResolvedActorScope } from '../../tenants/tenant-scope.service';
 
 const PLATFORM_RESERVED_ROLE_CODES = new Set(['SUPER_ADMIN', 'ADMIN', 'DEVELOPER']);
+export const PLATFORM_CONSOLE_APP_CODE = 'angkorgate-console';
+
+function normalizeScopedAppCode(appCode?: string | null): string | undefined {
+    const trimmed = appCode?.trim();
+    if (!trimmed || trimmed === PLATFORM_CONSOLE_APP_CODE) {
+        return undefined;
+    }
+    return trimmed;
+}
 
 @Injectable()
 export class RbacService {
@@ -146,23 +155,41 @@ export class RbacService {
     }
 
     /** Public resolution API (effective permissions and roles) */
-    async getUserPermissions(userId: string): Promise<string[]> {
+    async getUserPermissions(userId: string, appCode?: string): Promise<string[]> {
+        const scopedAppCode = normalizeScopedAppCode(appCode);
         const fetcher = async () => {
-            const rolePerms = await this.rolePermRepo
+            const rolePermsQb = this.rolePermRepo
                 .createQueryBuilder('rp')
                 .innerJoin('rp.permission', 'p')
                 .innerJoin('rp.role', 'r')
                 .innerJoin('user_roles', 'ur', 'ur.role_id = r.id')
                 .where('ur.user_id = :userId', { userId })
-                .select('p.code', 'code')
-                .getRawMany<{ code: string }>();
+                .select('p.code', 'code');
 
-            const overrides = await this.overrideRepo
+            if (scopedAppCode) {
+                rolePermsQb.andWhere('(r.app_code IS NULL OR r.app_code = :appCode)', {
+                    appCode: scopedAppCode,
+                });
+            }
+
+            const rolePerms = await rolePermsQb.getRawMany<{ code: string }>();
+
+            const overridesQb = this.overrideRepo
                 .createQueryBuilder('o')
                 .innerJoin('o.permission', 'p')
                 .where('o.user_id = :userId', { userId })
-                .select(['p.code AS code', 'o.effect AS effect'])
-                .getRawMany<{ code: string; effect: OverrideEffect }>();
+                .select(['p.code AS code', 'o.effect AS effect']);
+
+            if (scopedAppCode) {
+                overridesQb.andWhere('(p.app_code IS NULL OR p.app_code = :appCode)', {
+                    appCode: scopedAppCode,
+                });
+            }
+
+            const overrides = await overridesQb.getRawMany<{
+                code: string;
+                effect: OverrideEffect;
+            }>();
 
             const set = new Set(rolePerms.map((r) => r.code));
             for (const ov of overrides) {
@@ -174,36 +201,76 @@ export class RbacService {
             return Array.from(set);
         };
 
+        const cacheKey = scopedAppCode
+            ? `rbac:perms:${userId}:app:${scopedAppCode}`
+            : `rbac:perms:${userId}`;
+
         if (this.cache) {
-            return this.cache.wrap(`rbac:perms:${userId}`, fetcher, 300);
+            return this.cache.wrap(cacheKey, fetcher, 300);
         }
         return fetcher();
     }
 
-    async getUserRoleCodes(userId: string): Promise<string[]> {
+    async getUserRoleCodes(userId: string, appCode?: string): Promise<string[]> {
+        const scopedAppCode = normalizeScopedAppCode(appCode);
+        const fetcher = async () => {
+            const qb = this.userRoleRepo
+                .createQueryBuilder('ur')
+                .innerJoin('ur.role', 'r')
+                .where('ur.user_id = :userId', { userId })
+                .select('r.code', 'code');
+
+            if (scopedAppCode) {
+                qb.andWhere('(r.app_code IS NULL OR r.app_code = :appCode)', {
+                    appCode: scopedAppCode,
+                });
+            }
+
+            const rows = await qb.getRawMany<{ code: string }>();
+            return rows.map((r) => r.code);
+        };
+
+        const cacheKey = scopedAppCode
+            ? `rbac:roles:${userId}:app:${scopedAppCode}`
+            : `rbac:roles:${userId}`;
+
+        if (this.cache) {
+            return this.cache.wrap(cacheKey, fetcher, 300);
+        }
+        return fetcher();
+    }
+
+    /** Returns only roles strictly scoped to `appCode` (excludes global roles). */
+    async getUserAppRoleCodes(userId: string, appCode: string): Promise<string[]> {
+        const scopedAppCode = normalizeScopedAppCode(appCode);
+        if (!scopedAppCode) {
+            return [];
+        }
         const fetcher = async () => {
             const rows = await this.userRoleRepo
                 .createQueryBuilder('ur')
                 .innerJoin('ur.role', 'r')
                 .where('ur.user_id = :userId', { userId })
+                .andWhere('r.app_code = :appCode', { appCode: scopedAppCode })
                 .select('r.code', 'code')
                 .getRawMany<{ code: string }>();
             return rows.map((r) => r.code);
         };
 
+        const cacheKey = `rbac:roles:${userId}:app-only:${scopedAppCode}`;
         if (this.cache) {
-            return this.cache.wrap(`rbac:roles:${userId}`, fetcher, 300);
+            return this.cache.wrap(cacheKey, fetcher, 300);
         }
         return fetcher();
     }
 
-    async hasPermission(userId: string, permissionCode: string): Promise<boolean> {
-        const perms = await this.getUserPermissions(userId);
+    async hasPermission(userId: string, permissionCode: string, appCode?: string): Promise<boolean> {
+        const perms = await this.getUserPermissions(userId, appCode);
         return perms.includes(permissionCode);
     }
 
-    async hasRole(userId: string, roleCode: string): Promise<boolean> {
-        const roles = await this.getUserRoleCodes(userId);
+    async hasRole(userId: string, roleCode: string, appCode?: string): Promise<boolean> {
+        const roles = await this.getUserRoleCodes(userId, appCode);
         return roles.includes(roleCode);
     }
 
@@ -778,7 +845,7 @@ export class RbacService {
                 assignedBy: assignedBy ?? null,
             }),
         );
-        await this.cache?.delByPattern(`rbac:*:${userId}`);
+        await this.cache?.delByPattern(`rbac:*:${userId}*`);
     }
 
     async replaceUserRoles(
@@ -829,12 +896,12 @@ export class RbacService {
                     ),
                 );
             }
-            await this.cache?.delByPattern(`rbac:*:${userId}`);
+            await this.cache?.delByPattern(`rbac:*:${userId}*`);
             return;
         }
         await this.userRoleRepo.delete({ userId });
         if (roles.length === 0) {
-            await this.cache?.delByPattern(`rbac:*:${userId}`);
+            await this.cache?.delByPattern(`rbac:*:${userId}*`);
             return;
         }
         await this.userRoleRepo.save(
@@ -846,7 +913,7 @@ export class RbacService {
                 }),
             ),
         );
-        await this.cache?.delByPattern(`rbac:*:${userId}`);
+        await this.cache?.delByPattern(`rbac:*:${userId}*`);
     }
 
     async revokeRoleFromUser(
@@ -864,7 +931,7 @@ export class RbacService {
             }
         }
         await this.userRoleRepo.delete({ userId, roleId: role.id });
-        await this.cache?.delByPattern(`rbac:*:${userId}`);
+        await this.cache?.delByPattern(`rbac:*:${userId}*`);
     }
 
     /** User-specific permission overrides */
@@ -883,7 +950,7 @@ export class RbacService {
             { userId, permissionId: perm.id, effect },
             ['userId', 'permissionId'],
         );
-        await this.cache?.delByPattern(`rbac:*:${userId}`);
+        await this.cache?.delByPattern(`rbac:*:${userId}*`);
     }
 
     async clearUserPermissionOverride(
@@ -897,7 +964,7 @@ export class RbacService {
             await this.tenantScope.assertUserManageAccess(scope, userId);
         }
         await this.overrideRepo.delete({ userId, permissionId: perm.id });
-        await this.cache?.delByPattern(`rbac:*:${userId}`);
+        await this.cache?.delByPattern(`rbac:*:${userId}*`);
     }
 
     async getUserOverrides(

@@ -505,6 +505,9 @@ export class UsersService {
         });
 
         await Promise.allSettled([
+            typeof this.cache?.delByPattern === 'function'
+                ? this.cache.delByPattern(`rbac:*:${id}*`)
+                : Promise.resolve(),
             this.cache?.del(`rbac:perms:${id}`),
             this.cache?.del(`rbac:roles:${id}`),
         ]);
