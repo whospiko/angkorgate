@@ -22,6 +22,7 @@ export interface AngkorGateUser {
   phoneVerified?: boolean;
   employee?: AngkorGateEmployeeClaim | null;
   roles: string[];
+  appRoles?: string[];
   permissions: string[];
   claims: Record<string, unknown>;
 }

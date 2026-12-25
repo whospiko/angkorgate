@@ -730,6 +730,13 @@ export function claimsToAngkorGateUser(
     roles: normalizeStringArray(
       claims.roles ?? claims["https://angkorgate.com/roles"]
     ),
+    appRoles:
+      claims.app_roles !== undefined ||
+      claims["https://angkorgate.com/app_roles"] !== undefined
+        ? normalizeStringArray(
+            claims.app_roles ?? claims["https://angkorgate.com/app_roles"]
+          )
+        : undefined,
     permissions: normalizeStringArray(
       claims.permissions ?? claims["https://angkorgate.com/permissions"]
     ),
