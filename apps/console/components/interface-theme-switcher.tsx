@@ -14,13 +14,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { useInterfaceTheme } from "@/components/theme-provider"
+import { useInterfaceFont, useInterfaceTheme } from "@/components/theme-provider"
 import {
   RiCheckLine,
+  RiFontFamily,
   RiMoonLine,
   RiPaletteLine,
   RiSunLine,
 } from "@remixicon/react"
+import { UI_FONTS } from "@/lib/ui-fonts"
 import { UI_THEMES, type UiThemeDefinition } from "@/lib/ui-themes"
 
 const emptySubscribe = () => () => {}
@@ -75,6 +77,7 @@ export function InterfaceThemeSwitcher({
   align?: "start" | "center" | "end"
 }) {
   const { uiTheme, setUiTheme, themes } = useInterfaceTheme()
+  const { uiFont, setUiFont } = useInterfaceFont()
   const { isDark, setTheme } = useMountedAndMode()
   const activeDef = themes.find((t) => t.id === uiTheme) ?? themes[0]
 
@@ -97,7 +100,7 @@ export function InterfaceThemeSwitcher({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align={align}
-        className="w-72 rounded-none border-border bg-popover p-1.5 shadow-none"
+        className="max-h-[85vh] w-72 overflow-y-auto rounded-none border-border bg-popover p-1.5 shadow-none"
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex items-center justify-between px-2 py-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -176,6 +179,43 @@ export function InterfaceThemeSwitcher({
               </DropdownMenuItem>
             )
           })}
+        </DropdownMenuGroup>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex items-center gap-1.5 px-2 py-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+            <RiFontFamily className="size-3.5 text-primary" />
+            <span>Font Style</span>
+          </DropdownMenuLabel>
+          <div className="grid grid-cols-2 gap-1 px-1.5 pb-1.5">
+            {UI_FONTS.map((font) => {
+              const active = font.id === uiFont
+              return (
+                <button
+                  key={font.id}
+                  type="button"
+                  onClick={() => setUiFont(font.id)}
+                  className={cn(
+                    "flex cursor-pointer items-center justify-between gap-1 rounded-none border px-2 py-1.5 text-left transition-colors",
+                    active
+                      ? "border-primary/50 bg-primary/15 font-semibold text-foreground"
+                      : "border-border/60 bg-background/60 text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <span
+                    className="truncate text-[11px]"
+                    style={{ fontFamily: font.cssStack }}
+                  >
+                    {font.name.replace(" Sans", "")}
+                  </span>
+                  {active && (
+                    <RiCheckLine className="size-3 shrink-0 text-primary" />
+                  )}
+                </button>
+              )
+            })}
+          </div>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
