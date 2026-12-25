@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { AuditService } from '../../audit/services/audit.service';
 import { RbacService } from '../../rbac/services/rbac.service';
+import { TenantsService } from '../../tenants/tenants.service';
 import { User } from '../../users/entities/user.entity';
 import {
     DeveloperRequest,
@@ -52,6 +53,21 @@ const DEVELOPER_ELIGIBLE_EXISTING_ROLES = new Set([
     'SUPER_ADMIN',
 ]);
 
+const RESERVED_WORKSPACE_SLUGS = new Set(['all', '_global', 'global', 'default']);
+
+export function buildWorkspaceSlugFromName(name: string): string {
+    const base = name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48);
+    if (!base || RESERVED_WORKSPACE_SLUGS.has(base)) {
+        return `dev-${Math.random().toString(36).slice(2, 8)}`;
+    }
+    return base;
+}
+
 @Injectable()
 export class DeveloperRequestsService {
     constructor(
@@ -63,6 +79,8 @@ export class DeveloperRequestsService {
         private readonly notifications: InAppNotificationsService,
         @Optional()
         private readonly audit?: AuditService,
+        @Optional()
+        private readonly tenantsService?: TenantsService,
     ) {}
 
     async getMyStatus(userId: string): Promise<MyDeveloperRequestStatusDto> {
@@ -258,22 +276,59 @@ export class DeveloperRequestsService {
             reviewerId,
         );
 
+        let createdWorkspace: { id: string; slug: string; name: string } | null = null;
+        if (request.organizationName?.trim() && this.tenantsService) {
+            const workspaceName = request.organizationName.trim().slice(0, 120);
+            const baseSlug = buildWorkspaceSlugFromName(workspaceName);
+            const candidateSlugs = [
+                baseSlug,
+                `${baseSlug.slice(0, 42)}-${Date.now().toString(36).slice(-5)}`,
+            ];
+            for (const slug of candidateSlugs) {
+                try {
+                    const ws = await this.tenantsService.create(
+                        {
+                            name: workspaceName,
+                            slug,
+                            description: request.intendedApp
+                                ? `Starter developer workspace for ${request.intendedApp}`
+                                : 'Starter developer workspace',
+                        },
+                        request.userId,
+                        ['DEVELOPER'],
+                    );
+                    createdWorkspace = { id: ws.id, slug: ws.slug, name: ws.name };
+                    break;
+                } catch (err) {
+                    if (err instanceof ConflictException) {
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+
         request.status = 'APPROVED';
         request.reviewedByUserId = reviewerId;
         request.reviewedAt = new Date();
         request.reviewNote = dto?.reviewNote?.trim() || null;
         const saved = await this.requestRepo.save(request);
 
+        const baseApprovalMsg = createdWorkspace
+            ? `Your Developer account is ready! Starter workspace "${createdWorkspace.name}" (${createdWorkspace.slug}) has been created for you as OWNER — you can now register your own apps.`
+            : 'Your account now has DEVELOPER access — you can create your own workspaces, register OIDC apps, and manage API keys.';
+
         await this.notifications.notifyUser(request.userId, {
             type: 'DEVELOPER_REQUEST_APPROVED',
             title: 'Developer Account Approved',
             message: saved.reviewNote
-                ? `Your request was approved: ${saved.reviewNote}`
-                : 'Your account now has DEVELOPER access to API keys, apps, and webhooks.',
-            href: '/dashboard',
+                ? `${baseApprovalMsg} Note: ${saved.reviewNote}`
+                : baseApprovalMsg,
+            href: createdWorkspace ? '/tenants' : '/dashboard',
             metadata: {
                 requestId: saved.id,
                 reviewedByUserId: reviewerId,
+                ...(createdWorkspace ? { workspace: createdWorkspace } : {}),
             },
         });
 
@@ -285,6 +340,7 @@ export class DeveloperRequestsService {
             newValue: {
                 userId: saved.userId,
                 grantedRole: 'DEVELOPER',
+                createdWorkspaceSlug: createdWorkspace?.slug ?? null,
                 reviewNote: saved.reviewNote,
             },
         });

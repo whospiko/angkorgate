@@ -4,9 +4,13 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { createMockRepository } from '../../../test/mocks/repository.mock';
 import { AuditService } from '../../audit/services/audit.service';
 import { RbacService } from '../../rbac/services/rbac.service';
+import { TenantsService } from '../../tenants/tenants.service';
 import { User } from '../../users/entities/user.entity';
 import { DeveloperRequest } from '../entities/developer-request.entity';
-import { DeveloperRequestsService } from './developer-requests.service';
+import {
+    DeveloperRequestsService,
+    buildWorkspaceSlugFromName,
+} from './developer-requests.service';
 import { InAppNotificationsService } from './in-app-notifications.service';
 
 describe('DeveloperRequestsService', () => {
@@ -16,6 +20,7 @@ describe('DeveloperRequestsService', () => {
     let rbacService: { getUserRoleCodes: jest.Mock; assignRoleToUser: jest.Mock };
     let notifications: { notifyAdmins: jest.Mock; notifyUser: jest.Mock };
     let audit: { log: jest.Mock };
+    let tenantsService: { create: jest.Mock };
 
     beforeEach(async () => {
         requestRepo = createMockRepository<DeveloperRequest>();
@@ -31,6 +36,13 @@ describe('DeveloperRequestsService', () => {
         audit = {
             log: jest.fn().mockResolvedValue(undefined),
         };
+        tenantsService = {
+            create: jest.fn().mockResolvedValue({
+                id: 'ws-1',
+                slug: 'krongdevs-workspace',
+                name: 'KrongDevs Workspace',
+            }),
+        };
 
         const module = await Test.createTestingModule({
             providers: [
@@ -40,6 +52,7 @@ describe('DeveloperRequestsService', () => {
                 { provide: RbacService, useValue: rbacService },
                 { provide: InAppNotificationsService, useValue: notifications },
                 { provide: AuditService, useValue: audit },
+                { provide: TenantsService, useValue: tenantsService },
             ],
         }).compile();
 
@@ -99,6 +112,8 @@ describe('DeveloperRequestsService', () => {
             id: 'req-1',
             userId: 'u-guest',
             status: 'PENDING',
+            organizationName: 'KrongDevs Workspace',
+            intendedApp: 'clinic-app',
         });
         requestRepo.save.mockImplementation(async (entity) => entity);
 
@@ -112,13 +127,23 @@ describe('DeveloperRequestsService', () => {
             'DEVELOPER',
             'admin-1',
         );
+        expect(tenantsService.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                name: 'KrongDevs Workspace',
+                slug: 'krongdevs-workspace',
+            }),
+            'u-guest',
+            ['DEVELOPER'],
+        );
         expect(notifications.notifyUser).toHaveBeenCalledWith(
             'u-guest',
             expect.objectContaining({
                 type: 'DEVELOPER_REQUEST_APPROVED',
-                href: '/dashboard',
+                href: '/tenants',
             }),
         );
+        expect(buildWorkspaceSlugFromName('KrongDevs Workspace')).toBe('krongdevs-workspace');
+        expect(buildWorkspaceSlugFromName('default')).toMatch(/^dev-/);
     });
 
     it('rejects a pending request with note and prevents double review', async () => {
