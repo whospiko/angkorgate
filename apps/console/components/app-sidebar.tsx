@@ -83,6 +83,11 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
         requiredPermissions: ["user:read"],
       },
       {
+        title: "Developer requests",
+        url: "/developer-requests",
+        requiredRoles: ["SUPER_ADMIN", "ADMIN"],
+      },
+      {
         title: "Roles & admins",
         url: "/rbac",
         requiredPermissions: ["role:read", "permission:read"],
@@ -235,6 +240,7 @@ export interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   } | null
   userPermissions?: string[]
   pendingLeaveCount?: number
+  pendingDeveloperRequestsCount?: number
   signedInAccounts?: SignedInAccountSummary[]
   signinPortalHref?: string
 }
@@ -243,6 +249,7 @@ export function AppSidebar({
   currentUser,
   userPermissions = [],
   pendingLeaveCount = 0,
+  pendingDeveloperRequestsCount = 0,
   signedInAccounts = [],
   signinPortalHref = "/login",
   ...props
@@ -280,6 +287,16 @@ export function AppSidebar({
       )
       .map((group) => {
         const scoped = activePortal !== "all" ? { ...group, isActive: true } : group
+        if (scoped.key === "identity" && pendingDeveloperRequestsCount > 0) {
+          return {
+            ...scoped,
+            items: scoped.items.map((item) =>
+              item.url === "/developer-requests"
+                ? { ...item, badge: pendingDeveloperRequestsCount }
+                : item
+            ),
+          }
+        }
         if (scoped.key !== "hr") return scoped
         return {
           ...scoped,
@@ -295,6 +312,7 @@ export function AppSidebar({
     branding?.enableErpHrModules,
     branding?.sidebarGroupRoles,
     pendingLeaveCount,
+    pendingDeveloperRequestsCount,
     portalMeta.groupKeys,
     userPermissions,
     userRoles,

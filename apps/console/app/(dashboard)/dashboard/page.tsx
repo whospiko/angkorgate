@@ -9,6 +9,7 @@ import {
   RiArrowRightLine,
   RiBriefcase4Line,
   RiCalendarCheckLine,
+  RiCodeBoxLine,
   RiFileList3Line,
   RiGlobalLine,
   RiKey2Line,
@@ -19,8 +20,12 @@ import {
   RiShieldUserLine,
   RiUserLine,
 } from "@remixicon/react"
-import { getCurrentUserPermissions } from "@/features/auth"
+import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
 import { getEmployees, getLeaveRequests } from "@/features/employees"
+import {
+  DashboardDeveloperRequestsCard,
+  listDeveloperRequestsAction,
+} from "@/features/developer-requests"
 import { getApps } from "@/features/apps"
 import { getUsers } from "@/features/users"
 import { getAuditLogs } from "@/features/audit"
@@ -39,7 +44,13 @@ interface QuickTaskItem {
 }
 
 export default async function DashboardPage() {
-  const userPermissions = await getCurrentUserPermissions()
+  const [currentUser, userPermissions] = await Promise.all([
+    getCurrentUser(),
+    getCurrentUserPermissions(),
+  ])
+  const isPlatformAdmin = (currentUser?.roles ?? []).some((r) =>
+    ["SUPER_ADMIN", "ADMIN"].includes(r.toUpperCase())
+  )
   const canApps = userPermissions.includes("app:read")
   const canManageApps = userPermissions.includes("app:write")
   const canUsers = userPermissions.includes("user:read")
@@ -51,8 +62,15 @@ export default async function DashboardPage() {
   const canHr = userPermissions.includes("employee:read")
   const canApiKeys = userPermissions.includes("apikey:read")
 
-  const [branding, apps, usersData, auditData, employeesData, pendingLeaves] =
-    await Promise.all([
+  const [
+    branding,
+    apps,
+    usersData,
+    auditData,
+    employeesData,
+    pendingLeaves,
+    pendingDevRequests,
+  ] = await Promise.all([
       getBranding(),
       canApps ? getApps().catch(() => []) : Promise.resolve([]),
       canUsers
@@ -66,6 +84,9 @@ export default async function DashboardPage() {
         : Promise.resolve({ items: [], total: 0 }),
       canHr
         ? getLeaveRequests({ status: "PENDING" }).catch(() => [])
+        : Promise.resolve([]),
+      isPlatformAdmin
+        ? listDeveloperRequestsAction("PENDING").catch(() => [])
         : Promise.resolve([]),
     ])
 
@@ -195,6 +216,30 @@ export default async function DashboardPage() {
           </>
         }
       />
+
+      {pendingDevRequests.length > 0 && (
+        <Link
+          href="/developer-requests"
+          className="flex items-center justify-between rounded-none border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs shadow-none transition-colors hover:bg-amber-500/15"
+        >
+          <div className="flex items-center gap-2.5">
+            <RiCodeBoxLine className="size-4 text-amber-600 dark:text-amber-400" />
+            <span>
+              <strong className="font-semibold">
+                {pendingDevRequests.length} pending developer account request(s)
+              </strong>{" "}
+              awaiting admin approval
+            </span>
+          </div>
+          <span className="font-medium text-amber-700 dark:text-amber-400">
+            Review &amp; approve →
+          </span>
+        </Link>
+      )}
+
+      {isPlatformAdmin && pendingDevRequests.length > 0 && (
+        <DashboardDeveloperRequestsCard initialItems={pendingDevRequests} />
+      )}
 
       {pendingLeaves.length > 0 && (
         <Link

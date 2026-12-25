@@ -68,7 +68,7 @@ export const PORTALS: PortalDefinition[] = [
     includeSecondaryHealth: false,
     accentClass: "text-blue-600 bg-blue-500/10 border-blue-500/20",
     badgeClass: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-    routePrefixes: ["/users", "/rbac", "/apps", "/tenants", "/oauth-providers", "/oidc"],
+    routePrefixes: ["/users", "/developer-requests", "/rbac", "/apps", "/tenants", "/oauth-providers", "/oidc"],
   },
   {
     id: "operations",

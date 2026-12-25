@@ -7,6 +7,7 @@ import { AppContextProvider, getActiveAppCookie, getApps } from "@/features/apps
 import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
 import { getSignedInAccounts } from "@/features/auth/server/account-vault-server"
 import { getLeaveRequests } from "@/features/employees"
+import { getPendingDeveloperRequestsCountAction } from "@/features/developer-requests"
 import {
   getActiveTenantCookie,
   getTenants,
@@ -70,11 +71,22 @@ export default async function DashboardLayout({
       launchUrl: (app.homeUrl?.trim() || app.rootUrl?.trim()) as string,
     }))
 
+  const userRoles = currentUser.roles || []
+  const isPlatformAdmin = userRoles.some((r) => {
+    const upper = r.toUpperCase()
+    return upper === "SUPER_ADMIN" || upper === "ADMIN"
+  })
+
   const canReadEmployees = userPermissions.includes("employee:read")
-  const pendingLeaveRequests =
-    branding.enableErpHrModules !== false && canReadEmployees
-      ? await getLeaveRequests({ status: "PENDING" })
-      : []
+  const [pendingLeaveRequests, pendingDeveloperRequestsCount] =
+    await Promise.all([
+      branding.enableErpHrModules !== false && canReadEmployees
+        ? getLeaveRequests({ status: "PENDING" })
+        : Promise.resolve([]),
+      isPlatformAdmin
+        ? getPendingDeveloperRequestsCountAction()
+        : Promise.resolve(0),
+    ])
 
   // Enforce configurable dashboard access by role (default: ADMIN, supports multi-role)
   const allowedRoles =
@@ -82,11 +94,6 @@ export default async function DashboardLayout({
       ? branding.allowedDashboardRoles
       : ["ADMIN"]
 
-  const userRoles = currentUser.roles || []
-  const isPlatformAdmin = userRoles.some((r) => {
-    const upper = r.toUpperCase()
-    return upper === "SUPER_ADMIN" || upper === "ADMIN"
-  })
   const hasAccess = userRoles.some((r) =>
     allowedRoles.some((allowed) => allowed.toUpperCase() === r.toUpperCase())
   )
@@ -124,6 +131,7 @@ export default async function DashboardLayout({
               currentUser={currentUser}
               userPermissions={userPermissions}
               pendingLeaveCount={pendingLeaveRequests.length}
+              pendingDeveloperRequestsCount={pendingDeveloperRequestsCount}
               signedInAccounts={signedInAccounts}
               signinPortalHref={getSigninPortalHref("/login")}
             />
