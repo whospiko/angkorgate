@@ -25,6 +25,7 @@ import { ApiKeysModule } from './api-keys/api-keys.module';
 import { AppContextMiddleware } from './apps/middleware/app-context.middleware';
 import { TenantsModule } from './tenants/tenants.module';
 import { TenantContextMiddleware } from './tenants/middleware/tenant-context.middleware';
+import { DeveloperRequestsModule } from './developer-requests/developer-requests.module';
 import { OauthConfigService } from './oauth/services/oauth-config.service';
 import { DevBootstrapService } from './system/services/dev-bootstrap.service';
 import { isSqlite } from './common/utils/db-types.util';
@@ -91,6 +92,7 @@ import { MaintenanceMiddleware } from './system/middleware/maintenance.middlewar
     SystemModule,
     ApiKeysModule,
     TenantsModule,
+    DeveloperRequestsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
