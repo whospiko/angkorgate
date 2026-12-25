@@ -273,4 +273,67 @@ describe('OidcService', () => {
             login: { accountId: 'u-2', remember: true },
         });
     });
+
+    it('scopes roles, app_roles, and permissions claims to signing-in clientId for multi-app accounts', async () => {
+        await service.onModuleInit();
+        const getUserAppRoleCodes = jest.fn(async (_uid: string, appCode: string) =>
+            appCode === 'clinic-app' ? ['CLINIC_ADMIN'] : appCode === 'sc-app' ? ['SC_VIEWER'] : [],
+        );
+        (rbacService as any).getUserAppRoleCodes = getUserAppRoleCodes;
+
+        usersService.findById.mockResolvedValue({
+            id: 'user-multi',
+            email: 'hengkakada@krongdevs.org',
+            isEmailVerified: true,
+            phone: null,
+            isPhoneVerified: false,
+        });
+        rbacService.getUserRoleCodes.mockImplementation(async (_uid: string, appCode?: string) => {
+            if (appCode === 'clinic-app') return ['SUPER_ADMIN', 'CLINIC_ADMIN'];
+            if (appCode === 'sc-app') return ['SUPER_ADMIN', 'SC_VIEWER'];
+            return ['SUPER_ADMIN', 'CLINIC_ADMIN', 'SC_VIEWER'];
+        });
+        rbacService.getUserPermissions.mockImplementation(async (_uid: string, appCode?: string) => {
+            if (appCode === 'clinic-app') return ['clinic:read'];
+            if (appCode === 'sc-app') return ['sc:read'];
+            return ['clinic:read', 'sc:read'];
+        });
+        appsService.findByCode.mockResolvedValue({ appCode: 'clinic-app', rbacMode: 'CENTRALIZED' });
+
+        const findAccount = (service as any).savedConfiguration.findAccount;
+        const clinicAccount = await findAccount(
+            { oidc: { client: { clientId: 'clinic-app' } } },
+            'user-multi',
+        );
+        const clinicClaims = await clinicAccount.claims('id_token', 'openid roles permissions');
+        expect(clinicClaims.roles).toEqual(['SUPER_ADMIN', 'CLINIC_ADMIN']);
+        expect(clinicClaims.app_roles).toEqual(['CLINIC_ADMIN']);
+        expect(clinicClaims['https://angkorgate.com/app_roles']).toEqual(['CLINIC_ADMIN']);
+        expect(clinicClaims.permissions).toEqual(['clinic:read']);
+
+        const customizer = (service as any).savedConfiguration.formats.customizers.jwt;
+        const scPayload: Record<string, unknown> = {};
+        await customizer(
+            { oidc: { client: { clientId: 'sc-app' } } },
+            { accountId: 'user-multi', scope: 'openid roles permissions', clientId: 'sc-app' },
+            { payload: scPayload },
+        );
+        expect(scPayload.roles).toEqual(['SUPER_ADMIN', 'SC_VIEWER']);
+        expect(scPayload.app_roles).toEqual(['SC_VIEWER']);
+        expect(scPayload.permissions).toEqual(['sc:read']);
+
+        // Console client keeps full unscoped roles & permissions
+        const consolePayload: Record<string, unknown> = {};
+        await customizer(
+            { oidc: { client: { clientId: 'angkorgate-console' } } },
+            {
+                accountId: 'user-multi',
+                scope: 'openid roles permissions',
+                clientId: 'angkorgate-console',
+            },
+            { payload: consolePayload },
+        );
+        expect(consolePayload.roles).toEqual(['SUPER_ADMIN', 'CLINIC_ADMIN', 'SC_VIEWER']);
+        expect(consolePayload.app_roles).toBeUndefined();
+    });
 });

@@ -98,9 +98,22 @@ export class OidcService implements OnModuleInit {
             findAccount: async (ctx: KoaContextWithOIDC, id: string, token?: any) => {
                 const user = await this.usersService.findById(id);
                 if (!user) return undefined;
-                const roles = await this.rbacService.getUserRoleCodes(id);
-                const permissions = await this.rbacService.getUserPermissions(id);
                 const clientId = token?.clientId || ctx?.oidc?.client?.clientId;
+                const scopedAppCode =
+                    clientId && clientId !== 'angkorgate-console'
+                        ? clientId
+                        : undefined;
+                const roles = scopedAppCode
+                    ? await this.rbacService.getUserRoleCodes(id, scopedAppCode)
+                    : await this.rbacService.getUserRoleCodes(id);
+                const appRoles =
+                    scopedAppCode &&
+                    typeof this.rbacService.getUserAppRoleCodes === 'function'
+                        ? await this.rbacService.getUserAppRoleCodes(id, scopedAppCode)
+                        : undefined;
+                const permissions = scopedAppCode
+                    ? await this.rbacService.getUserPermissions(id, scopedAppCode)
+                    : await this.rbacService.getUserPermissions(id);
                 const clientApp = clientId ? await this.appsService.findByCode(clientId) : null;
                 const rbacMode: AppRbacMode = clientApp?.rbacMode === 'CENTRALIZED' ? 'CENTRALIZED' : 'APP_LOCAL';
                 const dataSource = this.dataSource;
@@ -164,6 +177,10 @@ export class OidcService implements OnModuleInit {
                         if (shouldIncludeAll || scopeList.includes('roles')) {
                             claimsObj.roles = roles;
                             claimsObj['https://angkorgate.com/roles'] = roles;
+                            if (appRoles !== undefined) {
+                                claimsObj.app_roles = appRoles;
+                                claimsObj['https://angkorgate.com/app_roles'] = appRoles;
+                            }
                         }
 
                         if (
@@ -239,6 +256,8 @@ export class OidcService implements OnModuleInit {
                     'preferred_username',
                     'picture',
                     'roles',
+                    'app_roles',
+                    'https://angkorgate.com/app_roles',
                     'permissions',
                     'https://angkorgate.com/permissions',
                     'rbac_mode',
@@ -251,6 +270,8 @@ export class OidcService implements OnModuleInit {
                 roles: [
                     'roles',
                     'https://angkorgate.com/roles',
+                    'app_roles',
+                    'https://angkorgate.com/app_roles',
                     'rbac_mode',
                     'https://angkorgate.com/rbac_mode',
                     'permissions',
@@ -363,12 +384,29 @@ export class OidcService implements OnModuleInit {
                             const tokenScope = token.scope ? String(token.scope).split(' ') : [];
                             const shouldIncludeAll = tokenScope.length === 0;
                             const clientId = token?.clientId || ctx?.oidc?.client?.clientId;
+                            const scopedAppCode =
+                                clientId && clientId !== 'angkorgate-console'
+                                    ? clientId
+                                    : undefined;
                             const rbacMode = await this.resolveClientRbacMode(clientId);
 
                             if (shouldIncludeAll || tokenScope.includes('roles')) {
-                                const roles = await this.rbacService.getUserRoleCodes(token.accountId);
+                                const roles = scopedAppCode
+                                    ? await this.rbacService.getUserRoleCodes(token.accountId, scopedAppCode)
+                                    : await this.rbacService.getUserRoleCodes(token.accountId);
                                 jwt.payload.roles = roles;
                                 jwt.payload['https://angkorgate.com/roles'] = roles;
+                                if (
+                                    scopedAppCode &&
+                                    typeof this.rbacService.getUserAppRoleCodes === 'function'
+                                ) {
+                                    const appRoles = await this.rbacService.getUserAppRoleCodes(
+                                        token.accountId,
+                                        scopedAppCode,
+                                    );
+                                    jwt.payload.app_roles = appRoles;
+                                    jwt.payload['https://angkorgate.com/app_roles'] = appRoles;
+                                }
                             }
 
                             if (shouldIncludeAll || tokenScope.includes('roles') || tokenScope.includes('permissions')) {
@@ -381,7 +419,9 @@ export class OidcService implements OnModuleInit {
                                 tokenScope.includes('permissions') ||
                                 rbacMode === 'CENTRALIZED'
                             ) {
-                                const permissions = await this.rbacService.getUserPermissions(token.accountId);
+                                const permissions = scopedAppCode
+                                    ? await this.rbacService.getUserPermissions(token.accountId, scopedAppCode)
+                                    : await this.rbacService.getUserPermissions(token.accountId);
                                 jwt.payload.permissions = permissions;
                                 jwt.payload['https://angkorgate.com/permissions'] = permissions;
                             }
