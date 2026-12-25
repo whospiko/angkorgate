@@ -269,7 +269,13 @@ export function UserDetailTabsView({
 
         {/* Assign Tab Content */}
         <TabsContent value="assign" className="mt-0 space-y-4 focus-visible:outline-none">
-          <UserAssignTab user={user} allRoles={allRoles} allPermissions={allPermissions} />
+          <UserAssignTab
+            user={user}
+            allRoles={allRoles}
+            allPermissions={allPermissions}
+            allApps={allApps}
+            assignedApps={assignedApps}
+          />
         </TabsContent>
 
         {/* Applications Tab Content */}
