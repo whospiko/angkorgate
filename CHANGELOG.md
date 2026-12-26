@@ -10,6 +10,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.4] - 2026-12-26
+
+### Added
+- **Cross-Browser Global Theme, Color Mode & Font Synchronization (`apps/core`, `apps/console`)**:
+  - Persisted global `uiTheme`, `uiFont`, `uiMonoFont`, and `colorMode` (`light` | `dark` | `system`) on `system_configs` with PostgreSQL migration `1700000049000-AddAppearanceSettingsToSystemConfig`, DTO validation, and unit tests.
+  - Updated `apps/console/app/layout.tsx` to load authoritative global appearance settings on SSR with pre-paint preload scripts that overwrite stale `localStorage` values across every browser, sign-in page, and portal.
+  - Added `<GlobalAppearanceSync />` and `<GlobalAppearanceAdminFlag />` combining `BroadcastChannel` cross-tab updates with focus/visibility/periodic server sync, restricting backend persistence strictly to authenticated `SUPER_ADMIN` / `ADMIN` sessions.
+  - Wired `InterfaceThemeSwitcher`, `InterfaceThemeGallery` (with `System` mode), `SiteHeader`, `NavUser`, `AccountPortalShell`, `CommandPalette`, `D` hotkey, and `ContentManagementForm` (`Synced Globally`) to the unified global appearance store.
+- **Typography & Font Switcher (`apps/console`)**:
+  - Added curated UI fonts (`google-sans`, `inter`, `geist`, `plus-jakarta`, `ibm-plex`, `kantumruy-pro`) and monospace fonts (`jetbrains-mono`, `geist-mono`, `fira-code`, `ibm-plex-mono`) in `lib/ui-fonts.ts`, `<InterfaceFontGallery />`, `/settings/content`, and Command Palette with SSR and unit tests.
+- **App-Scoped RBAC Roles & OIDC Claims (`apps/core`, `apps/console`, `packages/react`, `packages/next`)**:
+  - Scoped RBAC role/permission queries per app with wildcard cache invalidation, emitted app-scoped `roles`, `app_roles`, and `permissions` in OIDC claims and JWTs, exposed optional `appRoles` in `@angkorgate/react` and `@angkorgate/nextjs`, and grouped role assignments by app scope with token claim preview in `UserAssignTab`.
+- **Developer Access Requests & In-App Notifications (`apps/core`, `apps/console`)**:
+  - Added `developer_requests` and `app_notifications` entities, APIs, migration, auto-creation of a starter workspace as `OWNER` on approval, Account Portal request flow, Admin approval queue, dashboard/sidebar integration, and header `<NotificationBell />`.
+
+### Fixed
+- **2-Step Verification (MFA) Login Flow (`apps/console`)**:
+  - Handled `mfaRequired` challenges with `/auth/login/mfa` server actions and added 2-Step Verification forms across all login templates and OIDC login.
+
+---
+
 ## [0.9.3] - 2026-12-24
 
 ### Added
