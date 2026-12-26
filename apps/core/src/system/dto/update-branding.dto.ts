@@ -19,13 +19,25 @@ import {
     type ValidatorConstraintInterface,
 } from 'class-validator';
 import {
+    COLOR_MODE_IDS,
+    DEFAULT_COLOR_MODE,
     DEFAULT_LOGIN_TEMPLATE,
+    DEFAULT_UI_FONT,
+    DEFAULT_UI_MONO_FONT,
+    DEFAULT_UI_THEME,
     LOGIN_TEMPLATE_IDS,
     LOGO_SIZE_MAX,
     LOGO_SIZE_MIN,
     SIDEBAR_LOGO_SIZE_MAX,
     SIDEBAR_LOGO_SIZE_MIN,
+    UI_FONT_IDS,
+    UI_MONO_FONT_IDS,
+    UI_THEME_IDS,
+    type ColorModeId,
     type LoginTemplateId,
+    type UiFontId,
+    type UiMonoFontId,
+    type UiThemeId,
 } from '../branding.constants';
 import {
     type LoginCustomizationMap,
@@ -176,4 +188,52 @@ export class UpdateBrandingDto {
     @IsOptional()
     @Validate(IsLoginCustomizationMapConstraint)
     loginCustomization?: LoginCustomizationMap | null;
+
+    @ApiPropertyOptional({
+        description: 'Global interface palette theme applied across all browsers',
+        enum: UI_THEME_IDS,
+        default: DEFAULT_UI_THEME,
+        example: DEFAULT_UI_THEME,
+    })
+    @IsOptional()
+    @IsIn(UI_THEME_IDS, {
+        message: `uiTheme must be one of: ${UI_THEME_IDS.join(', ')}`,
+    })
+    uiTheme?: UiThemeId;
+
+    @ApiPropertyOptional({
+        description: 'Global interface UI font applied across all browsers',
+        enum: UI_FONT_IDS,
+        default: DEFAULT_UI_FONT,
+        example: DEFAULT_UI_FONT,
+    })
+    @IsOptional()
+    @IsIn(UI_FONT_IDS, {
+        message: `uiFont must be one of: ${UI_FONT_IDS.join(', ')}`,
+    })
+    uiFont?: UiFontId;
+
+    @ApiPropertyOptional({
+        description: 'Global monospace font applied across all browsers',
+        enum: UI_MONO_FONT_IDS,
+        default: DEFAULT_UI_MONO_FONT,
+        example: DEFAULT_UI_MONO_FONT,
+    })
+    @IsOptional()
+    @IsIn(UI_MONO_FONT_IDS, {
+        message: `uiMonoFont must be one of: ${UI_MONO_FONT_IDS.join(', ')}`,
+    })
+    uiMonoFont?: UiMonoFontId;
+
+    @ApiPropertyOptional({
+        description: 'Global color mode applied across all browsers',
+        enum: COLOR_MODE_IDS,
+        default: DEFAULT_COLOR_MODE,
+        example: DEFAULT_COLOR_MODE,
+    })
+    @IsOptional()
+    @IsIn(COLOR_MODE_IDS, {
+        message: `colorMode must be one of: ${COLOR_MODE_IDS.join(', ')}`,
+    })
+    colorMode?: ColorModeId;
 }

@@ -36,6 +36,10 @@ describe('SystemService', () => {
         sidebarGroupRoles: {},
         loginTemplate: 'minimal',
         loginCustomization: null,
+        uiTheme: 'entra-slate',
+        uiFont: 'google-sans',
+        uiMonoFont: 'jetbrains-mono',
+        colorMode: 'dark',
         createdAt: new Date(),
         updatedAt: new Date(),
     };
@@ -191,6 +195,10 @@ describe('SystemService', () => {
             expect(branding.sidebarLogoSize).toBeNull();
             expect(branding.loginTemplate).toBe('minimal');
             expect(branding.loginCustomization).toBeNull();
+            expect(branding.uiTheme).toBe('entra-slate');
+            expect(branding.uiFont).toBe('google-sans');
+            expect(branding.uiMonoFont).toBe('jetbrains-mono');
+            expect(branding.colorMode).toBe('dark');
         });
 
         it('falls back to minimal when stored loginTemplate is null or unrecognized', async () => {
@@ -348,6 +356,35 @@ describe('SystemService', () => {
             const branding = await service.getBranding();
             expect(branding.logoSize).toBeNull();
             expect(branding.sidebarLogoSize).toBeNull();
+        });
+
+        it('updates global appearance settings (uiTheme, uiFont, uiMonoFont, colorMode) and falls back for unknown values', async () => {
+            const updated = await service.updateBranding(
+                {
+                    uiTheme: 'catppuccin',
+                    uiFont: 'kantumruy-pro',
+                    uiMonoFont: 'fira-code',
+                    colorMode: 'light',
+                },
+                'admin-1',
+            );
+            expect(updated.uiTheme).toBe('catppuccin');
+            expect(updated.uiFont).toBe('kantumruy-pro');
+            expect(updated.uiMonoFont).toBe('fira-code');
+            expect(updated.colorMode).toBe('light');
+
+            configRepo.findOne = jest.fn().mockResolvedValue({
+                ...mockConfig,
+                uiTheme: 'unknown-theme' as any,
+                uiFont: 'comic-sans' as any,
+                uiMonoFont: 'courier' as any,
+                colorMode: 'purple' as any,
+            });
+            const fallback = await service.getBranding();
+            expect(fallback.uiTheme).toBe('entra-slate');
+            expect(fallback.uiFont).toBe('google-sans');
+            expect(fallback.uiMonoFont).toBe('jetbrains-mono');
+            expect(fallback.colorMode).toBe('dark');
         });
     });
 });

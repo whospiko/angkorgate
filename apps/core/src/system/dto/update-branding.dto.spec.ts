@@ -1,11 +1,15 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
+    COLOR_MODE_IDS,
     LOGIN_TEMPLATE_IDS,
     LOGO_SIZE_MAX,
     LOGO_SIZE_MIN,
     SIDEBAR_LOGO_SIZE_MAX,
     SIDEBAR_LOGO_SIZE_MIN,
+    UI_FONT_IDS,
+    UI_MONO_FONT_IDS,
+    UI_THEME_IDS,
 } from '../branding.constants';
 import { sanitizeLoginCustomizationMap } from '../login-customization';
 import { UpdateBrandingDto } from './update-branding.dto';
@@ -264,5 +268,34 @@ describe('UpdateBrandingDto Validation', () => {
         });
         const errors = await validate(dto);
         expect(errors.some((e) => e.property === 'sidebarLogoSize')).toBe(true);
+    });
+
+    it('accepts valid global appearance fields (uiTheme, uiFont, uiMonoFont, colorMode)', async () => {
+        for (const uiTheme of UI_THEME_IDS) {
+            expect(await validate(plainToInstance(UpdateBrandingDto, { uiTheme }))).toHaveLength(0);
+        }
+        for (const uiFont of UI_FONT_IDS) {
+            expect(await validate(plainToInstance(UpdateBrandingDto, { uiFont }))).toHaveLength(0);
+        }
+        for (const uiMonoFont of UI_MONO_FONT_IDS) {
+            expect(await validate(plainToInstance(UpdateBrandingDto, { uiMonoFont }))).toHaveLength(0);
+        }
+        for (const colorMode of COLOR_MODE_IDS) {
+            expect(await validate(plainToInstance(UpdateBrandingDto, { colorMode }))).toHaveLength(0);
+        }
+    });
+
+    it('rejects invalid global appearance fields', async () => {
+        const badTheme = await validate(plainToInstance(UpdateBrandingDto, { uiTheme: 'neon' }));
+        expect(badTheme.some((e) => e.property === 'uiTheme')).toBe(true);
+
+        const badFont = await validate(plainToInstance(UpdateBrandingDto, { uiFont: 'comic-sans' }));
+        expect(badFont.some((e) => e.property === 'uiFont')).toBe(true);
+
+        const badMono = await validate(plainToInstance(UpdateBrandingDto, { uiMonoFont: 'courier' }));
+        expect(badMono.some((e) => e.property === 'uiMonoFont')).toBe(true);
+
+        const badMode = await validate(plainToInstance(UpdateBrandingDto, { colorMode: 'auto' }));
+        expect(badMode.some((e) => e.property === 'colorMode')).toBe(true);
     });
 });

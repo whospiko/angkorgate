@@ -35,9 +35,13 @@ import type { InitialSetupDto } from '../system/dto/initial-setup.dto';
 import type { SetupStatusResponseDto } from '../system/dto/setup-status-response.dto';
 import type { BrandingResponseDto } from '../system/dto/branding-response.dto';
 import {
+    DEFAULT_COLOR_MODE,
     DEFAULT_LOGIN_TEMPLATE,
     DEFAULT_LOGO_SIZE,
     DEFAULT_SIDEBAR_LOGO_SIZE,
+    DEFAULT_UI_FONT,
+    DEFAULT_UI_MONO_FONT,
+    DEFAULT_UI_THEME,
 } from '../system/branding.constants';
 import type {
     SetupConnectionTestDto,
@@ -330,6 +334,10 @@ export class SetupModeService {
             sidebarGroupRoles: {},
             loginTemplate: DEFAULT_LOGIN_TEMPLATE,
             loginCustomization: null,
+            uiTheme: DEFAULT_UI_THEME,
+            uiFont: DEFAULT_UI_FONT,
+            uiMonoFont: DEFAULT_UI_MONO_FONT,
+            colorMode: DEFAULT_COLOR_MODE,
         };
     }
 

@@ -1,16 +1,32 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SystemConfig } from '../entities/system-config.entity';
 import {
+    COLOR_MODE_IDS,
+    DEFAULT_COLOR_MODE,
     DEFAULT_LOGIN_TEMPLATE,
+    DEFAULT_UI_FONT,
+    DEFAULT_UI_MONO_FONT,
+    DEFAULT_UI_THEME,
     isValidLoginTemplate,
     LOGIN_TEMPLATE_IDS,
     LOGO_SIZE_MAX,
     LOGO_SIZE_MIN,
     normalizeLogoSize,
     normalizeSidebarLogoSize,
+    resolveColorMode,
+    resolveUiFont,
+    resolveUiMonoFont,
+    resolveUiTheme,
     SIDEBAR_LOGO_SIZE_MAX,
     SIDEBAR_LOGO_SIZE_MIN,
+    UI_FONT_IDS,
+    UI_MONO_FONT_IDS,
+    UI_THEME_IDS,
+    type ColorModeId,
     type LoginTemplateId,
+    type UiFontId,
+    type UiMonoFontId,
+    type UiThemeId,
 } from '../branding.constants';
 import type { LoginCustomizationMap } from '../login-customization';
 
@@ -87,6 +103,38 @@ export class BrandingResponseDto {
     })
     loginCustomization?: LoginCustomizationMap | null;
 
+    @ApiProperty({
+        description: 'Global interface palette theme applied across all browsers',
+        enum: UI_THEME_IDS,
+        default: DEFAULT_UI_THEME,
+        example: DEFAULT_UI_THEME,
+    })
+    uiTheme: UiThemeId;
+
+    @ApiProperty({
+        description: 'Global interface UI font applied across all browsers',
+        enum: UI_FONT_IDS,
+        default: DEFAULT_UI_FONT,
+        example: DEFAULT_UI_FONT,
+    })
+    uiFont: UiFontId;
+
+    @ApiProperty({
+        description: 'Global monospace font applied across all browsers',
+        enum: UI_MONO_FONT_IDS,
+        default: DEFAULT_UI_MONO_FONT,
+        example: DEFAULT_UI_MONO_FONT,
+    })
+    uiMonoFont: UiMonoFontId;
+
+    @ApiProperty({
+        description: 'Global color mode applied across all browsers',
+        enum: COLOR_MODE_IDS,
+        default: DEFAULT_COLOR_MODE,
+        example: DEFAULT_COLOR_MODE,
+    })
+    colorMode: ColorModeId;
+
     static fromEntity(config: SystemConfig): BrandingResponseDto {
         return {
             appName: config.appName,
@@ -112,6 +160,10 @@ export class BrandingResponseDto {
                 ? config.loginTemplate
                 : DEFAULT_LOGIN_TEMPLATE,
             loginCustomization: config.loginCustomization ?? null,
+            uiTheme: resolveUiTheme(config.uiTheme),
+            uiFont: resolveUiFont(config.uiFont),
+            uiMonoFont: resolveUiMonoFont(config.uiMonoFont),
+            colorMode: resolveColorMode(config.colorMode),
         };
     }
 }

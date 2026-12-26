@@ -6,7 +6,18 @@ import {
     PrimaryColumn,
     UpdateDateColumn,
 } from 'typeorm';
-import { DEFAULT_LOGIN_TEMPLATE, type LoginTemplateId } from '../branding.constants';
+import {
+    DEFAULT_COLOR_MODE,
+    DEFAULT_LOGIN_TEMPLATE,
+    DEFAULT_UI_FONT,
+    DEFAULT_UI_MONO_FONT,
+    DEFAULT_UI_THEME,
+    type ColorModeId,
+    type LoginTemplateId,
+    type UiFontId,
+    type UiMonoFontId,
+    type UiThemeId,
+} from '../branding.constants';
 import type { LoginCustomizationMap } from '../login-customization';
 
 @Entity('system_configs')
@@ -67,6 +78,18 @@ export class SystemConfig {
 
     @Column({ name: 'login_customization', type: 'simple-json', nullable: true })
     loginCustomization?: LoginCustomizationMap | null;
+
+    @Column({ name: 'ui_theme', type: 'varchar', length: 64, default: DEFAULT_UI_THEME })
+    uiTheme: UiThemeId;
+
+    @Column({ name: 'ui_font', type: 'varchar', length: 64, default: DEFAULT_UI_FONT })
+    uiFont: UiFontId;
+
+    @Column({ name: 'ui_mono_font', type: 'varchar', length: 64, default: DEFAULT_UI_MONO_FONT })
+    uiMonoFont: UiMonoFontId;
+
+    @Column({ name: 'color_mode', type: 'varchar', length: 16, default: DEFAULT_COLOR_MODE })
+    colorMode: ColorModeId;
 
     @CreateDateColumn({ name: 'created_at', type: colTimestamptz() })
     createdAt: Date;

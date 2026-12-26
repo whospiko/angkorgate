@@ -23,9 +23,13 @@ import {
     DEFAULT_SIDEBAR_GROUP_ROLES,
 } from './system.service';
 import {
+    DEFAULT_COLOR_MODE,
     DEFAULT_LOGIN_TEMPLATE,
     DEFAULT_LOGO_SIZE,
     DEFAULT_SIDEBAR_LOGO_SIZE,
+    DEFAULT_UI_FONT,
+    DEFAULT_UI_MONO_FONT,
+    DEFAULT_UI_THEME,
 } from '../branding.constants';
 import { generateDefaultCuteAvatarPath } from '../../common/utils/cute-avatar.util';
 
@@ -413,6 +417,10 @@ export class DevBootstrapService {
                 sidebarLogoSize: DEFAULT_SIDEBAR_LOGO_SIZE,
                 loginTemplate: DEFAULT_LOGIN_TEMPLATE,
                 loginCustomization: null,
+                uiTheme: DEFAULT_UI_THEME,
+                uiFont: DEFAULT_UI_FONT,
+                uiMonoFont: DEFAULT_UI_MONO_FONT,
+                colorMode: DEFAULT_COLOR_MODE,
                 isInitialized,
             });
             await configRepo.save(config);

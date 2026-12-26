@@ -14,9 +14,13 @@ import { InitialSetupDto } from '../dto/initial-setup.dto';
 import { UpdateBrandingDto } from '../dto/update-branding.dto';
 import { BrandingResponseDto } from '../dto/branding-response.dto';
 import {
+    DEFAULT_COLOR_MODE,
     DEFAULT_LOGIN_TEMPLATE,
     DEFAULT_LOGO_SIZE,
     DEFAULT_SIDEBAR_LOGO_SIZE,
+    DEFAULT_UI_FONT,
+    DEFAULT_UI_MONO_FONT,
+    DEFAULT_UI_THEME,
     normalizeLogoSize,
     normalizeSidebarLogoSize,
 } from '../branding.constants';
@@ -86,6 +90,10 @@ export class SystemService {
                 sidebarLogoSize: DEFAULT_SIDEBAR_LOGO_SIZE,
                 loginTemplate: DEFAULT_LOGIN_TEMPLATE,
                 loginCustomization: null,
+                uiTheme: DEFAULT_UI_THEME,
+                uiFont: DEFAULT_UI_FONT,
+                uiMonoFont: DEFAULT_UI_MONO_FONT,
+                colorMode: DEFAULT_COLOR_MODE,
             });
             await this.configRepo.save(config);
         } else {
@@ -338,6 +346,18 @@ export class SystemService {
             config.loginCustomization = sanitizeLoginCustomizationMap(
                 dto.loginCustomization,
             );
+        }
+        if (dto.uiTheme !== undefined) {
+            config.uiTheme = dto.uiTheme;
+        }
+        if (dto.uiFont !== undefined) {
+            config.uiFont = dto.uiFont;
+        }
+        if (dto.uiMonoFont !== undefined) {
+            config.uiMonoFont = dto.uiMonoFont;
+        }
+        if (dto.colorMode !== undefined) {
+            config.colorMode = dto.colorMode;
         }
 
         const saved = await this.configRepo.save(config);

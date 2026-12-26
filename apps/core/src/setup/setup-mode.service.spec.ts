@@ -228,6 +228,10 @@ describe('runtime-env and SetupModeService', () => {
             expect(branding.sidebarLogoSize).toBeNull();
             expect(branding.loginTemplate).toBe('minimal');
             expect(branding.loginCustomization).toBeNull();
+            expect(branding.uiTheme).toBe('entra-slate');
+            expect(branding.uiFont).toBe('google-sans');
+            expect(branding.uiMonoFont).toBe('jetbrains-mono');
+            expect(branding.colorMode).toBe('dark');
         });
 
         it('tests a real SQLite path and creates parent directories', async () => {
