@@ -74,11 +74,22 @@ export interface AuthSuccessData {
   user: UserSummary
 }
 
+export type MfaChallengeData = {
+  mfaRequired: true
+  mfaToken: string
+  backupCodesRemaining?: number
+}
+
 export type AuthActionResult = {
   success: boolean
   message?: string
+  mfaRequired?: boolean
+  mfaToken?: string
+  backupCodesRemaining?: number
+  email?: string
   errors?: {
     email?: string[]
     password?: string[]
+    code?: string[]
   }
 }

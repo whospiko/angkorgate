@@ -270,15 +270,31 @@ export async function loginAndSaveAccountForOidcAction(
   AuthActionResult & {
     accessToken?: string
     mfaRequired?: boolean
+    mfaToken?: string
+    backupCodesRemaining?: number
   }
 > {
   try {
-    const authData = await apiClient.post<AuthSuccessData & { mfaRequired?: boolean }>(
-      "/auth/login",
-      { email, password }
-    )
+    const authData = await apiClient.post<
+      AuthSuccessData & {
+        mfaRequired?: boolean
+        mfaToken?: string
+        backupCodesRemaining?: number
+      }
+    >("/auth/login", { email, password })
 
-    if (authData?.mfaRequired || !authData?.accessToken) {
+    if (authData?.mfaRequired && authData?.mfaToken) {
+      return {
+        success: false,
+        mfaRequired: true,
+        mfaToken: authData.mfaToken,
+        backupCodesRemaining: authData.backupCodesRemaining,
+        email,
+        message: "Additional verification is required.",
+      }
+    }
+
+    if (!authData?.accessToken) {
       return {
         success: false,
         mfaRequired: Boolean(authData?.mfaRequired),
@@ -323,6 +339,83 @@ export async function loginAndSaveAccountForOidcAction(
         err instanceof ApiError
           ? err.message
           : "Authentication failed. Please check credentials.",
+    }
+  }
+}
+
+export async function verifyMfaAndSaveAccountForOidcAction(
+  mfaToken: string,
+  rawCode: string
+): Promise<
+  AuthActionResult & {
+    accessToken?: string
+  }
+> {
+  const cleanCode = rawCode.trim()
+  if (!mfaToken || !mfaToken.trim()) {
+    return {
+      success: false,
+      message: "Your 2FA verification session expired. Please sign in again.",
+    }
+  }
+  if (cleanCode.length < 6) {
+    return {
+      success: false,
+      message: "Enter your 6-digit authenticator code or emergency backup code.",
+    }
+  }
+
+  try {
+    const authData = await apiClient.post<AuthSuccessData>(
+      "/auth/login/mfa",
+      { code: cleanCode },
+      { token: mfaToken.trim() }
+    )
+
+    if (!authData?.accessToken) {
+      return {
+        success: false,
+        message: "Verification succeeded without returning an access token.",
+      }
+    }
+
+    const cookieStore = await cookies()
+    const accessMaxAge = authData.accessTokenExpiresIn || 900
+    const refreshMaxAge = authData.refreshTokenExpiresIn || 7 * 24 * 60 * 60
+
+    cookieStore.set(
+      "angkorgate_token",
+      authData.accessToken,
+      buildAuthCookieOptions({ maxAge: accessMaxAge })
+    )
+    if (authData.refreshToken) {
+      cookieStore.set(
+        "angkorgate_refresh_token",
+        authData.refreshToken,
+        buildAuthCookieOptions({ maxAge: refreshMaxAge })
+      )
+    }
+    if (authData.user) {
+      cookieStore.set(
+        "angkorgate_user",
+        JSON.stringify(authData.user),
+        buildAuthCookieOptions({ maxAge: refreshMaxAge })
+      )
+    }
+
+    await upsertSessionIntoVault(cookieStore, cookieStore, authData)
+
+    return {
+      success: true,
+      accessToken: authData.accessToken,
+    }
+  } catch (err) {
+    return {
+      success: false,
+      message:
+        err instanceof ApiError
+          ? err.message
+          : "Invalid verification code. Please try again.",
     }
   }
 }

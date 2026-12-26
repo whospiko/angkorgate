@@ -18,6 +18,7 @@ import {
   RegisterSchema,
   type AuthActionResult,
   type AuthSuccessData,
+  type MfaChallengeData,
   type RegisterActionResult,
   type UserSummary,
 } from "../types/auth.schemas"
@@ -109,9 +110,9 @@ export async function loginAction(
     }
   }
 
-  let authData: AuthSuccessData
+  let authData: AuthSuccessData | MfaChallengeData
   try {
-    authData = await apiClient.post<AuthSuccessData>("/auth/login", {
+    authData = await apiClient.post<AuthSuccessData | MfaChallengeData>("/auth/login", {
       email: result.data.email,
       password: result.data.password,
     })
@@ -129,7 +130,23 @@ export async function loginAction(
     }
   }
 
-  if (!authData || !authData.accessToken) {
+  if (
+    authData &&
+    "mfaRequired" in authData &&
+    authData.mfaRequired === true &&
+    typeof authData.mfaToken === "string" &&
+    authData.mfaToken.length > 0
+  ) {
+    return {
+      success: false,
+      mfaRequired: true,
+      mfaToken: authData.mfaToken,
+      backupCodesRemaining: authData.backupCodesRemaining,
+      email: result.data.email,
+    }
+  }
+
+  if (!authData || !("accessToken" in authData) || !authData.accessToken) {
     return {
       success: false,
       message: "Authentication response did not contain an access token.",
@@ -137,6 +154,61 @@ export async function loginAction(
   }
 
   return await establishSessionAndRedirect(authData, rawRedirect)
+}
+
+export async function verifyMfaLoginAction(
+  mfaToken: string,
+  rawCode: string,
+  rawRedirect?: string | null
+): Promise<AuthActionResult> {
+  const cleanCode = rawCode.trim()
+  if (!mfaToken || !mfaToken.trim()) {
+    return {
+      success: false,
+      message: "Your 2FA verification session expired. Please sign in again.",
+    }
+  }
+  if (cleanCode.length < 6) {
+    return {
+      success: false,
+      message: "Enter your 6-digit authenticator code or emergency backup code.",
+      errors: { code: ["Enter a valid verification code."] },
+    }
+  }
+
+  let authData: AuthSuccessData
+  try {
+    authData = await apiClient.post<AuthSuccessData>(
+      "/auth/login/mfa",
+      { code: cleanCode },
+      { token: mfaToken.trim() }
+    )
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.statusCode === 401
+          ? error.message || "Invalid verification code or expired MFA session."
+          : error.message
+        : "Unable to verify two-factor code. Please try again."
+
+    return {
+      success: false,
+      mfaRequired: true,
+      mfaToken,
+      message,
+    }
+  }
+
+  if (!authData || !authData.accessToken) {
+    return {
+      success: false,
+      mfaRequired: true,
+      mfaToken,
+      message: "Verification succeeded without returning a session token.",
+    }
+  }
+
+  return await establishSessionAndRedirect(authData, rawRedirect ?? null)
 }
 
 export async function registerAction(
