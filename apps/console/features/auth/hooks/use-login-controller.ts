@@ -12,8 +12,9 @@ import { getPublicCoreUrl } from "@/lib/env"
 import {
   loginAndSaveAccountForOidcAction,
   prepareOidcAccountAction,
+  verifyMfaAndSaveAccountForOidcAction,
 } from "../server/account-switcher-actions"
-import { loginAction } from "../server/auth-actions"
+import { loginAction, verifyMfaLoginAction } from "../server/auth-actions"
 import type { SignedInAccountSummary } from "../lib/account-vault"
 import {
   getPasskeyAuthOptionsAction,
@@ -39,6 +40,12 @@ export interface UseLoginControllerOptions {
   authMethods?: PublicAuthMethods
   existingOidcSession?: ExistingOidcSession | null
   signedInAccounts?: SignedInAccountSummary[]
+}
+
+export interface MfaChallengeState {
+  mfaToken: string
+  backupCodesRemaining?: number
+  email: string | null
 }
 
 export interface LoginController {
@@ -72,6 +79,12 @@ export interface LoginController {
   deniedAccountEmail: string | null
   anyPasswordlessEnabled: boolean
   anyAltAuthEnabled: boolean
+  mfaChallenge: MfaChallengeState | null
+  mfaCode: string
+  setMfaCode: React.Dispatch<React.SetStateAction<string>>
+  mfaLoading: boolean
+  handleMfaSubmit: (e: React.FormEvent<HTMLFormElement>) => Promise<void>
+  handleCancelMfa: () => void
   handlePasskeySignIn: () => Promise<void>
   handleInteractionSubmit: (e: React.FormEvent<HTMLFormElement>) => Promise<void>
   handleSelectOidcAccount: (accountId: string) => Promise<void>
@@ -94,6 +107,12 @@ export function useLoginController({
 }: UseLoginControllerOptions): LoginController {
   const [state, formAction, isPending] = useActionState(loginAction, null)
   const [showPassword, setShowPassword] = useState(false)
+  const [dismissedMfaToken, setDismissedMfaToken] = useState<string | null>(null)
+  const [oidcMfaChallenge, setOidcMfaChallenge] =
+    useState<MfaChallengeState | null>(null)
+  const [mfaCode, setMfaCode] = useState("")
+  const [mfaLoading, setMfaLoading] = useState(false)
+  const [mfaError, setMfaError] = useState<string | null>(null)
   const searchParams = useSearchParams()
   const redirectParam = searchParams.get("redirect") || "/dashboard"
   const interactionParam = searchParams.get("interaction")
@@ -319,6 +338,18 @@ export function useLoginController({
         return
       }
 
+      if (vaultLogin.mfaRequired && vaultLogin.mfaToken) {
+        setOidcMfaChallenge({
+          mfaToken: vaultLogin.mfaToken,
+          backupCodesRemaining: vaultLogin.backupCodesRemaining,
+          email: vaultLogin.email ?? email ?? null,
+        })
+        setMfaCode("")
+        setMfaError(null)
+        setInteractionPending(false)
+        return
+      }
+
       if (!vaultLogin.mfaRequired) {
         setInteractionError(
           vaultLogin.message || "Authentication failed. Please check credentials."
@@ -449,11 +480,95 @@ export function useLoginController({
   const isAppAccessDenied = Boolean(
     appAccessDenied || (!interactionError && !passkeyError && activeUrlError?.isAccessDenied)
   )
+  const serverMfaChallenge: MfaChallengeState | null =
+    state?.mfaRequired &&
+    state.mfaToken &&
+    state.mfaToken !== dismissedMfaToken
+      ? {
+          mfaToken: state.mfaToken,
+          backupCodesRemaining: state.backupCodesRemaining,
+          email: state.email ?? null,
+        }
+      : null
+
+  const mfaChallenge = oidcMfaChallenge ?? serverMfaChallenge
+
+  const handleMfaSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!mfaChallenge) return
+    setMfaLoading(true)
+    setMfaError(null)
+
+    try {
+      if (interactionParam) {
+        const res = await verifyMfaAndSaveAccountForOidcAction(
+          mfaChallenge.mfaToken,
+          mfaCode
+        )
+        if (res.success && res.accessToken) {
+          const nextUrl = await completeOidcInteractionWithToken(
+            interactionParam,
+            res.accessToken
+          )
+          window.location.href = nextUrl
+          return
+        }
+        setMfaError(
+          res.message || "Invalid verification code. Please try again."
+        )
+        setMfaLoading(false)
+        return
+      }
+
+      const res = await verifyMfaLoginAction(
+        mfaChallenge.mfaToken,
+        mfaCode,
+        redirectParam
+      )
+      if (!res.success) {
+        setMfaError(
+          res.message || "Invalid verification code. Please try again."
+        )
+        setMfaLoading(false)
+      }
+    } catch (err: unknown) {
+      // Rethrow Next.js redirect sentinel so successful server-action redirects complete
+      if (
+        err &&
+        typeof err === "object" &&
+        "digest" in err &&
+        typeof (err as { digest?: unknown }).digest === "string" &&
+        (err as { digest: string }).digest.startsWith("NEXT_REDIRECT")
+      ) {
+        throw err
+      }
+      setMfaError(
+        err instanceof Error
+          ? err.message
+          : "Unable to verify two-factor code."
+      )
+      setMfaLoading(false)
+    }
+  }
+
+  const handleCancelMfa = () => {
+    if (serverMfaChallenge) {
+      setDismissedMfaToken(serverMfaChallenge.mfaToken)
+    }
+    setOidcMfaChallenge(null)
+    setMfaCode("")
+    setMfaError(null)
+    setMfaLoading(false)
+  }
+
   const activeErrorMessage =
+    mfaError ||
     passkeyError ||
     interactionError ||
     activeUrlError?.message ||
-    (state?.message && !state?.success ? state.message : null)
+    (state?.message && !state?.success && !state?.mfaRequired
+      ? state.message
+      : null)
 
   const anyPasswordlessEnabled =
     authMethods.magicLinkEnabled ||
@@ -510,12 +625,18 @@ export function useLoginController({
     registerHref,
     isUnauthorized,
     isExpired,
-    activeLoading,
+    activeLoading: activeLoading || mfaLoading,
     activeErrorMessage,
     isAppAccessDenied,
     deniedAccountEmail,
     anyPasswordlessEnabled,
     anyAltAuthEnabled,
+    mfaChallenge,
+    mfaCode,
+    setMfaCode,
+    mfaLoading,
+    handleMfaSubmit,
+    handleCancelMfa,
     handlePasskeySignIn,
     handleInteractionSubmit,
     handleSelectOidcAccount,

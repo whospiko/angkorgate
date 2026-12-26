@@ -39,6 +39,7 @@ import {
   type LoginCustomizationMap,
   type ResolvedLoginTemplateCustomization,
 } from "../types/login-customization"
+import { MfaVerificationForm } from "./mfa-verification-form"
 import { OAuthProviders } from "./oauth-providers"
 import { OidcAccountChooser } from "./oidc-account-chooser"
 import { PasswordlessLogin } from "./passwordless-login"
@@ -460,6 +461,26 @@ export function LoginAuthSurface({
       }
 
       case "credentials-form":
+        if (controller.mfaChallenge && !isEditor) {
+          return (
+            <MfaVerificationForm
+              email={controller.mfaChallenge.email}
+              backupCodesRemaining={controller.mfaChallenge.backupCodesRemaining}
+              code={controller.mfaCode}
+              onCodeChange={controller.setMfaCode}
+              loading={controller.mfaLoading}
+              onSubmit={controller.handleMfaSubmit}
+              onCancel={controller.handleCancelMfa}
+              surfaceTone={surfaceTone === "terminal" ? "terminal" : "default"}
+              inputSurfaceClass={inputSurfaceClass}
+              buttonVariant={
+                style.buttonStyle === "outline" ? "outline" : "default"
+              }
+              submitButtonStyleClass={submitButtonStyleClass}
+            />
+          )
+        }
+
         return (
           <form
             action={
