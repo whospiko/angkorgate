@@ -1,6 +1,12 @@
 import { redirect } from "next/navigation"
 import { cookies } from "next/headers"
-import { getSetupStatus, getBranding, BrandingProvider } from "@/features/system"
+import { getCurrentUser } from "@/features/auth"
+import {
+  getSetupStatus,
+  getBranding,
+  BrandingProvider,
+  GlobalAppearanceAdminFlag,
+} from "@/features/system"
 
 export const dynamic = "force-dynamic"
 
@@ -21,10 +27,20 @@ export default async function AccountLayout({
     redirect("/auth/sso?redirect=/account")
   }
 
-  const branding = await getBranding()
+  const [branding, currentUser] = await Promise.all([
+    getBranding(),
+    getCurrentUser().catch(() => null),
+  ])
+  const isPlatformAdmin = Boolean(
+    currentUser?.roles?.some((r) => {
+      const upper = r.toUpperCase()
+      return upper === "SUPER_ADMIN" || upper === "ADMIN"
+    })
+  )
 
   return (
     <BrandingProvider initialBranding={branding}>
+      <GlobalAppearanceAdminFlag enabled={isPlatformAdmin} />
       {children}
     </BrandingProvider>
   )

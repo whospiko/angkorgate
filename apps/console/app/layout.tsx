@@ -15,13 +15,21 @@ import {
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { getBranding, GlobalAppearanceSync } from "@/features/system"
 import {
-  DEFAULT_UI_FONT,
-  DEFAULT_UI_MONO_FONT,
   getUiFontPreloadScript,
+  resolveUiFontId,
+  resolveUiMonoFontId,
 } from "@/lib/ui-fonts"
-import { getUiThemePreloadScript } from "@/lib/ui-themes"
+import {
+  getColorModePreloadScript,
+  getUiThemePreloadScript,
+  resolveColorModeId,
+  resolveUiThemeId,
+} from "@/lib/ui-themes"
 import { cn } from "@/lib/utils"
+
+export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
   title: {
@@ -122,28 +130,44 @@ const fontVariables = [
   ibmPlexMono.variable,
 ]
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const branding = await getBranding()
+  const initialUiTheme = resolveUiThemeId(branding.uiTheme)
+  const initialUiFont = resolveUiFontId(branding.uiFont)
+  const initialUiMonoFont = resolveUiMonoFontId(branding.uiMonoFont)
+  const initialColorMode = resolveColorModeId(branding.colorMode)
+  const initialHtmlColorClass =
+    initialColorMode === "light" ? "light" : "dark"
+
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      data-ui-theme="entra-slate"
-      data-ui-font={DEFAULT_UI_FONT}
-      data-ui-mono-font={DEFAULT_UI_MONO_FONT}
-      className={cn("dark antialiased", fontVariables)}
+      data-ui-theme={initialUiTheme}
+      data-ui-font={initialUiFont}
+      data-ui-mono-font={initialUiMonoFont}
+      className={cn(initialHtmlColorClass, "antialiased", fontVariables)}
     >
       <body className="font-sans" suppressHydrationWarning>
         <script
           suppressHydrationWarning
           dangerouslySetInnerHTML={{
-            __html: `${getUiThemePreloadScript()}${getUiFontPreloadScript()}`,
+            __html: `${getColorModePreloadScript(initialColorMode)}${getUiThemePreloadScript(initialUiTheme)}${getUiFontPreloadScript(initialUiFont, initialUiMonoFont)}`,
           }}
         />
-        <ThemeProvider>
+        <ThemeProvider
+          initialAppearance={{
+            uiTheme: initialUiTheme,
+            uiFont: initialUiFont,
+            uiMonoFont: initialUiMonoFont,
+            colorMode: initialColorMode,
+          }}
+        >
+          <GlobalAppearanceSync />
           <TooltipProvider>{children}</TooltipProvider>
         </ThemeProvider>
       </body>

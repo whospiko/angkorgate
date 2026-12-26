@@ -19,6 +19,7 @@ import {
   getBranding,
   getMaintenanceModeAction,
   BrandingProvider,
+  GlobalAppearanceAdminFlag,
 } from "@/features/system"
 import {
   getConsolePortalHref,
@@ -107,6 +108,7 @@ export default async function DashboardLayout({
 
   return (
     <BrandingProvider initialBranding={branding}>
+      <GlobalAppearanceAdminFlag enabled={isPlatformAdmin} />
       <TenantProvider
         initialTenants={tenants}
         initialActiveTenantId={activeTenantId}
