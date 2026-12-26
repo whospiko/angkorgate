@@ -63,6 +63,12 @@ describe("lib/ui-fonts & InterfaceFontGallery", () => {
     assert.ok(script.includes("data-ui-font") === false)
     assert.ok(script.includes("dataset.uiFont"))
     assert.ok(script.includes("dataset.uiMonoFont"))
+
+    const serverScript = getUiFontPreloadScript("kantumruy-pro", "fira-code")
+    assert.ok(serverScript.includes('dataset.uiFont="kantumruy-pro"'))
+    assert.ok(serverScript.includes('dataset.uiMonoFont="fira-code"'))
+    assert.ok(serverScript.includes('localStorage.setItem("angkorgate_ui_font","kantumruy-pro")'))
+    assert.ok(serverScript.includes('localStorage.setItem("angkorgate_ui_mono_font","fira-code")'))
   })
 
   test("renders InterfaceFontGallery and InterfaceThemeSwitcher cleanly on SSR", () => {

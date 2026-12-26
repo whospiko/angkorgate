@@ -1,6 +1,8 @@
 "use client"
 
 import * as React from "react"
+import { DEFAULT_COLOR_MODE, DEFAULT_UI_THEME } from "@/lib/ui-themes"
+import { DEFAULT_UI_FONT, DEFAULT_UI_MONO_FONT } from "@/lib/ui-fonts"
 import type { BrandingConfig } from "../types/branding.types"
 
 interface BrandingContextValue {
@@ -20,6 +22,10 @@ const defaultBranding: BrandingConfig = {
   footerText: "© 2026 AngkorGate Open Source",
   loginTemplate: "minimal",
   loginCustomization: null,
+  uiTheme: DEFAULT_UI_THEME,
+  uiFont: DEFAULT_UI_FONT,
+  uiMonoFont: DEFAULT_UI_MONO_FONT,
+  colorMode: DEFAULT_COLOR_MODE,
 }
 
 const BrandingContext = React.createContext<BrandingContextValue>({

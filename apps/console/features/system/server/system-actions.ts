@@ -7,6 +7,23 @@ import { buildAuthCookieOptions } from "@/lib/auth-cookies"
 import { shouldUseSecureCookies } from "@/lib/env"
 import type { SystemHealth, CacheStatus, OpenApiSpec } from "../types/system.types"
 import {
+  DEFAULT_COLOR_MODE,
+  DEFAULT_UI_THEME,
+  resolveColorModeId,
+  resolveUiThemeId,
+  type ColorModeId,
+  type UiThemeId,
+} from "@/lib/ui-themes"
+import {
+  DEFAULT_UI_FONT,
+  DEFAULT_UI_MONO_FONT,
+  resolveUiFontId,
+  resolveUiMonoFontId,
+  type UiFontId,
+  type UiMonoFontId,
+} from "@/lib/ui-fonts"
+import {
+  type AppearanceSettings,
   type SetupStatus,
   type BrandingConfig,
   type SetupActionResult,
@@ -24,6 +41,7 @@ import {
 import {
   InitialSetupSchema,
   SetupConnectionTestSchema,
+  UpdateAppearanceSchema,
   UpdateBrandingSchema,
   UpdateLoginCustomizationSchema,
 } from "../types/branding.schemas"
@@ -113,6 +131,10 @@ export async function getBranding(): Promise<BrandingConfig> {
         ? branding.loginTemplate
         : getConfiguredDefaultLoginTemplate(),
       loginCustomization: branding.loginCustomization ?? null,
+      uiTheme: resolveUiThemeId(branding.uiTheme),
+      uiFont: resolveUiFontId(branding.uiFont),
+      uiMonoFont: resolveUiMonoFontId(branding.uiMonoFont),
+      colorMode: resolveColorModeId(branding.colorMode),
     }
   } catch (error) {
     if ((error as { digest?: string })?.digest === "DYNAMIC_SERVER_USAGE") {
@@ -131,7 +153,81 @@ export async function getBranding(): Promise<BrandingConfig> {
       footerText: "© 2026 AngkorGate Open Source",
       loginTemplate: getConfiguredDefaultLoginTemplate(),
       loginCustomization: null,
+      uiTheme: DEFAULT_UI_THEME,
+      uiFont: DEFAULT_UI_FONT,
+      uiMonoFont: DEFAULT_UI_MONO_FONT,
+      colorMode: DEFAULT_COLOR_MODE,
     }
+  }
+}
+
+/**
+ * Fetches the authoritative global appearance settings for cross-browser synchronization.
+ */
+export async function getGlobalAppearanceAction(): Promise<AppearanceSettings | null> {
+  try {
+    const branding = await apiClient.get<BrandingConfig>("/system/branding")
+    return {
+      uiTheme: resolveUiThemeId(branding.uiTheme),
+      uiFont: resolveUiFontId(branding.uiFont),
+      uiMonoFont: resolveUiMonoFontId(branding.uiMonoFont),
+      colorMode: resolveColorModeId(branding.colorMode),
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Persists global appearance settings (theme palette, fonts, color mode) so every browser uses the same configuration.
+ * Backend strictly enforces SUPER_ADMIN / ADMIN + app:write permission.
+ */
+export async function updateAppearanceAction(input: {
+  uiTheme?: UiThemeId
+  uiFont?: UiFontId
+  uiMonoFont?: UiMonoFontId
+  colorMode?: ColorModeId
+}): Promise<{
+  success: boolean
+  message: string
+  data?: AppearanceSettings
+}> {
+  const parsed = UpdateAppearanceSchema.safeParse(input)
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Invalid appearance settings.",
+    }
+  }
+
+  const payload = Object.fromEntries(
+    Object.entries(parsed.data).filter(([, value]) => value !== undefined)
+  )
+  if (Object.keys(payload).length === 0) {
+    return { success: false, message: "No appearance changes provided." }
+  }
+
+  try {
+    const updated = await apiClient.patch<BrandingConfig>(
+      "/system/branding",
+      payload
+    )
+    return {
+      success: true,
+      message: "Global theme updated for all browsers.",
+      data: {
+        uiTheme: resolveUiThemeId(updated.uiTheme),
+        uiFont: resolveUiFontId(updated.uiFont),
+        uiMonoFont: resolveUiMonoFontId(updated.uiMonoFont),
+        colorMode: resolveColorModeId(updated.colorMode),
+      },
+    }
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.message
+        : "Failed to save global appearance settings."
+    return { success: false, message }
   }
 }
 
@@ -492,6 +588,10 @@ export async function updateBrandingAction(
   const faviconUrlRaw = formData.get("faviconUrl")
   const loginTemplateRaw = getOptionalFormString(formData, "loginTemplate")
   const loginCustomizationRaw = formData.get("loginCustomization")
+  const uiThemeRaw = getOptionalFormString(formData, "uiTheme")
+  const uiFontRaw = getOptionalFormString(formData, "uiFont")
+  const uiMonoFontRaw = getOptionalFormString(formData, "uiMonoFont")
+  const colorModeRaw = getOptionalFormString(formData, "colorMode")
 
   let parsedLoginCustomization: LoginCustomizationMap | null | undefined
   if (typeof loginCustomizationRaw === "string" && loginCustomizationRaw.trim()) {
@@ -523,6 +623,10 @@ export async function updateBrandingAction(
     footerText: formData.get("footerText") || undefined,
     loginTemplate: loginTemplateRaw,
     loginCustomization: parsedLoginCustomization,
+    uiTheme: uiThemeRaw,
+    uiFont: uiFontRaw,
+    uiMonoFont: uiMonoFontRaw,
+    colorMode: colorModeRaw,
     allowedDashboardRoles: allowedRolesRaw.length > 0 ? allowedRolesRaw : undefined,
     allowSelfRegistration:
       allowSelfRegistrationRaw !== null

@@ -1,4 +1,6 @@
 import { z } from "zod"
+import { COLOR_MODES, UI_THEMES } from "@/lib/ui-themes"
+import { UI_FONTS, UI_MONO_FONTS } from "@/lib/ui-fonts"
 import {
   LOGIN_CUSTOMIZATION_BLOCK_IDS,
   LOGIN_SHOWCASE_BLOCK_IDS,
@@ -8,6 +10,26 @@ import {
   SIDEBAR_LOGO_SIZE_MAX,
   SIDEBAR_LOGO_SIZE_MIN,
 } from "./branding.types"
+
+export const UiThemeSchema = z.enum(
+  UI_THEMES.map((t) => t.id) as [string, ...string[]]
+)
+export const UiFontSchema = z.enum(
+  UI_FONTS.map((f) => f.id) as [string, ...string[]]
+)
+export const UiMonoFontSchema = z.enum(
+  UI_MONO_FONTS.map((f) => f.id) as [string, ...string[]]
+)
+export const ColorModeSchema = z.enum(
+  COLOR_MODES as unknown as [string, ...string[]]
+)
+
+export const UpdateAppearanceSchema = z.object({
+  uiTheme: UiThemeSchema.optional(),
+  uiFont: UiFontSchema.optional(),
+  uiMonoFont: UiMonoFontSchema.optional(),
+  colorMode: ColorModeSchema.optional(),
+})
 
 export const LogoSizeSchema = z
   .number()
@@ -282,6 +304,10 @@ export const BrandingSchema = z.object({
   footerText: z.string().trim().max(255).nullable().optional(),
   loginTemplate: LoginTemplateSchema.nullable().optional().default("minimal"),
   loginCustomization: LoginCustomizationMapSchema.nullable().optional().default(null),
+  uiTheme: UiThemeSchema.nullable().optional().default("entra-slate"),
+  uiFont: UiFontSchema.nullable().optional().default("google-sans"),
+  uiMonoFont: UiMonoFontSchema.nullable().optional().default("jetbrains-mono"),
+  colorMode: ColorModeSchema.nullable().optional().default("dark"),
   allowedDashboardRoles: z.array(z.string()).optional(),
   allowSelfRegistration: z.boolean().optional(),
   requireEmailVerificationOnRegister: z.boolean().optional(),
@@ -311,6 +337,10 @@ export const UpdateBrandingSchema = z.object({
   footerText: z.string().trim().max(255).optional(),
   loginTemplate: LoginTemplateSchema.nullable().optional(),
   loginCustomization: LoginCustomizationMapSchema.nullable().optional(),
+  uiTheme: UiThemeSchema.nullable().optional(),
+  uiFont: UiFontSchema.nullable().optional(),
+  uiMonoFont: UiMonoFontSchema.nullable().optional(),
+  colorMode: ColorModeSchema.nullable().optional(),
   allowedDashboardRoles: z.array(z.string()).optional(),
   allowSelfRegistration: z.boolean().optional(),
   requireEmailVerificationOnRegister: z.boolean().optional(),
@@ -330,3 +360,4 @@ export type UpdateBrandingFormData = z.infer<typeof UpdateBrandingSchema>
 export type UpdateLoginCustomizationFormData = z.infer<
   typeof UpdateLoginCustomizationSchema
 >
+export type UpdateAppearanceFormData = z.infer<typeof UpdateAppearanceSchema>

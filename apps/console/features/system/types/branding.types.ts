@@ -1,3 +1,13 @@
+import type { ColorModeId, UiThemeId } from "@/lib/ui-themes"
+import type { UiFontId, UiMonoFontId } from "@/lib/ui-fonts"
+
+export interface AppearanceSettings {
+  uiTheme: UiThemeId
+  uiFont: UiFontId
+  uiMonoFont: UiMonoFontId
+  colorMode: ColorModeId
+}
+
 export type SetupDatabaseType = "postgres" | "sqlite"
 
 export type SetupCacheProvider = "memory" | "redis"
@@ -330,6 +340,10 @@ export interface BrandingConfig {
   footerText?: string | null
   loginTemplate?: LoginTemplateId | null
   loginCustomization?: LoginCustomizationMap | null
+  uiTheme?: UiThemeId | null
+  uiFont?: UiFontId | null
+  uiMonoFont?: UiMonoFontId | null
+  colorMode?: ColorModeId | null
   allowedDashboardRoles?: string[]
   allowSelfRegistration?: boolean
   requireEmailVerificationOnRegister?: boolean

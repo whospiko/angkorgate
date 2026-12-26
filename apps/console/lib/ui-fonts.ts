@@ -188,7 +188,17 @@ export function getUiMonoFontDefinition(
   return UI_MONO_FONTS.find((f) => f.id === resolved) ?? UI_MONO_FONTS[0]
 }
 
-export function getUiFontPreloadScript(): string {
+export function getUiFontPreloadScript(
+  serverUiFont?: UiFontId | null,
+  serverMonoFont?: UiMonoFontId | null
+): string {
+  if (serverUiFont && isUiFontId(serverUiFont) && serverMonoFont && isUiMonoFontId(serverMonoFont)) {
+    const uiJson = JSON.stringify(serverUiFont)
+    const monoJson = JSON.stringify(serverMonoFont)
+    const uiKey = JSON.stringify(UI_FONT_STORAGE_KEY)
+    const monoKey = JSON.stringify(UI_MONO_FONT_STORAGE_KEY)
+    return `try{document.documentElement.dataset.uiFont=${uiJson};document.documentElement.dataset.uiMonoFont=${monoJson};localStorage.setItem(${uiKey},${uiJson});localStorage.setItem(${monoKey},${monoJson});}catch(e){document.documentElement.dataset.uiFont=${uiJson};document.documentElement.dataset.uiMonoFont=${monoJson};}`
+  }
   const validUiIds = JSON.stringify(UI_FONTS.map((f) => f.id))
   const validMonoIds = JSON.stringify(UI_MONO_FONTS.map((f) => f.id))
   return `try{var uf=localStorage.getItem(${JSON.stringify(

@@ -145,6 +145,36 @@ export const UI_THEMES: readonly UiThemeDefinition[] = [
   },
 ] as const
 
+export type ColorModeId = "light" | "dark" | "system"
+
+export const COLOR_MODES: readonly ColorModeId[] = [
+  "light",
+  "dark",
+  "system",
+] as const
+
+export const DEFAULT_COLOR_MODE: ColorModeId = "dark"
+export const COLOR_MODE_STORAGE_KEY = "theme"
+
+export interface GlobalAppearanceConfig {
+  uiTheme: UiThemeId
+  uiFont: string
+  uiMonoFont: string
+  colorMode: ColorModeId
+}
+
+export function isColorModeId(value: unknown): value is ColorModeId {
+  return (
+    typeof value === "string" &&
+    (COLOR_MODES as readonly string[]).includes(value)
+  )
+}
+
+export function resolveColorModeId(value?: string | null): ColorModeId {
+  const trimmed = value?.trim().toLowerCase()
+  return isColorModeId(trimmed) ? trimmed : DEFAULT_COLOR_MODE
+}
+
 export function isUiThemeId(value: unknown): value is UiThemeId {
   return (
     typeof value === "string" &&
@@ -162,8 +192,13 @@ export function getUiThemeDefinition(id?: string | null): UiThemeDefinition {
   return UI_THEMES.find((t) => t.id === resolved) ?? UI_THEMES[0]
 }
 
-export function getUiThemePreloadScript(): string {
+export function getUiThemePreloadScript(serverTheme?: UiThemeId | null): string {
   const validIds = JSON.stringify(UI_THEMES.map((t) => t.id))
+  if (serverTheme && isUiThemeId(serverTheme)) {
+    const encoded = JSON.stringify(serverTheme)
+    const key = JSON.stringify(UI_THEME_STORAGE_KEY)
+    return `try{document.documentElement.dataset.uiTheme=${encoded};localStorage.setItem(${key},${encoded});}catch(e){document.documentElement.dataset.uiTheme=${encoded};}`
+  }
   return `try{var v=localStorage.getItem(${JSON.stringify(
     UI_THEME_STORAGE_KEY
   )});var a=${validIds};document.documentElement.dataset.uiTheme=a.indexOf(v)!==-1?v:${JSON.stringify(
@@ -171,4 +206,13 @@ export function getUiThemePreloadScript(): string {
   )};}catch(e){document.documentElement.dataset.uiTheme=${JSON.stringify(
     DEFAULT_UI_THEME
   )};}`
+}
+
+export function getColorModePreloadScript(
+  serverColorMode?: ColorModeId | null
+): string {
+  const mode = resolveColorModeId(serverColorMode)
+  const modeJson = JSON.stringify(mode)
+  const keyJson = JSON.stringify(COLOR_MODE_STORAGE_KEY)
+  return `try{var m=${modeJson};localStorage.setItem(${keyJson},m);var d=m==="system"?window.matchMedia("(prefers-color-scheme: dark)").matches:m==="dark";var r=document.documentElement;r.classList.toggle("dark",d);r.classList.toggle("light",!d);r.style.colorScheme=d?"dark":"light";}catch(e){}`
 }

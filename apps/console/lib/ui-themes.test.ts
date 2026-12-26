@@ -5,8 +5,11 @@ import ReactDOMServer from "react-dom/server"
 import {
   DEFAULT_UI_THEME,
   UI_THEMES,
+  getColorModePreloadScript,
   getUiThemePreloadScript,
+  isColorModeId,
   isUiThemeId,
+  resolveColorModeId,
   resolveUiThemeId,
 } from "./ui-themes"
 import {
@@ -43,6 +46,24 @@ describe("lib/ui-themes & InterfaceThemeSwitcher", () => {
     assert.ok(script.includes("angkorgate_ui_theme"))
     assert.ok(script.includes("tokyo-night"))
     assert.ok(script.includes("catppuccin"))
+
+    const serverScript = getUiThemePreloadScript("catppuccin")
+    assert.ok(serverScript.includes('dataset.uiTheme="catppuccin"'))
+    assert.ok(serverScript.includes('localStorage.setItem("angkorgate_ui_theme","catppuccin")'))
+  })
+
+  test("color mode helpers validate and generate authoritative preload script", () => {
+    assert.equal(isColorModeId("light"), true)
+    assert.equal(isColorModeId("dark"), true)
+    assert.equal(isColorModeId("system"), true)
+    assert.equal(isColorModeId("purple"), false)
+    assert.equal(resolveColorModeId("  LIGHT "), "light")
+    assert.equal(resolveColorModeId("invalid"), "dark")
+
+    const modeScript = getColorModePreloadScript("light")
+    assert.ok(modeScript.includes('var m="light"'))
+    assert.ok(modeScript.includes('localStorage.setItem("theme",m)'))
+    assert.ok(modeScript.includes("prefers-color-scheme: dark"))
   })
 
   test("renders InterfaceThemeSwitcher and InterfaceThemeGallery cleanly on SSR", () => {
