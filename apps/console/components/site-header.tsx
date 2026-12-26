@@ -3,7 +3,6 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useTheme } from "next-themes"
 import {
   RiHeartPulseLine,
   RiLayoutLeftLine,
@@ -12,6 +11,7 @@ import {
 } from "@remixicon/react"
 import { AppLauncherMenu, portalIcon, usePortal } from "@/components/portal-context"
 import { InterfaceThemeSwitcher } from "@/components/interface-theme-switcher"
+import { useAppColorMode } from "@/components/theme-provider"
 import { SearchForm } from "@/components/search-form"
 import { CommandPaletteHelpButton } from "@/features/command-palette"
 import { NotificationBell } from "@/features/notifications"
@@ -83,7 +83,7 @@ export function SiteHeader() {
   const { toggleSidebar } = useSidebar()
   const { branding } = useBranding()
   const { isPlatformAdmin } = useTenantContext()
-  const { resolvedTheme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useAppColorMode()
   const mounted = React.useSyncExternalStore(
     emptySubscribe,
     () => true,

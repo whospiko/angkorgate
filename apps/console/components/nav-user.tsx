@@ -1,7 +1,7 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
-import { useTheme } from "next-themes"
+import { useAppColorMode } from "@/components/theme-provider"
 import {
   Avatar,
   AvatarFallback,
@@ -50,7 +50,7 @@ export function NavUser({
 }: NavUserProps) {
   const { isMobile } = useSidebar()
   const { profilePortalHref } = usePortal()
-  const { resolvedTheme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useAppColorMode()
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,

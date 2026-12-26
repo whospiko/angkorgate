@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { useTheme } from "next-themes"
 import { cn } from "cn"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,9 +13,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { useInterfaceFont, useInterfaceTheme } from "@/components/theme-provider"
+import {
+  useAppColorMode,
+  useInterfaceFont,
+  useInterfaceTheme,
+} from "@/components/theme-provider"
 import {
   RiCheckLine,
+  RiComputerLine,
   RiFontFamily,
   RiMoonLine,
   RiPaletteLine,
@@ -28,14 +32,14 @@ import { UI_THEMES, type UiThemeDefinition } from "@/lib/ui-themes"
 const emptySubscribe = () => () => {}
 
 function useMountedAndMode() {
-  const { resolvedTheme, setTheme } = useTheme()
+  const { colorMode, resolvedTheme, setTheme } = useAppColorMode()
   const mounted = React.useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   )
-  const isDark = mounted ? resolvedTheme === "dark" : true
-  return { mounted, isDark, setTheme }
+  const isDark = mounted ? resolvedTheme === "dark" : colorMode !== "light"
+  return { mounted, isDark, colorMode, setTheme }
 }
 
 function ThemeSwatchDots({
@@ -224,17 +228,17 @@ export function InterfaceThemeSwitcher({
 
 export function InterfaceThemeGallery() {
   const { uiTheme, setUiTheme } = useInterfaceTheme()
-  const { isDark, setTheme } = useMountedAndMode()
+  const { isDark, colorMode, setTheme } = useMountedAndMode()
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-border/60 bg-muted/15 px-3.5 py-2.5">
         <div className="space-y-0.5">
           <span className="block font-mono text-xs font-semibold text-foreground">
-            Color Mode Preview
+            Default Color Mode (All Browsers)
           </span>
           <span className="block font-sans text-[11px] text-muted-foreground">
-            Every interface theme adapts automatically between Light and Dark mode.
+            Applies globally to every browser, sign-in page, and portal automatically.
           </span>
         </div>
         <div className="inline-flex border border-border/70 bg-background p-0.5">
@@ -243,7 +247,7 @@ export function InterfaceThemeGallery() {
             onClick={() => setTheme("light")}
             className={cn(
               "inline-flex cursor-pointer items-center gap-1.5 px-3 py-1 font-mono text-xs transition-colors",
-              !isDark
+              colorMode === "light"
                 ? "bg-primary font-semibold text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground"
             )}
@@ -256,13 +260,26 @@ export function InterfaceThemeGallery() {
             onClick={() => setTheme("dark")}
             className={cn(
               "inline-flex cursor-pointer items-center gap-1.5 px-3 py-1 font-mono text-xs transition-colors",
-              isDark
+              colorMode === "dark"
                 ? "bg-primary font-semibold text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
             <RiMoonLine className="size-3.5" />
             <span>Dark</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTheme("system")}
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 px-3 py-1 font-mono text-xs transition-colors",
+              colorMode === "system"
+                ? "bg-primary font-semibold text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <RiComputerLine className="size-3.5" />
+            <span>System</span>
           </button>
         </div>
       </div>

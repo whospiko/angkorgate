@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { useTheme } from "next-themes"
+import { useAppColorMode } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -133,7 +133,7 @@ export function AccountPortalShell({
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   const [copiedId, setCopiedId] = useState(false)
-  const { resolvedTheme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useAppColorMode()
 
   const workspaceData: MyWorkspaceData = initialWorkspace ?? {
     employee: null,

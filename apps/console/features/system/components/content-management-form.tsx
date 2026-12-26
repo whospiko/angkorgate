@@ -52,6 +52,7 @@ import {
   type LoginTemplateId,
 } from "../types/branding.types"
 import { useBranding } from "./branding-provider"
+import { useGlobalAppearance } from "@/components/theme-provider"
 import { InterfaceFontGallery } from "@/components/interface-font-switcher"
 import { InterfaceThemeGallery } from "@/components/interface-theme-switcher"
 import { LoginTemplatePicker } from "./login-template-picker"
@@ -103,6 +104,7 @@ export function ContentManagementForm({
   defaultSection = "identity",
 }: ContentManagementFormProps) {
   const { branding, updateBranding } = useBranding()
+  const { appearance, isSavingAppearance } = useGlobalAppearance()
 
   const initialSource = React.useMemo<BrandingConfig>(
     () => ({
@@ -417,6 +419,10 @@ export function ContentManagementForm({
       <input type="hidden" name="supportEmail" value={supportEmail} />
       <input type="hidden" name="footerText" value={footerText} />
       <input type="hidden" name="loginTemplate" value={loginTemplate} />
+      <input type="hidden" name="uiTheme" value={appearance.uiTheme} />
+      <input type="hidden" name="uiFont" value={appearance.uiFont} />
+      <input type="hidden" name="uiMonoFont" value={appearance.uiMonoFont} />
+      <input type="hidden" name="colorMode" value={appearance.colorMode} />
       {selectedDashboardRoles.map((roleCode) => (
         <input
           key={`dash-${roleCode}`}
@@ -836,12 +842,26 @@ export function ContentManagementForm({
             <div className="space-y-6">
               <Card className="rounded-none border border-border/80 shadow-none">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2 font-heading text-base font-semibold">
-                    <RiPaletteLine className="size-4 text-primary" />
-                    Console Interface Themes
-                  </CardTitle>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle className="flex items-center gap-2 font-heading text-base font-semibold">
+                      <RiPaletteLine className="size-4 text-primary" />
+                      Console Interface Themes
+                    </CardTitle>
+                    <Badge
+                      variant="outline"
+                      className="gap-1.5 rounded-none border-emerald-500/40 bg-emerald-500/10 font-mono text-[10px] text-emerald-700 dark:text-emerald-300"
+                    >
+                      <span
+                        className={cn(
+                          "size-1.5 rounded-full bg-emerald-500",
+                          isSavingAppearance && "animate-pulse"
+                        )}
+                      />
+                      {isSavingAppearance ? "Syncing..." : "Synced Globally"}
+                    </Badge>
+                  </div>
                   <CardDescription className="font-mono text-xs">
-                    Switch between curated developer and enterprise palettes. Applies instantly across the console and Account Portal in both Light and Dark mode.
+                    Switch between curated developer and enterprise palettes. Changes are saved globally and applied across every browser, sign-in page, and portal automatically.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -858,7 +878,7 @@ export function ContentManagementForm({
                   <CardDescription className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
                     <RiCodeSSlashLine className="size-3.5 text-muted-foreground" />
                     <span>
-                      Pick your preferred UI typeface and monospace font. Saved locally per browser with zero flash on reload and Khmer fallback support.
+                      Pick your global UI typeface and monospace font. Synced automatically across all browsers with zero flash on reload and Khmer fallback support.
                     </span>
                   </CardDescription>
                 </CardHeader>
