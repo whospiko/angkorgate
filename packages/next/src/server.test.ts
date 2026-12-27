@@ -259,7 +259,7 @@ describe("@angkorgate/nextjs server", () => {
     assert.equal(jwksCalls, 2);
   });
 
-  it("supports /oidc/introspect strategy and preserves phone, phoneVerified, employee in /auth/me fallback", async () => {
+  it("supports /oidc/introspect strategy and preserves phone, phoneVerified in /auth/me fallback", async () => {
     const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith("/oidc/introspect")) {
@@ -295,11 +295,6 @@ describe("@angkorgate/nextjs server", () => {
               isEmailVerified: true,
               roles: ["DOCTOR"],
               permissions: ["records:write"],
-              employee: {
-                id: "e1",
-                employeeCode: "EMP-01",
-                employmentStatus: "ACTIVE",
-              },
             },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } }
@@ -334,7 +329,6 @@ describe("@angkorgate/nextjs server", () => {
     assert.equal(authMeUser?.phone, "+85512345678");
     assert.equal(authMeUser?.phoneVerified, true);
     assert.equal(authMeUser?.emailVerified, true);
-    assert.equal(authMeUser?.employee?.employeeCode, "EMP-01");
   });
 
   it("verifies requests and auth() using env defaults, Bearer fallback, and RBAC helpers", async () => {
@@ -871,14 +865,14 @@ describe("@angkorgate/nextjs server", () => {
     );
   });
 
-  it("verifies x-api-key and Bearer ag_live_ keys in verifyAngkorGateRequest and withAngkorGateAuth with /users?limit=1 fallback", async () => {
+  it("verifies x-api-key and Bearer ag_live_ keys in verifyAngkorGateRequest and withAngkorGateAuth with /rbac/roles?limit=1 fallback", async () => {
     const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const apiKey = new Headers(init?.headers).get("x-api-key");
 
-      if (url.endsWith("/employees/me")) {
+      if (url.endsWith("/users?limit=1")) {
         if (apiKey === "ag_live_emp_key") {
-          return new Response(JSON.stringify({ data: null }), {
+          return new Response(JSON.stringify({ data: { data: [], total: 0 } }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           });
@@ -888,7 +882,7 @@ describe("@angkorgate/nextjs server", () => {
         }
         return new Response("Unauthorized", { status: 401 });
       }
-      if (url.endsWith("/users?limit=1")) {
+      if (url.endsWith("/rbac/roles?limit=1")) {
         if (apiKey === "ag_test_users_only") {
           return new Response(JSON.stringify({ data: { data: [], total: 0 } }), {
             status: 200,

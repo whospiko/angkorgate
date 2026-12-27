@@ -83,7 +83,6 @@ export {
   type ValidateIdTokenOptions,
   type AngkorGateConfig,
   type AngkorGateContextValue,
-  type AngkorGateEmployeeClaim,
   type AngkorGateUser,
   type AuthFetchFn,
   type AuthFetchOptions,
