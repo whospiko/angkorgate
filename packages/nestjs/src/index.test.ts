@@ -155,7 +155,7 @@ describe("@angkorgate/nestjs", () => {
             })
           : new Response("Unauthorized", { status: 401 });
       }
-      if (url.endsWith("/employees/me")) {
+      if (url.endsWith("/users?limit=1")) {
         if (
           headers["x-api-key"] === "ag_live_abc123" ||
           headers["x-api-key"] === "ag_custom_key"
@@ -1042,7 +1042,6 @@ describe("@angkorgate/nestjs", () => {
     assert.ok(service.getClient() instanceof AngkorGateClient);
     assert.equal(service.auth, service.getClient().auth);
     assert.equal(service.oauthProviders, service.getClient().oauthProviders);
-    assert.equal(service.employees, service.getClient().employees);
     assert.equal(service.users, service.getClient().users);
     assert.equal(service.rbac, service.getClient().rbac);
     assert.equal(service.webhooks, service.getClient().webhooks);
@@ -1064,12 +1063,6 @@ describe("@angkorgate/nestjs", () => {
     }
     const refreshed = await service.refresh("ref_1");
     assert.equal(refreshed.accessToken, "acc_2");
-
-    const leaveBalance = await service.getEmployeeLeaveBalance("emp-1");
-    assert.equal(leaveBalance.remainingAnnualDays, 16);
-
-    const expiring = await service.getExpiringDocuments(30);
-    assert.equal(expiring[0].title, "Medical License");
 
     const invite = await service.inviteUser({
       email: "nurse@clinic.local",
@@ -1098,39 +1091,6 @@ describe("@angkorgate/nestjs", () => {
 
     const spec = await service.getOpenApiSpec();
     assert.equal(spec.openapi, "3.0.0");
-
-    const schemas = await service.seedAttributeSchemas();
-    assert.equal(schemas[0].targetType, "EMPLOYEE_POSITION");
-
-    const empByCode = await service.getEmployeeByCode("EMP-0001", [
-      "id",
-      "employeeCode",
-      "fullName",
-    ]);
-    assert.equal(empByCode.id, "emp-1");
-    assert.ok(
-      requests.some(
-        (r) =>
-          r.url.includes("/employees/by-code/EMP-0001") &&
-          r.url.includes("fields=id%2CemployeeCode%2CfullName")
-      )
-    );
-
-    const orgChart = await service.getEmployeeOrgChart("clinic");
-    assert.equal(orgChart.length, 1);
-    assert.ok(
-      requests.some(
-        (r) => r.url.includes("/employees/org-chart") && r.url.includes("appCode=clinic")
-      )
-    );
-
-    const depts = await service.listDepartments(undefined, "clinic");
-    assert.equal(depts[0].code, "CARDIOLOGY");
-    assert.ok(
-      requests.some(
-        (r) => r.url.includes("/departments") && r.url.includes("appCode=clinic")
-      )
-    );
 
     const oauthSettings = await service.oauthProviders.getSettings("jwt-tok");
     assert.equal(oauthSettings.oauthEnabled, true);

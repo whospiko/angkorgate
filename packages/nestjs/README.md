@@ -96,12 +96,13 @@ export class DirectoryController {
     return { authenticated: Boolean(user) };
   }
 
-  @Get("employees")
-  @RequirePermissions("employee:read")
-  listEmployees(@CurrentAuthUser() user: AngkorGateUser) {
-    return this.angkorGate.listEmployees({
-      status: "ACTIVE",
-      fields: ["id", "employeeCode", "fullName", "employmentStatus"],
+  @Get("users")
+  @RequirePermissions("user:read")
+  listUsers(@CurrentAuthUser() _user: AngkorGateUser) {
+    return this.angkorGate.listUsers({
+      page: 1,
+      limit: 20,
+      fields: ["id", "email", "fullName", "isActive"],
     });
   }
 
@@ -126,6 +127,6 @@ export class DirectoryController {
 `AngkorGateService` automatically resolves and caches M2M `client_credentials` tokens per scope (with in-flight request deduplication) when `apiKey` is not configured, and exposes:
 
 - `angkorGate.getClient()` — underlying `AngkorGateClient`
-- Resource namespaces: `.auth`, `.oidc`, `.oauthProviders`, `.employees`, `.users`, `.rbac`, `.webhooks`, `.audit`, `.apiKeys`, `.apps`, `.scopes`, `.system`
+- Resource namespaces: `.auth`, `.oidc`, `.oauthProviders`, `.users`, `.rbac`, `.webhooks`, `.audit`, `.apiKeys`, `.apps`, `.scopes`, `.system`, `.tenants`
 - Auth & session wrappers: `login()`, `loginMfa()`, `register()`, `refresh()`, `logout()`, `logoutAll()`, `getMe()`, `updateMe()`, `getMyPermissions()`, `changePassword()`, `listSessions()`, `revokeSession()`, `revokeOtherSessions()`
-- HR & Users Open API wrappers: full Employees Open API (`listEmployees`, `getEmployee`, `getEmployeeByUser`, `getEmployeeByCode`, `getEmployeeDirectReports`, `getEmployeeOrgChart`, `exportEmployeesCsv`, `importEmployeesBulk`, `createEmployee`, `updateEmployee`, `deleteEmployee`, `linkEmployeeUser`, `setEmployeeStatus`, positions/schedules/overrides, departments/job titles CRUD, attendance logs/timesheets/clock-in/out/policies, leave requests/balances/policies, public holidays, employee documents, and attribute schemas with `appCode` and `?fields=` projection) and Users Open API (`listUsers`, `getUser`, `createUser`, `inviteUser`, `updateUser`, `deleteUser`, `getUserRoles`, `unlockUser`, `resetUserPassword`, `activateUser`, `deactivateUser`, and session/app management) via `x-api-key` or M2M tokens.
+- Users Open API wrappers (`listUsers`, `getUser`, `createUser`, `inviteUser`, `updateUser`, `deleteUser`, `getUserRoles`, `unlockUser`, `resetUserPassword`, `activateUser`, `deactivateUser`, and session/app management) via `x-api-key` or M2M tokens. *(HR/Employee APIs moved to companion **[AngkorHR](https://github.com/whospiko/angkorhr)**.)*
