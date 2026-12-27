@@ -10,6 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.5] - 2026-12-27
+
+### Fixed
+- **Instant Dark / Light Mode Switching (`apps/console`)**:
+  - Fixed a regression where toggling Dark/Light mode persisted to the database but reverted in the DOM/`localStorage` until a full page refresh because `next-themes` recreates `setTheme` on every theme change, re-triggering the server-sync `useEffect` in `components/theme-provider.tsx`.
+  - Stored `setTheme` in a `useRef` (`setThemeRef`), removed `setTheme` from effect/callback dependency arrays, returned immediate `resolvedTheme` from `appearance.colorMode` for explicit `light`/`dark` modes, guarded out-of-order `lastServerRef` updates, and aligned SSR Sun/Moon icons in `SiteHeader` and `NavUser`.
+  - Added a regression test in `lib/ui-themes.test.ts`.
+
+---
+
 ## [0.9.4] - 2026-12-26
 
 ### Added
