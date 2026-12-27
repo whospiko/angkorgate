@@ -10,7 +10,6 @@ import { AuditModule } from './audit/audit.module';
 import configuration from './config/configuration';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuditInterceptor } from './audit/interceptor/audit.interceptor';
-import { EmployeesModule } from './employees/employees.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { OauthModule } from './oauth/oauth.module';
@@ -80,7 +79,6 @@ import { MaintenanceMiddleware } from './system/middleware/maintenance.middlewar
     RbacModule,
     AuthModule,
     AuditModule,
-    EmployeesModule,
     NotificationsModule,
     OauthModule,
     AppsModule,
