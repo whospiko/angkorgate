@@ -127,13 +127,13 @@ describe("@angkorgate/express middleware", () => {
       );
     }
 
-    if (url.endsWith("/employees/me") && apiKey === "ag_live_secret_123456") {
+    if (url.endsWith("/users?limit=1") && apiKey === "ag_live_secret_123456") {
       return new Response(
         JSON.stringify({
           sub: "svc-api-1",
           email: "bot@angkorgate.local",
           roles: ["DEVELOPER"],
-          permissions: ["employees:read"],
+          permissions: ["user:read"],
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );

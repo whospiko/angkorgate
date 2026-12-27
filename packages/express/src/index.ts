@@ -743,7 +743,6 @@ export {
   type AngkorGateUser,
   type CoreAuthResponse,
   type CoreLoginResponse,
-  type EmployeeRecord,
   type UserRecord,
   type MfaChallengeDto,
   type MfaLoginSuccessResponse,
