@@ -20,7 +20,7 @@ export default async function WebhooksPage() {
     <div className="flex flex-1 flex-col gap-6">
       <EntraPageHeader
         title="Webhooks & event streams"
-        subtitle="Stream signed real-time events (employee.onboarded, leave.approved) to external HIS/EMR, Hotel PMS, or POS systems."
+        subtitle="Stream signed real-time events to connected apps. Legacy HR events are kept for compatibility; new workforce webhooks belong in AngkorHR."
         icon={<RiWebhookLine />}
         meta={[
           { label: "Endpoints", value: String(endpoints.length), mono: true },

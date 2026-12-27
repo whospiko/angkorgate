@@ -36,15 +36,15 @@ import {
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 const AVAILABLE_EVENTS = [
-  { id: "employee.onboarded", label: "employee.onboarded (HR Staff)" },
-  { id: "employee.updated", label: "employee.updated (HR Staff)" },
-  { id: "employee.terminated", label: "employee.terminated (Offboarding)" },
-  { id: "leave.requested", label: "leave.requested (HR Leave)" },
-  { id: "leave.approved", label: "leave.approved (HR Leave)" },
-  { id: "leave.rejected", label: "leave.rejected (HR Leave)" },
-  { id: "leave.cancelled", label: "leave.cancelled (HR Leave)" },
-  { id: "attendance.clocked_in", label: "attendance.clocked_in (Attendance)" },
-  { id: "attendance.clocked_out", label: "attendance.clocked_out (Attendance)" },
+  { id: "employee.onboarded", label: "employee.onboarded (Legacy / AngkorHR)" },
+  { id: "employee.updated", label: "employee.updated (Legacy / AngkorHR)" },
+  { id: "employee.terminated", label: "employee.terminated (Legacy / AngkorHR)" },
+  { id: "leave.requested", label: "leave.requested (Legacy / AngkorHR)" },
+  { id: "leave.approved", label: "leave.approved (Legacy / AngkorHR)" },
+  { id: "leave.rejected", label: "leave.rejected (Legacy / AngkorHR)" },
+  { id: "leave.cancelled", label: "leave.cancelled (Legacy / AngkorHR)" },
+  { id: "attendance.clocked_in", label: "attendance.clocked_in (Legacy / AngkorHR)" },
+  { id: "attendance.clocked_out", label: "attendance.clocked_out (Legacy / AngkorHR)" },
 ]
 
 export function WebhooksManager({
