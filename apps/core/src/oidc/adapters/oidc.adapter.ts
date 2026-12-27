@@ -5,6 +5,16 @@ import { type Adapter, type AdapterPayload } from 'oidc-provider';
 import { OidcSession } from '../entities/oidc-session.entity';
 import { AppsService } from '../../apps/apps.service';
 
+export const SUPPORTED_OIDC_SCOPES = new Set([
+    'openid',
+    'email',
+    'profile',
+    'phone',
+    'roles',
+    'permissions',
+    'offline_access',
+]);
+
 export class TypeOrmOidcAdapter implements Adapter {
     constructor(
         private readonly name: string,
@@ -66,9 +76,16 @@ export class TypeOrmOidcAdapter implements Adapter {
             if (app.implicitFlowEnabled) responseTypes.push('id_token token', 'id_token');
             if (responseTypes.length === 0) responseTypes.push('code');
 
-            const allowedScopes =
+            const filteredScopes =
                 app.allowedScopes && app.allowedScopes.length > 0
-                    ? app.allowedScopes.map((s) => s.name).join(' ')
+                    ? app.allowedScopes
+                          .map((s) => s.name)
+                          .filter((name) => SUPPORTED_OIDC_SCOPES.has(name))
+                    : [];
+
+            const allowedScopes =
+                filteredScopes.length > 0
+                    ? Array.from(new Set(filteredScopes)).join(' ')
                     : app.rbacMode === 'CENTRALIZED'
                       ? 'openid profile email roles permissions offline_access'
                       : 'openid profile email roles offline_access';
