@@ -13,13 +13,13 @@ function createContext(req: Record<string, unknown>): ExecutionContext {
 describe('FieldProjectionInterceptor', () => {
     const interceptor = new FieldProjectionInterceptor();
 
-    it('projects paginated employee list fields using API key policy intersected with ?fields=', async () => {
+    it('projects paginated user list fields using API key policy intersected with ?fields=', async () => {
         const ctx = createContext({
-            path: '/employees',
-            query: { fields: 'id,employeeCode,nationalId' },
+            path: '/users',
+            query: { fields: 'id,email,phone' },
             apiKey: {
                 fieldProjections: {
-                    employees: ['id', 'employeeCode', 'fullName'],
+                    users: ['id', 'email', 'fullName'],
                 },
             },
         });
@@ -28,11 +28,11 @@ describe('FieldProjectionInterceptor', () => {
                 of({
                     data: [
                         {
-                            id: 'e1',
-                            employeeCode: 'EMP-0001',
+                            id: 'u1',
+                            email: 'dara@angkorgate.local',
                             fullName: 'Dara Sok',
-                            nationalId: 'CAM-999',
                             phone: '+855123456',
+                            failedAttempts: 0,
                         },
                     ],
                     total: 1,
@@ -48,25 +48,25 @@ describe('FieldProjectionInterceptor', () => {
 
         expect(result.total).toBe(1);
         expect(result.data[0]).toEqual({
-            id: 'e1',
-            employeeCode: 'EMP-0001',
+            id: 'u1',
+            email: 'dara@angkorgate.local',
         });
-        expect(result.data[0].nationalId).toBeUndefined();
+        expect(result.data[0].phone).toBeUndefined();
         expect(result.data[0].fullName).toBeUndefined();
     });
 
-    it('supports sparse ?fields= projection on JWT /employees/by-code/:code requests without API key', async () => {
+    it('supports sparse ?fields= projection on JWT /users/:id requests without API key', async () => {
         const ctx = createContext({
-            path: '/employees/by-code/EMP-0001',
-            query: { fields: 'employeeCode,fullName,employmentType' },
+            path: '/users/u1',
+            query: { fields: 'id,fullName,isActive' },
         });
         const next: CallHandler = {
             handle: () =>
                 of({
-                    id: 'e1',
-                    employeeCode: 'EMP-0001',
+                    id: 'u1',
+                    email: 'dara@angkorgate.local',
                     fullName: 'Dara Sok',
-                    employmentType: 'FULL_TIME',
+                    isActive: true,
                     phone: '+855123456',
                 }),
         };
@@ -76,26 +76,26 @@ describe('FieldProjectionInterceptor', () => {
             unknown
         >;
         expect(result).toEqual({
-            employeeCode: 'EMP-0001',
+            id: 'u1',
             fullName: 'Dara Sok',
-            employmentType: 'FULL_TIME',
+            isActive: true,
         });
     });
 
-    it('projects array responses such as /employees/:id/direct-reports', async () => {
+    it('projects array responses such as /rbac/roles', async () => {
         const ctx = createContext({
-            path: '/employees/mgr-1/direct-reports',
+            path: '/rbac/roles',
             query: {},
             apiKey: {
                 fieldProjections: {
-                    employees: ['id', 'fullName'],
+                    roles: ['id', 'code'],
                 },
             },
         });
         const next: CallHandler = {
             handle: () =>
                 of([
-                    { id: 'e2', fullName: 'Bopha', nationalId: 'CAM-111' },
+                    { id: 'r1', code: 'DEVELOPER', description: 'App engineer' },
                 ]),
         };
 
@@ -103,6 +103,6 @@ describe('FieldProjectionInterceptor', () => {
             string,
             unknown
         >[];
-        expect(result).toEqual([{ id: 'e2', fullName: 'Bopha' }]);
+        expect(result).toEqual([{ id: 'r1', code: 'DEVELOPER' }]);
     });
 });
