@@ -67,7 +67,7 @@ export class SystemConfig {
     @Column({ name: 'default_register_roles', type: 'simple-array', nullable: true })
     defaultRegisterRoles?: string[];
 
-    @Column({ name: 'enable_erp_hr_modules', type: 'boolean', default: true })
+    @Column({ name: 'enable_erp_hr_modules', type: 'boolean', default: false })
     enableErpHrModules: boolean;
 
     @Column({ name: 'sidebar_group_roles', type: 'simple-json', nullable: true })

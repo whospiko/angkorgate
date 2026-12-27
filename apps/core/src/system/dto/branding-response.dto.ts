@@ -154,7 +154,7 @@ export class BrandingResponseDto {
             defaultRegisterRoles: (config.defaultRegisterRoles && config.defaultRegisterRoles.length > 0)
                 ? config.defaultRegisterRoles
                 : ['GUEST'],
-            enableErpHrModules: config.enableErpHrModules ?? true,
+            enableErpHrModules: config.enableErpHrModules ?? false,
             sidebarGroupRoles: config.sidebarGroupRoles ?? {},
             loginTemplate: isValidLoginTemplate(config.loginTemplate)
                 ? config.loginTemplate

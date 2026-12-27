@@ -330,7 +330,7 @@ export class SetupModeService {
             allowSelfRegistration: true,
             requireEmailVerificationOnRegister: true,
             defaultRegisterRoles: ['GUEST'],
-            enableErpHrModules: true,
+            enableErpHrModules: false,
             sidebarGroupRoles: {},
             loginTemplate: DEFAULT_LOGIN_TEMPLATE,
             loginCustomization: null,
