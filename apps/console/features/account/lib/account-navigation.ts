@@ -16,7 +16,6 @@ const VALID_SECTIONS: ReadonlySet<AccountSectionId> = new Set([
   "security",
   "sessions",
   "linked",
-  "workspace",
   "developer",
 ])
 
@@ -120,22 +119,6 @@ export const ACCOUNT_SEARCH_ITEMS: AccountSearchItem[] = [
     description: "Request Developer access to create your own workspaces, apps, and API keys",
     section: "developer",
     keywords: ["developer", "request", "upgrade", "workspace", "tenant", "api", "oidc", "role", "access"],
-  },
-  {
-    id: "workspace-attendance",
-    title: "Clock in / Attendance",
-    description: "Check in or out of your shift and review attendance logs",
-    section: "workspace",
-    keywords: ["shift", "clock in", "clock out", "schedule", "hr", "employee"],
-    requiresEmployee: true,
-  },
-  {
-    id: "workspace-leave",
-    title: "Leave & time off",
-    description: "Check leave balances, submit requests, and view approvals",
-    section: "workspace",
-    keywords: ["vacation", "sick", "annual", "time off", "approvals"],
-    requiresEmployee: true,
   },
 ]
 

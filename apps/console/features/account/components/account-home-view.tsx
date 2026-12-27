@@ -22,7 +22,6 @@ import type {
   AccountSectionId,
   MfaStatus,
   MyLinkedOAuthOverview,
-  MyWorkspaceData,
   UserProfile,
 } from "../types/account.types"
 
@@ -30,7 +29,6 @@ interface AccountHomeViewProps {
   profile: UserProfile
   mfaStatus: MfaStatus
   linkedOAuth: MyLinkedOAuthOverview
-  workspace?: MyWorkspaceData
   sessionsCount?: number
   onNavigate: (section: AccountSectionId, action?: AccountQuickAction) => void
 }
@@ -39,7 +37,6 @@ export function AccountHomeView({
   profile,
   mfaStatus,
   linkedOAuth,
-  workspace,
   sessionsCount,
   onNavigate,
 }: AccountHomeViewProps) {
@@ -52,7 +49,6 @@ export function AccountHomeView({
   }
 
   const displayName = profile.fullName?.trim() || profile.email || "Account User"
-  const activeShift = workspace?.attendance?.find((a) => !a.clockOutAt)
   const linkedCount = linkedOAuth.accounts.length
   const isDeveloperOrAdmin = (profile.roles || []).some((role) =>
     ["DEVELOPER", "ADMIN", "SUPER_ADMIN"].includes(role.toUpperCase())
@@ -152,52 +148,24 @@ export function AccountHomeView({
       ctaLabel: "Manage your devices",
       targetSection: "sessions",
     },
-    workspace?.employee
-      ? {
-          id: "workspace",
-          title: "Staff workspace & attendance",
-          description:
-            "Clock in or out of shifts, view weekly schedules, check leave balances, and submit time-off requests.",
-          icon: <RiBriefcase4Line className="size-5" />,
-          accentClass:
-            "border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-          statusBadge: activeShift ? (
-            <Badge
-              variant="outline"
-              className="border-emerald-500/40 bg-emerald-500/10 font-mono text-[10px] text-emerald-600 dark:text-emerald-400"
-            >
-              CLOCKED IN
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="font-mono text-[10px]">
-              {workspace.employee.employeeCode}
-            </Badge>
-          ),
-          metaLines: [
-            `Leave requests: ${workspace.leaveRequests.length}`,
-            `Attendance records: ${workspace.attendance.length}`,
-          ],
-          ctaLabel: "Open my workspace",
-          targetSection: "workspace",
-        }
-      : {
-          id: "linked",
-          title: "Linked social accounts",
-          description:
-            "Connect or disconnect external OAuth providers like Google, GitHub, Discord, and Telegram.",
-          icon: <RiLinksLine className="size-5" />,
-          accentClass:
-            "border-cyan-500/25 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
-          statusBadge: (
-            <Badge variant="secondary" className="font-mono text-[10px]">
-              {linkedCount} LINKED
-            </Badge>
-          ),
-          metaLines: [
-            linkedCount > 0
-              ? `Connected: ${linkedOAuth.accounts.map((a) => a.provider).join(", ")}`
-              : "No third-party social providers linked",
-            `Available providers: ${linkedOAuth.availableProviders.length}`,
+    {
+      id: "linked",
+      title: "Linked social accounts",
+      description:
+        "Connect or disconnect external OAuth providers like Google, GitHub, Discord, and Telegram.",
+      icon: <RiLinksLine className="size-5" />,
+      accentClass:
+        "border-cyan-500/25 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
+      statusBadge: (
+        <Badge variant="secondary" className="font-mono text-[10px]">
+          {linkedCount} LINKED
+        </Badge>
+      ),
+      metaLines: [
+        linkedCount > 0
+          ? `Connected: ${linkedOAuth.accounts.map((a) => a.provider).join(", ")}`
+          : "No third-party social providers linked",
+        `Available providers: ${linkedOAuth.availableProviders.length}`,
           ],
           ctaLabel: "Manage linked accounts",
           targetSection: "linked",

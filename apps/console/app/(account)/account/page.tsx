@@ -4,7 +4,6 @@ import {
   getMyMfaStatusAction,
   getMyProfile,
   getMySessionsAction,
-  getMyWorkspaceAction,
   getPendingEmailChangeAction,
 } from "@/features/account"
 import { getSignedInAccounts } from "@/features/auth/server/account-vault-server"
@@ -17,7 +16,6 @@ export const dynamic = "force-dynamic"
 export default async function AccountPage() {
   const [
     profile,
-    workspace,
     branding,
     mfaStatus,
     linkedOAuth,
@@ -26,7 +24,6 @@ export default async function AccountPage() {
     signedInAccounts,
   ] = await Promise.all([
     getMyProfile(),
-    getMyWorkspaceAction(),
     getBranding(),
     getMyMfaStatusAction(),
     getMyLinkedOAuthAccountsAction(),
@@ -51,7 +48,6 @@ export default async function AccountPage() {
   return (
     <AccountPortalShell
       initialProfile={profile}
-      initialWorkspace={workspace}
       initialMfaStatus={mfaStatus}
       initialLinkedOAuth={linkedOAuth}
       initialPendingEmail={pendingEmail}

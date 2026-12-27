@@ -50,7 +50,6 @@ import type {
   AccountSectionId,
   MfaStatus,
   MyLinkedOAuthOverview,
-  MyWorkspaceData,
   PendingEmailChangeStatus,
   UserProfile,
 } from "../types/account.types"
@@ -65,11 +64,9 @@ import { AccountProfileTab } from "./account-profile-tab"
 import { AccountSecurityTab } from "./account-security-tab"
 import { AccountSessionsTab } from "./account-sessions-tab"
 import { AccountLinkedTab } from "./account-linked-tab"
-import { AccountWorkspaceTab } from "./account-workspace-tab"
 
 interface AccountPortalShellProps {
   initialProfile: UserProfile
-  initialWorkspace?: MyWorkspaceData
   initialMfaStatus?: MfaStatus
   initialLinkedOAuth?: MyLinkedOAuthOverview
   initialPendingEmail?: PendingEmailChangeStatus
@@ -94,7 +91,6 @@ interface NavItemConfig {
 
 export function AccountPortalShell({
   initialProfile,
-  initialWorkspace,
   initialMfaStatus,
   initialLinkedOAuth,
   initialPendingEmail,
@@ -135,24 +131,10 @@ export function AccountPortalShell({
   const [copiedId, setCopiedId] = useState(false)
   const { resolvedTheme, setTheme } = useAppColorMode()
 
-  const workspaceData: MyWorkspaceData = initialWorkspace ?? {
-    employee: null,
-    schedules: [],
-    overrides: [],
-    leaveRequests: [],
-    teamApprovals: [],
-    attendance: [],
-    balances: null,
-  }
-
   const linkedOAuthData: MyLinkedOAuthOverview = initialLinkedOAuth ?? {
     accounts: [],
     availableProviders: [],
   }
-
-  const pendingApprovalsCount = workspaceData.teamApprovals.filter(
-    (a) => a.status === "PENDING"
-  ).length
 
   useEffect(() => {
     const handlePopState = () => {
@@ -190,8 +172,8 @@ export function AccountPortalShell({
   }, [])
 
   const searchResults = useMemo(
-    () => filterAccountSearchItems(searchQuery, Boolean(workspaceData.employee)),
-    [searchQuery, workspaceData.employee]
+    () => filterAccountSearchItems(searchQuery, false),
+    [searchQuery]
   )
 
   const navigateToSection = (
@@ -265,15 +247,6 @@ export function AccountPortalShell({
       badgeClass:
         "border-sky-500/30 bg-sky-500/15 text-sky-600 dark:text-sky-400",
       badgeCount: linkedOAuthData.accounts.length || undefined,
-    },
-    {
-      id: "workspace",
-      label: "My Workspace",
-      description: "Shifts, clock in/out, and leave requests",
-      icon: <RiBriefcase4Line className="size-4" />,
-      badgeClass:
-        "border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400",
-      badgeCount: pendingApprovalsCount || undefined,
     },
     {
       id: "developer",
@@ -715,7 +688,6 @@ export function AccountPortalShell({
                 profile={profile}
                 mfaStatus={mfaStatus}
                 linkedOAuth={linkedOAuthData}
-                workspace={workspaceData}
                 sessionsCount={initialSessionsCount}
                 onNavigate={navigateToSection}
               />
@@ -728,7 +700,6 @@ export function AccountPortalShell({
                 quickAction={quickAction}
                 onQuickActionHandled={() => setQuickAction(null)}
                 onProfileUpdated={(updated) => setProfile(updated)}
-                onOpenWorkspace={() => navigateToSection("workspace")}
               />
             ) : null}
 
@@ -749,14 +720,6 @@ export function AccountPortalShell({
 
             {activeSection === "linked" ? (
               <AccountLinkedTab initialData={linkedOAuthData} />
-            ) : null}
-
-            {activeSection === "workspace" ? (
-              <AccountWorkspaceTab
-                initialData={workspaceData}
-                canAccessDashboard={canAccessDashboard}
-                userEmail={profile.email}
-              />
             ) : null}
 
             {activeSection === "developer" ? (

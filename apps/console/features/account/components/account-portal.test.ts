@@ -26,7 +26,6 @@ const MOCK_PROFILE: UserProfile = {
   mfaEnabled: true,
   passkeysCount: 2,
   createdAt: "2026-12-01T00:00:00.000Z",
-  employee: null,
 }
 
 describe("features/account: Google Account-style Navigation & Views", () => {
@@ -37,7 +36,7 @@ describe("features/account: Google Account-style Navigation & Views", () => {
     assert.equal(resolveAccountSection("security"), "security")
     assert.equal(resolveAccountSection("sessions"), "sessions")
     assert.equal(resolveAccountSection("linked"), "linked")
-    assert.equal(resolveAccountSection("workspace"), "workspace")
+    assert.equal(resolveAccountSection("workspace"), "home")
   })
 
   test("buildAccountSectionHref omits query param for home", () => {
@@ -46,13 +45,9 @@ describe("features/account: Google Account-style Navigation & Views", () => {
     assert.equal(buildAccountSectionHref("linked"), "/account?tab=linked")
   })
 
-  test("filterAccountSearchItems filters settings and respects employee linkage", () => {
+  test("filterAccountSearchItems filters IAM account settings", () => {
     const withoutEmp = filterAccountSearchItems("attendance", false)
     assert.equal(withoutEmp.length, 0)
-
-    const withEmp = filterAccountSearchItems("attendance", true)
-    assert.equal(withEmp.length, 1)
-    assert.equal(withEmp[0].section, "workspace")
 
     const totpMatches = filterAccountSearchItems("2fa", false)
     assert.ok(totpMatches.some((item) => item.id === "totp-mfa"))

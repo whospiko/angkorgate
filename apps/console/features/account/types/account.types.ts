@@ -1,19 +1,9 @@
-import type {
-  AttendanceLog,
-  Employee,
-  EmployeeSchedule,
-  LeaveRequest,
-  LeaveType,
-  ScheduleOverride,
-} from "@/features/employees"
-
 export type AccountSectionId =
   | "home"
   | "profile"
   | "security"
   | "sessions"
   | "linked"
-  | "workspace"
   | "developer"
 
 export type AccountQuickAction =
@@ -62,12 +52,6 @@ export interface MyLinkedOAuthOverview {
   availableProviders: AvailableOAuthProvider[]
 }
 
-export interface LinkedEmployeeSummary {
-  id: string
-  employeeCode: string
-  employmentStatus?: string
-}
-
 export interface UserProfile {
   id: string
   email: string | null
@@ -81,7 +65,6 @@ export interface UserProfile {
   mfaEnabled: boolean
   passkeysCount: number
   createdAt: string
-  employee?: LinkedEmployeeSummary | null
 }
 
 export interface UpdateProfileInput {
@@ -117,37 +100,4 @@ export interface AccountActionResult<T = unknown> {
   message?: string
   data?: T
   errors?: Record<string, string[]>
-}
-
-export interface MyLeaveBalanceItem {
-  leaveType: "ANNUAL" | "SICK" | "MATERNITY"
-  allowanceDays: number
-  usedDays: number
-  pendingDays: number
-  remainingDays: number
-}
-
-export interface MyLeaveBalanceSummary {
-  year: number
-  items: MyLeaveBalanceItem[]
-}
-
-export interface MyWorkspaceData {
-  employee: Employee | null
-  schedules: EmployeeSchedule[]
-  overrides: ScheduleOverride[]
-  leaveRequests: LeaveRequest[]
-  teamApprovals: LeaveRequest[]
-  attendance: AttendanceLog[]
-  balances: MyLeaveBalanceSummary | null
-}
-
-export interface SubmitMyLeaveInput {
-  leaveType: LeaveType
-  startDate: string
-  endDate: string
-  reason?: string
-  attachmentName?: string
-  attachmentMimeType?: "application/pdf" | "image/png" | "image/jpeg"
-  attachmentDataUrl?: string
 }

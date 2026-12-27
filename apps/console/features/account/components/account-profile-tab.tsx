@@ -396,39 +396,6 @@ export function AccountProfileTab({
         />
       </AccountSettingGroup>
 
-      {/* Group 3: Linked Staff Record */}
-      {profile.employee ? (
-        <AccountSettingGroup
-          title="Organization & directory"
-          description="Your AngkorGate account is linked to an employee directory profile."
-        >
-          <AccountSettingRow
-            icon={<RiBriefcase4Line />}
-            label="Employee record"
-            value={
-              <span className="font-mono text-xs sm:text-sm font-semibold text-primary">
-                {profile.employee.employeeCode}
-              </span>
-            }
-            helper={`Employment status: ${profile.employee.employmentStatus || "ACTIVE"}`}
-            trailing={
-              onOpenWorkspace ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={onOpenWorkspace}
-                  className="h-8 gap-1.5 rounded-none border-border font-mono text-xs"
-                >
-                  Open Workspace
-                  <RiExternalLinkLine className="size-3.5" />
-                </Button>
-              ) : null
-            }
-          />
-        </AccountSettingGroup>
-      ) : null}
-
       {/* Dialog: Edit Profile Picture / Avatar */}
       <Dialog
         open={effectiveDialog === "avatar"}
