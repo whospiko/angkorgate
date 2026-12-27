@@ -75,19 +75,6 @@ export class AppController {
     return this.angkorGate.createUser(body);
   }
 
-  @Get("employees")
-  @RequirePermissions("employee:read")
-  listEmployees(
-    @Query("departmentCode") departmentCode?: string,
-    @Query("search") search?: string
-  ) {
-    return this.angkorGate.listEmployees({
-      status: "ACTIVE",
-      departmentCode,
-      search,
-    });
-  }
-
   @Post("webhooks")
   @Public()
   async handleWebhook(
