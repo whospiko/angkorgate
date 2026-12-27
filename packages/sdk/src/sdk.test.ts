@@ -256,17 +256,12 @@ describe("@angkorgate/sdk", () => {
               phone: "+85512345678",
               fullName: "Dr. Sok",
               roles: ["DOCTOR"],
-              permissions: ["employee:read"],
+              permissions: ["user:read"],
               isEmailVerified: true,
               isPhoneVerified: false,
               mfaEnabled: true,
               passkeysCount: 2,
               createdAt: "2026-01-01T00:00:00.000Z",
-              employee: {
-                id: "emp-9",
-                employeeCode: "EMP-0009",
-                employmentStatus: "ACTIVE",
-              },
             },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } }
@@ -289,8 +284,7 @@ describe("@angkorgate/sdk", () => {
     assert.equal(user?.phoneVerified, false);
     assert.equal(user?.mfaEnabled, true);
     assert.equal(user?.passkeysCount, 2);
-    assert.equal(user?.employee?.employeeCode, "EMP-0009");
-    assert.deepEqual(user?.permissions, ["employee:read"]);
+    assert.deepEqual(user?.permissions, ["user:read"]);
 
     mode = "401";
     assert.equal(await client.verifyToken("bad-tok"), null);
@@ -499,10 +493,10 @@ describe("@angkorgate/sdk", () => {
           headers: { "Content-Type": "application/json" },
         });
       }
-      if (url.endsWith("/employees/me")) {
+      if (url.includes("/users?limit=1")) {
         const key = headers.get("x-api-key");
         if (key === "ag_live_valid_emp") {
-          return new Response(JSON.stringify({ data: null }), {
+          return new Response(JSON.stringify({ data: { data: [], total: 0 } }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           });
@@ -512,7 +506,7 @@ describe("@angkorgate/sdk", () => {
         }
         return new Response("Unauthorized", { status: 401 });
       }
-      if (url.includes("/users?limit=1")) {
+      if (url.includes("/rbac/roles?limit=1")) {
         const key = headers.get("x-api-key");
         if (key === "ag_test_user_only") {
           return new Response(JSON.stringify({ data: { data: [], total: 0 } }), {
@@ -549,7 +543,7 @@ describe("@angkorgate/sdk", () => {
     assert.equal(await client.verifyToken("ag_live_invalid"), null);
     assert.ok(
       seenHeaders.some(
-        (h) => h.url.endsWith("/employees/me") && h.apiKey === "ag_live_valid_emp"
+        (h) => h.url.includes("/users?limit=1") && h.apiKey === "ag_live_valid_emp"
       )
     );
   });
@@ -706,7 +700,7 @@ describe("@angkorgate/sdk", () => {
     assert.equal(calls.length, 6);
   });
 
-  it("queries HR employees, availability, and Users Open API with field projection", async () => {
+  it("queries Users Open API with field projection", async () => {
     const requestedUrls: string[] = [];
     const mockFetch: typeof fetch = async (input) => {
       const url = String(input);
@@ -825,56 +819,6 @@ describe("@angkorgate/sdk", () => {
       fetchImpl: mockFetch,
     });
 
-    const employees = await client.listEmployees("ag_test_123", {
-      appCode: "clinic-portal",
-      employmentType: "FULL_TIME",
-      fields: ["id", "employeeCode", "fullName"],
-      limit: 10,
-    });
-    assert.equal(employees.total, 1);
-    assert.equal(employees.data[0].employeeCode, "EMP-0001");
-    assert.ok(requestedUrls[0].includes("appCode=clinic-portal"));
-    assert.ok(requestedUrls[0].includes("employmentType=FULL_TIME"));
-    assert.ok(requestedUrls[0].includes("fields=id%2CemployeeCode%2CfullName"));
-
-    const byCode = await client.getEmployeeByCode("ag_test_123", "EMP-0001", [
-      "id",
-      "employeeCode",
-      "fullName",
-    ]);
-    assert.equal(byCode.id, "emp-1");
-    assert.ok(
-      requestedUrls.some(
-        (u) =>
-          u.includes("/employees/by-code/EMP-0001") &&
-          u.includes("fields=id%2CemployeeCode%2CfullName")
-      )
-    );
-
-    const reports = await client.getEmployeeDirectReports("ag_test_123", "emp-1", [
-      "id",
-      "fullName",
-    ]);
-    assert.equal(reports.length, 1);
-    assert.equal(reports[0].fullName, "Bopha Chan");
-
-    const depts = await client.listDepartments("ag_test_123", "clinic-portal");
-    assert.equal(depts[0].code, "ORTHO");
-    assert.ok(
-      requestedUrls.some(
-        (u) => u.includes("/departments") && u.includes("appCode=clinic-portal")
-      )
-    );
-
-    const avail = await client.getEmployeeAvailability(
-      "ag_test_123",
-      "emp-1",
-      "2026-12-25",
-      "10:00"
-    );
-    assert.equal(avail.available, false);
-    assert.equal(avail.reason, "Public Holiday");
-
     const users = await client.listUsers("ag_test_123", {
       fields: ["id", "email", "roles"],
       limit: 10,
@@ -892,7 +836,7 @@ describe("@angkorgate/sdk", () => {
     );
   });
 
-  it("covers expanded Core namespaces: HR (leaves/holidays/documents/schemas/self-service), users, oauthProviders, rbac, webhooks, audit, apiKeys, apps, scopes, system", async () => {
+  it("covers expanded Core namespaces: users, oauthProviders, rbac, webhooks, audit, apiKeys, apps, scopes, system", async () => {
     const requests: Array<{ method: string; path: string; isFormData: boolean }> =
       [];
     const mockFetch: typeof fetch = async (input, init) => {
@@ -1099,51 +1043,8 @@ describe("@angkorgate/sdk", () => {
       fetchImpl: mockFetch,
     });
 
-    const schemas = await client.seedAttributeSchemas("jwt-tok");
-    assert.equal(schemas[0].targetType, "EMPLOYEE_POSITION");
-
     const oauthSettings = await client.oauthProviders.getSettings("jwt-tok");
     assert.equal(oauthSettings.oauthEnabled, true);
-
-    const emp = await client.createEmployee("ag_test_123", {
-      fullName: "Dr. Bopha",
-      employmentType: "FULL_TIME",
-    });
-    assert.equal(emp.employeeCode, "EMP-0001");
-    assert.equal(emp.annualLeaveQuota, 18);
-
-    const bal = await client.getEmployeeLeaveBalance("ag_test_123", "emp-1", 2026);
-    assert.equal(bal.remainingAnnualDays, 16);
-
-    const hol = await client.createPublicHoliday("ag_test_123", {
-      date: "2026-04-14",
-      name: "Khmer New Year",
-      isRecurring: true,
-    });
-    assert.equal(hol.id, "hol-1");
-
-    const doc = await client.uploadEmployeeDocument("ag_test_123", "emp-1", {
-      file: new Uint8Array([37, 80, 68, 70]),
-      fileName: "contract.pdf",
-      mimeType: "application/pdf",
-      title: "Contract 2026",
-      docType: "contract",
-      expiryDate: "2027-06-30",
-    });
-    assert.equal(doc.id, "doc-1");
-
-    const downloaded = await client.downloadEmployeeDocument(
-      "ag_test_123",
-      "emp-1",
-      "doc-1"
-    );
-    assert.equal(downloaded.contentType, "application/pdf");
-    assert.equal(downloaded.data.byteLength, 4);
-
-    const clock = await client.employees.clockInMe("jwt-tok", {
-      notes: "Morning shift",
-    });
-    assert.equal(clock.status, "ON_TIME");
 
     const invite = await client.users.invite("jwt-tok", {
       email: "new@clinic.local",
@@ -1180,11 +1081,6 @@ describe("@angkorgate/sdk", () => {
     const health = await client.system.health();
     assert.equal(health.status, "ok");
     assert.equal(health.cache.provider, "redis");
-
-    const uploadReq = requests.find(
-      (r) => r.path === "/employees/emp-1/documents" && r.method === "POST"
-    );
-    assert.equal(uploadReq?.isFormData, true);
   });
 
   it("supports createUser, getOpenApiSpec, and verifyWebhookSignature", async () => {
