@@ -136,8 +136,11 @@ describe('DevBootstrapService', () => {
         const appCodes = apps._rows.map((a) => a.appCode);
         expect(appCodes).toEqual(['angkorgate-console', 'angkorhr']);
         expect(scopes._rows.map((s) => s.name)).not.toContain('erp:customer');
+        expect(scopes._rows.map((s) => s.name)).not.toContain('hr:employee');
         expect(permissions._rows.map((p) => p.code)).not.toContain('customer:read');
         expect(permissions._rows.map((p) => p.code)).not.toContain('customer:write');
+        expect(permissions._rows.map((p) => p.code)).not.toContain('employee:read');
+        expect(permissions._rows.map((p) => p.code)).not.toContain('employee:write');
         expect(apps._rows[0].validRedirectUris).not.toContain(
             'https://oidcdebugger.com/debug',
         );

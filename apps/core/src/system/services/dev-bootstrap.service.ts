@@ -12,6 +12,7 @@ import { AppSetting } from '../../apps/entities/app-setting.entity';
 import { SystemConfig } from '../entities/system-config.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { isSqlite } from '../../common/utils/db-types.util';
+import { REMOVED_HR_TABLES } from '../../database/migrations/1700000050000-RemoveEmployeeFeature';
 import {
     SEED_PERMISSIONS,
     SEED_ROLE_PERMISSIONS,
@@ -62,7 +63,7 @@ export class DevBootstrapService {
         // PostgreSQL uses TypeORM migrations for schema, and initial admin onboarding is handled via frontend /setup
         if (dbType === 'postgres') {
             await this.ensureConsoleClientAppSafely();
-            await this.cleanupRemovedCustomerMetadataSafely();
+            await this.cleanupRemovedModulesSafely('postgres');
             this.logger.log('[DevBootstrap] PostgreSQL active: skipping dev bootstrap (schema managed by migrations, admin setup handled via frontend /setup).');
             return;
         }
@@ -92,8 +93,8 @@ export class DevBootstrapService {
             await this.ensureDefaultTenantSafely();
             this.printBanner(storage, shouldCreateAdmin);
         } else {
-            // Ensure first-party console client, clean removed scopes/permissions, migrate legacy CUSTOMER -> GUEST, system config, and dev users
-            await this.cleanupRemovedCustomerMetadataSafely();
+            // Ensure first-party console client, clean removed scopes/permissions/tables, migrate legacy CUSTOMER -> GUEST, system config, and dev users
+            await this.cleanupRemovedModulesSafely('sqlite');
             await this.migrateCustomerRoleToGuestSafely();
             await this.ensureDeveloperScopedPermissions();
             await this.seedClientApps();
@@ -190,19 +191,51 @@ export class DevBootstrapService {
         }
     }
 
-    private async cleanupRemovedCustomerMetadataSafely(): Promise<void> {
+    private async cleanupRemovedModulesSafely(dbType: string): Promise<void> {
         try {
             const scopeRepo = this.dataSource.getRepository(Scope);
             const permRepo = this.dataSource.getRepository(Permission);
+            const removedScopes = ['erp:customer', 'hr:employee'];
+            const removedResources = ['customer', 'employee'];
+
+            if (typeof this.dataSource.query === 'function') {
+                await this.dataSource.query(
+                    `DELETE FROM app_scopes WHERE scope_id IN (SELECT id FROM scopes WHERE name IN ('erp:customer', 'hr:employee'))`,
+                ).catch(() => undefined);
+                await this.dataSource.query(
+                    `DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE resource IN ('customer', 'employee'))`,
+                ).catch(() => undefined);
+                await this.dataSource.query(
+                    `DELETE FROM user_permission_overrides WHERE permission_id IN (SELECT id FROM permissions WHERE resource IN ('customer', 'employee'))`,
+                ).catch(() => undefined);
+
+                if (dbType === 'sqlite') {
+                    for (const table of REMOVED_HR_TABLES) {
+                        await this.dataSource.query(`DROP TABLE IF EXISTS ${table}`).catch(() => undefined);
+                    }
+                }
+            }
+
             if (typeof scopeRepo.delete === 'function') {
-                await scopeRepo.delete({ name: 'erp:customer' });
+                for (const scopeName of removedScopes) {
+                    await scopeRepo.delete({ name: scopeName });
+                }
             }
             if (typeof permRepo.delete === 'function') {
-                await permRepo.delete({ resource: 'customer' });
+                for (const resource of removedResources) {
+                    await permRepo.delete({ resource });
+                }
+            }
+
+            const configRepo = this.dataSource.getRepository(SystemConfig);
+            const config = await configRepo.findOne({ where: { id: 'default' } });
+            if (config && config.enableErpHrModules) {
+                config.enableErpHrModules = false;
+                await configRepo.save(config);
             }
         } catch (err) {
             this.logger.debug(
-                `[DevBootstrap] Skipping legacy customer metadata cleanup: ${(err as Error).message}`,
+                `[DevBootstrap] Skipping legacy module metadata cleanup: ${(err as Error).message}`,
             );
         }
     }
