@@ -10,37 +10,37 @@ export const SEED_ROLES: Array<{ code: string; name: string; description: string
     {
         code: 'ADMIN',
         name: 'Administrator',
-        description: 'Full operational access across users, apps, OAuth, audit, and directory',
+        description: 'Full operational access across users, apps, OAuth, RBAC, and audit',
         isSystem: true,
     },
     {
         code: 'DEVELOPER',
         name: 'Developer',
-        description: 'Client applications, OAuth/OIDC, API key management, and directory integration access',
+        description: 'Client applications, OAuth/OIDC, API key management, and IAM integration access',
         isSystem: true,
     },
     {
         code: 'MANAGER',
         name: 'Manager',
-        description: 'Team oversight, staff/leave/attendance management, customer CRM, and audit visibility',
+        description: 'Team oversight, user read, and audit visibility',
         isSystem: true,
     },
     {
         code: 'HR',
         name: 'Human Resources',
-        description: 'Employee directory, org structure, schedules, attendance, and leave queue management',
+        description: 'User directory access and AngkorHR SSO identity role (HR module moved to AngkorHR)',
         isSystem: true,
     },
     {
         code: 'ACCOUNTING',
         name: 'Accounting',
-        description: 'Customer billing/CRM, staff directory, and audit log read access',
+        description: 'Audit log read access and AngkorHR SSO identity role',
         isSystem: true,
     },
     {
         code: 'RECEPTIONIST',
         name: 'Receptionist',
-        description: 'Front-desk customer CRM management and staff directory read access',
+        description: 'Basic account and AngkorHR SSO identity role',
         isSystem: true,
     },
     {
@@ -59,8 +59,6 @@ export const SEED_PERMISSIONS: Array<{ code: string; resource: string; action: s
     { code: 'role:write', resource: 'role', action: 'write' },
     { code: 'permission:read', resource: 'permission', action: 'read' },
     { code: 'permission:write', resource: 'permission', action: 'write' },
-    { code: 'employee:read', resource: 'employee', action: 'read' },
-    { code: 'employee:write', resource: 'employee', action: 'write' },
     { code: 'audit:read', resource: 'audit', action: 'read' },
     { code: 'app:read', resource: 'app', action: 'read' },
     { code: 'app:write', resource: 'app', action: 'write' },
@@ -89,31 +87,22 @@ export const SEED_ROLE_PERMISSIONS: Record<string, string[]> = {
         'role:write',
         'permission:read',
         'permission:write',
-        'employee:read',
-        'employee:write',
         'audit:read',
     ],
     MANAGER: [
         'user:read',
         'role:read',
         'permission:read',
-        'employee:read',
-        'employee:write',
         'audit:read',
     ],
     HR: [
         'user:read',
         'user:write',
-        'employee:read',
-        'employee:write',
     ],
     ACCOUNTING: [
-        'employee:read',
         'audit:read',
     ],
-    RECEPTIONIST: [
-        'employee:read',
-    ],
+    RECEPTIONIST: [],
     GUEST: [], // self-service /account portal only
 };
 
