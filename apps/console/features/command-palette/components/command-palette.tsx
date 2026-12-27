@@ -43,7 +43,6 @@ import {
   filterStaticCommands,
   STATIC_COMMAND_ENTRIES,
   type CommandAppMatch,
-  type CommandEmployeeMatch,
   type CommandUserMatch,
   type StaticCommandEntry,
 } from "../types/command-palette.types"
@@ -52,7 +51,7 @@ import { useInterfaceFont, useInterfaceTheme } from "@/components/theme-provider
 
 interface PaletteRow {
   id: string
-  section: "users" | "employees" | "apps" | "actions" | "navigation"
+  section: "users" | "apps" | "actions" | "navigation"
   title: string
   subtitle: string
   badge?: string
@@ -141,7 +140,6 @@ export function CommandPalette({
   )
   const [purgeConfirmOpen, setPurgeConfirmOpen] = React.useState(false)
   const [users, setUsers] = React.useState<CommandUserMatch[]>([])
-  const [employees, setEmployees] = React.useState<CommandEmployeeMatch[]>([])
   const [apps, setApps] = React.useState<CommandAppMatch[]>([])
   const [activeIndex, setActiveIndex] = React.useState(0)
 
@@ -205,14 +203,12 @@ export function CommandPalette({
         const res = await searchCommandPaletteAction(query)
         if (!cancelled) {
           setUsers(res.users)
-          setEmployees(res.employees)
           setApps(res.apps)
           setActiveIndex(0)
         }
       } catch {
         if (!cancelled) {
           setUsers([])
-          setEmployees([])
         }
       } finally {
         if (!cancelled) {
@@ -327,23 +323,6 @@ export function CommandPalette({
       })
     }
 
-    for (const emp of employees) {
-      result.push({
-        id: `employee:${emp.id}`,
-        section: "employees",
-        title: `${emp.employeeCode} · ${emp.fullName}`,
-        subtitle: emp.employmentType || "EMPLOYEE",
-        badge: emp.employmentStatus,
-        badgeVariant: emp.employmentStatus === "ACTIVE" ? "outline" : "secondary",
-        icon: <RiBriefcase4Line className="size-4 text-primary" />,
-        onSelect: () => {
-          setOpen(false)
-          setQuery("")
-          router.push(`/employees?search=${encodeURIComponent(emp.employeeCode)}`)
-        },
-      })
-    }
-
     for (const app of apps) {
       result.push({
         id: `app:${app.appCode}`,
@@ -391,7 +370,7 @@ export function CommandPalette({
     }
 
     return result
-  }, [apps, employees, filteredStatic, maintenanceMode, router, runAction, users])
+  }, [apps, filteredStatic, maintenanceMode, router, runAction, users])
 
   const safeActiveIndex =
     rows.length === 0 ? 0 : Math.min(activeIndex, rows.length - 1)
@@ -433,7 +412,6 @@ export function CommandPalette({
   }[] = React.useMemo(() => {
     const sectionOrder: { key: PaletteRow["section"]; label: string }[] = [
       { key: "users", label: "Users" },
-      { key: "employees", label: "HR Employees" },
       { key: "apps", label: "Client Applications" },
       { key: "actions", label: "Quick Actions" },
       { key: "navigation", label: "Jump To" },
@@ -467,7 +445,7 @@ export function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="Search users, employees, apps, or run an action..."
+            placeholder="Search users, apps, or run an action..."
             aria-label="Command palette search"
             className="flex-1 bg-transparent font-mono text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />

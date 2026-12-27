@@ -20,18 +20,9 @@ export interface CommandAppMatch {
   rootUrl?: string | null
 }
 
-export interface CommandEmployeeMatch {
-  id: string
-  employeeCode: string
-  fullName: string
-  employmentStatus: string
-  employmentType?: string | null
-}
-
 export interface CommandPaletteSearchResult {
   users: CommandUserMatch[]
   apps: CommandAppMatch[]
-  employees: CommandEmployeeMatch[]
 }
 
 export interface StaticCommandEntry {
@@ -285,30 +276,6 @@ export const STATIC_COMMAND_ENTRIES: StaticCommandEntry[] = [
     subtitle: "Browse, search, and manage user identities",
     keywords: ["users", "accounts", "identities", "members"],
     href: "/users",
-  },
-  {
-    id: "nav:employees",
-    group: "navigation",
-    title: "Staff Directory",
-    subtitle: "Manage employees, positions, schedules, and HR exports",
-    keywords: ["employees", "staff", "hr", "organization"],
-    href: "/employees",
-  },
-  {
-    id: "nav:org-chart",
-    group: "navigation",
-    title: "Organization Chart",
-    subtitle: "Inspect department hierarchy and employee reporting lines",
-    keywords: ["org", "chart", "hierarchy", "reporting", "manager"],
-    href: "/employees?tab=org-chart",
-  },
-  {
-    id: "nav:leave-queue",
-    group: "navigation",
-    title: "Leave Queue",
-    subtitle: "Review and approve or reject employee leave requests",
-    keywords: ["leave", "pto", "time off", "attendance", "hr"],
-    href: "/employees?tab=leaves",
   },
   {
     id: "nav:api-keys",

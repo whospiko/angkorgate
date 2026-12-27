@@ -65,5 +65,5 @@ export async function searchCommandPaletteAction(
       rootUrl: app.rootUrl ?? null,
     }))
 
-  return { users, apps, employees: [] }
+  return { users, apps }
 }
