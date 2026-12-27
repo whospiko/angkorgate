@@ -14,7 +14,6 @@ import { AppsService } from '../../apps/apps.service';
 import type { AppRbacMode } from '../../apps/entities/app-setting.entity';
 import { OauthProvider } from '../../oauth/entities/oauth-provider.entity';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
-import { Employee } from '../../employees/entities/employee.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { buildCuteAvatarPath, resolveAvatarUrl } from '../../common/utils/cute-avatar.util';
 
@@ -211,37 +210,6 @@ export class OidcService implements OnModuleInit {
                             claimsObj['https://angkorgate.com/permissions'] = permissions;
                         }
 
-                        if ((shouldIncludeAll || scopeList.includes('hr:employee')) && dataSource) {
-                            try {
-                                const employee = await dataSource
-                                    .getRepository(Employee)
-                                    .findOne({
-                                        where: { userId: id },
-                                        relations: { positions: { jobTitle: true, department: true } },
-                                    });
-                                if (employee) {
-                                    const primary =
-                                        employee.positions?.find((p) => p.isPrimary) ??
-                                        employee.positions?.[0] ??
-                                        null;
-                                    const employeeClaim = {
-                                        id: employee.id,
-                                        employeeCode: employee.employeeCode,
-                                        appCode: employee.appCode ?? null,
-                                        employmentStatus: employee.employmentStatus,
-                                        employmentType: employee.employmentType,
-                                        fullName: employee.fullName,
-                                        departmentCode: primary?.department?.code ?? null,
-                                        jobTitleCode: primary?.jobTitle?.code ?? null,
-                                    };
-                                    claimsObj.employee = employeeClaim;
-                                    claimsObj['https://angkorgate.com/employee'] = employeeClaim;
-                                }
-                            } catch {
-                                // Ignore when DataSource is mocked
-                            }
-                        }
-
                         return claimsObj;
                     },
                 };
@@ -293,7 +261,6 @@ export class OidcService implements OnModuleInit {
                     'https://angkorgate.com/tenant',
                     'app_code',
                 ],
-                'hr:employee': ['employee', 'https://angkorgate.com/employee'],
             },
 
             scopes: [
@@ -303,7 +270,6 @@ export class OidcService implements OnModuleInit {
                 'phone',
                 'roles',
                 'permissions',
-                'hr:employee',
                 'offline_access',
             ],
 
