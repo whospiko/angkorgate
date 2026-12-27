@@ -1026,7 +1026,7 @@ describe("@angkorgate/react Provider, Hooks & Components", () => {
     function View() {
       return React.createElement(Protect, {
         loadingFallback: React.createElement("span", null, "checking-auth"),
-        condition: (u) => Boolean(u.employee?.departmentCode === "DENTAL"),
+        condition: (u) => Boolean(u.roles.includes("DOCTOR")),
         fallback: React.createElement("span", null, "no-dept"),
         children: React.createElement("span", null, "dental-secret"),
       });
@@ -1051,7 +1051,7 @@ describe("@angkorgate/react Provider, Hooks & Components", () => {
           JSON.stringify({
             sub: "u-1",
             email: "doc@clinic.com",
-            employee: { id: "emp-1", departmentCode: "DENTAL" },
+            roles: ["DOCTOR"],
           }),
           { status: 200 }
         )

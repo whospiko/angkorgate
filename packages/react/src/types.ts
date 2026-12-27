@@ -1,14 +1,3 @@
-export interface AngkorGateEmployeeClaim {
-  id: string;
-  employeeCode?: string;
-  employmentStatus?: string;
-  employmentType?: string;
-  fullName?: string;
-  departmentCode?: string | null;
-  jobTitleCode?: string | null;
-  [key: string]: unknown;
-}
-
 export interface AngkorGateUser {
   id: string;
   sub: string;
@@ -20,7 +9,6 @@ export interface AngkorGateUser {
   emailVerified?: boolean;
   phone?: string | null;
   phoneVerified?: boolean;
-  employee?: AngkorGateEmployeeClaim | null;
   roles: string[];
   appRoles?: string[];
   permissions: string[];
