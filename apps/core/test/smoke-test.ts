@@ -9,8 +9,6 @@ import { AuthService } from '../src/auth/services/auth.service';
 import { User } from '../src/users/entities/user.entity';
 import { Role } from '../src/rbac/entities/role.entity';
 import { UserRole } from '../src/rbac/entities/user-role.entity';
-import { Department } from '../src/employees/entities/department.entity';
-import { JobTitle } from '../src/employees/entities/job-title.entity';
 import { OauthProvider } from '../src/oauth/entities/oauth-provider.entity';
 import { AppSetting } from '../src/apps/entities/app-setting.entity';
 import { EmailChangeToken } from '../src/auth/entities/email-change-token.entity';
@@ -145,304 +143,36 @@ async function runSmokeTest() {
         assert('Removed /customers endpoint returns 404', deadCustomersRes.status === 404);
 
         // ══════════════════════════════════════════════════════════════════
-        logSection('5. Employees Module (Clinic / Hotel / POS)');
+        logSection('5. Pure IAM Scope & Webhook Outbox');
         // ══════════════════════════════════════════════════════════════════
-        // 1. Seed a department and job title
-        const deptRepo = dataSource.getRepository(Department);
-        const titleRepo = dataSource.getRepository(JobTitle);
-
-        if (!await deptRepo.findOne({ where: { code: 'TEST_DEPT' } })) {
-            await deptRepo.save(deptRepo.create({ code: 'TEST_DEPT', name: 'Test Department' }));
-        }
-        if (!await titleRepo.findOne({ where: { code: 'TEST_TITLE' } })) {
-            await titleRepo.save(titleRepo.create({ code: 'TEST_TITLE', name: 'Test Title' }));
-        }
-
-        // 2. Create employee
-        const empEmail = `smoke-emp-${Date.now()}@test.com`;
-        const empUser = await userRepo.save(userRepo.create({
-            email: empEmail,
-            passwordHash: 'hash',
-            isActive: true,
-            isEmailVerified: true,
-        }));
-
-        const empRes = await request(http)
-            .post('/employees')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ userId: empUser.id, employeeCode: `EMP-${Date.now()}`, fullName: 'Smoke Employee' });
-        assert('Create Employee works', empRes.status === 201);
-        const empId = empRes.body?.data?.id;
-
-        // 3. Assign position
-        const posRes = await request(http)
-            .post(`/employees/${empId}/positions`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ jobTitleCode: 'TEST_TITLE', departmentCode: 'TEST_DEPT', isPrimary: true });
-        assert('Assign Employee Position works', posRes.status === 201);
-        const posId = posRes.body?.data?.id;
-
-        // 4. Assign attributes (generic domain mapping)
-        await request(http)
-            .put(`/employees/${empId}/positions/${posId}/attributes/license_number`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ value: 'LIC-12345' });
-        const empAttrs = await request(http)
-            .get(`/employees/${empId}/positions/${posId}/attributes`)
+        const deadEmployeesRes = await request(http)
+            .get('/employees')
             .set('Authorization', `Bearer ${adminToken}`);
-        assert('Employee attributes (JSONB) saved & retrieved', empAttrs.body?.data?.license_number === 'LIC-12345');
+        assert('Removed /employees endpoint returns 404', deadEmployeesRes.status === 404);
 
-        // 5. Schedules & status validation + POS template seeding
-        const schedRes = await request(http)
-            .post(`/employees/${empId}/schedules`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ dayOfWeek: 1, startTime: '08:00', endTime: '17:00', isActive: true });
-        assert('Create Employee schedule works', schedRes.status === 201);
-        const schedId = schedRes.body?.data?.id;
-
-        const schedUpdateRes = await request(http)
-            .patch(`/employees/${empId}/schedules/${schedId}`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ endTime: '16:00' });
-        assert('Update Employee schedule works', schedUpdateRes.status === 200);
-
-        const badEmpStatusRes = await request(http)
-            .patch(`/employees/${empId}/status/PROBATION`)
+        const deadDepartmentsRes = await request(http)
+            .get('/departments')
             .set('Authorization', `Bearer ${adminToken}`);
-        assert('Invalid employee status rejected with 400', badEmpStatusRes.status === 400);
-
-        const leaveEmpStatusRes = await request(http)
-            .patch(`/employees/${empId}/status/ON_LEAVE`)
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert('Valid employee status ON_LEAVE accepted', leaveEmpStatusRes.status === 204);
-
-        const seedPosRes = await request(http)
-            .post('/departments/seed/pos')
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert('Seed POS departments & job titles works', seedPosRes.status === 201);
-
-        const leaveCreateRes = await request(http)
-            .post(`/employees/${empId}/leave-requests`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({
-                leaveType: 'ANNUAL',
-                startDate: '2026-12-10',
-                endDate: '2026-12-12',
-                reason: 'Family trip',
-                attachmentName: 'ticket.pdf',
-                attachmentMimeType: 'application/pdf',
-                attachmentDataUrl: 'data:application/pdf;base64,JVBERi0xLjQK',
-            });
-        assert('Create Leave Request with PDF attachment works', leaveCreateRes.status === 201);
-        const leaveId = leaveCreateRes.body?.data?.id || leaveCreateRes.body?.id;
-
-        const leaveReviewRes = await request(http)
-            .patch(`/leave-requests/${leaveId}/review`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ decision: 'APPROVED' });
-        assert('Approve Leave Request works', leaveReviewRes.status === 200);
-
-        const leaveListRes = await request(http)
-            .get('/leave-requests')
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert('List Leave Requests works', leaveListRes.status === 200);
-        const leaveItems = leaveListRes.body?.data?.data || leaveListRes.body?.data || [];
-        const approvedLeave = leaveItems.find((l: any) => l.id === leaveId);
-        assert('Leave queue returns attachment and reviewer email', Boolean(approvedLeave?.attachmentName === 'ticket.pdf' && approvedLeave?.reviewedBy?.email));
-
-        const unlinkedMeRes = await request(http)
-            .get('/employees/me')
-            .set('Authorization', `Bearer ${custToken}`);
-        assert('Unlinked user /employees/me returns 200', unlinkedMeRes.status === 200);
-
-        const meUserId = (await request(http)
-            .get('/auth/me')
-            .set('Authorization', `Bearer ${adminToken}`)).body?.data?.id;
-        await request(http)
-            .patch(`/employees/${empId}/user`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ userId: meUserId });
-        const selfLeaveRes = await request(http)
-            .get('/employees/me/leave-requests')
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert('Linked employee /employees/me/leave-requests returns balances', selfLeaveRes.status === 200 && Array.isArray(selfLeaveRes.body?.data?.balances?.items || selfLeaveRes.body?.balances?.items));
-
-        const policiesRes = await request(http)
-            .get('/leave-policies')
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert('GET /leave-policies returns default yearly quotas', policiesRes.status === 200 && (policiesRes.body?.data || policiesRes.body)?.length >= 3);
-
-        const subEmpRes = await request(http)
-            .post('/employees')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ fullName: 'Junior Nurse', managerId: empId, employmentType: 'FULL_TIME' });
-        const subEmpId = subEmpRes.body?.data?.id || subEmpRes.body?.id;
-        const routedLeaveRes = await request(http)
-            .post(`/employees/${subEmpId}/leave-requests`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ leaveType: 'ANNUAL', startDate: '2026-12-22', endDate: '2026-12-23', reason: 'Routed test' });
-        const routedLeaveId = routedLeaveRes.body?.data?.id || routedLeaveRes.body?.id;
-        const approvalsRes = await request(http)
-            .get('/employees/me/approvals')
-            .set('Authorization', `Bearer ${adminToken}`);
-        const approvalsList = approvalsRes.body?.data || approvalsRes.body || [];
-        assert('Leave request routes to manager /employees/me/approvals', approvalsList.some((a: any) => a.id === routedLeaveId));
-
-        const policyRes = await request(http)
-            .post('/attendance-policies')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({
-                name: 'Clinic Split Shift (2x)',
-                isDefault: true,
-                graceMinutes: 10,
-                sessions: [
-                    { label: 'Morning', checkInTime: '08:00', checkOutTime: '11:00' },
-                    { label: 'Afternoon', checkInTime: '13:00', checkOutTime: '17:00' },
-                ],
-            });
-        const createdPolicy = policyRes.body?.data || policyRes.body;
-        assert(
-            'POST /attendance-policies creates 2-session policy',
-            policyRes.status === 201 && createdPolicy?.sessions?.length === 2,
-        );
-
-        const clockInRes = await request(http)
-            .post('/employees/me/attendance/clock-in')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ notes: 'Morning clinic shift' });
-        const clockIn1 = clockInRes.body?.data || clockInRes.body;
-        assert('Self-service clock-in works (session 1)', clockInRes.status === 201 && clockIn1?.sessionIndex === 0);
-
-        const clockOutRes = await request(http)
-            .post('/employees/me/attendance/clock-out')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ notes: 'Morning shift complete' });
-        assert('Self-service clock-out works (session 1)', clockOutRes.status === 201);
-
-        const clockIn2Res = await request(http)
-            .post('/employees/me/attendance/clock-in')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ notes: 'Afternoon clinic shift' });
-        const clockIn2 = clockIn2Res.body?.data || clockIn2Res.body;
-        assert('Self-service 2nd session clock-in works (session 2)', clockIn2Res.status === 201 && clockIn2?.sessionIndex === 1);
-
-        const clockOut2Res = await request(http)
-            .post('/employees/me/attendance/clock-out')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ notes: 'Afternoon shift complete' });
-        assert('Self-service 2nd session clock-out works', clockOut2Res.status === 201);
-
-        // Anti-spoof: IP allowlist + Geofence check on self-service clock-in
-        const antiSpoofPolicyRes = await request(http)
-            .post('/attendance-policies')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({
-                name: 'Strict Clinic On-Site',
-                isDefault: true,
-                allowSelfServiceWeb: true,
-                allowedIps: ['10.99.88.0/24'],
-                requireGeofence: true,
-                officeLatitude: 11.5564,
-                officeLongitude: 104.9282,
-                geofenceRadiusMeters: 200,
-                sessions: [{ label: 'Full Day', checkInTime: '08:00', checkOutTime: '17:00' }],
-            });
-        const strictPolicy = antiSpoofPolicyRes.body?.data || antiSpoofPolicyRes.body;
-        assert('POST /attendance-policies saves IP allowlist & geofence', antiSpoofPolicyRes.status === 201 && strictPolicy?.requireGeofence === true);
-
-        const blockedCoffeeRes = await request(http)
-            .post('/employees/me/attendance/clock-in')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .set('X-Forwarded-For', '110.74.199.12')
-            .send({ notes: 'Coffee shop attempt', latitude: 11.5564, longitude: 104.9282 });
-        assert('Coffee-shop IP clock-in blocked with 403', blockedCoffeeRes.status === 403);
-
-        // Clean up strict policy so default behavior remains clean
-        await request(http)
-            .delete(`/attendance-policies/${strictPolicy.id}`)
-            .set('Authorization', `Bearer ${adminToken}`);
-
-        // Soft-delete attendance log, verify admin ?includeDeleted=true, then restore
-        const softDelRes = await request(http)
-            .delete(`/employees/attendance/${clockIn2.id}`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ reason: 'Duplicate test punch' });
-        assert('DELETE /employees/attendance/:logId soft-deletes log', softDelRes.status === 200);
-
-        const activeAttRes = await request(http)
-            .get('/employees/attendance')
-            .set('Authorization', `Bearer ${adminToken}`);
-        const activeAttList = activeAttRes.body?.data || activeAttRes.body || [];
-        assert('Deleted attendance log is hidden from default list', !activeAttList.some((l: any) => l.id === clockIn2.id));
-
-        const withDelAttRes = await request(http)
-            .get('/employees/attendance?includeDeleted=true')
-            .set('Authorization', `Bearer ${adminToken}`);
-        const withDelList = withDelAttRes.body?.data || withDelAttRes.body || [];
-        const deletedRow = withDelList.find((l: any) => l.id === clockIn2.id);
-        assert(
-            'GET /employees/attendance?includeDeleted=true shows deletedBy & reason',
-            Boolean(deletedRow && deletedRow.deletedAt && deletedRow.deletedById && deletedRow.deleteReason === 'Duplicate test punch'),
-        );
-
-        const restoreAttRes = await request(http)
-            .post(`/employees/attendance/${clockIn2.id}/restore`)
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert('POST /employees/attendance/:logId/restore restores log', restoreAttRes.status === 201);
-
-        const attSummaryRes = await request(http)
-            .get('/employees/attendance/summary')
-            .set('Authorization', `Bearer ${adminToken}`);
-        const attSummary = attSummaryRes.body?.data || attSummaryRes.body;
-        assert('GET /employees/attendance/summary returns totals', attSummaryRes.status === 200 && attSummary?.totalLogs >= 1);
-
-        const attExportRes = await request(http)
-            .get('/employees/attendance/export')
-            .set('Authorization', `Bearer ${adminToken}`);
-        const attExport = attExportRes.body?.data || attExportRes.body;
-        assert('GET /employees/attendance/export returns CSV', attExportRes.status === 200 && String(attExport?.csv).includes('employeeCode'));
-
-        const rosterRes = await request(http)
-            .get('/employees/roster?startDate=2026-12-01&endDate=2026-12-07')
-            .set('Authorization', `Bearer ${adminToken}`);
-        const rosterBody = rosterRes.body?.data || rosterRes.body;
-        assert('GET /employees/roster returns 7-day team calendar', rosterRes.status === 200 && rosterBody?.dates?.length === 7);
-
-        const bulkEmpRes = await request(http)
-            .post('/employees/import')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({
-                skipDuplicates: true,
-                rows: [
-                    { fullName: 'Bulk Nurse One', employmentType: 'FULL_TIME', phone: '+85512999001' },
-                ],
-            });
-        const bulkEmpBody = bulkEmpRes.body?.data || bulkEmpRes.body;
-        assert('POST /employees/import creates bulk employees', bulkEmpRes.status === 201 && bulkEmpBody?.createdCount === 1);
+        assert('Removed /departments endpoint returns 404', deadDepartmentsRes.status === 404);
 
         const whCreateRes = await request(http)
             .post('/webhooks')
             .set('Authorization', `Bearer ${adminToken}`)
             .send({
-                name: 'Clinic HIS Outbox',
+                name: 'Pure IAM Outbox',
                 url: 'http://127.0.0.1:9/webhook-sink',
-                events: ['employee.onboarded', 'leave.approved'],
+                events: ['employee.onboarded'],
             });
         const whId = whCreateRes.body?.data?.id || whCreateRes.body?.id;
         assert('POST /webhooks creates signed webhook endpoint', whCreateRes.status === 201 && Boolean(whId));
 
-        await request(http).post('/employees').set('Authorization', `Bearer ${adminToken}`).send({
-            fullName: 'Webhook Staff Member',
-            employmentType: 'FULL_TIME',
-        });
-        await new Promise((r) => setTimeout(r, 100));
         const whDeliveriesRes = await request(http)
             .get(`/webhooks/${whId}/deliveries`)
             .set('Authorization', `Bearer ${adminToken}`);
         const whDeliveries = whDeliveriesRes.body?.data || whDeliveriesRes.body || [];
         assert(
-            'Webhook outbox records signed employee.onboarded delivery',
-            whDeliveriesRes.status === 200 && whDeliveries.some((d: any) => d.event === 'employee.onboarded' && String(d.signature).startsWith('sha256=')),
+            'GET /webhooks/:id/deliveries returns delivery list',
+            whDeliveriesRes.status === 200 && Array.isArray(whDeliveries),
         );
 
         // ══════════════════════════════════════════════════════════════════
@@ -915,32 +645,6 @@ async function runSmokeTest() {
         const actionsData = dataOf(actionsRes);
         assert('Audit /audit-logs/actions returns distinct action codes', actionsRes.status === 200 && Array.isArray(actionsData) && actionsData.length > 0);
 
-        // 12. Employees: Departments CRUD
-        const deptCode = `SMOKE_D_${Date.now().toString().slice(-6)}`;
-        const createDept = await request(http)
-            .post('/departments')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ code: deptCode, name: 'Smoke Test Department' });
-        assert('Departments POST /departments creates department', createDept.status === 201);
-
-        const getDept = await request(http)
-            .get(`/departments/${deptCode}`)
-            .set('Authorization', `Bearer ${adminToken}`);
-        const getDeptData = dataOf(getDept);
-        assert('Departments GET /departments/:code retrieves department', getDept.status === 200 && getDeptData?.code === deptCode);
-
-        const patchDept = await request(http)
-            .patch(`/departments/${deptCode}`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({ name: 'Smoke Test Department Updated' });
-        const patchDeptData = dataOf(patchDept);
-        assert('Departments PATCH /departments/:code updates department', patchDept.status === 200 && patchDeptData?.name === 'Smoke Test Department Updated');
-
-        const delDept = await request(http)
-            .delete(`/departments/${deptCode}`)
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert('Departments DELETE /departments/:code removes department', delDept.status === 204);
-
         // ══════════════════════════════════════════════════════════════════
         logSection('12. Refresh Token Family Reuse Detection & Enriched Sessions');
         // ══════════════════════════════════════════════════════════════════
@@ -1186,17 +890,17 @@ async function runSmokeTest() {
         );
 
         // ══════════════════════════════════════════════════════════════════
-        logSection('13. Users & Employees Open API (x-api-key + Field Projection)');
+        logSection('13. Pure IAM Open API (x-api-key + Field Projection)');
         // ══════════════════════════════════════════════════════════════════
         const apiResourcesRes = await request(http)
             .get('/admin/api-keys/resources')
             .set('Authorization', `Bearer ${adminToken}`);
         const apiResources = dataOf(apiResourcesRes);
         assert(
-            'GET /admin/api-keys/resources includes employees, users, roles, and permissions',
+            'GET /admin/api-keys/resources returns Pure IAM resources (users, roles, permissions)',
             apiResourcesRes.status === 200 &&
                 Array.isArray(apiResources) &&
-                apiResources.some((r: any) => r.resource === 'employees') &&
+                !apiResources.some((r: any) => r.resource === 'employees') &&
                 apiResources.some((r: any) => r.resource === 'users') &&
                 apiResources.some((r: any) => r.resource === 'roles') &&
                 apiResources.some((r: any) => r.resource === 'permissions'),
@@ -1246,124 +950,46 @@ async function runSmokeTest() {
                 usersDetailData?.phone === undefined,
         );
 
-        const blockedEmpOpenRes = await request(http)
-            .get('/employees')
+        const blockedRbacFromUsersRes = await request(http)
+            .get('/rbac/roles')
             .set('x-api-key', userSecretKey);
         assert(
-            'Users-only API key is rejected (403) on /employees',
-            blockedEmpOpenRes.status === 403,
+            'Users-only API key is rejected (403) on /rbac/roles',
+            blockedRbacFromUsersRes.status === 403,
         );
 
-        const blockedDeptOpenRes = await request(http)
-            .get('/departments')
-            .set('x-api-key', userSecretKey);
-        assert(
-            'Users-only API key is rejected (403) on /departments',
-            blockedDeptOpenRes.status === 403,
-        );
-
-        const empApiKeyRes = await request(http)
+        const scopedUsersKeyRes = await request(http)
             .post('/admin/api-keys')
             .set('Authorization', `Bearer ${adminToken}`)
             .send({
-                name: 'Smoke Employees Open API Key',
-                allowedResources: ['employees'],
-                allowedMethods: { employees: ['GET'] },
-                permissions: ['employee:read'],
-                fieldProjections: {
-                    employees: ['id', 'employeeCode', 'fullName', 'employmentStatus', 'employmentType'],
-                },
-            });
-        const empApiKeyData = dataOf(empApiKeyRes);
-        const empSecretKey = empApiKeyData?.secretKey;
-        assert(
-            'POST /admin/api-keys creates employees-scoped API key',
-            empApiKeyRes.status === 201 && typeof empSecretKey === 'string' && empSecretKey.startsWith('ag_live_'),
-        );
-
-        const empsOpenRes = await request(http)
-            .get('/employees?limit=5&fields=id,employeeCode,phone,employmentType')
-            .set('x-api-key', empSecretKey);
-        const empsOpenData = dataOf(empsOpenRes);
-        const empsOpenItems = Array.isArray(empsOpenData) ? empsOpenData : empsOpenData?.data;
-        assert(
-            'GET /employees accepts x-api-key and enforces field projection',
-            empsOpenRes.status === 200 &&
-                Array.isArray(empsOpenItems) &&
-                empsOpenItems.length > 0 &&
-                empsOpenItems[0].employeeCode !== undefined &&
-                empsOpenItems[0].phone === undefined &&
-                empsOpenItems[0].nationalId === undefined,
-        );
-
-        const firstEmpCode = empsOpenItems?.[0]?.employeeCode;
-        const empByCodeOpenRes = await request(http)
-            .get(`/employees/by-code/${encodeURIComponent(firstEmpCode)}`)
-            .set('x-api-key', empSecretKey);
-        const empByCodeData = dataOf(empByCodeOpenRes);
-        assert(
-            'GET /employees/by-code/:code accepts x-api-key and projects configured fields',
-            empByCodeOpenRes.status === 200 &&
-                empByCodeData?.employeeCode === firstEmpCode &&
-                empByCodeData?.nationalId === undefined,
-        );
-
-        const deptOpenRes = await request(http)
-            .get('/departments')
-            .set('x-api-key', empSecretKey);
-        assert(
-            'GET /departments accepts employees-scoped x-api-key',
-            deptOpenRes.status === 200,
-        );
-
-        const blockedUserFromEmpRes = await request(http)
-            .get('/users')
-            .set('x-api-key', empSecretKey);
-        assert(
-            'Employees-only API key is rejected (403) on /users',
-            blockedUserFromEmpRes.status === 403,
-        );
-
-        const scopedEmpKeyRes = await request(http)
-            .post('/admin/api-keys')
-            .set('Authorization', `Bearer ${adminToken}`)
-            .send({
-                name: 'Smoke Granular Employees Directory Key',
-                allowedResources: ['employees'],
-                allowedMethods: { employees: ['GET'] },
+                name: 'Smoke Granular Users List Key',
+                allowedResources: ['users'],
+                allowedMethods: { users: ['GET'] },
                 allowedEndpoints: {
-                    employees: ['GET /employees', 'GET /employees/by-code/:code'],
+                    users: ['GET /users'],
                 },
-                permissions: ['employee:read'],
+                permissions: ['user:read'],
             });
-        const scopedEmpSecret = dataOf(scopedEmpKeyRes)?.secretKey;
+        const scopedUsersSecret = dataOf(scopedUsersKeyRes)?.secretKey;
         assert(
             'POST /admin/api-keys creates granular allowedEndpoints key',
-            scopedEmpKeyRes.status === 201 && typeof scopedEmpSecret === 'string',
+            scopedUsersKeyRes.status === 201 && typeof scopedUsersSecret === 'string',
         );
 
-        const scopedListRes = await request(http)
-            .get('/employees?limit=5')
-            .set('x-api-key', scopedEmpSecret);
+        const scopedUsersListRes = await request(http)
+            .get('/users?limit=5')
+            .set('x-api-key', scopedUsersSecret);
         assert(
-            'Granular key allows permitted GET /employees route',
-            scopedListRes.status === 200,
+            'Granular key allows permitted GET /users route',
+            scopedUsersListRes.status === 200,
         );
 
-        const scopedBlockedPolicyRes = await request(http)
-            .get('/attendance-policies')
-            .set('x-api-key', scopedEmpSecret);
+        const scopedBlockedDetailRes = await request(http)
+            .get(`/users/${adminUser.id}`)
+            .set('x-api-key', scopedUsersSecret);
         assert(
-            'Granular key blocks unselected /attendance-policies with 403',
-            scopedBlockedPolicyRes.status === 403,
-        );
-
-        const scopedBlockedOrgChartRes = await request(http)
-            .get('/employees/org-chart')
-            .set('x-api-key', scopedEmpSecret);
-        assert(
-            'Granular key blocks unselected /employees/org-chart with 403',
-            scopedBlockedOrgChartRes.status === 403,
+            'Granular key blocks unselected GET /users/:id with 403',
+            scopedBlockedDetailRes.status === 403,
         );
 
         const rbacApiKeyRes = await request(http)
