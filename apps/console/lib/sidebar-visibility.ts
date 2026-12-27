@@ -1,9 +1,7 @@
 export type SidebarGroupKey =
   | "overview"
   | "identity"
-  | "directory"
   | "operations"
-  | "hr"
   | "api"
 
 export interface SidebarSectionMeta {
@@ -25,17 +23,7 @@ export const DEFAULT_ALLOWED_DASHBOARD_ROLES: string[] = [
 
 export const DEFAULT_SIDEBAR_GROUP_ROLES: Record<string, string[]> = {
   identity: ["SUPER_ADMIN", "ADMIN", "DEVELOPER", "MANAGER"],
-  directory: [
-    "SUPER_ADMIN",
-    "ADMIN",
-    "DEVELOPER",
-    "MANAGER",
-    "HR",
-    "ACCOUNTING",
-    "RECEPTIONIST",
-  ],
   operations: ["SUPER_ADMIN", "ADMIN", "DEVELOPER", "MANAGER", "ACCOUNTING"],
-  hr: ["SUPER_ADMIN", "ADMIN", "MANAGER", "HR"],
   api: ["SUPER_ADMIN", "ADMIN", "DEVELOPER"],
 }
 
@@ -46,21 +34,9 @@ export const SIDEBAR_SECTIONS: SidebarSectionMeta[] = [
     description: "Client Apps, User Accounts, RBAC Roles, OAuth & OIDC",
   },
   {
-    key: "directory",
-    title: "Directory",
-    description: "Staff Directory & Employee Profiles",
-    isErpHr: true,
-  },
-  {
     key: "operations",
     title: "Operations & Branding",
     description: "Audit Logs, Content Management, Environment & Dev Outbox",
-  },
-  {
-    key: "hr",
-    title: "HR & Workforce",
-    description: "Attendance & Policies, Leave Queue, Org & Departments",
-    isErpHr: true,
   },
   {
     key: "api",

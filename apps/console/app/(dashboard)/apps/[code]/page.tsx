@@ -126,15 +126,6 @@ export default async function AppDetailPage({
             <Button
               variant="outline"
               size="sm"
-              className="rounded-none font-mono text-xs"
-              render={<Link href={`/employees?app=${encodeURIComponent(app.appCode)}`} />}
-            >
-              <RiContactsBook2Line className="mr-1.5 size-3.5" />
-              Staff &amp; HR
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
               className="rounded-none"
               render={<Link href="/apps" />}
             >

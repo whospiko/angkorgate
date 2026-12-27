@@ -169,8 +169,6 @@ export function usePortal(): PortalContextValue {
 
 export function portalIcon(id: PortalId, className = "size-4") {
   switch (id) {
-    case "hr":
-      return <RiBriefcase4Line className={className} />
     case "identity":
       return <RiShieldKeyholeLine className={className} />
     case "operations":

@@ -5,7 +5,7 @@ import {
   type SidebarGroupKey,
 } from "./sidebar-visibility"
 
-export type PortalId = "all" | "hr" | "identity" | "operations" | "developer"
+export type PortalId = "all" | "identity" | "operations" | "developer"
 
 export interface ConnectedAppItem {
   id: string
@@ -37,25 +37,11 @@ export const PORTALS: PortalDefinition[] = [
     shortName: "Admin Center",
     description: "Unified overview across all AngkorGate portals, metrics, and health.",
     homeHref: "/dashboard",
-    groupKeys: ["overview", "identity", "directory", "operations", "hr", "api"],
+    groupKeys: ["overview", "identity", "operations", "api"],
     includeSecondaryHealth: true,
     accentClass: "text-primary bg-primary/10 border-primary/20",
     badgeClass: "bg-primary/10 text-primary border-primary/20",
     routePrefixes: ["/dashboard"],
-  },
-  {
-    id: "hr",
-    name: "HR & Workforce Portal",
-    shortName: "HR Portal",
-    description: "Staff directory, team roster, org chart, attendance policies, and leave queue.",
-    homeHref: "/employees",
-    groupKeys: ["directory", "hr"],
-    isErpHr: true,
-    requiredPermissions: ["employee:read"],
-    includeSecondaryHealth: false,
-    accentClass: "text-emerald-600 bg-emerald-500/10 border-emerald-500/20",
-    badgeClass: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-    routePrefixes: ["/employees", "/attendance"],
   },
   {
     id: "identity",

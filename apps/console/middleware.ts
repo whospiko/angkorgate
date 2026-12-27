@@ -19,8 +19,6 @@ const PROTECTED_PREFIXES = [
   "/rbac",
   "/oauth-providers",
   "/audit",
-  "/employees",
-  "/attendance",
   "/api-keys",
   "/webhooks",
   "/api-explorer",

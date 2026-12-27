@@ -46,8 +46,6 @@ const routeTitles: Record<string, string> = {
   "/oauth-providers": "External providers",
   "/oidc": "OIDC discovery",
   "/oidc/discovery": "OpenID discovery",
-  "/employees": "Staff directory",
-  "/attendance": "Attendance",
   "/audit": "Audit logs",
   "/settings/content": "Company branding & login",
   "/settings/content/customizer": "Login page customizer",

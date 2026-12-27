@@ -6,7 +6,6 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AppContextProvider, getActiveAppCookie, getApps } from "@/features/apps"
 import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
 import { getSignedInAccounts } from "@/features/auth/server/account-vault-server"
-import { getLeaveRequests } from "@/features/employees"
 import { getPendingDeveloperRequestsCountAction } from "@/features/developer-requests"
 import {
   getActiveTenantCookie,
@@ -78,16 +77,9 @@ export default async function DashboardLayout({
     return upper === "SUPER_ADMIN" || upper === "ADMIN"
   })
 
-  const canReadEmployees = userPermissions.includes("employee:read")
-  const [pendingLeaveRequests, pendingDeveloperRequestsCount] =
-    await Promise.all([
-      branding.enableErpHrModules !== false && canReadEmployees
-        ? getLeaveRequests({ status: "PENDING" })
-        : Promise.resolve([]),
-      isPlatformAdmin
-        ? getPendingDeveloperRequestsCountAction()
-        : Promise.resolve(0),
-    ])
+  const pendingDeveloperRequestsCount = isPlatformAdmin
+    ? await getPendingDeveloperRequestsCountAction()
+    : 0
 
   // Enforce configurable dashboard access by role (default: ADMIN, supports multi-role)
   const allowedRoles =
@@ -132,7 +124,6 @@ export default async function DashboardLayout({
             <AppSidebar
               currentUser={currentUser}
               userPermissions={userPermissions}
-              pendingLeaveCount={pendingLeaveRequests.length}
               pendingDeveloperRequestsCount={pendingDeveloperRequestsCount}
               signedInAccounts={signedInAccounts}
               signinPortalHref={getSigninPortalHref("/login")}

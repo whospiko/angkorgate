@@ -255,7 +255,7 @@ describe("features/users: User Detail Schemas & Tabs View", () => {
         })
       )
 
-      assert.ok(html.includes("Non-Linked Auth Account"))
+      assert.ok(html.includes("Shared IAM Identity"))
     })
 
     test("renders user detail security tab with enriched active sessions and Revoke All Other Sessions", () => {

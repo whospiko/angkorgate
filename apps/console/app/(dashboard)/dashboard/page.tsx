@@ -21,7 +21,6 @@ import {
   RiUserLine,
 } from "@remixicon/react"
 import { getCurrentUser, getCurrentUserPermissions } from "@/features/auth"
-import { getEmployees, getLeaveRequests } from "@/features/employees"
 import {
   DashboardDeveloperRequestsCard,
   listDeveloperRequestsAction,
@@ -59,7 +58,6 @@ export default async function DashboardPage() {
     userPermissions.includes("permission:read")
   const canOauth = userPermissions.includes("oauth:read")
   const canAudit = userPermissions.includes("audit:read")
-  const canHr = userPermissions.includes("employee:read")
   const canApiKeys = userPermissions.includes("apikey:read")
 
   const [
@@ -67,8 +65,6 @@ export default async function DashboardPage() {
     apps,
     usersData,
     auditData,
-    employeesData,
-    pendingLeaves,
     pendingDevRequests,
   ] = await Promise.all([
       getBranding(),
@@ -79,12 +75,6 @@ export default async function DashboardPage() {
       canAudit
         ? getAuditLogs({ limit: 5 }).catch(() => ({ items: [], total: 0 }))
         : Promise.resolve({ items: [], total: 0 }),
-      canHr
-        ? getEmployees({ limit: 1 }).catch(() => ({ items: [], total: 0 }))
-        : Promise.resolve({ items: [], total: 0 }),
-      canHr
-        ? getLeaveRequests({ status: "PENDING" }).catch(() => [])
-        : Promise.resolve([]),
       isPlatformAdmin
         ? listDeveloperRequestsAction("PENDING").catch(() => [])
         : Promise.resolve([]),
@@ -140,13 +130,6 @@ export default async function DashboardPage() {
 
   const workspaceShortcuts: QuickTaskItem[] = [
     {
-      title: "Staff directory",
-      description: "Manage employees & leave approvals",
-      href: "/employees",
-      icon: <RiBriefcase4Line className="size-4" />,
-      visible: canHr,
-    },
-    {
       title: "API keys",
       description: "Machine-to-machine integration tokens",
       href: "/api-keys",
@@ -167,13 +150,6 @@ export default async function DashboardPage() {
     { label: "App", value: appName },
     { label: "OIDC Engine", value: "RFC 7662 / 7009", mono: true },
   ]
-  if (canHr) {
-    headerMeta.push({
-      label: "Staff",
-      value: String(employeesData.total ?? employeesData.items.length),
-      mono: true,
-    })
-  }
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -239,26 +215,6 @@ export default async function DashboardPage() {
 
       {isPlatformAdmin && pendingDevRequests.length > 0 && (
         <DashboardDeveloperRequestsCard initialItems={pendingDevRequests} />
-      )}
-
-      {pendingLeaves.length > 0 && (
-        <Link
-          href="/employees?tab=leaves"
-          className="flex items-center justify-between rounded-none border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs shadow-none transition-colors hover:bg-amber-500/15"
-        >
-          <div className="flex items-center gap-2.5">
-            <RiCalendarCheckLine className="size-4 text-amber-600 dark:text-amber-400" />
-            <span>
-              <strong className="font-semibold">
-                {pendingLeaves.length} pending leave request(s)
-              </strong>{" "}
-              awaiting HR review
-            </span>
-          </div>
-          <span className="font-medium text-amber-700 dark:text-amber-400">
-            Review queue →
-          </span>
-        </Link>
       )}
 
       {/* Metrics KPI Row */}

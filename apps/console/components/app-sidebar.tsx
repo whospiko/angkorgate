@@ -106,21 +106,6 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
     ],
   },
   {
-    key: "directory",
-    title: "Directory",
-    url: "/employees",
-    icon: <RiContactsBook2Line className="size-4" />,
-    isActive: false,
-    isErpHr: true,
-    items: [
-      {
-        title: "Staff directory",
-        url: "/employees",
-        requiredPermissions: ["employee:read"],
-      },
-    ],
-  },
-  {
     key: "operations",
     title: "Operations",
     url: "/audit",
@@ -149,31 +134,6 @@ const NAV_MAIN_GROUPS: NavGroupConfig<React.ReactNode>[] = [
         url: "/settings/dev-inbox",
         requiredPermissions: ["app:read"],
         requiredRoles: ["SUPER_ADMIN", "ADMIN"],
-      },
-    ],
-  },
-  {
-    key: "hr",
-    title: "HR",
-    url: "/attendance",
-    icon: <RiBriefcase4Line className="size-4" />,
-    isActive: false,
-    isErpHr: true,
-    items: [
-      {
-        title: "Attendance & payroll",
-        url: "/attendance",
-        requiredPermissions: ["employee:read"],
-      },
-      {
-        title: "Leave requests",
-        url: "/employees?tab=leaves",
-        requiredPermissions: ["employee:read"],
-      },
-      {
-        title: "Org & departments",
-        url: "/employees?tab=departments",
-        requiredPermissions: ["employee:read"],
       },
     ],
   },
@@ -277,7 +237,6 @@ export function AppSidebar({
     const filtered = filterNavGroups(NAV_MAIN_GROUPS, {
       userRoles,
       userPermissions,
-      enableErpHrModules: branding?.enableErpHrModules,
       sidebarGroupRoles: branding?.sidebarGroupRoles,
     })
 
@@ -297,21 +256,11 @@ export function AppSidebar({
             ),
           }
         }
-        if (scoped.key !== "hr") return scoped
-        return {
-          ...scoped,
-          items: scoped.items.map((item) =>
-            item.url === "/employees?tab=leaves" && pendingLeaveCount > 0
-              ? { ...item, badge: pendingLeaveCount }
-              : item
-          ),
-        }
+        return scoped
       })
   }, [
     activePortal,
-    branding?.enableErpHrModules,
     branding?.sidebarGroupRoles,
-    pendingLeaveCount,
     pendingDeveloperRequestsCount,
     portalMeta.groupKeys,
     userPermissions,

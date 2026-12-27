@@ -29,16 +29,6 @@ const SAMPLE_GROUPS: NavGroupConfig<string>[] = [
     ],
   },
   {
-    key: "directory",
-    title: "Directory",
-    url: "/employees",
-    icon: "directory",
-    isErpHr: true,
-    items: [
-      { title: "Staff Directory", url: "/employees", requiredPermissions: ["employee:read"] },
-    ],
-  },
-  {
     key: "operations",
     title: "Operations & Branding",
     url: "/audit",
@@ -46,17 +36,6 @@ const SAMPLE_GROUPS: NavGroupConfig<string>[] = [
     items: [
       { title: "Audit Logs", url: "/audit", requiredPermissions: ["audit:read"] },
       { title: "Content Management", url: "/settings/content", requiredPermissions: ["app:write"] },
-    ],
-  },
-  {
-    key: "hr",
-    title: "HR & Workforce",
-    url: "/attendance",
-    icon: "hr",
-    isErpHr: true,
-    items: [
-      { title: "Attendance & Policies", url: "/attendance", requiredPermissions: ["employee:read"] },
-      { title: "Leave Queue", url: "/employees?tab=leaves", requiredPermissions: ["employee:read"] },
     ],
   },
   {
@@ -76,62 +55,44 @@ const SAMPLE_SECONDARY: SecondaryNavItemConfig<string>[] = [
   { title: "Core API Health", url: "/system/health", icon: "health", requiredPermissions: ["app:read"] },
 ]
 
-describe("sidebar-visibility", () => {
-  it("shows only HR-permitted sections and items for an HR user", () => {
+describe("sidebar-visibility (pure IAM)", () => {
+  it("shows only permitted IAM sections and items", () => {
     const visible = filterNavGroups(SAMPLE_GROUPS, {
-      userRoles: ["HR"],
-      userPermissions: ["user:read", "user:write", "employee:read", "employee:write"],
-      enableErpHrModules: true,
+      userRoles: ["DEVELOPER"],
+      userPermissions: ["user:read", "app:read", "apikey:read"],
     })
 
     assert.deepEqual(
       visible.map((g) => g.key),
-      ["overview", "identity", "directory", "hr"]
+      ["overview", "identity", "api"]
     )
     const identity = visible.find((g) => g.key === "identity")
     assert.deepEqual(
       identity?.items.map((i) => i.title),
-      ["User Accounts"]
+      ["Client Applications", "User Accounts"]
     )
-    assert.equal(visible.some((g) => g.key === "api"), false)
   })
 
   it("enforces admin-configured sidebarGroupRoles on top of permissions", () => {
     const visible = filterNavGroups(SAMPLE_GROUPS, {
       userRoles: ["MANAGER"],
-      userPermissions: ["user:read", "role:read", "employee:read", "audit:read"],
-      enableErpHrModules: true,
+      userPermissions: ["user:read", "role:read", "audit:read"],
       sidebarGroupRoles: {
-        identity: ["ADMIN"], // MANAGER excluded from Identity & Access
-        operations: ["ADMIN"], // MANAGER excluded from Operations & Branding
-        hr: ["ADMIN", "MANAGER", "HR"],
+        identity: ["ADMIN"],
+        operations: ["ADMIN"],
       },
     })
 
     assert.deepEqual(
       visible.map((g) => g.key),
-      ["overview", "directory", "hr"]
-    )
-  })
-
-  it("hides ERP & HR groups when enableErpHrModules is false", () => {
-    const visible = filterNavGroups(SAMPLE_GROUPS, {
-      userRoles: ["ADMIN"],
-      userPermissions: ["app:read", "app:write", "user:read", "employee:read", "audit:read", "apikey:read"],
-      enableErpHrModules: false,
-    })
-
-    assert.deepEqual(
-      visible.map((g) => g.key),
-      ["overview", "identity", "operations", "api"]
+      ["overview"]
     )
   })
 
   it("allows SUPER_ADMIN to see permitted sections even with restrictive sidebarGroupRoles", () => {
     const visible = filterNavGroups(SAMPLE_GROUPS, {
       userRoles: ["SUPER_ADMIN"],
-      userPermissions: ["app:read", "app:write", "user:read", "employee:read", "audit:read", "apikey:read"],
-      enableErpHrModules: true,
+      userPermissions: ["app:read", "app:write", "user:read", "audit:read", "apikey:read"],
       sidebarGroupRoles: {
         operations: ["ADMIN"],
       },
@@ -142,7 +103,7 @@ describe("sidebar-visibility", () => {
 
   it("filters secondary nav items by permission", () => {
     assert.deepEqual(
-      filterSecondaryNavItems(SAMPLE_SECONDARY, ["employee:read"]).map((i) => i.title),
+      filterSecondaryNavItems(SAMPLE_SECONDARY, ["user:read"]).map((i) => i.title),
       ["Account Portal"]
     )
     assert.deepEqual(

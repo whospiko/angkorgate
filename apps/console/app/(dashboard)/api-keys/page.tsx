@@ -45,7 +45,7 @@ export default async function ApiKeysPage({
     <div className="flex flex-1 flex-col gap-6">
       <EntraPageHeader
         title="API keys & integrations"
-        subtitle="Developer portal and machine-to-machine handshake gateway for Employees & Users Open APIs."
+        subtitle="Developer portal and machine-to-machine handshake gateway for Users, Roles & Permissions Open APIs."
         icon={<RiKey2Line />}
         meta={[
           { label: "Total Keys", value: String(apiKeys.length), mono: true },
