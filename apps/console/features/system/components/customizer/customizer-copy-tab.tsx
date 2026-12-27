@@ -92,7 +92,7 @@ export function CustomizerCopyTab({ copy, onChange }: CustomizerCopyTabProps) {
           onChange={(e) =>
             onChange({ announcementText: e.target.value || null })
           }
-          placeholder="e.g. Hardware passkeys are now available for all employees."
+          placeholder="e.g. Hardware passkeys are now available for all workspace members."
           className="font-mono text-xs resize-none"
         />
 

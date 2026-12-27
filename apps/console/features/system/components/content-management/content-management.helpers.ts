@@ -46,7 +46,7 @@ export const CONTENT_SECTION_ITEMS: readonly ContentSectionMeta[] = [
   {
     id: "modules",
     label: "Modules & Sidebar",
-    description: "ERP/HR & nav visibility",
+    description: "Pure IAM & nav visibility",
   },
 ] as const
 
@@ -186,6 +186,6 @@ export function getContentSectionBadge(
         ? `${snapshot.allowedDashboardRoles.length} roles · Open`
         : `${snapshot.allowedDashboardRoles.length} roles · Closed`
     case "modules":
-      return snapshot.enableErpHrModules ? "IAM + HR" : "Pure IAM"
+      return "Pure IAM"
   }
 }

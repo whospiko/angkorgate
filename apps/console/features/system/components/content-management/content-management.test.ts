@@ -108,7 +108,7 @@ describe("features/system: ContentManagementForm & Helpers", () => {
     assert.equal(getContentSectionBadge("appearance", snap), "5 Themes · 6 Fonts")
     assert.equal(getContentSectionBadge("login", snap), "Editorial")
     assert.equal(getContentSectionBadge("access", snap), "2 roles · Open")
-    assert.equal(getContentSectionBadge("modules", snap), "IAM + HR")
+    assert.equal(getContentSectionBadge("modules", snap), "Pure IAM")
   })
 
   test("renders each ContentManagementForm section cleanly on SSR while keeping all serialized form inputs", () => {
@@ -184,7 +184,8 @@ describe("features/system: ContentManagementForm & Helpers", () => {
         defaultSection: "modules",
       })
     )
-    assert.ok(modulesHtml.includes("Console Modules Mode"))
+    assert.ok(modulesHtml.includes("Pure IAM Scope"))
+    assert.ok(modulesHtml.includes("AngkorHR"))
     assert.ok(modulesHtml.includes("Portal &amp; Sidebar Visibility by Role"))
   })
 })

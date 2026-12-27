@@ -1124,38 +1124,20 @@ export function ContentManagementForm({
                     <div>
                       <CardTitle className="flex items-center gap-2 font-heading text-base font-semibold">
                         <RiLayoutLine className="size-4 text-primary" />
-                        Console Modules Mode
+                        Pure IAM Scope
                       </CardTitle>
                       <CardDescription className="font-mono text-xs mt-1">
-                        Switch between full IAM + ERP/HR suite and a streamlined Pure SSO/OIDC console.
+                        AngkorGate is focused purely on Identity &amp; Access Management (SSO, OIDC, Passkeys, RBAC, API Keys, Audit).
                       </CardDescription>
                     </div>
-                    <Badge
-                      variant={enableErpHrModules ? "outline" : "secondary"}
-                      className="font-mono text-[10px] shrink-0"
-                    >
-                      {enableErpHrModules ? "IAM + ERP & HR" : "Pure IAM Mode"}
+                    <Badge variant="secondary" className="font-mono text-[10px] shrink-0">
+                      Pure IAM Mode
                     </Badge>
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="flex items-center justify-between gap-4 rounded-none border border-border/60 bg-muted/15 px-4 py-3">
-                    <div className="space-y-0.5">
-                      <Label
-                        htmlFor="switch-erp-hr-modules"
-                        className="font-mono text-xs font-semibold text-foreground cursor-pointer"
-                      >
-                        Enable ERP &amp; HR Modules
-                      </Label>
-                      <p className="font-sans text-xs text-muted-foreground">
-                        Show Staff Directory, Attendance, Leave Queue, and Org/Departments in the sidebar. Disable for pure SSO/OIDC deployments.
-                      </p>
-                    </div>
-                    <Switch
-                      id="switch-erp-hr-modules"
-                      checked={enableErpHrModules}
-                      onCheckedChange={setEnableErpHrModules}
-                    />
+                  <div className="rounded-none border border-border/60 bg-muted/15 px-4 py-3 text-xs text-muted-foreground">
+                    HR, Employee Directory, Attendance, Schedules, Leave Queue, and Departments are out of scope for IAM and are managed in the dedicated <strong className="text-foreground">AngkorHR</strong> service connected via OAuth 2.0 / OIDC &amp; Shared Users.
                   </div>
                 </CardContent>
               </Card>
