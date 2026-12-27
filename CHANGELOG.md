@@ -10,6 +10,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.10.0] - 2026-12-27
+
+### Breaking Changes
+- **Pure IAM Scope & Extraction to Companion [AngkorHR](https://github.com/whospiko/angkorhr) (`apps/core`, `apps/console`, `packages/*`)**:
+  - Removed out-of-scope HR/Workforce modules (`employees`, staff directory, org chart, departments, job titles, schedules, attendance, leaves, public holidays, documents, attribute schemas, and `/employees/me/*`) from Core API, Console routes, Account Portal (`My Workspace`), Command Palette, and API Keys resource catalog (`users`, `roles`, `permissions` only).
+  - Removed the unsupported legacy `hr:employee` OIDC scope and `employee:read` / `employee:write` permissions from `SeedRbac` and OIDC client metadata (auto-filtered in `oidc.adapter.ts`).
+  - Removed `EmployeesResource`, `client.employees`, HR wrappers, `AngkorGateEmployeeClaim`, and `employee` claim mapping from `@angkorgate/sdk`, `@angkorgate/react`, `@angkorgate/nextjs`, `@angkorgate/express`, and `@angkorgate/nestjs`, as well as `/employees` from `examples/nest-sdk`.
+  - **Migration note**: Downstream apps using HR/Employee features should integrate with standalone **[AngkorHR](https://github.com/whospiko/angkorhr)** over OAuth 2.0 / OIDC & Shared Users. Legacy `enableErpHrModules` database column and webhook event names (`employee.*`, `leave.*`, `attendance.*`) remain accepted for DB compatibility only.
+
+### Added
+- **Database Cleanup Migration (`apps/core`)**:
+  - Added `1700000050000-RemoveEmployeeFeature.ts` (matching `RemoveCustomerFeature1700000033000`) to drop all 14 legacy HR tables, remove `hr:employee` scope and `employee:*` permissions, and set `enable_erp_hr_modules = FALSE`.
+  - Expanded `DevBootstrapService.cleanupRemovedModulesSafely()` to auto-clean legacy customer/HR metadata (and stale SQLite HR tables) on boot.
+- **AngkorHR OIDC Client Auto-Registration (`apps/core`)**:
+  - Automatically registers the `angkorhr` public PKCE OIDC client on dev bootstrap using only supported IAM scopes.
+
+### Fixed
+- **SDK & Next.js Default API Key Verification Path (`packages/sdk`, `packages/next`)**:
+  - Changed the default `apiKeyVerifyPath` from removed `"/employees/me"` to `"/users?limit=1"` with `"/rbac/roles?limit=1"` fallback on `403`.
+- **OIDC Client Metadata Scope Sanitization (`apps/core`)**:
+  - Filtered unsupported legacy scopes from OIDC client metadata in `oidc.adapter.ts` and `DevBootstrapService` to prevent `invalid_client_metadata` errors.
+- **Pure IAM Console Defaults (`apps/core`, `apps/console`)**:
+  - Defaulted `enableErpHrModules` to `false` in `SystemConfig`, `BrandingResponseDto`, and `SetupModeService`, replaced the dead ERP/HR toggle with a **Pure IAM Scope** notice pointing to **AngkorHR**, and removed the dead `/employees/by-user/:id` call in `users-actions.ts`.
+
+---
+
 ## [0.9.5] - 2026-12-27
 
 ### Fixed
