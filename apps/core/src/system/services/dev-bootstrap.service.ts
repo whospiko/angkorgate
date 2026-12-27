@@ -361,7 +361,18 @@ export class DevBootstrapService {
     private async ensureAngkorHrClientApp(): Promise<void> {
         const appRepo = this.dataSource.getRepository(AppSetting);
         const scopeRepo = this.dataSource.getRepository(Scope);
-        const allScopes = await scopeRepo.find();
+        const supportedScopeNames = new Set([
+            'openid',
+            'email',
+            'profile',
+            'phone',
+            'roles',
+            'permissions',
+            'offline_access',
+        ]);
+        const supportedScopes = (await scopeRepo.find()).filter((s) =>
+            supportedScopeNames.has(s.name),
+        );
         const hrOrigins = Array.from(
             new Set([
                 'http://localhost:4001',
@@ -372,7 +383,10 @@ export class DevBootstrapService {
         const hrRedirects = hrOrigins.map((o) => `${o}/auth/callback`);
         const hrPostLogout = hrOrigins.map((o) => `${o}/login`);
 
-        let hrApp = await appRepo.findOne({ where: { appCode: 'angkorhr' } });
+        let hrApp = await appRepo.findOne({
+            where: { appCode: 'angkorhr' },
+            relations: { allowedScopes: true },
+        });
         if (!hrApp) {
             hrApp = appRepo.create({
                 appCode: 'angkorhr',
@@ -387,8 +401,15 @@ export class DevBootstrapService {
                 validRedirectUris: hrRedirects,
                 validPostLogoutRedirectUris: hrPostLogout,
                 webOrigins: hrOrigins,
-                allowedScopes: allScopes,
+                allowedScopes: supportedScopes,
             });
+            await appRepo.save(hrApp);
+        } else if (
+            hrApp.allowedScopes?.some((s) => !supportedScopeNames.has(s.name))
+        ) {
+            hrApp.allowedScopes = hrApp.allowedScopes.filter((s) =>
+                supportedScopeNames.has(s.name),
+            );
             await appRepo.save(hrApp);
         }
     }
