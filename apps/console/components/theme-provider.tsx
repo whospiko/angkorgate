@@ -187,6 +187,11 @@ function GlobalAppearanceController({
   children: React.ReactNode
 }) {
   const { setTheme } = useTheme()
+  const setThemeRef = React.useRef(setTheme)
+  React.useEffect(() => {
+    setThemeRef.current = setTheme
+  }, [setTheme])
+
   const initTheme = initialAppearance?.uiTheme
   const initFont = initialAppearance?.uiFont
   const initMono = initialAppearance?.uiMonoFont
@@ -221,13 +226,16 @@ function GlobalAppearanceController({
   const pendingPersistCountRef = React.useRef(0)
   const revisionRef = React.useRef(0)
 
-  // Synchronize authoritative server appearance into DOM, localStorage, and next-themes on mount / SSR prop update.
+  // Synchronize authoritative server appearance into DOM, localStorage, and next-themes
+  // ONLY when the server-provided appearance values actually change.
+  // Do NOT depend on `setTheme`: next-themes recreates `setTheme` on every theme change,
+  // which would immediately revert user clicks back to `normalizedInitial`.
   React.useEffect(() => {
     appearanceRef.current = normalizedInitial
     lastServerRef.current = normalizedInitial
     applyAppearanceToDom(normalizedInitial)
-    setTheme(normalizedInitial.colorMode)
-  }, [normalizedInitial, setTheme])
+    setThemeRef.current(normalizedInitial.colorMode)
+  }, [normalizedInitial])
 
   // Listen to same-browser cross-tab updates via BroadcastChannel.
   React.useEffect(() => {
@@ -248,7 +256,7 @@ function GlobalAppearanceController({
         lastServerRef.current = next
         setAppearance(next)
         applyAppearanceToDom(next)
-        setTheme(next.colorMode)
+        setThemeRef.current(next.colorMode)
       }
     } catch {
       return
@@ -256,7 +264,7 @@ function GlobalAppearanceController({
     return () => {
       channel?.close()
     }
-  }, [setTheme])
+  }, [])
 
   const registerPersistHandler = React.useCallback(
     (handler: AppearancePersistHandler | null) => {
@@ -294,9 +302,9 @@ function GlobalAppearanceController({
       appearanceRef.current = remote
       setAppearance(remote)
       applyAppearanceToDom(remote)
-      setTheme(remote.colorMode)
+      setThemeRef.current(remote.colorMode)
     },
-    [setTheme]
+    []
   )
 
   const commitAppearanceChange = React.useCallback(
@@ -327,7 +335,7 @@ function GlobalAppearanceController({
       setAppearance(next)
       applyAppearanceToDom(sanitizedPatch)
       if (sanitizedPatch.colorMode !== undefined) {
-        setTheme(sanitizedPatch.colorMode)
+        setThemeRef.current(sanitizedPatch.colorMode)
       }
 
       const shouldBroadcast = options?.broadcast ?? true
@@ -354,13 +362,7 @@ function GlobalAppearanceController({
       void handler(sanitizedPatch)
         .then((saved) => {
           if (saved && rev === revisionRef.current) {
-            const normalizedSaved = normalizeAppearance(saved)
-            lastServerRef.current = normalizedSaved
-          } else if (saved) {
-            lastServerRef.current = normalizeAppearance({
-              ...lastServerRef.current,
-              ...sanitizedPatch,
-            })
+            lastServerRef.current = normalizeAppearance(saved)
           }
         })
         .catch(() => {
@@ -376,7 +378,7 @@ function GlobalAppearanceController({
           }
         })
     },
-    [setTheme]
+    []
   )
 
   const hasPendingPersist = React.useCallback(
@@ -429,9 +431,14 @@ export function useAppColorMode() {
     [commitAppearanceChange]
   )
 
+  const effectiveResolvedTheme =
+    appearance.colorMode === "system"
+      ? (resolvedTheme ?? "dark")
+      : appearance.colorMode
+
   return {
     colorMode: appearance.colorMode,
-    resolvedTheme: resolvedTheme ?? (appearance.colorMode === "light" ? "light" : "dark"),
+    resolvedTheme: effectiveResolvedTheme,
     setTheme: setColorMode,
     setColorMode,
   }

@@ -1,5 +1,7 @@
 import test, { describe } from "node:test"
 import assert from "node:assert/strict"
+import fs from "node:fs"
+import path from "node:path"
 import React from "react"
 import ReactDOMServer from "react-dom/server"
 import {
@@ -80,5 +82,26 @@ describe("lib/ui-themes & InterfaceThemeSwitcher", () => {
     assert.ok(galleryHtml.includes("Tokyo Night"))
     assert.ok(galleryHtml.includes("Catppuccin"))
     assert.ok(galleryHtml.includes("Supabase Emerald"))
+  })
+
+  test("ThemeProvider does not re-run initial server sync when next-themes recreates setTheme", () => {
+    const providerSource = fs.readFileSync(
+      path.resolve(process.cwd(), "components/theme-provider.tsx"),
+      "utf8"
+    )
+    // next-themes recreates `setTheme` whenever its internal `theme` state changes.
+    // Putting `setTheme` in the server-sync useEffect dependency array immediately reverts user clicks.
+    assert.ok(providerSource.includes("const setThemeRef = React.useRef(setTheme)"))
+    assert.equal(
+      providerSource.includes("[normalizedInitial, setTheme]"),
+      false
+    )
+    assert.equal(
+      /setAppearance\(normalizedInitial\)[\s\S]{0,120}\[normalizedInitial,\s*setTheme\]/.test(
+        providerSource
+      ),
+      false
+    )
+    assert.ok(providerSource.includes("}, [normalizedInitial])"))
   })
 })

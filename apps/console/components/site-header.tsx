@@ -83,14 +83,14 @@ export function SiteHeader() {
   const { toggleSidebar } = useSidebar()
   const { branding } = useBranding()
   const { isPlatformAdmin } = useTenantContext()
-  const { resolvedTheme, setTheme } = useAppColorMode()
+  const { colorMode, resolvedTheme, setTheme } = useAppColorMode()
   const mounted = React.useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   )
 
-  const isDark = mounted ? resolvedTheme === "dark" : true
+  const isDark = mounted ? resolvedTheme === "dark" : colorMode !== "light"
   const appName = branding?.appName || "AngkorGate"
 
   return (

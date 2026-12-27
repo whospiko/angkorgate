@@ -50,14 +50,14 @@ export function NavUser({
 }: NavUserProps) {
   const { isMobile } = useSidebar()
   const { profilePortalHref } = usePortal()
-  const { resolvedTheme, setTheme } = useAppColorMode()
+  const { colorMode, resolvedTheme, setTheme } = useAppColorMode()
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   )
 
-  const isDark = mounted ? resolvedTheme === "dark" : true
+  const isDark = mounted ? resolvedTheme === "dark" : colorMode !== "light"
 
   const initials = user.name
     ? user.name
