@@ -155,7 +155,7 @@ export class UpdateBrandingDto {
     @IsString({ each: true })
     defaultRegisterRoles?: string[];
 
-    @ApiPropertyOptional({ description: 'Enable ERP & HR modules (Workforce Directory, Attendance, Leave Queue) in the console', default: true })
+    @ApiPropertyOptional({ description: 'Legacy compatibility flag. HR/Workforce modules moved out of AngkorGate IAM into companion AngkorHR.', default: false, deprecated: true })
     @IsOptional()
     @IsBoolean()
     enableErpHrModules?: boolean;

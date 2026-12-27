@@ -108,7 +108,7 @@ export class ApiKeysService {
 
         const allowedEndpoints = dto.allowedEndpoints || {};
 
-        const permissions = dto.permissions || ['employee:read'];
+        const permissions = dto.permissions || ['user:read'];
 
         const apiKey = this.repo.create({
             name: dto.name,
@@ -278,36 +278,28 @@ export class ApiKeysService {
                     Array.isArray(resourceEndpoints) &&
                     resourceEndpoints.length > 0
                 ) {
-                    // Allow SDK /employees/me API-key verification probe whenever employees GET is enabled
-                    const isSelfServiceVerifyProbe =
-                        matchedResource === 'employees' &&
-                        normalizedMethod === 'GET' &&
-                        /^\/employees\/me(\/|$)/.test(cleanPath);
+                    const matchedSignature = matchExposedResourceEndpoint(
+                        matchedResource,
+                        normalizedMethod,
+                        cleanPath,
+                    );
+                    const normalizedAllowedEndpoints = new Set(
+                        resourceEndpoints.map((entry) => {
+                            const parts = entry.trim().split(/\s+/);
+                            if (parts.length >= 2) {
+                                return `${parts[0].toUpperCase()} ${parts[1].toLowerCase()}`;
+                            }
+                            return entry.trim().toLowerCase();
+                        }),
+                    );
+                    const candidateKey = matchedSignature
+                        ? `${matchedSignature.split(' ')[0].toUpperCase()} ${matchedSignature.split(' ')[1].toLowerCase()}`
+                        : `${normalizedMethod} ${cleanPath}`;
 
-                    if (!isSelfServiceVerifyProbe) {
-                        const matchedSignature = matchExposedResourceEndpoint(
-                            matchedResource,
-                            normalizedMethod,
-                            cleanPath,
+                    if (!normalizedAllowedEndpoints.has(candidateKey)) {
+                        throw new ForbiddenException(
+                            `Endpoint '${matchedSignature || `${normalizedMethod} ${path}`}' is not permitted for this API Key`,
                         );
-                        const normalizedAllowedEndpoints = new Set(
-                            resourceEndpoints.map((entry) => {
-                                const parts = entry.trim().split(/\s+/);
-                                if (parts.length >= 2) {
-                                    return `${parts[0].toUpperCase()} ${parts[1].toLowerCase()}`;
-                                }
-                                return entry.trim().toLowerCase();
-                            }),
-                        );
-                        const candidateKey = matchedSignature
-                            ? `${matchedSignature.split(' ')[0].toUpperCase()} ${matchedSignature.split(' ')[1].toLowerCase()}`
-                            : `${normalizedMethod} ${cleanPath}`;
-
-                        if (!normalizedAllowedEndpoints.has(candidateKey)) {
-                            throw new ForbiddenException(
-                                `Endpoint '${matchedSignature || `${normalizedMethod} ${path}`}' is not permitted for this API Key`,
-                            );
-                        }
                     }
                 }
             }

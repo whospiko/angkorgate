@@ -22,7 +22,7 @@ export class UpdateApiKeyDto {
     @IsIn(['ACTIVE', 'REVOKED'])
     status?: 'ACTIVE' | 'REVOKED';
 
-    @ApiPropertyOptional({ description: 'Allowed resources', example: ['employees'] })
+    @ApiPropertyOptional({ description: 'Allowed resources', example: ['users'] })
     @IsOptional()
     @IsArray()
     @IsString({ each: true })
@@ -30,7 +30,7 @@ export class UpdateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Allowed HTTP methods per resource',
-        example: { employees: ['GET', 'POST'] },
+        example: { users: ['GET', 'POST'] },
     })
     @IsOptional()
     @IsObject()
@@ -39,7 +39,7 @@ export class UpdateApiKeyDto {
     @ApiPropertyOptional({
         description:
             'Optional granular endpoint allowlist per resource (METHOD /path). Empty array or omitted key allows all endpoints of that resource.',
-        example: { employees: ['GET /employees', 'GET /employees/:id'] },
+        example: { users: ['GET /users', 'GET /users/:id'] },
     })
     @IsOptional()
     @IsObject()
@@ -47,7 +47,7 @@ export class UpdateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Permissions granted to this API Key',
-        example: ['employee:read', 'employee:write'],
+        example: ['user:read', 'user:write'],
     })
     @IsOptional()
     @IsArray()
@@ -56,7 +56,7 @@ export class UpdateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Field projections per resource',
-        example: { employees: ['id', 'fullName', 'gender'] },
+        example: { users: ['id', 'fullName', 'isActive'] },
     })
     @IsOptional()
     @IsObject()

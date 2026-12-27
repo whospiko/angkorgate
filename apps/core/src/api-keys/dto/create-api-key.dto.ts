@@ -36,8 +36,8 @@ export class CreateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Allowed resources',
-        example: ['employees'],
-        default: ['employees'],
+        example: ['users'],
+        default: ['users'],
     })
     @IsOptional()
     @IsArray()
@@ -46,7 +46,7 @@ export class CreateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Allowed HTTP methods per resource',
-        example: { employees: ['GET', 'POST'] },
+        example: { users: ['GET', 'POST'] },
     })
     @IsOptional()
     @IsObject()
@@ -55,7 +55,7 @@ export class CreateApiKeyDto {
     @ApiPropertyOptional({
         description:
             'Optional granular endpoint allowlist per resource (METHOD /path). Empty or omitted allows all endpoints of the resource.',
-        example: { employees: ['GET /employees', 'GET /employees/:id', 'GET /employees/by-code/:code'] },
+        example: { users: ['GET /users', 'GET /users/:id', 'GET /users/:id/roles'] },
     })
     @IsOptional()
     @IsObject()
@@ -63,7 +63,7 @@ export class CreateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Permissions granted to this API Key',
-        example: ['employee:read'],
+        example: ['user:read'],
     })
     @IsOptional()
     @IsArray()
@@ -72,7 +72,7 @@ export class CreateApiKeyDto {
 
     @ApiPropertyOptional({
         description: 'Field projection allowlist per resource (empty array = all fields)',
-        example: { employees: ['id', 'employeeCode', 'fullName', 'gender'] },
+        example: { users: ['id', 'email', 'fullName', 'isActive'] },
     })
     @IsOptional()
     @IsObject()

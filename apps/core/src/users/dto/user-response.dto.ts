@@ -12,7 +12,7 @@ export class UserResponseDto {
     @ApiPropertyOptional({ description: 'User phone number', example: '+85512345678', nullable: true })
     phone: string | null;
 
-    @ApiPropertyOptional({ description: 'Display name from linked Employee profile', example: 'Heng Kakada', nullable: true })
+    @ApiPropertyOptional({ description: 'User display name', example: 'Heng Kakada', nullable: true })
     fullName?: string | null;
 
     @ApiPropertyOptional({ description: 'Profile avatar image URL', example: '/auth/avatars/cute/cute-a1b2c3d4.svg', nullable: true })

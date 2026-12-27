@@ -75,7 +75,7 @@ export class ApiKey {
 
     /**
      * Optional map of resource to allowed endpoint signatures, e.g.:
-     * { "employees": ["GET /employees", "GET /employees/:id", "POST /employees"] }
+     * { "users": ["GET /users", "GET /users/:id", "POST /users"] }
      * Empty array or omitted key means all endpoints of that resource are allowed.
      */
     @Column(
@@ -94,7 +94,7 @@ export class ApiKey {
 
     /**
      * Map of resource to allowed response fields, e.g.:
-     * { "employees": ["id", "employeeCode", "fullName"] }
+     * { "users": ["id", "email", "fullName"] }
      * Empty array or omitted means all fields allowed.
      */
     @Column(
