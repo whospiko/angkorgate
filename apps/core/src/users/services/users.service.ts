@@ -9,7 +9,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User } from '../entities/user.entity';
-import { Employee } from '../../employees/entities/employee.entity';
 import { OauthAccount } from '../../oauth/entities/oauth-account.entity';
 import { AppSetting } from '../../apps/entities/app-setting.entity';
 import { UserAppAccess } from '../../apps/entities/user-app-access.entity';
@@ -308,20 +307,14 @@ export class UsersService {
     }
 
     /**
-     * Hydrate `fullName` (from linked Employee profile) and `oauthProviders` onto UserResponseDto items.
+     * Hydrate `oauthProviders` and `appCodes` onto UserResponseDto items.
      */
     async enrichProfileDetails(items: UserResponseDto[]): Promise<void> {
         if (items.length === 0) return;
 
         try {
             const userIds = items.map((u) => u.id);
-            const [employees, oauthAccounts, appRows] = await Promise.all([
-                this.dataSource
-                    .getRepository(Employee)
-                    .createQueryBuilder('e')
-                    .select(['e.userId', 'e.fullName', 'e.avatarUrl'])
-                    .where('e.userId IN (:...userIds)', { userIds })
-                    .getMany(),
+            const [oauthAccounts, appRows] = await Promise.all([
                 this.dataSource
                     .getRepository(OauthAccount)
                     .createQueryBuilder('oa')
@@ -337,13 +330,6 @@ export class UsersService {
                     .orderBy('app.appCode', 'ASC')
                     .getRawMany<{ userId: string; appCode: string }>(),
             ]);
-
-            const nameMap = new Map<string, string>();
-            const empAvatarMap = new Map<string, string>();
-            for (const e of employees) {
-                if (e.userId && e.fullName) nameMap.set(e.userId, e.fullName);
-                if (e.userId && e.avatarUrl) empAvatarMap.set(e.userId, e.avatarUrl);
-            }
 
             const providersMap = new Map<string, string[]>();
             for (const oa of oauthAccounts) {
@@ -365,9 +351,8 @@ export class UsersService {
             }
 
             for (const item of items) {
-                item.fullName = nameMap.get(item.id) ?? item.fullName ?? null;
                 if (!item.avatarUrl) {
-                    item.avatarUrl = resolveAvatarUrl(empAvatarMap.get(item.id) ?? null);
+                    item.avatarUrl = resolveAvatarUrl(null);
                 }
                 item.oauthProviders = providersMap.get(item.id) ?? [];
                 item.appCodes = appCodesMap.get(item.id) ?? [];
@@ -485,9 +470,6 @@ export class UsersService {
         if (!user) throw new NotFoundException(`User ${id} not found`);
 
         await this.dataSource.transaction(async (manager) => {
-            // Unlink linked employee if present
-            await manager.getRepository(Employee).update({ userId: id }, { userId: null });
-
             // Detach tenant ownership & remove workspace memberships / app assignments
             await manager.getRepository(Tenant).update({ ownerUserId: id }, { ownerUserId: null });
             await manager.getRepository(TenantMember).delete({ userId: id });

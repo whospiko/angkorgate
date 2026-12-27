@@ -1,16 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-export class LinkedEmployeeSummaryDto {
-    @ApiProperty({ description: 'Employee ID' })
-    id: string;
-
-    @ApiProperty({ description: 'Employee formatted code' })
-    employeeCode: string;
-
-    @ApiPropertyOptional({ description: 'Employment status' })
-    employmentStatus?: string;
-}
-
 export class UserProfileDto {
     @ApiProperty({ description: 'User account UUID' })
     id: string;
@@ -47,7 +36,4 @@ export class UserProfileDto {
 
     @ApiProperty({ description: 'Account creation timestamp' })
     createdAt: Date;
-
-    @ApiPropertyOptional({ description: 'Associated employee profile details if linked', type: LinkedEmployeeSummaryDto, nullable: true })
-    employee?: LinkedEmployeeSummaryDto | null;
 }

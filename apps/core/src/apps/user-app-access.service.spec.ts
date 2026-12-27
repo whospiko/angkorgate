@@ -3,7 +3,6 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { createMockRepository } from '../../test/mocks/repository.mock';
-import { Employee } from '../employees/entities/employee.entity';
 import { User } from '../users/entities/user.entity';
 import { AppSetting } from './entities/app-setting.entity';
 import { UserAppAccess } from './entities/user-app-access.entity';
@@ -14,14 +13,12 @@ describe('UserAppAccessService', () => {
     let accessRepo: ReturnType<typeof createMockRepository>;
     let appRepo: ReturnType<typeof createMockRepository>;
     let userRepo: ReturnType<typeof createMockRepository>;
-    let employeeRepo: ReturnType<typeof createMockRepository>;
     let mockDataSource: { transaction: jest.Mock };
 
     beforeEach(async () => {
         accessRepo = createMockRepository<UserAppAccess>();
         appRepo = createMockRepository<AppSetting>();
         userRepo = createMockRepository<User>();
-        employeeRepo = createMockRepository<Employee>();
 
         mockDataSource = {
             transaction: jest.fn().mockImplementation(async (cb) => {
@@ -38,7 +35,6 @@ describe('UserAppAccessService', () => {
                 { provide: getRepositoryToken(UserAppAccess), useValue: accessRepo },
                 { provide: getRepositoryToken(AppSetting), useValue: appRepo },
                 { provide: getRepositoryToken(User), useValue: userRepo },
-                { provide: getRepositoryToken(Employee), useValue: employeeRepo },
                 { provide: DataSource, useValue: mockDataSource },
             ],
         }).compile();
@@ -99,13 +95,9 @@ describe('UserAppAccessService', () => {
                     },
                 ]),
             });
-            employeeRepo.createQueryBuilder.mockReturnValue({
-                select: jest.fn().mockReturnThis(),
-                where: jest.fn().mockReturnThis(),
-                getMany: jest.fn().mockResolvedValue([
-                    { userId: 'u1', fullName: 'Dr. Sok' },
-                ]),
-            });
+            userRepo.find.mockResolvedValue([
+                { id: 'u1', fullName: 'Dr. Sok' },
+            ]);
 
             const res = await service.getAppUsers('clinic');
             expect(res).toEqual({

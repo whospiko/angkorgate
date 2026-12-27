@@ -9,7 +9,6 @@ import { AuditService } from '../../audit/services/audit.service';
 import { AppSetting } from '../../apps/entities/app-setting.entity';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
 import { CacheService } from '../../cache/cache.service';
-import { EmployeesService } from '../../employees/services/employees.service';
 import { MailService } from '../../notifications/services/mail.service';
 import { Role } from '../../rbac/entities/role.entity';
 import { RbacService } from '../../rbac/services/rbac.service';
@@ -103,7 +102,6 @@ describe('AuthService - Configurable App-Scoped Self-Registration', () => {
                     },
                 },
                 { provide: MailService, useValue: mail },
-                { provide: EmployeesService, useValue: { findByUserId: jest.fn() } },
                 { provide: AuditService, useValue: { log: jest.fn() } },
                 { provide: MfaService, useValue: { isEnabled: jest.fn().mockResolvedValue(false) } },
                 { provide: CacheService, useValue: { get: jest.fn(), set: jest.fn(), del: jest.fn() } },

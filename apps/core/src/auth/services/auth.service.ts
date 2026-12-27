@@ -26,7 +26,6 @@ import { JwtPayload } from '../interfaces/jwt-payload.interface';
 import { EmailVerificationToken } from '../entities/email-verification-token.entity';
 import { PasswordResetToken } from '../entities/password-reset-token.entity';
 import { MailService } from '../../notifications/services/mail.service';
-import { EmployeesService } from '../../employees/services/employees.service';
 import { resetPasswordTemplate } from '../templates/reset-password.template';
 import { verifyEmailTemplate } from '../templates/verify-email.template';
 import { RegisterCustomerDto } from '../dto/register-customer.dto';
@@ -94,7 +93,6 @@ export class AuthService {
         @InjectRepository(PasswordResetToken)
         private readonly prtRepo: Repository<PasswordResetToken>,
         private readonly mail: MailService,
-        private readonly employees: EmployeesService,
         private readonly mfa: MfaService,
         @InjectRepository(UserPasskey)
         private readonly passkeyRepo: Repository<UserPasskey>,
@@ -1291,25 +1289,23 @@ export class AuthService {
     }
 
     /**
-     * Get rich self profile including linked employee details,
-     * permissions, MFA status, and registered passkeys count.
+     * Get rich self profile including permissions, MFA status, and registered passkeys count.
      */
     async getMeProfile(userId: string): Promise<UserProfileDto> {
         const user = await this.users.findByIdOrFail(userId);
 
-        const [roles, permissions, mfaEnabled, passkeysCount, employee] =
+        const [roles, permissions, mfaEnabled, passkeysCount] =
             await Promise.all([
                 this.rbac.getUserRoleCodes(userId),
                 this.rbac.getUserPermissions(userId),
                 this.mfa.isEnabled(userId),
                 this.passkeyRepo.count({ where: { userId } }),
-                this.employees.findByUserId(userId),
             ]);
 
-        const fullName = employee?.fullName ?? user.fullName ?? null;
+        const fullName = user.fullName ?? null;
         const avatarUrl =
             user.avatarUrl ??
-            resolveAvatarUrl(employee?.avatarUrl ?? buildCuteAvatarPath(user.id));
+            resolveAvatarUrl(buildCuteAvatarPath(user.id));
 
         return {
             id: user.id,
@@ -1324,13 +1320,6 @@ export class AuthService {
             mfaEnabled,
             passkeysCount,
             createdAt: user.createdAt,
-            employee: employee
-                ? {
-                      id: employee.id,
-                      employeeCode: employee.employeeCode,
-                      employmentStatus: employee.employmentStatus,
-                  }
-                : null,
         };
     }
 
@@ -1346,8 +1335,11 @@ export class AuthService {
         const oldPhone = user.phone;
         const oldAvatarUrl = user.avatarUrl ?? null;
 
-        // 1. Update phone / avatarUrl on User entity if changed
-        const userPatch: { phone?: string; avatarUrl?: string } = {};
+        // 1. Update fullName / phone / avatarUrl directly on User entity
+        const userPatch: { fullName?: string; phone?: string; avatarUrl?: string } = {};
+        if (dto.fullName !== undefined && dto.fullName !== user.fullName) {
+            userPatch.fullName = dto.fullName;
+        }
         if (dto.phone !== undefined && dto.phone !== user.phone) {
             userPatch.phone = dto.phone;
         }
@@ -1366,36 +1358,7 @@ export class AuthService {
             await this.users.update(userId, userPatch);
         }
 
-        // 2. Update fullName on linked employee record
-        if (dto.fullName !== undefined) {
-            const employee = await this.employees.findByUserId(userId);
-
-            if (employee) {
-                await this.employees.update(
-                    employee.id,
-                    {
-                        fullName: dto.fullName,
-                        phone: dto.phone !== undefined ? dto.phone : (employee.phone ?? undefined),
-                    },
-                    userId,
-                );
-            } else {
-                // If no linked employee record exists yet, provision one for profile storage
-                const randomHex = Math.random().toString(36).substring(2, 6).toUpperCase();
-                const employeeCode = `EMP-${randomHex}`;
-                await this.employees.create(
-                    {
-                        employeeCode,
-                        fullName: dto.fullName,
-                        userId,
-                        phone: dto.phone ?? user.phone ?? undefined,
-                    },
-                    userId,
-                );
-            }
-        }
-
-        // 3. Audit log
+        // 2. Audit log
         void this.audit.log({
             actorId: userId,
             action: 'auth.profile.updated',

@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
-import { Employee } from '../employees/entities/employee.entity';
 import { User } from '../users/entities/user.entity';
 import { AppSetting } from './entities/app-setting.entity';
 import { UserAppAccess } from './entities/user-app-access.entity';
@@ -53,8 +52,6 @@ export class UserAppAccessService {
         private readonly appRepo: Repository<AppSetting>,
         @InjectRepository(User)
         private readonly userRepo: Repository<User>,
-        @InjectRepository(Employee)
-        private readonly employeeRepo: Repository<Employee>,
         private readonly dataSource: DataSource,
     ) {}
 
@@ -290,18 +287,17 @@ export class UserAppAccessService {
         const nameMap = new Map<string, string>();
         if (userIds.length === 0) return nameMap;
         try {
-            const employees = await this.employeeRepo
-                .createQueryBuilder('e')
-                .select(['e.userId', 'e.fullName'])
-                .where('e.userId IN (:...userIds)', { userIds })
-                .getMany();
-            for (const emp of employees) {
-                if (emp.userId && emp.fullName) {
-                    nameMap.set(emp.userId, emp.fullName);
+            const users = await this.userRepo.find({
+                where: { id: In(userIds) },
+                select: { id: true, fullName: true },
+            });
+            for (const u of users) {
+                if (u.id && u.fullName) {
+                    nameMap.set(u.id, u.fullName);
                 }
             }
         } catch {
-            // Ignore when Employee table/repo is mocked in unit tests
+            // Ignore when User repo is mocked in unit tests
         }
         return nameMap;
     }

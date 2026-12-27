@@ -12,7 +12,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { EmailVerificationToken } from './entities/email-verification-token.entity';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
-import { EmployeesModule } from '../employees/employees.module';
 import { AuthController } from './controllers/auth.controller';
 import { UserSessionsController } from './controllers/user-sessions.controller';
 import { StepUpController } from './controllers/step-up.controller';
@@ -73,7 +72,6 @@ import { AppAccessModule } from '../apps/app-access.module';
         ]),
         UsersModule,
         RbacModule,
-        EmployeesModule,
         ApiKeysModule,
         AppAccessModule,
     ],

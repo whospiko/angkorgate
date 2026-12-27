@@ -15,7 +15,6 @@ import { MfaService } from './mfa.service';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { MailService } from '../../notifications/services/mail.service';
-import { EmployeesService } from '../../employees/services/employees.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { CacheService } from '../../cache/cache.service';
 import { RefreshToken } from '../entities/refresh-token.entity';
@@ -37,7 +36,6 @@ describe('AuthService', () => {
     let config: Record<string, jest.Mock>;
     let audit: { log: jest.Mock };
     let mfa: Record<string, jest.Mock>;
-    let employees: Record<string, jest.Mock>;
     let cacheStore: Map<string, unknown>;
     let cache: { get: jest.Mock; set: jest.Mock; del: jest.Mock };
 
@@ -105,12 +103,6 @@ describe('AuthService', () => {
             verifyCodeOrBackup: jest.fn(),
         };
 
-        employees = {
-            create: jest.fn(),
-            findByUserId: jest.fn().mockResolvedValue(null),
-            update: jest.fn(),
-        };
-
         refreshRepo = createMockRepository<RefreshToken>();
         attemptRepo = createMockRepository<LoginAttempt>();
         evtRepo = createMockRepository<EmailVerificationToken>();
@@ -137,7 +129,6 @@ describe('AuthService', () => {
                 { provide: JwtService, useValue: jwt },
                 { provide: ConfigService, useValue: config },
                 { provide: MailService, useValue: { send: jest.fn() } },
-                { provide: EmployeesService, useValue: employees },
                 { provide: AuditService, useValue: audit },
                 { provide: MfaService, useValue: mfa },
                 { provide: CacheService, useValue: cache },
@@ -723,11 +714,12 @@ describe('AuthService', () => {
     // ─────────────────────────────────────────────────────────────
 
     describe('getMeProfile & updateMeProfile', () => {
-        it('returns rich profile with linked employee data and passkeys count', async () => {
+        it('returns rich IAM profile with fullName and passkeys count', async () => {
             users.findByIdOrFail.mockResolvedValue({
                 id: 'u1',
                 email: 'dara@example.com',
                 phone: '+85512345678',
+                fullName: 'Dara Sok',
                 isEmailVerified: true,
                 isPhoneVerified: true,
                 createdAt: new Date('2026-01-01'),
@@ -736,12 +728,6 @@ describe('AuthService', () => {
             rbac.getUserPermissions.mockResolvedValue(['orders:read']);
             mfa.isEnabled.mockResolvedValue(false);
             passkeyRepo.count.mockResolvedValue(2);
-            employees.findByUserId.mockResolvedValue({
-                id: 'e1',
-                employeeCode: 'EMP-0001',
-                fullName: 'Dara Sok',
-                employmentStatus: 'ACTIVE',
-            });
 
             const profile = await service.getMeProfile('u1');
 
@@ -749,37 +735,29 @@ describe('AuthService', () => {
             expect(profile.email).toBe('dara@example.com');
             expect(profile.fullName).toBe('Dara Sok');
             expect(profile.passkeysCount).toBe(2);
-            expect(profile.employee?.employeeCode).toBe('EMP-0001');
         });
 
-        it('updates profile full name and phone number on linked employee', async () => {
+        it('updates profile full name and phone number directly on user entity', async () => {
             users.findByIdOrFail.mockResolvedValue({
                 id: 'u1',
                 email: 'dara@example.com',
                 phone: '+85512345678',
+                fullName: 'Old Name',
                 isEmailVerified: true,
                 isPhoneVerified: true,
                 createdAt: new Date('2026-01-01'),
             });
             users.update.mockResolvedValue({});
-            employees.findByUserId.mockResolvedValue({
-                id: 'e1',
-                employeeCode: 'EMP-0001',
-                fullName: 'Old Name',
-                phone: '+85512345678',
-            });
-            employees.update.mockResolvedValue({});
 
             await service.updateMeProfile('u1', {
                 fullName: 'New Name',
                 phone: '+85598765432',
             });
 
-            expect(users.update).toHaveBeenCalledWith('u1', { phone: '+85598765432' });
-            expect(employees.update).toHaveBeenCalledWith('e1', {
+            expect(users.update).toHaveBeenCalledWith('u1', {
                 fullName: 'New Name',
                 phone: '+85598765432',
-            }, 'u1');
+            });
             expect(audit.log).toHaveBeenCalledWith(
                 expect.objectContaining({
                     action: 'auth.profile.updated',
@@ -799,7 +777,6 @@ describe('AuthService', () => {
                 createdAt: new Date('2026-01-01'),
             });
             users.update.mockResolvedValue({});
-            employees.findByUserId.mockResolvedValue(null);
             rbac.getUserRoleCodes.mockResolvedValue(['GUEST']);
             rbac.getUserPermissions.mockResolvedValue([]);
             mfa.isEnabled.mockResolvedValue(false);
