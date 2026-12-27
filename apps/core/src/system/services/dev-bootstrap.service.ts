@@ -40,7 +40,6 @@ const DEFAULT_SCOPES = [
     { name: 'phone', displayName: 'Phone', description: 'User phone number and verification state', claims: ['phone', 'phone_verified'], isDefault: false },
     { name: 'roles', displayName: 'Roles', description: 'Assigned application and realm roles', claims: ['roles', 'https://angkorgate.com/roles'], isDefault: true },
     { name: 'permissions', displayName: 'Permissions', description: 'Granular RBAC permission codes', claims: ['permissions', 'https://angkorgate.com/permissions'], isDefault: false },
-    { name: 'hr:employee', displayName: 'Employee Profile', description: 'Linked HR employee profile and position claims', claims: ['employee', 'https://angkorgate.com/employee'], isDefault: false },
     { name: 'offline_access', displayName: 'Offline Access', description: 'Refresh token for offline/background access', claims: [], isDefault: true },
 ];
 
@@ -359,8 +358,44 @@ export class DevBootstrapService {
         }
     }
 
+    private async ensureAngkorHrClientApp(): Promise<void> {
+        const appRepo = this.dataSource.getRepository(AppSetting);
+        const scopeRepo = this.dataSource.getRepository(Scope);
+        const allScopes = await scopeRepo.find();
+        const hrOrigins = Array.from(
+            new Set([
+                'http://localhost:4001',
+                'http://127.0.0.1:4001',
+                ...(process.env.ANGKORHR_URL ? [process.env.ANGKORHR_URL.replace(/\/+$/, '')] : []),
+            ]),
+        );
+        const hrRedirects = hrOrigins.map((o) => `${o}/auth/callback`);
+        const hrPostLogout = hrOrigins.map((o) => `${o}/login`);
+
+        let hrApp = await appRepo.findOne({ where: { appCode: 'angkorhr' } });
+        if (!hrApp) {
+            hrApp = appRepo.create({
+                appCode: 'angkorhr',
+                name: 'AngkorHR Workforce Portal',
+                description: 'Standalone HR & Workforce application connected via OAuth 2.0 / OIDC & Shared Users',
+                clientSecret: null,
+                isPublicClient: true,
+                standardFlowEnabled: true,
+                directAccessGrantsEnabled: false,
+                serviceAccountsEnabled: false,
+                requirePkce: true,
+                validRedirectUris: hrRedirects,
+                validPostLogoutRedirectUris: hrPostLogout,
+                webOrigins: hrOrigins,
+                allowedScopes: allScopes,
+            });
+            await appRepo.save(hrApp);
+        }
+    }
+
     private async seedClientApps(): Promise<void> {
         await this.ensureConsoleClientApp();
+        await this.ensureAngkorHrClientApp();
 
         // Demo clients are opt-in only so clean installs start with just the Admin Console client.
         if (process.env.SEED_DEMO_APPS !== 'true') {
@@ -411,7 +446,7 @@ export class DevBootstrapService {
                 allowSelfRegistration: true,
                 requireEmailVerificationOnRegister: true,
                 defaultRegisterRoles: DEFAULT_REGISTER_ROLES,
-                enableErpHrModules: true,
+                enableErpHrModules: false,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
                 logoSize: DEFAULT_LOGO_SIZE,
                 sidebarLogoSize: DEFAULT_SIDEBAR_LOGO_SIZE,

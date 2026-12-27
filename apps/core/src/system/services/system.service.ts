@@ -84,7 +84,7 @@ export class SystemService {
                 allowSelfRegistration: true,
                 requireEmailVerificationOnRegister: true,
                 defaultRegisterRoles: DEFAULT_REGISTER_ROLES,
-                enableErpHrModules: true,
+                enableErpHrModules: false,
                 sidebarGroupRoles: DEFAULT_SIDEBAR_GROUP_ROLES,
                 logoSize: DEFAULT_LOGO_SIZE,
                 sidebarLogoSize: DEFAULT_SIDEBAR_LOGO_SIZE,

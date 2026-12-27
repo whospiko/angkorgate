@@ -134,7 +134,7 @@ describe('DevBootstrapService', () => {
         expect(systemConfigs._rows[0].sidebarLogoSize).toBeNull();
 
         const appCodes = apps._rows.map((a) => a.appCode);
-        expect(appCodes).toEqual(['angkorgate-console']);
+        expect(appCodes).toEqual(['angkorgate-console', 'angkorhr']);
         expect(scopes._rows.map((s) => s.name)).not.toContain('erp:customer');
         expect(permissions._rows.map((p) => p.code)).not.toContain('customer:read');
         expect(permissions._rows.map((p) => p.code)).not.toContain('customer:write');
@@ -156,7 +156,7 @@ describe('DevBootstrapService', () => {
         await service.bootstrap();
 
         const appCodes = apps._rows.map((a) => a.appCode);
-        expect(appCodes).toEqual(['angkorgate-console', 'demo-app']);
+        expect(appCodes).toEqual(['angkorgate-console', 'angkorhr', 'demo-app']);
         expect(appCodes).not.toContain('clinic-app');
     });
 
