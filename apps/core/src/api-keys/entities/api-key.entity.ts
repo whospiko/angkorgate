@@ -60,7 +60,7 @@ export class ApiKey {
 
     /**
      * Map of resource to allowed HTTP methods, e.g.:
-     * { "employees": ["GET", "POST"] }
+     * { "users": ["GET", "POST"] }
      */
     @Column(
         isSqlite()
@@ -68,7 +68,7 @@ export class ApiKey {
             : {
                   name: 'allowed_methods',
                   type: 'jsonb',
-                  default: () => '\'{"employees":["GET"]}\'',
+                  default: () => '\'{"users":["GET"]}\'',
               },
     )
     allowedMethods: Record<string, string[]>;

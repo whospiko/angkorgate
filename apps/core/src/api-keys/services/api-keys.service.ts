@@ -27,8 +27,6 @@ import {
 
 export type { ResourceEndpointMeta, ResourceFieldMeta, ResourceSchemaMeta };
 
-const EMPLOYEES_RESOURCE_PATH_RE =
-    /^\/(employees|departments|job-titles|attendance-policies|leave-requests|leave-policies|attribute-schemas)(\/|$)/;
 const USERS_RESOURCE_PATH_RE = /^\/users(\/|$)/;
 const ROLES_RESOURCE_PATH_RE = /^\/rbac\/roles(\/|$)/;
 const PERMISSIONS_RESOURCE_PATH_RE =
@@ -102,10 +100,10 @@ export class ApiKeysService {
 
         const allowedResources = dto.allowedResources && dto.allowedResources.length > 0
             ? dto.allowedResources
-            : ['employees'];
+            : ['users'];
 
         const allowedMethods = dto.allowedMethods || {
-            employees: ['GET'],
+            users: ['GET'],
         };
 
         const allowedEndpoints = dto.allowedEndpoints || {};
@@ -250,8 +248,7 @@ export class ApiKeysService {
             const normalizedMethod = method.toUpperCase() as 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
             let matchedResource: string | null = null;
-            if (EMPLOYEES_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'employees';
-            else if (USERS_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'users';
+            if (USERS_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'users';
             else if (ROLES_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'roles';
             else if (PERMISSIONS_RESOURCE_PATH_RE.test(cleanPath)) matchedResource = 'permissions';
 
