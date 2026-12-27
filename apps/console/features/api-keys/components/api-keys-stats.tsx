@@ -61,9 +61,9 @@ export function ApiKeysStats({ apiKeys }: ApiKeysStatsProps) {
           <div>
             <p className="text-xs text-muted-foreground font-mono">Protected Modules</p>
             <h3 className="font-heading text-2xl font-bold tracking-tight text-foreground mt-1">
-              2
+              3
               <span className="text-xs font-normal text-muted-foreground font-mono ml-1.5">
-                (Employees, Users)
+                (Users, Roles, Perms)
               </span>
             </h3>
           </div>

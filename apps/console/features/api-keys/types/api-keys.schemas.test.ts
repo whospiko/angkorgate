@@ -33,54 +33,52 @@ describe("features/api-keys: API Key Types & Logic", () => {
 
   it("evaluates granular method permissions for API Key", () => {
     const apiKey: Partial<ApiKey> = {
-      allowedResources: ["employees"],
+      allowedResources: ["users"],
       allowedMethods: {
-        employees: ["GET"],
+        users: ["GET"],
       },
     }
 
-    const isGetEmployeeAllowed = apiKey.allowedMethods?.employees?.includes("GET")
-    const isPostEmployeeAllowed = apiKey.allowedMethods?.employees?.includes("POST")
+    const isGetUserAllowed = apiKey.allowedMethods?.users?.includes("GET")
+    const isPostUserAllowed = apiKey.allowedMethods?.users?.includes("POST")
 
-    assert.strictEqual(isGetEmployeeAllowed, true)
-    assert.strictEqual(isPostEmployeeAllowed, false)
+    assert.strictEqual(isGetUserAllowed, true)
+    assert.strictEqual(isPostUserAllowed, false)
   })
 
   it("filters response fields according to projection allowlist", () => {
-    const sampleEmployee = {
+    const sampleUser = {
       id: "123",
-      employeeCode: "EMP-0001",
+      email: "alice@angkorgate.local",
       fullName: "Alice",
-      gender: "FEMALE",
-      dateOfBirth: "1990-01-01",
-      nationalId: "CAM-001",
+      isActive: true,
       phone: "+85512345678",
+      failedAttempts: 0,
     }
 
-    const allowedFields = ["employeeCode", "fullName", "gender"]
+    const allowedFields = ["id", "fullName", "isActive"]
     const projected: Record<string, any> = {}
 
-    for (const key of Object.keys(sampleEmployee)) {
+    for (const key of Object.keys(sampleUser)) {
       if (allowedFields.includes(key)) {
-        projected[key] = (sampleEmployee as any)[key]
+        projected[key] = (sampleUser as any)[key]
       }
     }
 
     assert.deepStrictEqual(projected, {
-      employeeCode: "EMP-0001",
+      id: "123",
       fullName: "Alice",
-      gender: "FEMALE",
+      isActive: true,
     })
-    assert.strictEqual((projected as Record<string, any>).dateOfBirth, undefined)
-    assert.strictEqual((projected as Record<string, any>).nationalId, undefined)
+    assert.strictEqual((projected as Record<string, any>).email, undefined)
     assert.strictEqual((projected as Record<string, any>).phone, undefined)
+    assert.strictEqual((projected as Record<string, any>).failedAttempts, undefined)
   })
 
-  it("derives permissions for employees, users, roles, and permissions resources", () => {
+  it("derives permissions for pure IAM users, roles, and permissions resources", () => {
     const permissions = buildApiKeyPermissions(
-      ["employees", "users", "roles", "permissions"],
+      ["users", "roles", "permissions"],
       {
-        employees: ["GET", "PUT"],
         users: ["GET", "POST", "DELETE"],
         roles: ["GET", "POST"],
         permissions: ["GET", "DELETE"],
@@ -88,8 +86,6 @@ describe("features/api-keys: API Key Types & Logic", () => {
     )
 
     assert.deepStrictEqual(permissions, [
-      "employee:read",
-      "employee:write",
       "user:read",
       "user:write",
       "user:delete",
@@ -110,96 +106,88 @@ describe("features/api-keys: API Key Types & Logic", () => {
       getSnippetResourcePath(["permissions"], FALLBACK_RESOURCE_SCHEMAS),
       "/rbac/permissions"
     )
-    const empSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "employees")
-    assert.ok(empSchema?.supportedMethods.includes("PUT"))
-    const empFields = empSchema?.fields.map((f) => f.name) || []
-    for (const expectedField of [
-      "userId",
-      "appCode",
-      "employmentType",
-      "managerId",
-      "positions",
-    ]) {
-      assert.ok(empFields.includes(expectedField), `missing ${expectedField}`)
-    }
+    assert.strictEqual(
+      FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "employees"),
+      undefined
+    )
 
     const rolesSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "roles")
     const permsSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "permissions")
     assert.ok(rolesSchema && resolveResourceEndpoints(rolesSchema).some((e) => e.path === "/rbac/roles/assign" && e.method === "POST"))
     assert.ok(permsSchema && resolveResourceEndpoints(permsSchema).some((e) => e.path === "/rbac/export" && e.method === "GET"))
+    assert.ok(DEFAULT_RESOURCE_PROJECTIONS.users.includes("email"))
     assert.ok(DEFAULT_RESOURCE_PROJECTIONS.roles.includes("code"))
     assert.ok(DEFAULT_RESOURCE_PROJECTIONS.permissions.includes("code"))
   })
 
   it("resolves, filters, and renders resource API endpoint catalogs cleanly", () => {
-    const empSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "employees")!
     const usersSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "users")!
+    const rolesSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "roles")!
 
-    const empEndpoints = resolveResourceEndpoints(empSchema)
     const userEndpoints = resolveResourceEndpoints(usersSchema)
+    const roleEndpoints = resolveResourceEndpoints(rolesSchema)
 
-    assert.ok(empEndpoints.some((e) => e.path === "/employees/by-code/:code" && e.method === "GET"))
-    assert.ok(empEndpoints.some((e) => e.path === "/departments" && e.method === "GET"))
     assert.ok(userEndpoints.some((e) => e.path === "/users/invite" && e.method === "POST"))
     assert.ok(userEndpoints.some((e) => e.path === "/users/:id/apps" && e.method === "PUT"))
+    assert.ok(roleEndpoints.some((e) => e.path === "/rbac/roles/assign" && e.method === "POST"))
 
-    const postDepts = filterResourceEndpoints(empEndpoints, "POST", "departments")
-    assert.ok(postDepts.length >= 2)
-    assert.ok(postDepts.every((e) => e.method === "POST"))
+    const postUsers = filterResourceEndpoints(userEndpoints, "POST", "invite")
+    assert.ok(postUsers.length >= 1)
+    assert.ok(postUsers.every((e) => e.method === "POST"))
 
     const html = renderToStaticMarkup(
       React.createElement(ResourceEndpointsPanel, {
-        resourceTitle: empSchema.title,
-        endpoints: empEndpoints,
-        supportedMethods: empSchema.supportedMethods,
+        resourceTitle: usersSchema.title,
+        endpoints: userEndpoints,
+        supportedMethods: usersSchema.supportedMethods,
         activeMethods: ["GET"],
         isResourceEnabled: true,
       })
     )
-    assert.ok(html.includes("/employees/by-code/:code"))
-    assert.ok(html.includes("Staff Directory"))
-    assert.ok(html.includes("Departments &amp; Titles"))
+    assert.ok(html.includes("/users/invite"))
+    assert.ok(html.includes("User Directory"))
+    assert.ok(html.includes("Roles, Apps &amp; Sessions"))
   })
 
   it("supports group-level and endpoint-level granular scope selection", () => {
-    const empSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "employees")!
-    const empEndpoints = resolveResourceEndpoints(empSchema)
-    const groups = groupResourceEndpoints(empEndpoints)
-    const staffDirectory = groups.find(([g]) => g === "Staff Directory")?.[1] ?? []
-    assert.ok(staffDirectory.length > 0)
+    const usersSchema = FALLBACK_RESOURCE_SCHEMAS.find((r) => r.resource === "users")!
+    const userEndpoints = resolveResourceEndpoints(usersSchema)
+    const groups = groupResourceEndpoints(userEndpoints)
+    const directory = groups.find(([g]) => g === "User Directory")?.[1] ?? []
+    assert.ok(directory.length > 0)
 
-    const staffOnly = toggleEndpointGroup([], staffDirectory, true)
-    assert.strictEqual(staffOnly.length, staffDirectory.length)
-    assert.ok(staffOnly.some((s) => s === "GET /employees"))
-    assert.ok(!staffOnly.some((s) => s.includes("/attendance-policies")))
+    const directoryOnly = toggleEndpointGroup([], directory, true)
+    assert.strictEqual(directoryOnly.length, directory.length)
+    assert.ok(directoryOnly.some((s) => s === "GET /users"))
+    assert.ok(!directoryOnly.some((s) => s.includes("/sessions")))
 
-    const toggledOffOne = toggleSingleEndpoint(staffOnly, "DELETE /employees/:id")
-    assert.strictEqual(toggledOffOne.length, staffDirectory.length - 1)
+    const toggledOffOne = toggleSingleEndpoint(directoryOnly, "DELETE /users/:id")
+    assert.strictEqual(toggledOffOne.length, directory.length - 1)
 
     const derivedMethods = deriveAllowedMethodsFromEndpoints([
-      "GET /employees",
-      "POST /employees",
+      "GET /users",
+      "POST /users",
     ])
     assert.deepStrictEqual(derivedMethods, ["GET", "POST"])
 
     const effectiveMethods = buildEffectiveAllowedMethods(
-      ["employees"],
-      { employees: ["GET", "POST", "PATCH", "DELETE"] },
-      { employees: ["GET /employees", "GET /employees/:id"] }
+      ["users"],
+      { users: ["GET", "POST", "PATCH", "DELETE"] },
+      { users: ["GET /users", "GET /users/:id"] }
     )
-    assert.deepStrictEqual(effectiveMethods, { employees: ["GET"] })
+    assert.deepStrictEqual(effectiveMethods, { users: ["GET"] })
 
     const selectorHtml = renderToStaticMarkup(
       React.createElement(EndpointScopeSelector, {
-        resourceTitle: empSchema.title,
-        endpoints: empEndpoints,
-        supportedMethods: empSchema.supportedMethods,
-        selectedEndpoints: ["GET /employees", "GET /employees/by-code/:code"],
+        resourceTitle: usersSchema.title,
+        endpoints: userEndpoints,
+        supportedMethods: usersSchema.supportedMethods,
+        selectedEndpoints: ["GET /users", "GET /users/:id"],
         onChange: () => {},
       })
     )
     assert.ok(selectorHtml.includes("2 / "))
-    assert.ok(selectorHtml.includes("Staff Directory"))
-    assert.ok(selectorHtml.includes("/employees/by-code/:code"))
+    assert.ok(selectorHtml.includes("User Directory"))
+    assert.ok(selectorHtml.includes("/users/:id"))
   })
 })

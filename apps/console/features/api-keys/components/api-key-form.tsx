@@ -52,44 +52,12 @@ interface ApiKeyFormProps {
 }
 
 const SAMPLE_PREVIEW_RECORDS: Record<string, Record<string, unknown>> = {
-  employees: {
-    id: "e9f7a1b4-2345-4de2-8a9f-43e192315b22",
-    userId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-    appCode: "clinic-portal",
-    employeeCode: "EMP-0018",
-    fullName: "Dara Sok",
-    gender: "MALE",
-    employmentStatus: "ACTIVE",
-    employmentType: "FULL_TIME",
-    managerId: null,
-    dateOfBirth: "1988-11-04",
-    hireDate: "2023-01-15",
-    terminationDate: null,
-    phone: "+85598765432",
-    nationalId: "CAM-123456789",
-    address: "Siem Reap, Cambodia",
-    avatarUrl: "/auth/avatars/cute/emp-0018",
-    annualLeaveQuota: 18,
-    sickLeaveQuota: 10,
-    usedAnnualDays: 2,
-    usedSickDays: 0,
-    positions: [
-      {
-        isPrimary: true,
-        jobTitle: { code: "PHYSICIAN", name: "Physician" },
-        department: { code: "CARDIOLOGY", name: "Cardiology" },
-      },
-    ],
-    schedules: [{ dayOfWeek: 1, startTime: "08:00", endTime: "17:00" }],
-    createdAt: "2026-11-15T08:00:00.000Z",
-    updatedAt: "2026-11-20T09:30:00.000Z",
-  },
   users: {
     id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
     email: "dara.sok@angkorgate.local",
     phone: "+85598765432",
     fullName: "Dara Sok",
-    roles: ["EMPLOYEE"],
+    roles: ["DEVELOPER"],
     isActive: true,
     isEmailVerified: true,
     isPhoneVerified: false,
@@ -145,12 +113,12 @@ export function ApiKeyForm({
   const [selectedResources, setSelectedResources] = useState<string[]>(
     initialApiKey?.allowedResources?.length
       ? initialApiKey.allowedResources
-      : ["employees"]
+      : ["users"]
   )
   const [allowedMethods, setAllowedMethods] = useState<Record<string, string[]>>(
     initialApiKey?.allowedMethods && Object.keys(initialApiKey.allowedMethods).length > 0
       ? initialApiKey.allowedMethods
-      : { employees: ["GET"] }
+      : { users: ["GET"] }
   )
   const [endpointModeByResource, setEndpointModeByResource] = useState<
     Record<string, "all" | "specific">
@@ -168,7 +136,7 @@ export function ApiKeyForm({
   const [expandedApiPreview, setExpandedApiPreview] = useState<string | null>(null)
 
   const [activeFieldTab, setActiveFieldTab] = useState<string>(
-    initialApiKey?.allowedResources?.[0] ?? "employees"
+    initialApiKey?.allowedResources?.[0] ?? "users"
   )
   const [fieldProjections, setFieldProjections] = useState<Record<string, string[]>>(() => {
     if (mode === "edit") {
@@ -264,7 +232,7 @@ export function ApiKeyForm({
 
   const previewJson = useMemo(() => {
     const sample =
-      SAMPLE_PREVIEW_RECORDS[activeFieldTab] ?? SAMPLE_PREVIEW_RECORDS.employees
+      SAMPLE_PREVIEW_RECORDS[activeFieldTab] ?? SAMPLE_PREVIEW_RECORDS.users
     const allowed = fieldProjections[activeFieldTab] ?? []
     if (allowed.length === 0) {
       return JSON.stringify(sample, null, 2)
@@ -279,7 +247,7 @@ export function ApiKeyForm({
   }, [activeFieldTab, fieldProjections])
 
   const snippetExamplePath = useMemo(() => {
-    const primary = selectedResources[0] ?? "employees"
+    const primary = selectedResources[0] ?? "users"
     if (endpointModeByResource[primary] === "specific") {
       const selected = allowedEndpoints[primary] ?? []
       const firstGet = selected.find((sig) => sig.startsWith("GET "))
@@ -487,8 +455,8 @@ ${
       ? `const roles = await ag.rbac.listRoles(apiKey);`
       : selectedResources[0] === "permissions"
         ? `const permissions = await ag.rbac.listPermissions(apiKey);`
-        : `const employees = await ag.listEmployees(apiKey, {
-  fields: ${JSON.stringify(fieldProjections.employees ?? DEFAULT_RESOURCE_PROJECTIONS.employees)},
+        : `const users = await ag.listUsers(apiKey, {
+  fields: ${JSON.stringify(fieldProjections.users ?? DEFAULT_RESOURCE_PROJECTIONS.users)},
   limit: 20,
 });`
 }`}
@@ -574,7 +542,7 @@ print(response.json())`}
               </Label>
               <Input
                 id="api-key-name"
-                placeholder="e.g. Clinic Staff Directory Sync"
+                placeholder="e.g. AngkorHR Shared Users Sync"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="rounded-none font-mono text-xs shadow-none"
@@ -663,8 +631,8 @@ print(response.json())`}
           </CardTitle>
           <CardDescription className="font-mono text-xs">
             Grant either all endpoints of a resource or restrict the key to specific API
-            groups/routes (for example, allow <code>/employees</code> while blocking{" "}
-            <code>/attendance-policies</code>).
+            groups/routes (for example, allow <code>/users</code> reads while blocking{" "}
+            <code>/users/:id/sessions</code>).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
