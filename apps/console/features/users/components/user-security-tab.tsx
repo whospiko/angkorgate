@@ -405,7 +405,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
         <CardContent>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <p className="font-mono text-xs text-muted-foreground max-w-xl">
-              Deleting this account removes access immediately. If linked to an employee record, that record will be unlinked automatically.
+              Deleting this account removes access immediately across connected client applications, including AngkorHR.
             </p>
 
             <Button
@@ -435,7 +435,7 @@ export function UserSecurityTab({ user, sessions = [] }: UserSecurityTabProps) {
         confirmLabel={user.email ? "account email" : user.phone ? "phone number" : "user ID"}
         consequences={[
           "Access is revoked immediately across all workspaces and connected applications.",
-          "If linked to an employee record, that record will be unlinked automatically.",
+          "Connected applications (including AngkorHR) lose access to this shared identity immediately.",
         ]}
         confirmButtonLabel="Delete Account"
         onConfirm={handleConfirmDeleteUser}

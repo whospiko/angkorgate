@@ -249,7 +249,7 @@ export function UserDetailTabsView({
 
           <span className="hidden md:inline-block font-mono text-[11px] text-muted-foreground">
             {activeTab === "information"
-              ? "Account details and linked employee profile association"
+              ? "Account details and shared IAM identity association"
               : activeTab === "assign"
               ? "Assign security roles and audit granted capabilities"
               : activeTab === "apps"

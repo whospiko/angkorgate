@@ -759,7 +759,7 @@ export function UsersTable({
         confirmLabel={deleteTarget?.email ? "account email" : deleteTarget?.phone ? "phone number" : "user ID"}
         consequences={[
           "All active refresh sessions and workspace memberships will be revoked immediately.",
-          "Any linked employee record will be unlinked automatically.",
+          "Access to connected client applications (including AngkorHR) will be revoked immediately.",
         ]}
         confirmButtonLabel="Delete Account"
         onConfirm={handleConfirmDelete}

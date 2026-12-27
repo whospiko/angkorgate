@@ -114,7 +114,7 @@ export function UserInfoTab({
             )}
           </div>
           <CardDescription className="text-xs font-mono">
-            Tracks whether this authentication identity is linked to an operational staff employee record.
+            Tracks this shared AngkorGate IAM identity. Employee profiles and HR records live in companion AngkorHR.
           </CardDescription>
         </CardHeader>
 
@@ -148,10 +148,9 @@ export function UserInfoTab({
                 <span className="text-muted-foreground text-[11px]">
                   Employee UUID: <code className="text-foreground">{linkedAccount.data.id}</code>
                 </span>
-                <Button variant="ghost" size="sm" className="h-7 gap-1 font-mono text-xs" render={<Link href="/employees" />}>
-                  <span>View in Staff Directory</span>
-                  <RiExternalLinkLine className="size-3.5" />
-                </Button>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  Managed in AngkorHR
+                </span>
               </div>
             </div>
           ) : (

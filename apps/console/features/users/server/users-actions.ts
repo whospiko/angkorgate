@@ -240,28 +240,8 @@ export async function deleteUserAction(
   }
 }
 
-export async function getUserLinkedAccount(userId: string): Promise<LinkedAccount> {
-  // Check employee profile first
-  try {
-    const emp = await apiClient.get<any>(`/employees/by-user/${userId}`)
-    if (emp && emp.id) {
-      return {
-        type: "employee",
-        data: {
-          id: emp.id,
-          employeeCode: emp.employeeCode,
-          fullName: emp.fullName,
-          employmentStatus: emp.employmentStatus || "ACTIVE",
-          departmentCode: emp.departmentCode || emp.positions?.[0]?.department?.code || null,
-          jobTitleCode: emp.jobTitleCode || emp.positions?.[0]?.jobTitle?.code || null,
-          phone: emp.phone || null,
-        },
-      }
-    }
-  } catch {
-    // Not linked to employee
-  }
-
+export async function getUserLinkedAccount(_userId: string): Promise<LinkedAccount> {
+  // HR employee profiles live in the standalone AngkorHR service (out of scope for IAM).
   return { type: "none" }
 }
 
