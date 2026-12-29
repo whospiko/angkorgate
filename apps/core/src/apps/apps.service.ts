@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { timingSafeEqual } from 'crypto';
 import { Not, Repository } from 'typeorm';
 import { AppSetting, type AppRbacMode } from './entities/app-setting.entity';
 import { CreateAppDto } from './dto/create-app.dto';
@@ -394,21 +395,29 @@ export class AppsService {
         return saved;
     }
 
+    private safeCompareSecret(provided: string, expected: string): boolean {
+        const a = Buffer.from(provided, 'utf8');
+        const b = Buffer.from(expected, 'utf8');
+        if (a.length !== b.length) return false;
+        return timingSafeEqual(a, b);
+    }
+
     /**
      * Validates whether a provided secret matches primary or unexpired secondary secret.
      */
     async validateSecret(code: string, providedSecret: string): Promise<boolean> {
+        if (!providedSecret) return false;
         const app = await this.findByCode(code);
         if (!app) return false;
         if (app.isPublicClient) return true;
 
-        if (app.clientSecret && app.clientSecret === providedSecret) {
+        if (app.clientSecret && this.safeCompareSecret(providedSecret, app.clientSecret)) {
             return true;
         }
 
         if (
             app.secondaryClientSecret &&
-            app.secondaryClientSecret === providedSecret &&
+            this.safeCompareSecret(providedSecret, app.secondaryClientSecret) &&
             app.secondarySecretExpiresAt &&
             app.secondarySecretExpiresAt > new Date()
         ) {

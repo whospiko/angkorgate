@@ -336,4 +336,49 @@ describe('OidcService', () => {
         expect(consolePayload.roles).toEqual(['SUPER_ADMIN', 'CLINIC_ADMIN', 'SC_VIEWER']);
         expect(consolePayload.app_roles).toBeUndefined();
     });
+
+    it('enforces clientBasedCORS against client origins and requires PKCE for public clients', async () => {
+        await service.onModuleInit();
+        const cfg = (service as any).savedConfiguration;
+        const client = {
+            redirectUris: ['https://app.example.com/callback'],
+            postLogoutRedirectUris: ['https://app.example.com/logout'],
+            clientAuthMethod: 'none',
+            require_pkce: false,
+        };
+        expect(cfg.clientBasedCORS({}, 'https://app.example.com', client)).toBe(true);
+        expect(cfg.clientBasedCORS({}, 'https://evil.example.com', client)).toBe(false);
+        expect(cfg.pkce.required({}, client)).toBe(true);
+        expect(cfg.pkce.required({}, { clientAuthMethod: 'client_secret_basic', require_pkce: false })).toBe(false);
+    });
+
+    it('does not include all claims when scope is empty and fails closed without cookie secret in production', async () => {
+        await service.onModuleInit();
+        usersService.findById.mockResolvedValue({
+            id: 'user-empty-scope',
+            email: 'secret@example.com',
+            isEmailVerified: true,
+            phone: '+85512345678',
+            isPhoneVerified: true,
+        });
+        rbacService.getUserRoleCodes.mockResolvedValue(['ADMIN']);
+        rbacService.getUserPermissions.mockResolvedValue(['*:*']);
+
+        const findAccount = (service as any).savedConfiguration.findAccount;
+        const account = await findAccount({ oidc: { client: { clientId: 'test-client' } } }, 'user-empty-scope');
+        const claims = await account.claims('id_token', '');
+        expect(claims).toEqual({ sub: 'user-empty-scope' });
+
+        const prevEnv = process.env.NODE_ENV;
+        process.env.NODE_ENV = 'production';
+        try {
+            config.get.mockImplementation((key: string) => {
+                if (key === 'OIDC_ISSUER') return 'https://auth.example.com/oidc';
+                return null;
+            });
+            await expect(service.onModuleInit()).rejects.toThrow(/OIDC_COOKIE_SECRET/);
+        } finally {
+            process.env.NODE_ENV = prevEnv;
+        }
+    });
 });

@@ -10,8 +10,18 @@ import { AppsService } from '../../apps/apps.service';
 describe('OidcController', () => {
     let controller: OidcController;
     let oidcService: any;
-    let authService: { verifyPassword: jest.Mock; registerCustomer: jest.Mock };
-    let usersService: { findAuthRecordByEmail: jest.Mock; findById: jest.Mock };
+    let authService: {
+        verifyPassword: jest.Mock;
+        registerCustomer: jest.Mock;
+        recordLoginAttempt: jest.Mock;
+        recordFailedLoginAttempt: jest.Mock;
+        issueTokensForUser: jest.Mock;
+    };
+    let usersService: {
+        findAuthRecordByEmail: jest.Mock;
+        findById: jest.Mock;
+        setLastLogin: jest.Mock;
+    };
     let mfaService: { isEnabled: jest.Mock; verifyCodeOrBackup: jest.Mock };
     let appsService: { canUserAccessApp: jest.Mock };
     let config: { get: jest.Mock };
@@ -44,11 +54,15 @@ describe('OidcController', () => {
         authService = {
             verifyPassword: jest.fn(),
             registerCustomer: jest.fn(),
+            recordLoginAttempt: jest.fn().mockResolvedValue(undefined),
+            recordFailedLoginAttempt: jest.fn().mockResolvedValue({ failedAttempts: 1, lockedUntil: null }),
+            issueTokensForUser: jest.fn().mockResolvedValue({ accessToken: 'core-jwt' }),
         };
 
         usersService = {
             findAuthRecordByEmail: jest.fn(),
             findById: jest.fn(),
+            setLastLogin: jest.fn().mockResolvedValue(undefined),
         };
 
         mfaService = {
@@ -259,15 +273,28 @@ describe('OidcController', () => {
             expect(mockRes.json).toHaveBeenCalledWith({ error: 'Account disabled' });
         });
 
-        it('rejects if password does not match', async () => {
+        it('normalizes email identifier (trim + lowercase) and records failed login attempt on mismatch', async () => {
             usersService.findAuthRecordByEmail.mockResolvedValue({
                 id: 'user-1',
                 isActive: true,
                 passwordHash: 'hash',
+                failedAttempts: 0,
             });
             authService.verifyPassword.mockResolvedValue(false);
-            await controller.login('interaction-123', { email: 'user@test.com', password: 'wrong' }, mockReq, mockRes);
+            await controller.login(
+                'interaction-123',
+                { email: '  User@Test.COM  ', password: 'wrong' },
+                mockReq,
+                mockRes,
+            );
+            expect(usersService.findAuthRecordByEmail).toHaveBeenCalledWith('user@test.com');
             expect(mockRes.status).toHaveBeenCalledWith(401);
+            expect(authService.recordFailedLoginAttempt).toHaveBeenCalledWith(
+                expect.objectContaining({ id: 'user-1' }),
+                'user@test.com',
+                'OIDC invalid password',
+                expect.anything(),
+            );
         });
 
         it('requires MFA if MFA is enabled on user', async () => {
@@ -284,11 +311,12 @@ describe('OidcController', () => {
             expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ error: 'MFA_REQUIRED' }));
         });
 
-        it('rejects invalid MFA code', async () => {
+        it('rejects invalid MFA code and records failed login attempt', async () => {
             usersService.findAuthRecordByEmail.mockResolvedValue({
                 id: 'user-1',
                 isActive: true,
                 passwordHash: 'hash',
+                failedAttempts: 0,
             });
             authService.verifyPassword.mockResolvedValue(true);
             mfaService.isEnabled.mockResolvedValue(true);
@@ -302,6 +330,12 @@ describe('OidcController', () => {
             );
             expect(mockRes.status).toHaveBeenCalledWith(401);
             expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ error: 'INVALID_MFA_CODE' }));
+            expect(authService.recordFailedLoginAttempt).toHaveBeenCalledWith(
+                expect.objectContaining({ id: 'user-1' }),
+                'user@test.com',
+                'OIDC invalid MFA code',
+                expect.anything(),
+            );
         });
 
         it('completes login interaction on valid credentials', async () => {
@@ -420,11 +454,28 @@ describe('OidcController', () => {
     });
 
     describe('POST sso-session', () => {
-        it('returns 403 APP_ACCESS_DENIED when token clientId requires assignment and user is unassigned', async () => {
+        it('returns 403 CLIENT_NOT_ALLOWED for non-console OIDC access tokens', async () => {
             oidcService.oidc.AccessToken.find.mockResolvedValue({
                 isExpired: false,
                 accountId: 'user-1',
                 clientId: 'clinic-prod',
+            });
+
+            await controller.ssoSession({ accessToken: 'tok-123' }, mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(403);
+            expect(mockRes.json).toHaveBeenCalledWith({
+                error: 'CLIENT_NOT_ALLOWED',
+                message: 'SSO session exchange is only permitted for the first-party Console client.',
+            });
+            expect(authService.issueTokensForUser).not.toHaveBeenCalled();
+        });
+
+        it('returns 403 APP_ACCESS_DENIED when console token user is unassigned', async () => {
+            oidcService.oidc.AccessToken.find.mockResolvedValue({
+                isExpired: false,
+                accountId: 'user-1',
+                clientId: 'angkorgate-console',
             });
             usersService.findById.mockResolvedValue({
                 id: 'user-1',
@@ -441,6 +492,26 @@ describe('OidcController', () => {
                 error: 'APP_ACCESS_DENIED',
                 message: 'Your account is not assigned to this application.',
             });
+        });
+
+        it('issues Core session tokens for a valid console OIDC access token', async () => {
+            oidcService.oidc.AccessToken.find.mockResolvedValue({
+                isExpired: false,
+                accountId: 'user-1',
+                clientId: 'angkorgate-console',
+            });
+            usersService.findById.mockResolvedValue({
+                id: 'user-1',
+                isActive: true,
+                email: 'user@test.com',
+                phone: null,
+            });
+            appsService.canUserAccessApp.mockResolvedValue(true);
+
+            await controller.ssoSession({ accessToken: 'tok-console' }, mockReq, mockRes);
+
+            expect(mockRes.status).toHaveBeenCalledWith(200);
+            expect(authService.issueTokensForUser).toHaveBeenCalled();
         });
     });
 

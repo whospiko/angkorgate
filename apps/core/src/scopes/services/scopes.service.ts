@@ -1,4 +1,14 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, ForbiddenException } from '@nestjs/common';
+
+export const CORE_SYSTEM_SCOPES = new Set([
+    'openid',
+    'profile',
+    'email',
+    'phone',
+    'roles',
+    'permissions',
+    'offline_access',
+]);
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Scope } from '../entities/scope.entity';
@@ -53,6 +63,9 @@ export class ScopesService {
         const scope = await this.findById(id);
         if (!scope) {
             throw new NotFoundException(`Scope '${id}' not found`);
+        }
+        if (CORE_SYSTEM_SCOPES.has(scope.name)) {
+            throw new ForbiddenException(`Core system scope '${scope.name}' cannot be deleted`);
         }
         await this.scopeRepo.delete(id);
     }

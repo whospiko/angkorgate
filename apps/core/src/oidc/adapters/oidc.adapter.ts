@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan, IsNull } from 'typeorm';
+import { Repository, LessThan } from 'typeorm';
 import { type Adapter, type AdapterPayload } from 'oidc-provider';
 import { OidcSession } from '../entities/oidc-session.entity';
 import { AppsService } from '../../apps/apps.service';
@@ -105,32 +105,47 @@ export class TypeOrmOidcAdapter implements Adapter {
         }
 
         const record = await this.repo.findOne({
-            where: { id: this.key(id), consumedAt: IsNull() },
+            where: { id: this.key(id) },
         });
         if (!record || (record.expiresAt && record.expiresAt < new Date())) {
             return undefined;
         }
-        return typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
+        return this.toPayload(record);
     }
 
     async findByUid(uid: string): Promise<AdapterPayload | undefined> {
         const record = await this.repo.findOne({
-            where: { modelName: this.name, uid, consumedAt: IsNull() },
+            where: { modelName: this.name, uid },
         });
         if (!record || (record.expiresAt && record.expiresAt < new Date())) {
             return undefined;
         }
-        return typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
+        return this.toPayload(record);
     }
 
     async findByUserCode(userCode: string): Promise<AdapterPayload | undefined> {
         const record = await this.repo.findOne({
-            where: { modelName: this.name, userCode, consumedAt: IsNull() },
+            where: { modelName: this.name, userCode },
         });
         if (!record || (record.expiresAt && record.expiresAt < new Date())) {
             return undefined;
         }
-        return typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
+        return this.toPayload(record);
+    }
+
+    private toPayload(record: OidcSession): AdapterPayload {
+        const parsed =
+            typeof record.payload === 'string'
+                ? (JSON.parse(record.payload) as AdapterPayload)
+                : { ...record.payload };
+        if (record.consumedAt) {
+            const consumedDate =
+                record.consumedAt instanceof Date
+                    ? record.consumedAt
+                    : new Date(record.consumedAt);
+            parsed.consumed = Math.floor(consumedDate.getTime() / 1000);
+        }
+        return parsed;
     }
 
     async destroy(id: string): Promise<void> {

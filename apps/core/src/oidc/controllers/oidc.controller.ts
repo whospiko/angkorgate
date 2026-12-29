@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { type Request, type Response } from 'express';
 import { ConfigService } from '@nestjs/config';
+import { Throttle } from '@nestjs/throttler';
 import { OidcService } from '../services/oidc.service';
 import { AuthService } from '../../auth/services/auth.service';
 import { UsersService } from '../../users/services/users.service';
@@ -192,6 +193,17 @@ export class OidcController {
         const oidcToken = await this.oidcService.oidc.AccessToken.find(rawToken);
         if (!oidcToken || oidcToken.isExpired || !oidcToken.accountId) {
             return res.status(HttpStatus.UNAUTHORIZED).json({ message: 'Invalid or expired OIDC access token' });
+        }
+
+        const consoleClientId =
+            this.config.get<string>('OIDC_CONSOLE_CLIENT_ID')?.trim() ||
+            process.env.OIDC_CONSOLE_CLIENT_ID?.trim() ||
+            'angkorgate-console';
+        if (!oidcToken.clientId || oidcToken.clientId !== consoleClientId) {
+            return res.status(HttpStatus.FORBIDDEN).json({
+                error: 'CLIENT_NOT_ALLOWED',
+                message: 'SSO session exchange is only permitted for the first-party Console client.',
+            });
         }
 
         const user = await this.usersService.findById(oidcToken.accountId);
@@ -416,6 +428,7 @@ export class OidcController {
     }
 
     @Post('interaction/:uid/login')
+    @Throttle({ default: { limit: 5, ttl: 60_000 } })
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Submit user credentials to satisfy OIDC login prompt' })
     @ApiParam({ name: 'uid', description: 'Interaction session UID' })
@@ -437,21 +450,32 @@ export class OidcController {
             return res.status(HttpStatus.BAD_REQUEST).json({ error: 'Interaction expired or invalid' });
         }
 
-        const identifier = body.email || body.username;
+        const rawIdentifier = body.email || body.username;
+        const identifier = rawIdentifier?.trim().toLowerCase();
         if (!identifier || !body.password) {
             return res.status(HttpStatus.BAD_REQUEST).json({ error: 'Email and password are required' });
         }
 
+        const clientCtx = extractClientContext(req);
         const user = await this.usersService.findAuthRecordByEmail(identifier);
         if (!user) {
+            await this.authService.recordLoginAttempt(identifier, false, null, 'Account not found', clientCtx);
             return res.status(HttpStatus.UNAUTHORIZED).json({ error: 'Invalid credentials' });
         }
 
         if (!user.isActive) {
+            await this.authService.recordLoginAttempt(identifier, false, user.id, 'Account disabled', clientCtx);
             return res.status(HttpStatus.FORBIDDEN).json({ error: 'Account disabled' });
         }
 
         if (user.lockedUntil && user.lockedUntil > new Date()) {
+            await this.authService.recordLoginAttempt(
+                identifier,
+                false,
+                user.id,
+                `Account locked until ${user.lockedUntil.toISOString()}`,
+                clientCtx,
+            );
             return res.status(HttpStatus.FORBIDDEN).json({
                 error: `Account locked until ${user.lockedUntil.toISOString()}`,
             });
@@ -459,6 +483,7 @@ export class OidcController {
 
         const isPasswordValid = await this.authService.verifyPassword(body.password, user.passwordHash);
         if (!isPasswordValid) {
+            await this.authService.recordFailedLoginAttempt(user, identifier, 'OIDC invalid password', clientCtx);
             return res.status(HttpStatus.UNAUTHORIZED).json({ error: 'Invalid credentials' });
         }
 
@@ -472,6 +497,7 @@ export class OidcController {
             }
             const mfaResult = await this.mfaService.verifyCodeOrBackup(user.id, body.mfaCode);
             if (!mfaResult.valid) {
+                await this.authService.recordFailedLoginAttempt(user, identifier, 'OIDC invalid MFA code', clientCtx);
                 return res.status(HttpStatus.UNAUTHORIZED).json({
                     error: 'INVALID_MFA_CODE',
                     message: 'Invalid MFA code',
@@ -480,11 +506,17 @@ export class OidcController {
         }
 
         if (!(await this.checkAppAccess(details?.params?.client_id as string | undefined, user.id))) {
+            await this.authService.recordLoginAttempt(identifier, false, user.id, 'APP_ACCESS_DENIED', clientCtx);
             return res.status(HttpStatus.FORBIDDEN).json({
                 error: 'APP_ACCESS_DENIED',
                 message: 'Your account is not assigned to this application.',
             });
         }
+
+        if (typeof this.usersService.setLastLogin === 'function') {
+            await this.usersService.setLastLogin(user.id);
+        }
+        await this.authService.recordLoginAttempt(identifier, true, user.id, undefined, clientCtx);
 
         const result =
             typeof this.oidcService.buildLoginInteractionResult === 'function'

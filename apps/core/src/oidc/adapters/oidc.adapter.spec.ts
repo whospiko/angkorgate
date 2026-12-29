@@ -69,6 +69,23 @@ describe('TypeOrmOidcAdapter & OidcAdapterService', () => {
             expect(result).toBeUndefined();
         });
 
+        it('returns consumed timestamp on consumed records so oidc-provider can detect replay', async () => {
+            const consumedAt = new Date('2026-12-29T12:00:00Z');
+            repo.findOne.mockResolvedValue({
+                id: 'Session:code-1',
+                payload: { grantId: 'grant-1' },
+                expiresAt: new Date(Date.now() + 60000),
+                consumedAt,
+            });
+
+            const result = await adapter.find('code-1');
+            expect(repo.findOne).toHaveBeenCalledWith({ where: { id: 'Session:code-1' } });
+            expect(result).toEqual({
+                grantId: 'grant-1',
+                consumed: Math.floor(consumedAt.getTime() / 1000),
+            });
+        });
+
         it('returns undefined when record does not exist', async () => {
             repo.findOne.mockResolvedValue(null);
             const result = await adapter.find('non-existent');

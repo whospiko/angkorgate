@@ -19,6 +19,8 @@ import {
 } from '@nestjs/swagger';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
+import { RolesGuard } from '../../rbac/guards/roles.guard';
+import { Roles } from '../../rbac/decorators/roles.decorator';
 import { ScopesService } from '../services/scopes.service';
 import { CreateScopeDto } from '../dto/create-scope.dto';
 
@@ -38,6 +40,8 @@ export class ScopesController {
     }
 
     @Post()
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new OIDC client scope' })
@@ -47,6 +51,8 @@ export class ScopesController {
     }
 
     @Delete(':id')
+    @UseGuards(RolesGuard)
+    @Roles('SUPER_ADMIN', 'ADMIN')
     @Permissions('app:write')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a client scope' })

@@ -53,7 +53,16 @@ export class OidcService implements OnModuleInit {
         } catch {
             // Ignore when running unit tests without DataSource
         }
-        const cookieSecret = this.config.get<string>('JWT_ACCESS_SECRET') || 'angkorgate-cookie-secret-min-32-chars';
+        const isProd = process.env.NODE_ENV === 'production';
+        const configuredCookieSecret =
+            this.config.get<string>('OIDC_COOKIE_SECRET')?.trim() ||
+            this.config.get<string>('JWT_ACCESS_SECRET')?.trim();
+        if (isProd && (!configuredCookieSecret || configuredCookieSecret.length < 32)) {
+            throw new Error(
+                'OIDC_COOKIE_SECRET (or JWT_ACCESS_SECRET) must be set to a strong secret (>= 32 characters) in production.',
+            );
+        }
+        const cookieSecret = configuredCookieSecret || 'angkorgate-cookie-secret-min-32-chars';
 
         const jwkKeys = await this.resolveJwks();
 
@@ -61,21 +70,41 @@ export class OidcService implements OnModuleInit {
         const envClientId = this.config.get<string>('OIDC_CLIENT_ID');
         if (envClientId) {
             const envSecret = this.config.get<string>('OIDC_CLIENT_SECRET');
-            staticClients.push({
-                client_id: envClientId,
-                client_name: 'Default Client Application',
-                client_secret: envSecret,
-                redirect_uris: ['http://localhost:5173/callback', 'http://localhost:4000/callback', 'http://localhost:3000/callback'],
-                grant_types: ['authorization_code', 'refresh_token', 'client_credentials'],
-                response_types: ['code'],
-                token_endpoint_auth_method: envSecret ? 'client_secret_basic' : 'none',
-            });
+            const envRedirectUris = (this.config.get<string>('OIDC_CLIENT_REDIRECT_URIS') || '')
+                .split(',')
+                .map((u) => u.trim())
+                .filter(Boolean);
+            const redirectUris =
+                envRedirectUris.length > 0
+                    ? envRedirectUris
+                    : isProd
+                      ? []
+                      : [
+                            'http://localhost:5173/callback',
+                            'http://localhost:4000/callback',
+                            'http://localhost:3000/callback',
+                        ];
+            if (!isProd || redirectUris.length > 0) {
+                staticClients.push({
+                    client_id: envClientId,
+                    client_name: 'Default Client Application',
+                    client_secret: envSecret,
+                    redirect_uris: redirectUris,
+                    grant_types: ['authorization_code', 'refresh_token', 'client_credentials'],
+                    response_types: ['code'],
+                    token_endpoint_auth_method: envSecret ? 'client_secret_basic' : 'none',
+                });
+            }
         }
 
         const cookieDomain = this.config.get<string>('COOKIE_DOMAIN')?.trim() || undefined;
+        const secureCookies =
+            this.config.get<string>('COOKIE_SECURE') === 'true' ||
+            issuer.toLowerCase().startsWith('https://');
         const cookieDefaults = {
             path: '/',
             sameSite: 'lax' as const,
+            ...(secureCookies ? { secure: true } : {}),
             ...(cookieDomain ? { domain: cookieDomain } : {}),
         };
 
@@ -138,8 +167,8 @@ export class OidcService implements OnModuleInit {
                 return {
                     accountId: id,
                     async claims(use?: string, scope?: string): Promise<AccountClaims> {
-                        const scopeList = typeof scope === 'string' ? scope.split(' ') : [];
-                        const shouldIncludeAll = !scope || scopeList.length === 0;
+                        const scopeList = typeof scope === 'string' ? scope.split(' ').filter(Boolean) : [];
+                        const shouldIncludeAll = false;
 
                         const claimsObj: AccountClaims = {
                             sub: id,
@@ -347,8 +376,8 @@ export class OidcService implements OnModuleInit {
                 customizers: {
                     jwt: async (ctx: KoaContextWithOIDC, token: any, jwt: any) => {
                         if (token.accountId) {
-                            const tokenScope = token.scope ? String(token.scope).split(' ') : [];
-                            const shouldIncludeAll = tokenScope.length === 0;
+                            const tokenScope = token.scope ? String(token.scope).split(' ').filter(Boolean) : [];
+                            const shouldIncludeAll = false;
                             const clientId = token?.clientId || ctx?.oidc?.client?.clientId;
                             const scopedAppCode =
                                 clientId && clientId !== 'angkorgate-console'
@@ -397,8 +426,13 @@ export class OidcService implements OnModuleInit {
             },
 
             pkce: {
-                required: (ctx: KoaContextWithOIDC, client: any) => {
-                    return Boolean(client.require_pkce);
+                required: (_ctx: KoaContextWithOIDC, client: any) => {
+                    const authMethod =
+                        client?.clientAuthMethod ??
+                        (typeof client?.metadata === 'function'
+                            ? client.metadata()?.token_endpoint_auth_method
+                            : client?.token_endpoint_auth_method);
+                    return authMethod === 'none' || Boolean(client?.require_pkce);
                 },
             },
 
@@ -434,8 +468,38 @@ export class OidcService implements OnModuleInit {
                 revocation: '/revoke',
             },
 
-            clientBasedCORS(ctx: any, origin: string, client: any) {
-                return true;
+            clientBasedCORS(_ctx: any, origin: string, client: any) {
+                if (!origin) return false;
+                let normalizedOrigin: string;
+                try {
+                    normalizedOrigin = new URL(origin).origin;
+                } catch {
+                    return false;
+                }
+
+                const allowedOrigins = new Set<string>();
+                const meta = typeof client?.metadata === 'function' ? client.metadata() : client;
+                const candidates: unknown[] = [
+                    ...(Array.isArray(client?.redirectUris) ? client.redirectUris : []),
+                    ...(Array.isArray(meta?.redirect_uris) ? meta.redirect_uris : []),
+                    ...(Array.isArray(client?.postLogoutRedirectUris)
+                        ? client.postLogoutRedirectUris
+                        : []),
+                    ...(Array.isArray(meta?.post_logout_redirect_uris)
+                        ? meta.post_logout_redirect_uris
+                        : []),
+                    ...(Array.isArray(meta?.web_origins) ? meta.web_origins : []),
+                    ...(Array.isArray(client?.webOrigins) ? client.webOrigins : []),
+                ];
+                for (const entry of candidates) {
+                    if (typeof entry !== 'string') continue;
+                    try {
+                        allowedOrigins.add(new URL(entry).origin);
+                    } catch {
+                        // Ignore malformed origin/URI
+                    }
+                }
+                return allowedOrigins.has(normalizedOrigin);
             },
         };
 
