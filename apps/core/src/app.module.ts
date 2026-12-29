@@ -59,7 +59,7 @@ import { MaintenanceMiddleware } from './system/middleware/maintenance.middlewar
           password: config.get('database.password'),
           database: config.get('database.name'),
           ...(sslEnabled
-            ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' } }
+            ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } }
             : {}),
           autoLoadEntities: true,
           synchronize: false, // we use migrations for PostgreSQL

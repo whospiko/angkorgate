@@ -5,7 +5,7 @@ import express from 'express';
 import { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
-import { configureNestApp } from './bootstrap/configure-app';
+import { configureNestApp, shouldEnableSwagger } from './bootstrap/configure-app';
 import {
     ensureProductionSecrets,
     hydrateRuntimeConfigWithKubernetesSecret,
@@ -70,7 +70,7 @@ async function bootstrap() {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { AppModule } = require('./app.module') as typeof import('./app.module');
     const app = await NestFactory.create(AppModule, new ExpressAdapter(liveExpress));
-    configureNestApp(app, { enableSwagger: true });
+    configureNestApp(app, { enableSwagger: shouldEnableSwagger() });
     await app.init();
     activeHandler = liveExpress;
 

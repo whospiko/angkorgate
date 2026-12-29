@@ -122,6 +122,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         pg: PgError | undefined,
         fallback: string,
     ): { statusCode: number; message: string; error: string; details: unknown } {
+        const isProd = process.env.NODE_ENV === 'production';
         const code = pg?.code;
         const constraint = pg?.constraint ?? '';
 
@@ -134,7 +135,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
                     ? `${field} is already in use`
                     : 'Duplicate value violates unique constraint',
                 error: 'Conflict',
-                details: { constraint, field },
+                details: isProd ? { field } : { constraint, field },
             };
         }
 
@@ -144,7 +145,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
                 statusCode: HttpStatus.BAD_REQUEST,
                 message: 'Referenced record does not exist or is in use',
                 error: 'Bad Request',
-                details: { constraint, detail: pg?.detail },
+                details: isProd ? null : { constraint, detail: pg?.detail },
             };
         }
 
@@ -152,9 +153,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         if (code === '23502') {
             return {
                 statusCode: HttpStatus.BAD_REQUEST,
-                message: `Missing required field: ${pg?.column ?? 'unknown'}`,
+                message: isProd
+                    ? 'Missing required field'
+                    : `Missing required field: ${pg?.column ?? 'unknown'}`,
                 error: 'Bad Request',
-                details: { column: pg?.column, table: pg?.table },
+                details: isProd ? null : { column: pg?.column, table: pg?.table },
             };
         }
 
@@ -162,9 +165,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         if (code === '23514') {
             return {
                 statusCode: HttpStatus.BAD_REQUEST,
-                message: `Value violates constraint: ${constraint || 'unknown'}`,
+                message: isProd
+                    ? 'Value violates constraint'
+                    : `Value violates constraint: ${constraint || 'unknown'}`,
                 error: 'Bad Request',
-                details: { constraint },
+                details: isProd ? null : { constraint },
             };
         }
 
@@ -174,17 +179,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
                 statusCode: HttpStatus.BAD_REQUEST,
                 message: 'Invalid value format',
                 error: 'Bad Request',
-                details: { detail: pg?.detail },
+                details: isProd ? null : { detail: pg?.detail },
             };
         }
 
         // Unknown DB error → 500 (log will show full)
         return {
             statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-            message:
-                process.env.NODE_ENV === 'production'
-                    ? 'Database error'
-                    : fallback,
+            message: isProd ? 'Database error' : fallback,
             error: 'Internal Server Error',
             details: null,
         };

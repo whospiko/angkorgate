@@ -1,9 +1,167 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
+import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { json, urlencoded } from 'express';
 
 export interface ConfigureAppOptions {
     enableSwagger?: boolean;
+}
+
+export function shouldEnableSwagger(env: NodeJS.ProcessEnv = process.env): boolean {
+    return env.NODE_ENV !== 'production' || env.ENABLE_SWAGGER === 'true';
+}
+
+const CORS_LOGGER = new Logger('CORS');
+
+const SINGLE_ORIGIN_ENV_KEYS = [
+    'AG_PUBLIC_URL',
+    'PUBLIC_CORE_URL',
+    'APP_WEB_URL',
+    'CONSOLE_URL',
+    'SIGNIN_URL',
+    'PROFILE_URL',
+] as const;
+
+const CORS_ALLOWED_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+const CORS_ALLOWED_HEADERS = [
+    'Content-Type',
+    'Authorization',
+    'x-api-key',
+    'X-Tenant-Id',
+    'X-Tenant-Slug',
+    'X-App-Code',
+    'X-Requested-With',
+    'Accept',
+    'Origin',
+];
+
+function normalizeOriginEntry(raw: string): string | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (trimmed === '*') return '*';
+
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            return null;
+        }
+        return parsed.origin;
+    } catch {
+        return null;
+    }
+}
+
+export function buildAllowedCorsOrigins(env: NodeJS.ProcessEnv = process.env): {
+    origins: Set<string>;
+    hasWildcard: boolean;
+} {
+    const origins = new Set<string>();
+    let hasWildcard = false;
+
+    const addEntry = (raw: string | undefined, allowWildcard: boolean) => {
+        if (!raw) return;
+        const normalized = normalizeOriginEntry(raw);
+        if (!normalized) return;
+        if (normalized === '*') {
+            if (allowWildcard) {
+                hasWildcard = true;
+            }
+            return;
+        }
+        origins.add(normalized);
+    };
+
+    const rawCorsOrigins = env.CORS_ORIGINS?.trim();
+    if (rawCorsOrigins) {
+        for (const entry of rawCorsOrigins.split(',')) {
+            addEntry(entry, true);
+        }
+    }
+
+    for (const key of SINGLE_ORIGIN_ENV_KEYS) {
+        addEntry(env[key], false);
+    }
+
+    const webauthnOrigins = env.WEBAUTHN_ORIGINS?.trim();
+    if (webauthnOrigins) {
+        for (const entry of webauthnOrigins.split(',')) {
+            addEntry(entry, false);
+        }
+    }
+
+    return { origins, hasWildcard };
+}
+
+function isStrictOriginMatch(origin: string, allowlist: Set<string>): boolean {
+    if (!origin || origin !== origin.trim()) {
+        return false;
+    }
+
+    try {
+        const parsed = new URL(origin);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            return false;
+        }
+        if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+            return false;
+        }
+        // Require exact lowercase canonical origin (rejects paths, trailing slashes, uppercase, userinfo, whitespace)
+        if (origin !== parsed.origin) {
+            return false;
+        }
+        return allowlist.has(origin);
+    } catch {
+        return false;
+    }
+}
+
+export function resolveCorsOptions(env: NodeJS.ProcessEnv = process.env): CorsOptions {
+    const isProd = env.NODE_ENV === 'production';
+    const hasExplicitCorsEnv = Boolean(env.CORS_ORIGINS?.trim());
+
+    if (!isProd && !hasExplicitCorsEnv) {
+        return {
+            origin: true,
+            credentials: true,
+            methods: CORS_ALLOWED_METHODS,
+            allowedHeaders: CORS_ALLOWED_HEADERS,
+        };
+    }
+
+    const { origins, hasWildcard } = buildAllowedCorsOrigins(env);
+
+    // Never reflect arbitrary origins with credentials=true when '*' is explicitly configured.
+    if (hasWildcard) {
+        if (isProd) {
+            CORS_LOGGER.warn(
+                'CORS_ORIGINS includes "*" in production; disabling credentials for wildcard CORS.',
+            );
+        }
+        return {
+            origin: '*',
+            credentials: false,
+            methods: CORS_ALLOWED_METHODS,
+            allowedHeaders: CORS_ALLOWED_HEADERS,
+        };
+    }
+
+    return {
+        origin: (origin, callback) => {
+            if (origin === undefined) {
+                callback(null, true);
+                return;
+            }
+            if (isStrictOriginMatch(origin, origins)) {
+                callback(null, true);
+                return;
+            }
+            CORS_LOGGER.warn(`Blocked disallowed CORS origin: ${origin}`);
+            callback(null, false);
+        },
+        credentials: true,
+        methods: CORS_ALLOWED_METHODS,
+        allowedHeaders: CORS_ALLOWED_HEADERS,
+    };
 }
 
 const SWAGGER_AUTO_AUTH_JS = `
@@ -57,22 +215,7 @@ export function configureNestApp(
         }
     }
 
-    app.enableCors({
-        origin: true,
-        credentials: true,
-        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        allowedHeaders: [
-            'Content-Type',
-            'Authorization',
-            'x-api-key',
-            'X-Tenant-Id',
-            'X-Tenant-Slug',
-            'X-App-Code',
-            'X-Requested-With',
-            'Accept',
-            'Origin',
-        ],
-    });
+    app.enableCors(resolveCorsOptions(process.env));
 
     if (options.enableSwagger !== false) {
         const config = new DocumentBuilder()
