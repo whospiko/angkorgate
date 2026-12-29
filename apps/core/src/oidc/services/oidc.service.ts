@@ -1,12 +1,12 @@
 import { Injectable, OnModuleInit, Logger, Optional } from '@nestjs/common';
-import { Provider, Configuration, KoaContextWithOIDC, JWK, ClientMetadata, AccountClaims, interactionPolicy } from 'oidc-provider';
+import { Provider, Configuration, KoaContextWithOIDC, JWK, ClientMetadata, AccountClaims, interactionPolicy, errors } from 'oidc-provider';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
-import { importPKCS8, exportJWK } from 'jose';
+import { importPKCS8, exportJWK, calculateJwkThumbprint } from 'jose';
 import { OidcAdapterService } from '../adapters/oidc.adapter';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
@@ -342,12 +342,62 @@ export class OidcService implements OnModuleInit {
                 return undefined;
             },
 
+            extraClientMetadata: {
+                properties: ['secondary_client_secret', 'secondary_secret_expires_at'],
+            },
+
             features: {
                 devInteractions: { enabled: false },
                 clientCredentials: { enabled: true },
                 introspection: { enabled: true },
                 revocation: { enabled: true },
                 userinfo: { enabled: true },
+                backchannelLogout: { enabled: true },
+                resourceIndicators: {
+                    enabled: true,
+                    getResourceServerInfo: async (
+                        _ctx: KoaContextWithOIDC,
+                        resourceIndicator: string,
+                        client: any,
+                    ) => {
+                        const configuredResources = (
+                            this.config.get<string>('OIDC_RESOURCE_INDICATORS') || ''
+                        )
+                            .split(',')
+                            .map((v) => v.trim())
+                            .filter(Boolean);
+                        if (
+                            configuredResources.length > 0 &&
+                            !configuredResources.includes(resourceIndicator)
+                        ) {
+                            throw new errors.InvalidTarget('Invalid resource indicator');
+                        }
+                        return {
+                            scope: client?.scope || 'openid profile email roles permissions',
+                            audience: resourceIndicator,
+                            accessTokenFormat: 'jwt' as const,
+                            accessTokenTTL: 3600,
+                        };
+                    },
+                    ...(process.env.OIDC_JWT_ACCESS_TOKENS === 'true'
+                        ? {
+                              defaultResource: (
+                                  _ctx: KoaContextWithOIDC,
+                                  client: any,
+                              ) => {
+                                  const configuredDefault =
+                                      this.config.get<string>('OIDC_DEFAULT_RESOURCE')?.trim();
+                                  if (configuredDefault) {
+                                      return configuredDefault;
+                                  }
+                                  const cid = String(client?.clientId || '').trim();
+                                  if (!cid) return undefined as unknown as string;
+                                  const baseIssuer = issuer.replace(/\/+$/, '');
+                                  return `${baseIssuer}/resources/${encodeURIComponent(cid)}`;
+                              },
+                          }
+                        : {}),
+                },
                 rpInitiatedLogout: {
                     enabled: true,
                     logoutSource: (ctx: KoaContextWithOIDC, form: string) => {
@@ -508,9 +558,49 @@ export class OidcService implements OnModuleInit {
         this.savedConfiguration = configuration;
         this.oidc = new Provider(issuer, configuration);
         this.oidc.proxy = true;
+        this.patchSecondaryClientSecretCheck(this.oidc);
 
         this.logger.log(`OIDC Provider initialized at ${issuer}`);
         await this.cacheService?.subscribe('oidc-settings:reload', () => this.reloadSettingsFromDb());
+    }
+
+    /**
+     * Extend oidc-provider Client.compareClientSecret to accept `secondary_client_secret`
+     * during active rotation grace windows using constant-time comparison.
+     */
+    private patchSecondaryClientSecretCheck(provider: Provider): void {
+        const clientProto = provider?.Client?.prototype as
+            | {
+                  compareClientSecret?: (this: any, actual: string) => boolean;
+                  _agSecondarySecretPatched?: boolean;
+              }
+            | undefined;
+        if (!clientProto || clientProto._agSecondarySecretPatched || typeof clientProto.compareClientSecret !== 'function') {
+            return;
+        }
+        const origCompare = clientProto.compareClientSecret;
+        clientProto.compareClientSecret = function (this: any, actual: string): boolean {
+            if (origCompare.call(this, actual)) {
+                return true;
+            }
+            const meta = typeof this.metadata === 'function' ? this.metadata() : this;
+            const secondary = meta?.secondary_client_secret;
+            const expiresAt = meta?.secondary_secret_expires_at;
+            if (typeof secondary !== 'string' || !secondary || typeof actual !== 'string') {
+                return false;
+            }
+            if (!expiresAt) {
+                return false;
+            }
+            const expMs = new Date(expiresAt).getTime();
+            if (!Number.isFinite(expMs) || expMs <= Date.now()) {
+                return false;
+            }
+            const a = Buffer.from(secondary, 'utf8');
+            const b = Buffer.from(actual, 'utf8');
+            return a.length === b.length && crypto.timingSafeEqual(a, b);
+        };
+        clientProto._agSecondarySecretPatched = true;
     }
 
     async reloadSettingsFromDb(): Promise<void> {
@@ -530,6 +620,7 @@ export class OidcService implements OnModuleInit {
             if (nextIssuer && this.savedConfiguration && nextIssuer !== this.oidc.issuer) {
                 this.oidc = new Provider(nextIssuer, this.savedConfiguration);
                 this.oidc.proxy = true;
+                this.patchSecondaryClientSecretCheck(this.oidc);
                 this.logger.log(`OIDC Provider reloaded from DB at ${nextIssuer}`);
             }
         } catch (err) {
@@ -783,6 +874,7 @@ export class OidcService implements OnModuleInit {
         if (patch.issuer && this.savedConfiguration && nextIssuer !== this.oidc.issuer) {
             this.oidc = new Provider(nextIssuer, this.savedConfiguration);
             this.oidc.proxy = true;
+            this.patchSecondaryClientSecretCheck(this.oidc);
             this.logger.log(`OIDC Provider dynamically reinitialized at ${nextIssuer}`);
         }
         void this.cacheService?.publish('oidc-settings:reload');
@@ -823,10 +915,15 @@ export class OidcService implements OnModuleInit {
 
         // 2. Private key from env
         const envPrivateKey = this.config.get<string>('OIDC_PRIVATE_KEY');
+        const configuredKid = this.config.get<string>('OIDC_KEY_ID')?.trim();
         if (envPrivateKey) {
             const privateKey = await importPKCS8(envPrivateKey.replace(/\\n/g, '\n'), 'RS256', { extractable: true });
             const jwk = await exportJWK(privateKey);
-            return [{ ...jwk, use: 'sig', alg: 'RS256', kid: 'angkorgate-key-1' } as JWK];
+            const kid =
+                configuredKid === 'thumbprint'
+                    ? await calculateJwkThumbprint(jwk)
+                    : configuredKid || 'angkorgate-key-1';
+            return [{ ...jwk, use: 'sig', alg: 'RS256', kid } as JWK];
         }
 
         // 3. Private key from disk (single-node/dev fallback — warn in prod, fail fast if required)
@@ -862,13 +959,17 @@ export class OidcService implements OnModuleInit {
         const privateKeyPem = fs.readFileSync(keyPath, 'utf8');
         const privateKey = await importPKCS8(privateKeyPem, 'RS256', { extractable: true });
         const jwk = await exportJWK(privateKey);
+        const kid =
+            configuredKid === 'thumbprint'
+                ? await calculateJwkThumbprint(jwk)
+                : configuredKid || 'angkorgate-key-1';
 
         return [
             {
                 ...jwk,
                 use: 'sig',
                 alg: 'RS256',
-                kid: 'angkorgate-key-1',
+                kid,
             } as JWK,
         ];
     }

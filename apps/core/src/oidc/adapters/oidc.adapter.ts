@@ -94,6 +94,14 @@ export class TypeOrmOidcAdapter implements Adapter {
                 client_id: app.appCode,
                 client_name: app.name,
                 client_secret: isPublic ? undefined : (app.clientSecret ?? undefined),
+                ...(isPublic || !app.secondaryClientSecret
+                    ? {}
+                    : {
+                          secondary_client_secret: app.secondaryClientSecret,
+                          secondary_secret_expires_at: app.secondarySecretExpiresAt
+                              ? new Date(app.secondarySecretExpiresAt).toISOString()
+                              : undefined,
+                      }),
                 redirect_uris: redirectUris,
                 post_logout_redirect_uris: postLogoutRedirectUris,
                 grant_types: grantTypes,
