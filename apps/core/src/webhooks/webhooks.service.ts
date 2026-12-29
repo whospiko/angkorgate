@@ -31,6 +31,8 @@ export class WebhooksService implements OnModuleInit, OnModuleDestroy {
     private readonly logger = new Logger(WebhooksService.name);
     private retryTimer: NodeJS.Timeout | null = null;
     private workerBusy = false;
+    private readonly inFlightDispatches = new Set<Promise<unknown>>();
+    private readonly retryAfterByDeliveryId = new Map<string, number>();
 
     constructor(
         @InjectRepository(WebhookEndpoint)
@@ -50,15 +52,20 @@ export class WebhooksService implements OnModuleInit, OnModuleDestroy {
         this.retryTimer.unref?.();
     }
 
-    onModuleDestroy(): void {
+    async onModuleDestroy(): Promise<void> {
         if (this.retryTimer) {
             clearInterval(this.retryTimer);
             this.retryTimer = null;
         }
+        if (this.inFlightDispatches.size > 0) {
+            await Promise.allSettled(Array.from(this.inFlightDispatches));
+        }
+        this.retryAfterByDeliveryId.clear();
     }
 
     /**
      * Background outbox retry worker with exponential backoff (30s -> 2m -> 10m, max 3 attempts).
+     * Uses atomic conditional claim (attempts match) to avoid multi-pod double-delivery.
      */
     async processRetryQueue(now = new Date()): Promise<number> {
         if (this.workerBusy) return 0;
@@ -84,17 +91,44 @@ export class WebhooksService implements OnModuleInit, OnModuleDestroy {
             for (const delivery of candidates) {
                 const ep = endpointMap.get(delivery.endpointId);
                 if (!ep) continue;
-                if (delivery.attempts > 0) {
-                    const delayMs =
-                        WEBHOOK_RETRY_DELAYS_MS[
-                            Math.min(delivery.attempts - 1, WEBHOOK_RETRY_DELAYS_MS.length - 1)
-                        ];
-                    const lastTouch = delivery.createdAt ? new Date(delivery.createdAt).getTime() : 0;
-                    if (now.getTime() - lastTouch < delayMs) {
+                const createdMs = delivery.createdAt ? new Date(delivery.createdAt).getTime() : 0;
+                if (delivery.status === 'PENDING' && delivery.attempts === 0) {
+                    // Leave freshly created PENDING rows alone so setImmediate dispatch owns them first
+                    if (now.getTime() - createdMs < WEBHOOK_RETRY_DELAYS_MS[0]) {
                         continue;
                     }
+                } else if (delivery.attempts > 0) {
+                    const retryAfter = this.retryAfterByDeliveryId.get(delivery.id);
+                    if (retryAfter !== undefined) {
+                        if (now.getTime() < retryAfter) {
+                            continue;
+                        }
+                    } else {
+                        // Cumulative backoff fallback after restart (e.g., 30s, 30s+2m, 30s+2m+10m)
+                        let cumulativeDelay = 0;
+                        for (let i = 0; i < Math.min(delivery.attempts, WEBHOOK_RETRY_DELAYS_MS.length); i++) {
+                            cumulativeDelay += WEBHOOK_RETRY_DELAYS_MS[i];
+                        }
+                        if (now.getTime() - createdMs < cumulativeDelay) {
+                            continue;
+                        }
+                    }
                 }
-                await this.dispatchDelivery(delivery, ep);
+
+                // Atomic claim so two pods cannot dispatch the same attempt concurrently
+                if (typeof this.deliveryRepo.update === 'function') {
+                    const claim = await this.deliveryRepo.update(
+                        { id: delivery.id, status: delivery.status, attempts: delivery.attempts },
+                        { attempts: delivery.attempts + 1 },
+                    );
+                    if (claim && typeof claim.affected === 'number' && claim.affected === 0) {
+                        continue;
+                    }
+                    delivery.attempts += 1;
+                    await this.dispatchDelivery(delivery, ep, true);
+                } else {
+                    await this.dispatchDelivery(delivery, ep);
+                }
                 retried += 1;
             }
         } catch (err) {
@@ -302,11 +336,13 @@ export class WebhooksService implements OnModuleInit, OnModuleDestroy {
             } else {
                 // Non-blocking async dispatch so slow external webhook targets never stall IAM requests
                 setImmediate(() => {
-                    void this.dispatchDelivery(delivery, ep).catch((err) => {
+                    const p = this.dispatchDelivery(delivery, ep).catch((err) => {
                         this.logger.warn(
                             `Async webhook delivery ${delivery.id} failed: ${(err as Error).message}`,
                         );
                     });
+                    this.inFlightDispatches.add(p);
+                    void p.finally(() => this.inFlightDispatches.delete(p));
                 });
                 deliveries.push(delivery);
             }
@@ -351,8 +387,11 @@ export class WebhooksService implements OnModuleInit, OnModuleDestroy {
     private async dispatchDelivery(
         delivery: WebhookDelivery,
         endpoint: WebhookEndpoint,
+        alreadyClaimed = false,
     ): Promise<WebhookDelivery> {
-        delivery.attempts += 1;
+        if (!alreadyClaimed) {
+            delivery.attempts += 1;
+        }
         const body = JSON.stringify(delivery.payload);
         try {
             const targetUrl = validateSafeOutboundUrl(endpoint.url, {
@@ -413,6 +452,16 @@ export class WebhooksService implements OnModuleInit, OnModuleDestroy {
             delivery.responseBody = isPolicyBlock
                 ? 'Webhook URL blocked by security policy'
                 : 'Webhook delivery failed';
+        }
+
+        if (delivery.status === 'DELIVERED' || delivery.attempts >= MAX_WEBHOOK_ATTEMPTS) {
+            this.retryAfterByDeliveryId.delete(delivery.id);
+        } else {
+            const delayMs =
+                WEBHOOK_RETRY_DELAYS_MS[
+                    Math.min(Math.max(0, delivery.attempts - 1), WEBHOOK_RETRY_DELAYS_MS.length - 1)
+                ];
+            this.retryAfterByDeliveryId.set(delivery.id, Date.now() + delayMs);
         }
 
         return this.deliveryRepo.save(delivery);

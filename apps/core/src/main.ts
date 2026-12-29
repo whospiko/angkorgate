@@ -70,7 +70,6 @@ async function bootstrap() {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { AppModule } = require('./app.module') as typeof import('./app.module');
     const app = await NestFactory.create(AppModule, new ExpressAdapter(liveExpress));
-    app.enableShutdownHooks();
     configureNestApp(app, { enableSwagger: shouldEnableSwagger() });
     await app.init();
     activeHandler = liveExpress;
@@ -97,6 +96,7 @@ async function bootstrap() {
                 process.exit(1);
             }
         });
+        server.closeIdleConnections?.();
     };
     process.once('SIGTERM', () => shutdown('SIGTERM'));
     process.once('SIGINT', () => shutdown('SIGINT'));

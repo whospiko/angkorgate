@@ -68,6 +68,9 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
 
             this.redisClient.on('ready', () => {
                 this.isRedisConnected = true;
+                if (this.pubSubHandlers.size > 0) {
+                    void this.ensureSubscriberConnectedAndSubscribed();
+                }
             });
 
             this.redisClient.on('error', (err) => {
@@ -273,13 +276,24 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
         }
 
         const entry = this.memoryCache.get(fullKey);
-        if (!entry || entry.expiresAt === null) return 0;
-        const remaining = entry.expiresAt - Date.now();
-        if (remaining <= 0) {
-            this.memoryCache.delete(fullKey);
-            return 0;
+        if (entry && entry.expiresAt !== null) {
+            const remaining = entry.expiresAt - Date.now();
+            if (remaining <= 0) {
+                this.memoryCache.delete(fullKey);
+                return 0;
+            }
+            return remaining;
         }
-        return remaining;
+        const counter = this.memoryCounters.get(fullKey);
+        if (counter) {
+            const remaining = counter.expiresAt - Date.now();
+            if (remaining <= 0) {
+                this.memoryCounters.delete(fullKey);
+                return 0;
+            }
+            return remaining;
+        }
+        return 0;
     }
 
     /**
@@ -321,7 +335,6 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
         channel: string,
         handler: (message: string) => void | Promise<void>,
     ): Promise<void> {
-        if (!this.isRedisConnected || !this.redisClient) return;
         const fullChannel = this.formatKey(`pubsub:${channel}`);
         let handlers = this.pubSubHandlers.get(fullChannel);
         if (!handlers) {
@@ -330,13 +343,22 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
         }
         handlers.add(handler);
 
+        if (!this.isRedisConnected || !this.redisClient) return;
+        await this.ensureSubscriberConnectedAndSubscribed([fullChannel]);
+    }
+
+    private async ensureSubscriberConnectedAndSubscribed(channels?: string[]): Promise<void> {
+        if (!this.isRedisConnected || !this.redisClient) return;
+        const targetChannels = channels ?? Array.from(this.pubSubHandlers.keys());
+        if (targetChannels.length === 0) return;
+
         try {
             if (!this.subscriberClient) {
-                this.subscriberClient = this.redisClient.duplicate();
-                this.subscriberClient.on('error', (err) => {
+                const sub = this.redisClient.duplicate();
+                sub.on('error', (err) => {
                     this.logger.warn(`Redis subscriber error: ${err.message}`);
                 });
-                this.subscriberClient.on('message', (ch, msg) => {
+                sub.on('message', (ch, msg) => {
                     try {
                         const parsed = JSON.parse(msg) as { _sender?: string };
                         if (parsed?._sender === this.instanceId) return;
@@ -353,11 +375,20 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
                         });
                     }
                 });
-                await this.subscriberClient.connect();
+                this.subscriberClient = sub;
+                await sub.connect();
             }
-            await this.subscriberClient.subscribe(fullChannel);
+            await this.subscriberClient.subscribe(...targetChannels);
         } catch (err) {
-            this.logger.warn(`Redis SUBSCRIBE error for "${channel}": ${(err as Error).message}`);
+            this.logger.warn(`Redis SUBSCRIBE error: ${(err as Error).message}`);
+            if (this.subscriberClient) {
+                try {
+                    this.subscriberClient.disconnect();
+                } catch {
+                    // Ignore disconnect errors
+                }
+                this.subscriberClient = null;
+            }
         }
     }
 

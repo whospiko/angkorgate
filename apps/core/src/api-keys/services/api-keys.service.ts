@@ -78,19 +78,36 @@ export class ApiKeysService implements OnModuleDestroy {
         const snapshot = Array.from(this.pendingUsage.entries());
         this.pendingUsage.clear();
 
-        await Promise.allSettled(
-            snapshot.map(([id, entry]) =>
-                this.repo
+        const results = await Promise.allSettled(
+            snapshot.map(([id, entry]) => {
+                const safeDelta = Math.max(1, Math.floor(entry.count));
+                return this.repo
                     .createQueryBuilder()
                     .update(ApiKey)
                     .set({
                         lastUsedAt: entry.lastUsedAt,
-                        totalRequests: () => `total_requests + ${entry.count}`,
+                        totalRequests: () => `total_requests + ${safeDelta}`,
                     })
                     .where('id = :id', { id })
-                    .execute(),
-            ),
+                    .execute();
+            }),
         );
+
+        // Re-queue counts for any failed updates so transient DB errors never lose usage metrics
+        results.forEach((res, idx) => {
+            if (res.status === 'rejected') {
+                const [id, entry] = snapshot[idx];
+                const current = this.pendingUsage.get(id);
+                if (current) {
+                    current.count += entry.count;
+                    if (entry.lastUsedAt > current.lastUsedAt) {
+                        current.lastUsedAt = entry.lastUsedAt;
+                    }
+                } else {
+                    this.pendingUsage.set(id, { count: entry.count, lastUsedAt: entry.lastUsedAt });
+                }
+            }
+        });
     }
 
     private recordApiKeyUsage(keyId: string): void {

@@ -160,6 +160,24 @@ describe('WebhooksService', () => {
         const retried = await service.processRetryQueue(now);
         expect(retried).toBe(1);
         expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+        // Attempt 2 created 150s ago (wait 30s+120s=150s minimum; 140s must skip!)
+        deliveryRepo.find.mockResolvedValueOnce([
+            {
+                id: 'del-attempt2-early',
+                endpointId: 'ep-1',
+                event: 'user.created',
+                payload: { event: 'user.created' },
+                signature: 'sha256=ghi',
+                status: 'FAILED',
+                attempts: 2,
+                createdAt: new Date(now.getTime() - 140_000),
+            },
+        ] as never);
+        const earlyRetried = await service.processRetryQueue(now);
+        expect(earlyRetried).toBe(0);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+
         fetchSpy.mockRestore();
     });
 });

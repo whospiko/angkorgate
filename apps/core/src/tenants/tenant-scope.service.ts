@@ -465,10 +465,17 @@ export class TenantScopeService {
         const uniqueIds = Array.from(new Set(targetUserIds.filter(Boolean)));
         if (uniqueIds.length === 0) return;
 
-        const targets = await this.userRepo.find({
-            where: { id: In(uniqueIds) },
-            select: { id: true, primaryTenantId: true, createdByUserId: true },
-        });
+        // Chunk queries to stay comfortably below PostgreSQL's 65,535 bind parameter limit
+        const CHUNK_SIZE = 5_000;
+        const targets: Array<Pick<User, 'id' | 'primaryTenantId' | 'createdByUserId'>> = [];
+        for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+            const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+            const rows = await this.userRepo.find({
+                where: { id: In(chunk) },
+                select: { id: true, primaryTenantId: true, createdByUserId: true },
+            });
+            targets.push(...rows);
+        }
         const targetMap = new Map(targets.map((t) => [t.id, t]));
         for (const uid of uniqueIds) {
             if (!targetMap.has(uid)) {
@@ -477,14 +484,18 @@ export class TenantScopeService {
         }
 
         if (!scope.isPlatformAdmin) {
-            const adminRows = await this.userRoleRepo
-                .createQueryBuilder('ur')
-                .innerJoin('ur.role', 'r')
-                .where('ur.userId IN (:...uids)', { uids: uniqueIds })
-                .andWhere('r.code IN (:...adminCodes)', { adminCodes: ['SUPER_ADMIN', 'ADMIN'] })
-                .select(['ur.userId'])
-                .getMany();
-            const adminUserIds = new Set(adminRows.map((r) => r.userId));
+            const adminUserIds = new Set<string>();
+            for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+                const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+                const adminRows = await this.userRoleRepo
+                    .createQueryBuilder('ur')
+                    .innerJoin('ur.role', 'r')
+                    .where('ur.userId IN (:...uids)', { uids: chunk })
+                    .andWhere('r.code IN (:...adminCodes)', { adminCodes: ['SUPER_ADMIN', 'ADMIN'] })
+                    .select(['ur.userId'])
+                    .getMany();
+                for (const r of adminRows) adminUserIds.add(r.userId);
+            }
 
             for (const uid of uniqueIds) {
                 if (uid === scope.userId) continue;
