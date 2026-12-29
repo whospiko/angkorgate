@@ -98,6 +98,26 @@ describe("features/auth: OIDC Interaction & App Access Denied handling", () => {
     }
   })
 
+  test("completeOidcInteractionWithToken rejects untrusted external redirectTo and falls back to /oidc/auth", async () => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          success: true,
+          redirectTo: "https://evil.attacker.com/phish",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )) as typeof fetch
+
+    try {
+      const url = await completeOidcInteractionWithToken("uid-safe", "jwt-token")
+      assert.ok(url.endsWith("/oidc/auth/uid-safe"))
+      assert.equal(url.includes("evil.attacker.com"), false)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
   test("LoginStatusBanners renders Application Access Denied banner with Switch account button", () => {
     const html = ReactDOMServer.renderToString(
       React.createElement(LoginStatusBanners, {

@@ -108,4 +108,53 @@ describe("features/auth: account-vault", () => {
     const wrongSecret = await parseAccountVault(encoded, "different-secret-key-0000000000")
     assert.equal(wrongSecret.accounts.length, 0)
   })
+
+  test("rejects plaintext j1.* and raw JSON downgrade when secret is configured", async () => {
+    const secret = "super-secret-vault-key-32-chars!"
+    const plaintextPayload = JSON.stringify({
+      accounts: [
+        {
+          id: "u-forged",
+          email: "forged@example.com",
+          roles: ["SUPER_ADMIN"],
+          refreshToken: "forged-rt",
+          isDefault: true,
+        },
+      ],
+      activeUserId: "u-forged",
+    })
+    const j1Cookie = `j1.${Buffer.from(plaintextPayload).toString("base64url")}`
+
+    const parsedJ1 = await parseAccountVault(j1Cookie, secret)
+    assert.equal(parsedJ1.accounts.length, 0)
+
+    const parsedRaw = await parseAccountVault(plaintextPayload, secret)
+    assert.equal(parsedRaw.accounts.length, 0)
+  })
+
+  test("refuses plaintext vault serialization in production without a secret and rejects j1.*/raw JSON in production even with null secret", async () => {
+    const prevNodeEnv = process.env.NODE_ENV
+    try {
+      ;(process.env as Record<string, string | undefined>).NODE_ENV = "production"
+      const vault = upsertAccountInVault(
+        { accounts: [], activeUserId: null },
+        {
+          id: "u-prod",
+          email: "prod@example.com",
+          roles: ["ADMIN"],
+          refreshToken: "rt-prod",
+        }
+      )
+      await assert.rejects(() => serializeAccountVault(vault, null), /secret is required/i)
+      await assert.rejects(() => serializeAccountVault(vault, "   "), /secret is required/i)
+
+      const rawJson = JSON.stringify(vault)
+      const j1Cookie = `j1.${Buffer.from(rawJson).toString("base64url")}`
+      assert.equal((await parseAccountVault(j1Cookie, null)).accounts.length, 0)
+      assert.equal((await parseAccountVault(rawJson, null)).accounts.length, 0)
+      assert.equal((await parseAccountVault(j1Cookie, "   ")).accounts.length, 0)
+    } finally {
+      ;(process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv
+    }
+  })
 })

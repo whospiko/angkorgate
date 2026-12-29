@@ -13,7 +13,7 @@ import {
   FieldSeparator,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { getPublicCoreUrl } from "@/lib/env"
+import { getPublicCoreUrl, resolveSafePortalRedirect } from "@/lib/env"
 import type { PublicAuthMethods } from "@/features/system"
 import type { PublicOAuthProvider } from "@/features/oauth-providers"
 import {
@@ -245,10 +245,11 @@ export function RegisterForm({
       }
 
       if (payload?.verificationRequired === false && payload?.redirectTo) {
-        const target = String(payload.redirectTo)
-        window.location.href = target.startsWith("http")
-          ? target
-          : `${coreUrl}${target}`
+        const rawTarget = String(payload.redirectTo)
+        const candidate = rawTarget.startsWith("http")
+          ? rawTarget
+          : `${coreUrl}${rawTarget.startsWith("/") ? rawTarget : `/${rawTarget}`}`
+        window.location.href = resolveSafePortalRedirect(candidate, "/dashboard", [coreUrl])
         return
       }
 

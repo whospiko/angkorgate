@@ -8,7 +8,7 @@ import {
 } from "@simplewebauthn/browser"
 import type { PublicAppAuthContext, PublicAuthMethods } from "@/features/system"
 import type { PublicOAuthProvider } from "@/features/oauth-providers"
-import { getPublicCoreUrl } from "@/lib/env"
+import { getPublicCoreUrl, resolveSafePortalRedirect } from "@/lib/env"
 import {
   loginAndSaveAccountForOidcAction,
   prepareOidcAccountAction,
@@ -114,7 +114,10 @@ export function useLoginController({
   const [mfaLoading, setMfaLoading] = useState(false)
   const [mfaError, setMfaError] = useState<string | null>(null)
   const searchParams = useSearchParams()
-  const redirectParam = searchParams.get("redirect") || "/dashboard"
+  const redirectParam = resolveSafePortalRedirect(
+    searchParams.get("redirect"),
+    "/dashboard"
+  )
   const interactionParam = searchParams.get("interaction")
   const rawAppParam = searchParams.get("app")
   const activeApp = authMethods.app ?? null
@@ -289,8 +292,10 @@ export function useLoginController({
           window.location.href = nextUrl
           return
         }
-        window.location.href =
-          verifyRes.redirectUrl || redirectParam || "/dashboard"
+        window.location.href = resolveSafePortalRedirect(
+          verifyRes.redirectUrl || redirectParam,
+          "/dashboard"
+        )
       } else {
         setPasskeyError(verifyRes.message || "Passkey verification failed.")
         setPasskeyLoading(false)
@@ -383,12 +388,14 @@ export function useLoginController({
         return
       }
 
-      const targetUrl = data.redirectTo
+      const fallbackOidcUrl = `${coreUrl}/oidc/auth/${encodeURIComponent(interactionParam)}`
+      const candidateTarget = data.redirectTo
         ? data.redirectTo.startsWith("http")
           ? data.redirectTo
-          : `${coreUrl}${data.redirectTo}`
-        : `${coreUrl}/oidc/auth/${interactionParam}`
-      window.location.assign(new URL(targetUrl, window.location.origin).toString())
+          : `${coreUrl}${data.redirectTo.startsWith("/") ? data.redirectTo : `/${data.redirectTo}`}`
+        : fallbackOidcUrl
+      const safeTarget = resolveSafePortalRedirect(candidateTarget, fallbackOidcUrl, [coreUrl])
+      window.location.assign(new URL(safeTarget, window.location.origin).toString())
     } catch (err: unknown) {
       const denied = isAppAccessDeniedError(err)
       setAppAccessDenied(denied)

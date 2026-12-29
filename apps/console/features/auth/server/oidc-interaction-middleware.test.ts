@@ -53,4 +53,18 @@ describe("middleware: /login OIDC interaction preservation", () => {
     assert.strictEqual(res.status, 307)
     assert.strictEqual(res.headers.get("location"), "http://localhost:4000/dashboard")
   })
+
+  test("rejects access tokens missing a numeric exp claim on protected routes", async () => {
+    const payload = { sub: "user-no-exp" }
+    const noExpToken = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.sig`
+    const req = new NextRequest("http://localhost:4000/dashboard", {
+      headers: {
+        cookie: `angkorgate_token=${noExpToken}`,
+      },
+    })
+
+    const res = await middleware(req)
+    assert.strictEqual(res.status, 307)
+    assert.ok(res.headers.get("location")?.includes("/login?redirect=%2Fdashboard&unauthorized=1"))
+  })
 })

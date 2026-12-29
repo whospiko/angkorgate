@@ -54,7 +54,7 @@ export async function getRoles(appCode?: string): Promise<Role[]> {
 
 export async function getRole(id: string): Promise<Role | null> {
   try {
-    const role = await apiClient.get<Role>(`/rbac/roles/${id}`)
+    const role = await apiClient.get<Role>(`/rbac/roles/${encodeURIComponent(id)}`)
     if (!role) return null
 
     const perms = role.rolePermissions
@@ -75,7 +75,9 @@ export async function getRole(id: string): Promise<Role | null> {
 
 export async function getRolePermissions(id: string): Promise<string[]> {
   try {
-    const permissions = await apiClient.get<string[]>(`/rbac/roles/${id}/permissions`)
+    const permissions = await apiClient.get<string[]>(
+      `/rbac/roles/${encodeURIComponent(id)}/permissions`
+    )
     return Array.isArray(permissions) ? permissions : []
   } catch (error) {
     console.error(`Failed to fetch permissions for role ${id}:`, error)
@@ -102,7 +104,7 @@ export async function updateRoleAction(
 ): Promise<{ success: boolean; message?: string; data?: Role }> {
   try {
     const input = UpdateRoleSchema.parse(rawInput)
-    const updated = await apiClient.patch<Role>(`/rbac/roles/${id}`, input)
+    const updated = await apiClient.patch<Role>(`/rbac/roles/${encodeURIComponent(id)}`, input)
     revalidatePath("/rbac")
     return { success: true, data: updated }
   } catch (error: any) {
@@ -114,7 +116,7 @@ export async function deleteRoleAction(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    await apiClient.delete(`/rbac/roles/${id}`)
+    await apiClient.delete(`/rbac/roles/${encodeURIComponent(id)}`)
     revalidatePath("/rbac")
     return { success: true }
   } catch (error: any) {
@@ -128,7 +130,7 @@ export async function updateRolePermissionsAction(
 ): Promise<{ success: boolean; message?: string }> {
   try {
     const validated = SetRolePermissionsSchema.parse({ permissionCodes })
-    await apiClient.put(`/rbac/roles/${roleId}/permissions`, {
+    await apiClient.put(`/rbac/roles/${encodeURIComponent(roleId)}/permissions`, {
       permissionCodes: validated.permissionCodes,
     })
     revalidatePath("/rbac")
@@ -257,7 +259,9 @@ export async function importRbacBundleAction(payload: {
 
 export async function getUserEffectivePermissions(userId: string): Promise<string[]> {
   try {
-    const permissions = await apiClient.get<string[]>(`/rbac/users/${userId}/permissions`)
+    const permissions = await apiClient.get<string[]>(
+      `/rbac/users/${encodeURIComponent(userId)}/permissions`
+    )
     return Array.isArray(permissions) ? permissions : []
   } catch (error) {
     console.error(`Failed to fetch user permissions for ${userId}:`, error)
@@ -267,7 +271,9 @@ export async function getUserEffectivePermissions(userId: string): Promise<strin
 
 export async function getUserRoleCodes(userId: string): Promise<string[]> {
   try {
-    const roles = await apiClient.get<string[]>(`/rbac/users/${userId}/roles`)
+    const roles = await apiClient.get<string[]>(
+      `/rbac/users/${encodeURIComponent(userId)}/roles`
+    )
     return Array.isArray(roles) ? roles : []
   } catch (error) {
     console.error(`Failed to fetch user roles for ${userId}:`, error)
@@ -277,7 +283,9 @@ export async function getUserRoleCodes(userId: string): Promise<string[]> {
 
 export async function getUserOverrides(userId: string): Promise<UserPermissionOverride[]> {
   try {
-    const overrides = await apiClient.get<UserPermissionOverride[]>(`/rbac/overrides/${userId}`)
+    const overrides = await apiClient.get<UserPermissionOverride[]>(
+      `/rbac/overrides/${encodeURIComponent(userId)}`
+    )
     return Array.isArray(overrides) ? overrides : []
   } catch (error) {
     console.error(`Failed to fetch overrides for user ${userId}:`, error)

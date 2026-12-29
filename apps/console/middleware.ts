@@ -35,7 +35,7 @@ function isAccessTokenValid(token?: string): boolean {
     const payloadJson = Buffer.from(parts[1], "base64url").toString("utf-8")
     const payload = JSON.parse(payloadJson) as { exp?: number }
     const now = Math.floor(Date.now() / 1000)
-    return !payload.exp || payload.exp > now
+    return typeof payload.exp === "number" && Number.isFinite(payload.exp) && payload.exp > now
   } catch {
     return false
   }

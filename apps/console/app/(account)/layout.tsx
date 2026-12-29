@@ -31,8 +31,11 @@ export default async function AccountLayout({
     getBranding(),
     getCurrentUser().catch(() => null),
   ])
+  if (!currentUser) {
+    redirect("/login")
+  }
   const isPlatformAdmin = Boolean(
-    currentUser?.roles?.some((r) => {
+    currentUser.roles?.some((r) => {
       const upper = r.toUpperCase()
       return upper === "SUPER_ADMIN" || upper === "ADMIN"
     })

@@ -1,4 +1,4 @@
-import { getPublicCoreUrl } from "@/lib/env"
+import { getPublicCoreUrl, resolveSafePortalRedirect } from "@/lib/env"
 
 export interface OidcErrorPayload {
   error?: string
@@ -148,24 +148,28 @@ export async function completeOidcInteractionWithToken(
     )
   }
 
+  const fallbackUrl = `${coreUrl}/oidc/auth/${encodeURIComponent(interactionUid)}`
+
   if (data.redirectTo) {
-    if (data.redirectTo.startsWith("http")) {
+    let candidate = data.redirectTo
+    if (candidate.startsWith("http")) {
       try {
-        const redirectParsed = new URL(data.redirectTo)
+        const redirectParsed = new URL(candidate)
         const coreParsed = new URL(coreUrl)
         if (
           redirectParsed.hostname === coreParsed.hostname &&
           redirectParsed.origin !== coreParsed.origin
         ) {
-          return `${coreParsed.origin}${redirectParsed.pathname}${redirectParsed.search}${redirectParsed.hash}`
+          candidate = `${coreParsed.origin}${redirectParsed.pathname}${redirectParsed.search}${redirectParsed.hash}`
         }
       } catch {
-        // Fall through to raw URL
+        return fallbackUrl
       }
-      return data.redirectTo
+    } else {
+      candidate = `${coreUrl}${candidate.startsWith("/") ? candidate : `/${candidate}`}`
     }
-    return `${coreUrl}${data.redirectTo}`
+    return resolveSafePortalRedirect(candidate, fallbackUrl, [coreUrl])
   }
 
-  return `${coreUrl}/oidc/auth/${interactionUid}`
+  return fallbackUrl
 }

@@ -57,14 +57,15 @@ export async function getUsers(query?: {
 }
 
 export async function getUserById(id: string): Promise<User | null> {
+  const encodedId = encodeURIComponent(id)
   try {
-    const user = await apiClient.get<User>(`/users/${id}`)
+    const user = await apiClient.get<User>(`/users/${encodedId}`)
     if (!user) return null
 
     // Ensure roles are attached
     if (!user.roles || user.roles.length === 0) {
       try {
-        const roles = await apiClient.get<string[]>(`/users/${id}/roles`)
+        const roles = await apiClient.get<string[]>(`/users/${encodedId}/roles`)
         if (Array.isArray(roles)) {
           user.roles = roles
         }
@@ -76,7 +77,7 @@ export async function getUserById(id: string): Promise<User | null> {
     return user
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 401) {
-      redirect(`/login?unauthorized=1&redirect=/users/${id}`)
+      redirect(`/login?unauthorized=1&redirect=/users/${encodedId}`)
     }
     console.error(`Failed to fetch user ${id}:`, error)
     return null
@@ -85,7 +86,7 @@ export async function getUserById(id: string): Promise<User | null> {
 
 export async function getUserRoles(id: string): Promise<string[]> {
   try {
-    const roles = await apiClient.get<string[]>(`/users/${id}/roles`)
+    const roles = await apiClient.get<string[]>(`/users/${encodeURIComponent(id)}/roles`)
     return Array.isArray(roles) ? roles : []
   } catch (error) {
     console.error(`Failed to fetch roles for user ${id}:`, error)
@@ -172,7 +173,7 @@ export async function updateUserAction(
       payload.mustChangePassword = input.mustChangePassword
     }
 
-    const updated = await apiClient.patch<User>(`/users/${id}`, payload)
+    const updated = await apiClient.patch<User>(`/users/${encodeURIComponent(id)}`, payload)
 
     revalidatePath("/users")
     revalidatePath(`/users/${id}`)
@@ -188,7 +189,10 @@ export async function toggleUserStatusAction(
   activate: boolean
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const endpoint = activate ? `/users/${userId}/activate` : `/users/${userId}/deactivate`
+    const encodedUserId = encodeURIComponent(userId)
+    const endpoint = activate
+      ? `/users/${encodedUserId}/activate`
+      : `/users/${encodedUserId}/deactivate`
     await apiClient.patch(endpoint)
     revalidatePath("/users")
     revalidatePath(`/users/${userId}`)
@@ -203,7 +207,7 @@ export async function unlockUserAction(
   userId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    await apiClient.patch(`/users/${userId}/unlock`)
+    await apiClient.patch(`/users/${encodeURIComponent(userId)}/unlock`)
     revalidatePath("/users")
     revalidatePath(`/users/${userId}`)
     return { success: true }
@@ -218,7 +222,7 @@ export async function adminResetPasswordAction(
 ): Promise<{ success: boolean; message?: string }> {
   try {
     const input = AdminResetPasswordSchema.parse(rawInput)
-    await apiClient.post(`/users/${userId}/reset-password`, input)
+    await apiClient.post(`/users/${encodeURIComponent(userId)}/reset-password`, input)
     revalidatePath("/users")
     revalidatePath(`/users/${userId}`)
     return { success: true }
@@ -231,7 +235,7 @@ export async function deleteUserAction(
   userId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    await apiClient.delete(`/users/${userId}`)
+    await apiClient.delete(`/users/${encodeURIComponent(userId)}`)
     revalidatePath("/users")
     revalidatePath("/dashboard")
     return { success: true }

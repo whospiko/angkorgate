@@ -12,12 +12,11 @@ import { upsertSessionIntoVault } from "./account-vault-server"
  */
 export async function getPasskeyRegistrationOptionsAction(
   userDisplayName?: string,
-  targetUserId?: string
+  _targetUserId?: string
 ) {
   try {
     const options = await apiClient.post<any>("/auth/passkey/register/options", {
       userDisplayName,
-      targetUserId,
     })
     return { success: true, options }
   } catch (error) {
@@ -35,13 +34,12 @@ export async function getPasskeyRegistrationOptionsAction(
 export async function verifyPasskeyRegistrationAction(
   response: any,
   friendlyName?: string,
-  targetUserId?: string
+  _targetUserId?: string
 ) {
   try {
     const passkey = await apiClient.post<Passkey>("/auth/passkey/register/verify", {
       response,
       friendlyName,
-      targetUserId,
     })
     return { success: true, passkey }
   } catch (error) {
@@ -78,9 +76,12 @@ export async function getMyPasskeysAction(): Promise<{
  */
 export async function renamePasskeyAction(passkeyId: string, friendlyName: string) {
   try {
-    const updated = await apiClient.patch<Passkey>(`/auth/passkey/${passkeyId}`, {
-      friendlyName,
-    })
+    const updated = await apiClient.patch<Passkey>(
+      `/auth/passkey/${encodeURIComponent(passkeyId)}`,
+      {
+        friendlyName,
+      }
+    )
     return { success: true, passkey: updated }
   } catch (error) {
     const message =
@@ -97,7 +98,7 @@ export async function renamePasskeyAction(passkeyId: string, friendlyName: strin
 export async function deletePasskeyAction(passkeyId: string) {
   try {
     const res = await apiClient.delete<{ success: boolean; message: string }>(
-      `/auth/passkey/${passkeyId}`
+      `/auth/passkey/${encodeURIComponent(passkeyId)}`
     )
     return { success: true, message: res.message || "Passkey deleted." }
   } catch (error) {
@@ -209,7 +210,7 @@ export async function verifyPasskeyAuthAction(
         "angkorgate_user",
         JSON.stringify(authData.user),
         buildAuthCookieOptions({
-          httpOnly: false,
+          httpOnly: true,
           maxAge: authData.refreshTokenExpiresIn || 7 * 24 * 60 * 60,
         })
       )
@@ -236,7 +237,9 @@ export async function getAdminUserPasskeysAction(userId: string): Promise<{
   message?: string
 }> {
   try {
-    const passkeys = await apiClient.get<Passkey[]>(`/auth/passkey/admin/users/${userId}`)
+    const passkeys = await apiClient.get<Passkey[]>(
+      `/auth/passkey/admin/users/${encodeURIComponent(userId)}`
+    )
     return { success: true, passkeys: passkeys || [] }
   } catch (error) {
     const message =
@@ -253,7 +256,7 @@ export async function getAdminUserPasskeysAction(userId: string): Promise<{
 export async function adminRevokeUserPasskeyAction(userId: string, passkeyId: string) {
   try {
     const res = await apiClient.delete<{ success: boolean; message: string }>(
-      `/auth/passkey/admin/users/${userId}/${passkeyId}`
+      `/auth/passkey/admin/users/${encodeURIComponent(userId)}/${encodeURIComponent(passkeyId)}`
     )
     return { success: true, message: res.message || "Passkey revoked by admin." }
   } catch (error) {

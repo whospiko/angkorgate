@@ -135,9 +135,10 @@ export async function serializeAccountVault(
 ): Promise<string> {
   const clean = sanitizeVaultState(vault)
   const jsonBytes = new TextEncoder().encode(JSON.stringify(clean))
+  const normalizedSecret = secret?.trim() || null
 
-  if (secret) {
-    const key = await deriveAesGcmKey(secret)
+  if (normalizedSecret) {
+    const key = await deriveAesGcmKey(normalizedSecret)
     const subtle = getSubtleCrypto()
     if (key && subtle && globalThis.crypto?.getRandomValues) {
       const iv = globalThis.crypto.getRandomValues(new Uint8Array(12))
@@ -148,6 +149,13 @@ export async function serializeAccountVault(
       )
       return `v1.${bytesToBase64Url(iv)}.${bytesToBase64Url(new Uint8Array(encrypted))}`
     }
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("WebCrypto AES-GCM is required to serialize the account vault in production.")
+    }
+  } else if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Account vault secret is required in production (set ACCOUNT_VAULT_SECRET, SESSION_SECRET, JWT_ACCESS_SECRET, or COOKIE_SECRET with >= 16 chars)."
+    )
   }
 
   return `j1.${bytesToBase64Url(jsonBytes)}`
@@ -164,14 +172,15 @@ export async function parseAccountVault(
   if (!value) {
     return { accounts: [], activeUserId: null }
   }
+  const normalizedSecret = secret?.trim() || null
 
   try {
     if (value.startsWith("v1.")) {
       const parts = value.split(".")
-      if (parts.length !== 3 || !secret) {
+      if (parts.length !== 3 || !normalizedSecret) {
         return { accounts: [], activeUserId: null }
       }
-      const key = await deriveAesGcmKey(secret)
+      const key = await deriveAesGcmKey(normalizedSecret)
       const subtle = getSubtleCrypto()
       if (!key || !subtle) {
         return { accounts: [], activeUserId: null }
@@ -188,10 +197,16 @@ export async function parseAccountVault(
     }
 
     if (value.startsWith("j1.")) {
+      if (normalizedSecret || process.env.NODE_ENV === "production") {
+        return { accounts: [], activeUserId: null }
+      }
       const decoded = new TextDecoder().decode(base64UrlToBytes(value.slice(3)))
       return sanitizeVaultState(JSON.parse(decoded))
     }
 
+    if (normalizedSecret || process.env.NODE_ENV === "production") {
+      return { accounts: [], activeUserId: null }
+    }
     return sanitizeVaultState(JSON.parse(value))
   } catch {
     return { accounts: [], activeUserId: null }

@@ -3,7 +3,9 @@ import {
   getConsoleUrl,
   getProfileUrl,
   getSigninUrl,
+  normalizeForwardedProto,
   resolveSafePortalRedirect,
+  resolveTrustedRequestOrigin,
 } from "./env"
 
 export interface SubdomainRouteDecision {
@@ -58,9 +60,16 @@ export function resolveSubdomainRouteDecision(
   input: SubdomainRoutingInput
 ): SubdomainRouteDecision | null {
   const parsedReq = new URL(input.requestUrl)
-  const reqHost = extractHostname(input.requestHost) || parsedReq.hostname.toLowerCase()
-  const reqProto =
-    input.requestProto?.split(",")[0]?.trim() || parsedReq.protocol.replace(/:$/, "") || "http"
+  const fallbackProto: "http" | "https" = parsedReq.protocol === "https:" ? "https" : "http"
+  const reqProto = normalizeForwardedProto(input.requestProto, fallbackProto)
+  const trustedOrigin = resolveTrustedRequestOrigin({
+    forwardedHost: input.requestHost,
+    forwardedProto: reqProto,
+    host: parsedReq.host,
+    requestUrl: input.requestUrl,
+    extraAllowedUrls: [input.consoleUrl, input.signinUrl, input.profileUrl],
+  })
+  const reqHost = extractHostname(trustedOrigin) || parsedReq.hostname.toLowerCase()
 
   const consoleHost = extractHostname(input.consoleUrl)
   const signinHost = extractHostname(input.signinUrl)
@@ -81,7 +90,7 @@ export function resolveSubdomainRouteDecision(
     ? normalizeBaseOrigin(input.profileUrl, reqProto, profileHost)
     : consoleOrigin
 
-  const currentOrigin = `${reqProto}://${input.requestHost?.split(",")[0]?.trim() || parsedReq.host}`
+  const currentOrigin = trustedOrigin
   const { pathname, search, isValidToken, isProtected, hasInteraction, hasOidcError, hasAccountAction } = input
 
   // 1. Dedicated Sign-In host (`signin.example.com`)

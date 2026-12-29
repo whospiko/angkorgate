@@ -1,7 +1,7 @@
 import crypto from "node:crypto"
 import { NextResponse, type NextRequest } from "next/server"
 import { buildAuthCookieOptions } from "@/lib/auth-cookies"
-import { getConsoleUrl, resolveSafePortalRedirect } from "@/lib/env"
+import { getConsoleUrl, resolveSafePortalRedirect, resolveTrustedRequestOrigin } from "@/lib/env"
 
 function toBase64Url(buf: Buffer): string {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
@@ -11,15 +11,13 @@ export async function GET(request: NextRequest) {
   const redirectParam = request.nextUrl.searchParams.get("redirect") || "/account"
   const safeRedirect = resolveSafePortalRedirect(redirectParam, "/account")
 
-  const consoleOrigin = (() => {
-    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()
-    const host = forwardedHost || request.headers.get("host")?.split(",")[0]?.trim()
-    if (host) {
-      const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "http"
-      return `${proto}://${host}`
-    }
-    return getConsoleUrl()
-  })().replace(/\/+$/, "")
+  const consoleOrigin = resolveTrustedRequestOrigin({
+    forwardedHost: request.headers.get("x-forwarded-host"),
+    forwardedProto: request.headers.get("x-forwarded-proto"),
+    host: request.headers.get("host"),
+    requestUrl: request.url,
+    fallbackOrigin: getConsoleUrl(),
+  }).replace(/\/+$/, "")
 
   const configuredPublicCore = process.env.NEXT_PUBLIC_CORE_API_URL?.trim()
   const coreUrl = (

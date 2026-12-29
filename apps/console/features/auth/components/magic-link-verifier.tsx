@@ -10,6 +10,7 @@ import {
   RiLoader4Line,
   RiMagicLine,
 } from "@remixicon/react"
+import { resolveSafePortalRedirect } from "@/lib/env"
 import { verifyMagicLinkAction } from "../server/passwordless-actions"
 import {
   completeOidcInteractionWithToken,
@@ -19,7 +20,10 @@ import {
 export function MagicLinkVerifier() {
   const searchParams = useSearchParams()
   const token = searchParams.get("token")
-  const redirectParam = searchParams.get("redirect") || "/dashboard"
+  const redirectParam = resolveSafePortalRedirect(
+    searchParams.get("redirect"),
+    "/dashboard"
+  )
   const interactionParam =
     searchParams.get("interaction") ||
     (redirectParam.startsWith("/oidc-interaction/")
@@ -67,7 +71,10 @@ export function MagicLinkVerifier() {
               return
             }
           }
-          window.location.href = res.redirectUrl || redirectParam || "/dashboard"
+          window.location.href = resolveSafePortalRedirect(
+            res.redirectUrl || redirectParam,
+            "/dashboard"
+          )
         } else {
           setStatus("error")
           setMessage(

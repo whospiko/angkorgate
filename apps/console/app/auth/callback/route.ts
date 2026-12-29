@@ -1,52 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { apiClient } from "@/lib/api-client"
 import { buildAuthCookieOptions, buildClearCookieOptions } from "@/lib/auth-cookies"
-import { getConsoleUrl, getCoreApiUrl, getSigninUrl } from "@/lib/env"
+import {
+  getConsoleUrl,
+  getCoreApiUrl,
+  getSigninUrl,
+  resolveSafePortalRedirect,
+  resolveTrustedRequestOrigin,
+} from "@/lib/env"
 import { resolvePostLoginDestination } from "@/lib/subdomain-routing"
 import { upsertSessionIntoVault } from "@/features/auth/server/account-vault-server"
 import type { UserSummary } from "@/features/auth/types/auth.schemas"
 import type { BrandingConfig } from "@/features/system/types/branding.types"
 
-function isLocalHost(host: string): boolean {
-  return host.startsWith("localhost") || host.startsWith("127.0.0.1")
-}
-
-function defaultProtoForHost(host: string, request: NextRequest): string {
-  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim()
-  if (forwardedProto) {
-    return forwardedProto
-  }
-  return isLocalHost(host) ? "http" : "https"
-}
-
 function getPublicOrigin(request: NextRequest, fallbackWebUrl?: string): string {
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()
-  if (forwardedHost) {
-    return `${defaultProtoForHost(forwardedHost, request)}://${forwardedHost}`
-  }
-
-  const host = request.headers.get("host")?.split(",")[0]?.trim()
-  if (host && !isLocalHost(host)) {
-    return `${defaultProtoForHost(host, request)}://${host}`
-  }
-
-  if (fallbackWebUrl && fallbackWebUrl.startsWith("http")) {
-    return fallbackWebUrl
-  }
-
-  if (
-    process.env.NEXT_PUBLIC_CONSOLE_URL ||
-    process.env.CONSOLE_URL ||
-    process.env.AG_PUBLIC_URL
-  ) {
-    return getConsoleUrl()
-  }
-
-  if (host) {
-    return `${defaultProtoForHost(host, request)}://${host}`
-  }
-
-  return request.url
+  return resolveTrustedRequestOrigin({
+    forwardedHost: request.headers.get("x-forwarded-host"),
+    forwardedProto: request.headers.get("x-forwarded-proto"),
+    host: request.headers.get("host"),
+    requestUrl: request.url,
+    fallbackOrigin: fallbackWebUrl || getConsoleUrl(),
+  })
 }
 
 async function hasDashboardRoleAccess(roles?: string[]): Promise<boolean> {
@@ -74,7 +48,7 @@ export async function GET(request: NextRequest) {
   const oidcError = searchParams.get("error")
   const oidcErrorDescription = searchParams.get("error_description")
   const ssoCookie = request.cookies.get("angkorgate_sso_tx")?.value
-  let targetRedirect = searchParams.get("redirect") || "/dashboard"
+  let targetRedirect = resolveSafePortalRedirect(searchParams.get("redirect"), "/dashboard")
   const originBase = getPublicOrigin(request)
 
   // Handle OIDC silent SSO callback when angkorgate_sso_tx cookie is present
@@ -102,14 +76,14 @@ export async function GET(request: NextRequest) {
         loginUrl.searchParams.set("unauthorized", "1")
       }
       if (tx?.redirectTo) {
-        loginUrl.searchParams.set("redirect", tx.redirectTo)
+        loginUrl.searchParams.set("redirect", resolveSafePortalRedirect(tx.redirectTo, "/account"))
       }
       const res = NextResponse.redirect(loginUrl)
       res.cookies.delete({ name: "angkorgate_sso_tx", ...buildClearCookieOptions() })
       return res
     }
 
-    targetRedirect = tx.redirectTo || "/account"
+    targetRedirect = resolveSafePortalRedirect(tx.redirectTo, "/account")
 
     try {
       const coreUrl = getCoreApiUrl()

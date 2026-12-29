@@ -5,6 +5,7 @@ import {
   getProfilePortalHref,
   getSigninPortalHref,
   resolveSafePortalRedirect,
+  resolveTrustedRequestOrigin,
 } from "./env"
 import { resolveSubdomainRouteDecision } from "./subdomain-routing"
 
@@ -113,6 +114,74 @@ describe("lib/subdomain-routing & cross-subdomain redirects", () => {
       ["https://profile.example.com", "https://auth.example.com"]
     )
     assert.strictEqual(blocked, "/account")
+
+    assert.strictEqual(resolveSafePortalRedirect("//evil.example.net", "/account"), "/account")
+    assert.strictEqual(resolveSafePortalRedirect("/\\evil.example.net", "/account"), "/account")
+    assert.strictEqual(resolveSafePortalRedirect("/foo\\bar", "/account"), "/account")
+    assert.strictEqual(resolveSafePortalRedirect("/foo\r\nbar", "/account"), "/account")
+    assert.strictEqual(resolveSafePortalRedirect("/%5cevil.com", "/account"), "/account")
+    assert.strictEqual(resolveSafePortalRedirect("/%2f/evil.com", "/account"), "/account")
+    assert.strictEqual(resolveSafePortalRedirect("/%252f/evil.com", "/account"), "/account")
+    assert.strictEqual(resolveSafePortalRedirect("/foo%0d%0abar", "/account"), "/account")
+    assert.strictEqual(
+      resolveSafePortalRedirect("/login?next=%2Fdashboard", "/account"),
+      "/login?next=%2Fdashboard"
+    )
+  })
+
+  test("resolveTrustedRequestOrigin ignores untrusted forwarded host, port mismatch, prod localhost, and invalid proto", () => {
+    const trusted = resolveTrustedRequestOrigin({
+      forwardedHost: "evil.attacker.com",
+      forwardedProto: "javascript",
+      host: "auth.example.com",
+      requestUrl: "https://auth.example.com/auth/sso",
+      extraAllowedUrls: ["https://auth.example.com"],
+    })
+    assert.strictEqual(trusted, "https://auth.example.com")
+
+    const wrongPort = resolveTrustedRequestOrigin({
+      forwardedHost: "auth.example.com:9999",
+      forwardedProto: "https",
+      host: "auth.example.com",
+      requestUrl: "https://auth.example.com/auth/sso",
+      extraAllowedUrls: ["https://auth.example.com"],
+    })
+    assert.strictEqual(wrongPort, "https://auth.example.com")
+
+    const validForwarded = resolveTrustedRequestOrigin({
+      forwardedHost: "profile.example.com",
+      forwardedProto: "https",
+      host: "auth.example.com",
+      requestUrl: "http://127.0.0.1:4000/auth/sso",
+      extraAllowedUrls: ["https://auth.example.com", "https://profile.example.com"],
+    })
+    assert.strictEqual(validForwarded, "https://profile.example.com")
+
+    const prevNodeEnv = process.env.NODE_ENV
+    const prevConsole = process.env.CONSOLE_URL
+    const prevPubConsole = process.env.NEXT_PUBLIC_CONSOLE_URL
+    const prevAg = process.env.AG_PUBLIC_URL
+    const prevCore = process.env.PUBLIC_CORE_URL
+    try {
+      ;(process.env as Record<string, string | undefined>).NODE_ENV = "production"
+      delete process.env.CONSOLE_URL
+      delete process.env.NEXT_PUBLIC_CONSOLE_URL
+      delete process.env.AG_PUBLIC_URL
+      delete process.env.PUBLIC_CORE_URL
+      const prodLocalhost = resolveTrustedRequestOrigin({
+        forwardedHost: "localhost:4000",
+        forwardedProto: "https",
+        host: "internal:4000",
+        requestUrl: "http://internal:4000/auth/sso",
+      })
+      assert.strictEqual(prodLocalhost, "http://internal:4000")
+    } finally {
+      ;(process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv
+      if (prevConsole !== undefined) process.env.CONSOLE_URL = prevConsole
+      if (prevPubConsole !== undefined) process.env.NEXT_PUBLIC_CONSOLE_URL = prevPubConsole
+      if (prevAg !== undefined) process.env.AG_PUBLIC_URL = prevAg
+      if (prevCore !== undefined) process.env.PUBLIC_CORE_URL = prevCore
+    }
   })
 
   test("routes /account on auth.example.com to profile.example.com/account", () => {

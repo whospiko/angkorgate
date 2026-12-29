@@ -124,7 +124,7 @@ export async function revokeSessionAction(
   sessionId: string
 ): Promise<AccountActionResult> {
   try {
-    await apiClient.delete(`/auth/sessions/${sessionId}`)
+    await apiClient.delete(`/auth/sessions/${encodeURIComponent(sessionId)}`)
     revalidatePath("/account")
     return {
       success: true,

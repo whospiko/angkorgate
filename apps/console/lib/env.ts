@@ -231,26 +231,12 @@ export function tryExtractUrlOrigin(value?: string | null): string | null {
 }
 
 /**
- * Validates that a post-auth redirect target is either a relative path (`/foo`) or an absolute URL
- * matching one of AngkorGate's configured portal origins (Console, Sign-In, Profile, Public Core).
+ * Returns normalized allowed portal origins from environment configuration and optional extras.
  */
-export function resolveSafePortalRedirect(
-  rawTarget: string | null | undefined,
-  fallbackPath: string,
-  extraAllowedUrls: Array<string | undefined> = []
-): string {
-  if (!rawTarget || typeof rawTarget !== "string") {
-    return fallbackPath
-  }
-  const trimmed = rawTarget.trim()
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
-    return trimmed
-  }
-
-  const targetOrigin = tryExtractUrlOrigin(trimmed)
-  if (!targetOrigin) return fallbackPath
-
-  const allowedOrigins = new Set(
+export function getAllowedPortalOrigins(
+  extraAllowedUrls: Array<string | null | undefined> = []
+): Set<string> {
+  return new Set(
     [
       process.env.CONSOLE_URL,
       process.env.NEXT_PUBLIC_CONSOLE_URL,
@@ -266,6 +252,163 @@ export function resolveSafePortalRedirect(
       .map((v) => tryExtractUrlOrigin(v))
       .filter((v): v is string => Boolean(v))
   )
+}
 
+/**
+ * Validates that a forwarded protocol header is strictly "http" or "https".
+ */
+export function normalizeForwardedProto(
+  rawProto?: string | null,
+  fallbackProto: "http" | "https" = "http"
+): "http" | "https" {
+  const first = rawProto?.split(",")[0]?.trim().toLowerCase()
+  if (first === "https") return "https"
+  if (first === "http") return "http"
+  return fallbackProto
+}
+
+function hasUnsafeRedirectSequence(value: string): boolean {
+  const check = (s: string): boolean =>
+    /[\x00-\x1f\x7f\\]/.test(s) || s.startsWith("//") || s.startsWith("/\\")
+  if (check(value)) return true
+  let current = value
+  for (let i = 0; i < 2; i++) {
+    try {
+      const decoded = decodeURIComponent(current)
+      if (decoded === current) break
+      if (check(decoded)) return true
+      current = decoded
+    } catch {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Resolves a trusted public request origin, preferring configured portal origins and
+ * rejecting untrusted `x-forwarded-host` values outside the configured allowlist.
+ */
+export function resolveTrustedRequestOrigin(params: {
+  forwardedHost?: string | null
+  forwardedProto?: string | null
+  host?: string | null
+  requestUrl?: string
+  fallbackOrigin?: string
+  extraAllowedUrls?: Array<string | null | undefined>
+}): string {
+  const allowedOrigins = getAllowedPortalOrigins(params.extraAllowedUrls)
+  const allowedHosts = new Set(
+    Array.from(allowedOrigins)
+      .map((origin) => {
+        try {
+          return new URL(origin).host.toLowerCase()
+        } catch {
+          return ""
+        }
+      })
+      .filter(Boolean)
+  )
+
+  const parsedRequest = params.requestUrl ? tryExtractUrlOrigin(params.requestUrl) : null
+  const fallbackProto: "http" | "https" =
+    parsedRequest?.startsWith("https://") ? "https" : "http"
+  const proto = normalizeForwardedProto(params.forwardedProto, fallbackProto)
+
+  const hasValidHostSyntax = (value: string): boolean => {
+    if (!value || /[\x00-\x1f\x7f\\/@?#\s]/.test(value)) return false
+    try {
+      const parsed = new URL(`${proto}://${value}`)
+      return Boolean(parsed.hostname) && parsed.host.toLowerCase() === value.toLowerCase()
+    } catch {
+      return false
+    }
+  }
+
+  const isLocalHost = (hostname: string): boolean =>
+    hostname === "localhost" || hostname === "127.0.0.1"
+
+  const isTrustedHost = (candidateHost: string): boolean => {
+    if (!hasValidHostSyntax(candidateHost)) return false
+    let parsed: URL
+    try {
+      parsed = new URL(`${proto}://${candidateHost}`)
+    } catch {
+      return false
+    }
+    const normalizedHost = parsed.host.toLowerCase()
+    if (allowedHosts.has(normalizedHost)) return true
+    if (process.env.NODE_ENV === "production") {
+      return false
+    }
+    if (allowedHosts.size === 0) {
+      return true
+    }
+    return isLocalHost(parsed.hostname.toLowerCase())
+  }
+
+  const forwardedHost = params.forwardedHost?.split(",")[0]?.trim()
+  if (forwardedHost && isTrustedHost(forwardedHost)) {
+    return `${proto}://${forwardedHost}`
+  }
+
+  const directHost = params.host?.split(",")[0]?.trim()
+  if (directHost && isTrustedHost(directHost)) {
+    return `${proto}://${directHost}`
+  }
+
+  if (params.fallbackOrigin) {
+    const safeFallback = tryExtractUrlOrigin(params.fallbackOrigin)
+    if (safeFallback && (allowedOrigins.size === 0 || allowedOrigins.has(safeFallback))) {
+      return safeFallback
+    }
+  }
+
+  const configured =
+    tryExtractUrlOrigin(process.env.CONSOLE_URL) ||
+    tryExtractUrlOrigin(process.env.NEXT_PUBLIC_CONSOLE_URL) ||
+    tryExtractUrlOrigin(process.env.AG_PUBLIC_URL) ||
+    tryExtractUrlOrigin(process.env.PUBLIC_CORE_URL) ||
+    tryExtractUrlOrigin(process.env.SIGNIN_URL) ||
+    tryExtractUrlOrigin(process.env.PROFILE_URL)
+  if (configured) {
+    return configured
+  }
+
+  return parsedRequest || getConsoleUrl()
+}
+
+/**
+ * Validates that a post-auth redirect target is either a relative path (`/foo`) or an absolute URL
+ * matching one of AngkorGate's configured portal origins (Console, Sign-In, Profile, Public Core).
+ */
+export function resolveSafePortalRedirect(
+  rawTarget: string | null | undefined,
+  fallbackPath: string,
+  extraAllowedUrls: Array<string | undefined> = []
+): string {
+  if (!rawTarget || typeof rawTarget !== "string") {
+    return fallbackPath
+  }
+  const trimmed = rawTarget.trim()
+  if (!trimmed || hasUnsafeRedirectSequence(trimmed)) {
+    return fallbackPath
+  }
+  if (trimmed.startsWith("/")) {
+    try {
+      const parsed = new URL(trimmed, "http://angkorgate.local")
+      if (parsed.origin !== "http://angkorgate.local") {
+        return fallbackPath
+      }
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`
+    } catch {
+      return fallbackPath
+    }
+  }
+
+  const targetOrigin = tryExtractUrlOrigin(trimmed)
+  if (!targetOrigin) return fallbackPath
+
+  const allowedOrigins = getAllowedPortalOrigins(extraAllowedUrls)
   return allowedOrigins.has(targetOrigin) ? trimmed : fallbackPath
 }

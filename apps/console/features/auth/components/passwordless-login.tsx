@@ -20,6 +20,7 @@ import {
   RiMailSendLine,
   RiSmartphoneLine,
 } from "@remixicon/react"
+import { resolveSafePortalRedirect } from "@/lib/env"
 import {
   requestMagicLinkAction,
   requestOtpAction,
@@ -152,7 +153,10 @@ export function PasswordlessLogin({
           return
         }
       }
-      window.location.href = res.redirectUrl || redirectUrl || "/dashboard"
+      window.location.href = resolveSafePortalRedirect(
+        res.redirectUrl || redirectUrl,
+        "/dashboard"
+      )
       return
     }
 
