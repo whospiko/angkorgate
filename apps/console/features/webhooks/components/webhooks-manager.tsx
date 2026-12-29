@@ -36,15 +36,13 @@ import {
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 const AVAILABLE_EVENTS = [
-  { id: "employee.onboarded", label: "employee.onboarded (Legacy / AngkorHR)" },
-  { id: "employee.updated", label: "employee.updated (Legacy / AngkorHR)" },
-  { id: "employee.terminated", label: "employee.terminated (Legacy / AngkorHR)" },
-  { id: "leave.requested", label: "leave.requested (Legacy / AngkorHR)" },
-  { id: "leave.approved", label: "leave.approved (Legacy / AngkorHR)" },
-  { id: "leave.rejected", label: "leave.rejected (Legacy / AngkorHR)" },
-  { id: "leave.cancelled", label: "leave.cancelled (Legacy / AngkorHR)" },
-  { id: "attendance.clocked_in", label: "attendance.clocked_in (Legacy / AngkorHR)" },
-  { id: "attendance.clocked_out", label: "attendance.clocked_out (Legacy / AngkorHR)" },
+  { id: "user.created", label: "user.created" },
+  { id: "user.updated", label: "user.updated" },
+  { id: "user.deleted", label: "user.deleted" },
+  { id: "role.assigned", label: "role.assigned" },
+  { id: "role.revoked", label: "role.revoked" },
+  { id: "session.revoked", label: "session.revoked" },
+  { id: "webhook.test", label: "webhook.test" },
 ]
 
 export function WebhooksManager({
@@ -57,8 +55,8 @@ export function WebhooksManager({
   const [url, setUrl] = useState("")
   const [secret, setSecret] = useState("")
   const [events, setEvents] = useState<string[]>([
-    "employee.onboarded",
-    "leave.approved",
+    "user.created",
+    "role.assigned",
   ])
   const [creating, setCreating] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -157,7 +155,7 @@ export function WebhooksManager({
             Register Webhook Endpoint
           </CardTitle>
           <CardDescription className="font-mono text-xs">
-            Receive HMAC-SHA256 signed JSON events (`X-AngkorGate-Signature`) when HR/ERP records change.
+            Receive HMAC-SHA256 signed JSON events (`X-AngkorGate-Signature`) for AngkorGate IAM lifecycle events.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -166,7 +164,7 @@ export function WebhooksManager({
               <Label htmlFor="wh-name">Endpoint Name *</Label>
               <Input
                 id="wh-name"
-                placeholder="e.g. Clinic HIS Sync"
+                placeholder="e.g. IAM Event Sync"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -176,7 +174,7 @@ export function WebhooksManager({
               <Label htmlFor="wh-url">Target URL *</Label>
               <Input
                 id="wh-url"
-                placeholder="https://his.example.com/webhooks/angkorgate"
+                placeholder="https://app.example.com/webhooks/angkorgate"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 required

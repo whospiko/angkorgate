@@ -9,15 +9,13 @@ import {
 } from 'typeorm';
 
 export type WebhookEventType =
-    | 'employee.onboarded'
-    | 'employee.updated'
-    | 'employee.terminated'
-    | 'leave.requested'
-    | 'leave.approved'
-    | 'leave.rejected'
-    | 'leave.cancelled'
-    | 'attendance.clocked_in'
-    | 'attendance.clocked_out';
+    | 'user.created'
+    | 'user.updated'
+    | 'user.deleted'
+    | 'role.assigned'
+    | 'role.revoked'
+    | 'session.revoked'
+    | 'webhook.test';
 
 @Entity('webhook_endpoints')
 @Index('idx_webhook_endpoints_tenant_id', ['tenantId'])

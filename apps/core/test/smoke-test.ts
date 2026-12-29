@@ -161,7 +161,7 @@ async function runSmokeTest() {
             .send({
                 name: 'Pure IAM Outbox',
                 url: 'http://127.0.0.1:9/webhook-sink',
-                events: ['employee.onboarded'],
+                events: ['user.created'],
             });
         const whId = whCreateRes.body?.data?.id || whCreateRes.body?.id;
         assert('POST /webhooks creates signed webhook endpoint', whCreateRes.status === 201 && Boolean(whId));

@@ -973,7 +973,7 @@ describe("@angkorgate/sdk", () => {
               id: "wh-1",
               name: "HIS Sync",
               url: "https://his.local/wh",
-              events: ["employee.onboarded"],
+              events: ["user.created"],
               isActive: true,
               createdAt: "2026-12-01T00:00:00.000Z",
               updatedAt: "2026-12-01T00:00:00.000Z",
@@ -1057,7 +1057,7 @@ describe("@angkorgate/sdk", () => {
     const wh = await client.webhooks.createEndpoint("jwt-tok", {
       name: "HIS Sync",
       url: "https://his.local/wh",
-      events: ["employee.onboarded"],
+      events: ["user.created"],
     });
     assert.equal(wh.id, "wh-1");
 
@@ -1125,7 +1125,7 @@ describe("@angkorgate/sdk", () => {
     assert.equal(spec.openapi, "3.0.0");
     assert.ok(spec.paths["/users"]);
 
-    const payload = JSON.stringify({ event: "employee.onboarded", id: "emp-9" });
+    const payload = JSON.stringify({ event: "user.created", id: "u-9" });
     const { createHmac } = await import("node:crypto");
     const sig = `sha256=${createHmac("sha256", "whsec_demo").update(payload).digest("hex")}`;
     assert.equal(await verifyWebhookSignature(payload, sig, "whsec_demo"), true);
@@ -1616,5 +1616,152 @@ describe("@angkorgate/sdk", () => {
       requests.some((r) => r.path === "/system/auth-methods?app=sokha-pos"),
       true
     );
+  });
+
+  it("rejects 403 API key bypass, unsafe paths, missing sha256= prefix, and reserved OIDC extraParams", async () => {
+    const mockFetch: typeof fetch = async () =>
+      new Response("Forbidden", { status: 403 });
+
+    const client = new AngkorGateClient({
+      baseUrl: "https://iam.angkorgate.test",
+      fetchImpl: mockFetch,
+      tokenCacheTtlMs: 0,
+    });
+
+    assert.equal(await client.verifyToken("ag_live_forbidden_everywhere"), null);
+    assert.equal(
+      await client.verifyToken("ag_live_custom_forbidden", {
+        apiKeyVerifyPath: "/custom/check",
+      }),
+      null
+    );
+    await assert.rejects(
+      () =>
+        client.verifyToken("ag_live_bad_path", {
+          apiKeyVerifyPath: "//evil.example/steal",
+        }),
+      /relative path/i
+    );
+    await assert.rejects(
+      () => client.getOpenApiSpec("//evil.example/spec"),
+      /relative path/i
+    );
+    await assert.rejects(
+      () => client.getOpenApiSpec("/api\\evil"),
+      /relative path/i
+    );
+    await assert.rejects(
+      () => client.getOpenApiSpec("/api\r\nX-Test: 1"),
+      /relative path/i
+    );
+    await assert.rejects(
+      () =>
+        client.verifyToken("ag_live_ctrl_path", {
+          apiKeyVerifyPath: "/users\nX-Test: 1",
+        }),
+      /relative path/i
+    );
+
+    const payload = JSON.stringify({ event: "user.created" });
+    const { createHmac } = await import("node:crypto");
+    const bareHex = createHmac("sha256", "whsec_demo").update(payload).digest("hex");
+    assert.equal(await verifyWebhookSignature(payload, bareHex, "whsec_demo"), false);
+    assert.equal(
+      await verifyWebhookSignature(payload, `sha256=${bareHex}`, "whsec_demo"),
+      true
+    );
+
+    const { url, transaction } = await buildAuthorizationUrl({
+      baseUrl: "https://iam.angkorgate.test",
+      clientId: "real-client",
+      redirectUri: "https://app.example/cb",
+      scope: "openid profile",
+      extraParams: {
+        client_id: "evil-client",
+        redirect_uri: "https://evil.example/cb",
+        response_type: "token",
+        state: "forged-state",
+        nonce: "forged-nonce",
+        code_challenge: "forged-challenge",
+        code_challenge_method: "plain",
+        scope: "openid admin",
+        ui_locales: "km",
+      },
+    });
+    const parsed = new URL(url);
+    assert.equal(parsed.searchParams.get("client_id"), "real-client");
+    assert.equal(parsed.searchParams.get("redirect_uri"), "https://app.example/cb");
+    assert.equal(parsed.searchParams.get("response_type"), "code");
+    assert.equal(parsed.searchParams.get("state"), transaction.state);
+    assert.equal(parsed.searchParams.get("nonce"), transaction.nonce);
+    assert.equal(parsed.searchParams.get("code_challenge_method"), "S256");
+    assert.equal(parsed.searchParams.get("scope"), "openid profile");
+    assert.equal(parsed.searchParams.get("ui_locales"), "km");
+  });
+
+  it("hardens JWKS verification: requires alg & exp, rejects wrong kty/use/crv, and fails closed", async () => {
+    const { generateKeyPairSync, sign } = await import("node:crypto");
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+    });
+    const rsaJwk = {
+      ...publicKey.export({ format: "jwk" }),
+      kid: "rsa-hardening-1",
+      use: "sig",
+      alg: "RS256",
+    };
+
+    const signJwt = (header: Record<string, unknown>, payload: Record<string, unknown>) => {
+      const h = Buffer.from(JSON.stringify(header)).toString("base64url");
+      const p = Buffer.from(JSON.stringify(payload)).toString("base64url");
+      const s = sign("RSA-SHA256", Buffer.from(`${h}.${p}`), privateKey).toString("base64url");
+      return `${h}.${p}.${s}`;
+    };
+
+    let meCalls = 0;
+    let jwksCalls = 0;
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/oidc/jwks")) {
+        jwksCalls++;
+        return new Response(JSON.stringify({ keys: [rsaJwk] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/oidc/me") || url.endsWith("/auth/me")) {
+        meCalls++;
+      }
+      return new Response(JSON.stringify({ sub: "should-not-hit" }), { status: 200 });
+    };
+
+    const client = new AngkorGateClient({
+      baseUrl: "https://iam.angkorgate.test",
+      fetchImpl: mockFetch,
+      useJwks: true,
+      tokenCacheTtlMs: 0,
+    });
+
+    const missingAlg = signJwt(
+      { kid: "rsa-hardening-1" },
+      { sub: "u1", exp: Math.floor(Date.now() / 1000) + 300 }
+    );
+    const missingExp = signJwt({ alg: "RS256", kid: "rsa-hardening-1" }, { sub: "u1" });
+    const unknownKid1 = signJwt(
+      { alg: "RS256", kid: "unknown-a" },
+      { sub: "u1", exp: Math.floor(Date.now() / 1000) + 300 }
+    );
+    const unknownKid2 = signJwt(
+      { alg: "RS256", kid: "unknown-b" },
+      { sub: "u1", exp: Math.floor(Date.now() / 1000) + 300 }
+    );
+
+    assert.equal(await client.verifyToken(missingAlg), null);
+    assert.equal(await client.verifyToken(missingExp), null);
+    assert.equal(await client.verifyToken(unknownKid1), null);
+    assert.equal(await client.verifyToken(unknownKid2), null);
+    assert.equal(meCalls, 0);
+    // Initial fetch + at most 1 force refresh due to 5s cooldown
+    assert.equal(jwksCalls, 2);
   });
 });

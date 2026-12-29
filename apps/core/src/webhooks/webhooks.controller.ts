@@ -29,14 +29,14 @@ export class WebhooksController {
 
     @Get()
     @Permissions('app:read')
-    @ApiOperation({ summary: 'List configured HR & ERP webhook endpoints' })
+    @ApiOperation({ summary: 'List configured IAM webhook endpoints' })
     listEndpoints(@ActorScope() actor: ActorRequestContext) {
         return this.webhooks.listEndpoints(actor);
     }
 
     @Post()
     @Permissions('app:write')
-    @ApiOperation({ summary: 'Create a signed HR/ERP webhook endpoint' })
+    @ApiOperation({ summary: 'Create a signed IAM webhook endpoint' })
     createEndpoint(
         @Body() dto: CreateWebhookEndpointDto,
         @CurrentUser('id') actorId: string,

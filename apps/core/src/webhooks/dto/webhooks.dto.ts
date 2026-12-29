@@ -11,31 +11,29 @@ import {
 } from 'class-validator';
 
 export const SUPPORTED_WEBHOOK_EVENTS = [
-    'employee.onboarded',
-    'employee.updated',
-    'employee.terminated',
-    'leave.requested',
-    'leave.approved',
-    'leave.rejected',
-    'leave.cancelled',
-    'attendance.clocked_in',
-    'attendance.clocked_out',
+    'user.created',
+    'user.updated',
+    'user.deleted',
+    'role.assigned',
+    'role.revoked',
+    'session.revoked',
+    'webhook.test',
 ] as const;
 
 export class CreateWebhookEndpointDto {
-    @ApiProperty({ example: 'Clinic HIS Sync' })
+    @ApiProperty({ example: 'IAM Event Sync' })
     @IsString()
     @MaxLength(100)
     name: string;
 
-    @ApiProperty({ example: 'https://his.example.com/webhooks/angkorgate' })
+    @ApiProperty({ example: 'https://app.example.com/webhooks/angkorgate' })
     @IsUrl({ require_tld: false, require_protocol: true })
     url: string;
 
     @ApiProperty({
         enum: SUPPORTED_WEBHOOK_EVENTS,
         isArray: true,
-        example: ['employee.onboarded', 'leave.approved'],
+        example: ['user.created', 'role.assigned'],
     })
     @IsArray()
     @ArrayNotEmpty()

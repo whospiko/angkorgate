@@ -1,8 +1,18 @@
-import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+    BadRequestException,
+    ForbiddenException,
+    Injectable,
+    NotFoundException,
+    Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHmac, randomBytes } from 'node:crypto';
 import { Repository } from 'typeorm';
 import { AuditService } from '../audit/services/audit.service';
+import {
+    assertSafeResolvedHost,
+    validateSafeOutboundUrl,
+} from '../common/utils/url-security.util';
 import type { ActorRequestContext } from '../tenants/decorators/actor-scope.decorator';
 import { TenantScopeService } from '../tenants/tenant-scope.service';
 import { WebhookDelivery } from './entities/webhook-delivery.entity';
@@ -38,25 +48,55 @@ export class WebhooksService {
         }
     }
 
+    private validateWebhookUrl(raw: string): URL {
+        try {
+            return validateSafeOutboundUrl(raw, {
+                label: 'Webhook URL',
+                requireHttpsInProd: true,
+                blockLoopbackInProd: true,
+            });
+        } catch (err) {
+            throw new BadRequestException(
+                err instanceof Error ? err.message : 'Invalid webhook URL',
+            );
+        }
+    }
+
+    private maskSecret(secret: string): string {
+        if (!secret) return '••••••••';
+        const tail = secret.length > 4 ? secret.slice(-4) : '';
+        return tail ? `••••••••${tail}` : '••••••••';
+    }
+
+    private toMaskedEndpoint(endpoint: WebhookEndpoint): WebhookEndpoint {
+        return {
+            ...endpoint,
+            secret: this.maskSecret(endpoint.secret),
+        };
+    }
+
     signPayload(secret: string, body: string): string {
         return `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
     }
 
     async listEndpoints(actor?: ActorRequestContext): Promise<WebhookEndpoint[]> {
+        let rows: WebhookEndpoint[];
         if (actor && this.tenantScope) {
             const scope = await this.tenantScope.resolveScope(actor);
             if (scope.isPlatformAdmin && !scope.tenant) {
-                return this.endpointRepo.find({ order: { createdAt: 'DESC' } });
-            }
-            if (!scope.tenant) {
+                rows = await this.endpointRepo.find({ order: { createdAt: 'DESC' } });
+            } else if (!scope.tenant) {
                 return [];
+            } else {
+                rows = await this.endpointRepo.find({
+                    where: { tenantId: scope.tenant.id },
+                    order: { createdAt: 'DESC' },
+                });
             }
-            return this.endpointRepo.find({
-                where: { tenantId: scope.tenant.id },
-                order: { createdAt: 'DESC' },
-            });
+        } else {
+            rows = await this.endpointRepo.find({ order: { createdAt: 'DESC' } });
         }
-        return this.endpointRepo.find({ order: { createdAt: 'DESC' } });
+        return rows.map((ep) => this.toMaskedEndpoint(ep));
     }
 
     async createEndpoint(
@@ -64,6 +104,7 @@ export class WebhooksService {
         actorId?: string,
         actor?: ActorRequestContext,
     ): Promise<WebhookEndpoint> {
+        this.validateWebhookUrl(dto.url);
         const scope = actor && this.tenantScope
             ? await this.tenantScope.resolveScope(actor)
             : null;
@@ -105,7 +146,10 @@ export class WebhooksService {
         await this.assertEndpointAccess(endpoint, actor);
 
         if (dto.name !== undefined) endpoint.name = dto.name.trim();
-        if (dto.url !== undefined) endpoint.url = dto.url.trim();
+        if (dto.url !== undefined) {
+            this.validateWebhookUrl(dto.url);
+            endpoint.url = dto.url.trim();
+        }
         if (dto.events !== undefined) endpoint.events = dto.events;
         if (dto.isActive !== undefined) endpoint.isActive = dto.isActive;
 
@@ -117,7 +161,7 @@ export class WebhooksService {
             entityId: saved.id,
             newValue: { name: saved.name, url: saved.url, events: saved.events, isActive: saved.isActive },
         });
-        return saved;
+        return this.toMaskedEndpoint(saved);
     }
 
     async deleteEndpoint(
@@ -225,30 +269,64 @@ export class WebhooksService {
         delivery.attempts += 1;
         const body = JSON.stringify(delivery.payload);
         try {
+            const targetUrl = validateSafeOutboundUrl(endpoint.url, {
+                label: 'Webhook URL',
+                requireHttpsInProd: true,
+                blockLoopbackInProd: true,
+            });
+            await assertSafeResolvedHost(targetUrl, {
+                label: 'Webhook URL',
+                blockLoopbackInProd: true,
+            });
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 5000);
-            const res = await fetch(endpoint.url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-AngkorGate-Event': delivery.event,
-                    'X-AngkorGate-Delivery': delivery.id,
-                    'X-AngkorGate-Signature': delivery.signature,
-                },
-                body,
-                signal: controller.signal,
-            });
-            clearTimeout(timer);
+            let res: Response;
+            try {
+                res = await fetch(targetUrl.toString(), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-AngkorGate-Event': delivery.event,
+                        'X-AngkorGate-Delivery': delivery.id,
+                        'X-AngkorGate-Signature': delivery.signature,
+                    },
+                    body,
+                    redirect: 'manual',
+                    signal: controller.signal,
+                });
+            } finally {
+                clearTimeout(timer);
+            }
 
-            const text = await res.text().catch(() => '');
+            const isRedirect = res.status >= 300 && res.status < 400;
             delivery.statusCode = res.status;
-            delivery.responseBody = text.slice(0, 500);
-            delivery.status = res.ok ? 'DELIVERED' : 'FAILED';
-            delivery.deliveredAt = res.ok ? new Date() : null;
+            if (isRedirect) {
+                delivery.status = 'FAILED';
+                delivery.deliveredAt = null;
+                delivery.responseBody = 'Redirect response blocked';
+            } else {
+                const text = await res.text().catch(() => '');
+                delivery.responseBody =
+                    process.env.NODE_ENV === 'production'
+                        ? res.ok
+                            ? 'Delivered'
+                            : `HTTP ${res.status}`
+                        : text.slice(0, 200);
+                delivery.status = res.ok ? 'DELIVERED' : 'FAILED';
+                delivery.deliveredAt = res.ok ? new Date() : null;
+            }
         } catch (err) {
+            const isPolicyBlock =
+                err instanceof Error &&
+                (err.message.includes('blocked') ||
+                    err.message.includes('loopback') ||
+                    err.message.includes('https://') ||
+                    err.message.includes('credentials'));
             delivery.status = 'FAILED';
             delivery.statusCode = null;
-            delivery.responseBody = err instanceof Error ? err.message : 'Network error';
+            delivery.responseBody = isPolicyBlock
+                ? 'Webhook URL blocked by security policy'
+                : 'Webhook delivery failed';
         }
 
         return this.deliveryRepo.save(delivery);

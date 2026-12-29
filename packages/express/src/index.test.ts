@@ -717,7 +717,7 @@ describe("@angkorgate/express middleware", () => {
     });
 
     // Webhook via factory using default webhookSecret
-    const payload = { event: "employee.updated", data: { id: "emp-1" } };
+    const payload = { event: "user.updated", data: { id: "u-1" } };
     const sig = signWebhookBody(JSON.stringify(payload), secret);
     const whReq = createMockReq({
       headers: { "x-angkorgate-signature": sig },

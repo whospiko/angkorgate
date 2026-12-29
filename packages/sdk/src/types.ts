@@ -715,15 +715,12 @@ export interface OverridePermissionInput {
 }
 
 export type WebhookEventName =
-  | "employee.onboarded"
-  | "employee.updated"
-  | "employee.terminated"
-  | "leave.requested"
-  | "leave.approved"
-  | "leave.rejected"
-  | "leave.cancelled"
-  | "attendance.clocked_in"
-  | "attendance.clocked_out"
+  | "user.created"
+  | "user.updated"
+  | "user.deleted"
+  | "role.assigned"
+  | "role.revoked"
+  | "session.revoked"
   | "webhook.test";
 
 export interface WebhookPayload<T = Record<string, unknown>> {
