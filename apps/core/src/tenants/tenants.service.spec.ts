@@ -277,4 +277,107 @@ describe('TenantsService & TenantScopeService', () => {
             }),
         ).rejects.toThrow(ForbiddenException);
     });
+
+    it('blocks workspace ADMIN from escalating/modifying/removing OWNER or ADMIN members and protects ownerUserId in addMember', async () => {
+        tenantRepo.findOne.mockResolvedValue({
+            id: 'ws-1',
+            slug: 'ws-1',
+            ownerUserId: 'owner-1',
+        });
+        memberRepo.findOne.mockResolvedValueOnce({
+            tenantId: 'ws-1',
+            userId: 'admin-member',
+            role: 'ADMIN',
+        });
+        userRepo.findOne.mockResolvedValueOnce({ id: 'u-new', email: 'new@example.com' });
+
+        await expect(
+            tenantsService.addMember(
+                'ws-1',
+                { userId: 'u-new', role: 'ADMIN' },
+                'admin-member',
+                ['DEVELOPER'],
+            ),
+        ).rejects.toThrow(ForbiddenException);
+
+        memberRepo.findOne.mockResolvedValueOnce({
+            tenantId: 'ws-1',
+            userId: 'admin-member',
+            role: 'ADMIN',
+        });
+        userRepo.findOne.mockResolvedValueOnce({ id: 'owner-1', email: 'owner@example.com' });
+        await expect(
+            tenantsService.addMember(
+                'ws-1',
+                { userId: 'owner-1', role: 'MEMBER' },
+                'admin-member',
+                ['DEVELOPER'],
+            ),
+        ).rejects.toThrow(BadRequestException);
+
+        memberRepo.findOne
+            .mockResolvedValueOnce({ tenantId: 'ws-1', userId: 'admin-member', role: 'ADMIN' })
+            .mockResolvedValueOnce({ tenantId: 'ws-1', userId: 'other-admin', role: 'ADMIN' });
+        await expect(
+            tenantsService.removeMember('ws-1', 'other-admin', 'admin-member', ['DEVELOPER']),
+        ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('blocks cross-tenant user takeover in assertUserManageAccess when target primaryTenantId is another tenant', async () => {
+        userRepo.findOne.mockResolvedValueOnce({
+            id: 'victim-1',
+            primaryTenantId: 'tenant-victim',
+            createdByUserId: 'other-admin',
+        });
+        userRoleRepo.createQueryBuilder.mockReturnValue({
+            innerJoin: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            andWhere: jest.fn().mockReturnThis(),
+            getExists: jest.fn().mockResolvedValue(false),
+        });
+
+        await expect(
+            scopeService.assertUserManageAccess(
+                {
+                    userId: 'attacker-1',
+                    roles: ['DEVELOPER'],
+                    isPlatformAdmin: false,
+                    tenant: { id: 'tenant-evil', slug: 'evil' } as Tenant,
+                    memberRole: 'OWNER',
+                    canManageTenantAll: true,
+                    accessibleAppCodes: [],
+                    appOwnerFiltered: false,
+                },
+                'victim-1',
+            ),
+        ).rejects.toThrow(ForbiddenException);
+
+        // Also blocks managing global/self-registered users (primaryTenantId === null && createdByUserId === null)
+        userRepo.findOne.mockResolvedValueOnce({
+            id: 'global-user',
+            primaryTenantId: null,
+            createdByUserId: null,
+        });
+        userRoleRepo.createQueryBuilder.mockReturnValue({
+            innerJoin: jest.fn().mockReturnThis(),
+            where: jest.fn().mockReturnThis(),
+            andWhere: jest.fn().mockReturnThis(),
+            getExists: jest.fn().mockResolvedValue(false),
+        });
+        await expect(
+            scopeService.assertUserManageAccess(
+                {
+                    userId: 'attacker-1',
+                    roles: ['DEVELOPER'],
+                    isPlatformAdmin: false,
+                    tenant: { id: 'tenant-evil', slug: 'evil' } as Tenant,
+                    memberRole: 'OWNER',
+                    canManageTenantAll: true,
+                    accessibleAppCodes: [],
+                    appOwnerFiltered: false,
+                },
+                'global-user',
+            ),
+        ).rejects.toThrow(ForbiddenException);
+    });
 });

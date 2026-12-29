@@ -27,6 +27,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AuditService } from '../../audit/services/audit.service';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { extractClientContext } from '../../auth/utils/client-context.util';
 import { UnifiedAuthGuard } from '../../auth/guards/unified-auth.guard';
 import { FieldProjectionInterceptor } from '../../common/interceptors/field-projection.interceptor';
@@ -236,13 +237,15 @@ export class RolesController {
     @ApiResponse({ status: 404, description: 'User or role not found' })
     async assign(
         @Body() dto: AssignRoleDto,
+        @CurrentUser('id') currentUserId?: string,
         @Req() req?: Request,
         @ActorScope() actor?: ActorRequestContext,
     ) {
-        const res = await this.rbac.assignRoleToUser(dto.userId, dto.roleCode, dto.assignedBy, actor);
         const { actorId, ipAddress } = this.extractActor(req);
+        const assignedBy = currentUserId ?? actorId ?? undefined;
+        const res = await this.rbac.assignRoleToUser(dto.userId, dto.roleCode, assignedBy, actor);
         void this.audit?.log({
-            actorId: actorId ?? dto.assignedBy ?? null,
+            actorId: assignedBy ?? null,
             action: 'role.assigned',
             entity: 'user',
             entityId: dto.userId,
@@ -284,13 +287,15 @@ export class RolesController {
     @ApiResponse({ status: 404, description: 'User or role not found' })
     async assignBulk(
         @Body() dto: BulkAssignRolesDto,
+        @CurrentUser('id') currentUserId?: string,
         @Req() req?: Request,
         @ActorScope() actor?: ActorRequestContext,
     ) {
-        const res = await this.rbac.replaceUserRoles(dto.userId, dto.roleCodes, dto.assignedBy, actor);
         const { actorId, ipAddress } = this.extractActor(req);
+        const assignedBy = currentUserId ?? actorId ?? undefined;
+        const res = await this.rbac.replaceUserRoles(dto.userId, dto.roleCodes, assignedBy, actor);
         void this.audit?.log({
-            actorId: actorId ?? dto.assignedBy ?? null,
+            actorId: assignedBy ?? null,
             action: 'role.assigned_bulk',
             entity: 'user',
             entityId: dto.userId,

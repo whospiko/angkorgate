@@ -24,10 +24,18 @@ export class PermissionsGuard implements CanActivate {
 
         const req = context.switchToHttp().getRequest();
 
-        // 1. If request is authenticated via API Key, evaluate API key permissions
+        // 1. If request is authenticated via API Key, evaluate intersection with owner's live DB permissions
         if (req.apiKey) {
-            const keyPerms = req.apiKey.permissions || [];
-            const missing = required.filter((p) => !keyPerms.includes(p));
+            if (!req.apiKey.userId) {
+                throw new ForbiddenException('API Key is missing owning user');
+            }
+            const keyPerms = new Set<string>(req.apiKey.permissions || []);
+            const ownerPerms = new Set(await this.rbac.getUserPermissions(req.apiKey.userId));
+            const effectivePerms = new Set(
+                Array.from(keyPerms).filter((p) => ownerPerms.has(p)),
+            );
+
+            const missing = required.filter((p) => !effectivePerms.has(p));
             if (missing.length > 0) {
                 throw new ForbiddenException(
                     `API Key lacks required permissions: ${missing.join(', ')}`,

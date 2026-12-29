@@ -26,6 +26,11 @@ import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.d
 import { TenantScopeService, type ResolvedActorScope } from '../../tenants/tenant-scope.service';
 
 const PLATFORM_RESERVED_ROLE_CODES = new Set(['SUPER_ADMIN', 'ADMIN', 'DEVELOPER']);
+const PLATFORM_SENSITIVE_PERMISSIONS = new Set([
+    'role:write',
+    'permission:write',
+    'oauth:write',
+]);
 export const PLATFORM_CONSOLE_APP_CODE = 'angkorgate-console';
 
 function normalizeScopedAppCode(appCode?: string | null): string | undefined {
@@ -128,6 +133,54 @@ export class RbacService {
             return true;
         }
         return !perm.tenantId && !perm.code.startsWith('tenant:') && !perm.code.startsWith('system:');
+    }
+
+    private isPlatformOnlyPermissionCode(code: string): boolean {
+        const normalized = code.trim().toLowerCase();
+        return (
+            normalized.startsWith('tenant:') ||
+            normalized.startsWith('system:') ||
+            PLATFORM_SENSITIVE_PERMISSIONS.has(normalized)
+        );
+    }
+
+    private async assertPermissionsGrantableByActor(
+        scope: ResolvedActorScope,
+        permissionCodes: string[],
+        actor?: ActorRequestContext,
+    ): Promise<void> {
+        if (permissionCodes.length === 0) return;
+
+        if (actor?.apiKey) {
+            const keyPerms = new Set(actor.apiKey.permissions ?? []);
+            const keyMissing = permissionCodes.filter((code) => !keyPerms.has(code));
+            if (keyMissing.length > 0) {
+                throw new ForbiddenException(
+                    `API Key cannot grant permission(s) it does not hold: ${keyMissing.join(', ')}`,
+                );
+            }
+        }
+
+        if (scope.isPlatformAdmin) return;
+
+        const platformOnly = permissionCodes.filter((code) =>
+            this.isPlatformOnlyPermissionCode(code),
+        );
+        if (platformOnly.length > 0) {
+            throw new ForbiddenException(
+                `Cannot grant platform-privileged permission(s): ${platformOnly.join(', ')}`,
+            );
+        }
+
+        const actorPerms = new Set(
+            scope.userId ? await this.getUserPermissions(scope.userId) : [],
+        );
+        const unheld = permissionCodes.filter((code) => !actorPerms.has(code));
+        if (unheld.length > 0) {
+            throw new ForbiddenException(
+                `Cannot grant permission(s) you do not hold: ${unheld.join(', ')}`,
+            );
+        }
     }
 
     private assertPermissionWritable(scope: ResolvedActorScope, perm: Permission): void {
@@ -453,12 +506,13 @@ export class RbacService {
             const role = await this.findRoleByIdOrFail(roleId);
             this.assertRoleWritable(scope, role);
         }
-        const perms = permissionCodes.length
-            ? await this.permRepo.find({ where: { code: In(permissionCodes) } })
+        const uniqueCodes = Array.from(new Set(permissionCodes));
+        const perms = uniqueCodes.length
+            ? await this.permRepo.find({ where: { code: In(uniqueCodes) } })
             : [];
-        if (perms.length !== permissionCodes.length) {
+        if (perms.length !== uniqueCodes.length) {
             const found = perms.map((p) => p.code);
-            const missing = permissionCodes.filter((c) => !found.includes(c));
+            const missing = uniqueCodes.filter((c) => !found.includes(c));
             throw new BadRequestException(`Unknown permissions: ${missing.join(', ')}`);
         }
         if (scope && !scope.isPlatformAdmin) {
@@ -468,6 +522,13 @@ export class RbacService {
                     `Permissions outside your workspace scope: ${disallowed.map((d) => d.code).join(', ')}`,
                 );
             }
+        }
+        if (scope) {
+            await this.assertPermissionsGrantableByActor(
+                scope,
+                perms.map((p) => p.code),
+                actor,
+            );
         }
         await this.rolePermRepo.delete({ roleId });
         if (perms.length > 0) {
@@ -945,6 +1006,16 @@ export class RbacService {
         const perm = await this.findPermissionByCodeOrFail(permissionCode, actor);
         if (scope && this.tenantScope) {
             await this.tenantScope.assertUserManageAccess(scope, userId);
+        }
+        if (scope && effect === 'GRANT') {
+            await this.assertPermissionsGrantableByActor(scope, [perm.code], actor);
+        } else if (actor?.apiKey) {
+            const keyPerms = new Set(actor.apiKey.permissions ?? []);
+            if (!keyPerms.has(perm.code)) {
+                throw new ForbiddenException(
+                    `API Key cannot modify permission override it does not hold: ${perm.code}`,
+                );
+            }
         }
         await this.overrideRepo.upsert(
             { userId, permissionId: perm.id, effect },

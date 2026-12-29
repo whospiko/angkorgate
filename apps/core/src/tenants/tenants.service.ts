@@ -389,7 +389,8 @@ export class TenantsService {
         roles: string[],
     ): Promise<TenantMemberView> {
         const tenant = await this.findByRefOrFail(idOrSlug);
-        await this.assertTenantAdmin(tenant, actorId, roles, false);
+        const actorRole = await this.assertTenantAdmin(tenant, actorId, roles, false);
+        const isActorOwnerOrPlatform = actorRole === 'OWNER' || actorRole === 'PLATFORM_ADMIN';
 
         if (!dto.userId && !dto.email) {
             throw new BadRequestException('Either userId or email is required');
@@ -408,6 +409,23 @@ export class TenantsService {
         });
 
         const nextRole: TenantMemberRole = dto.role ?? 'DEVELOPER';
+        if (tenant.ownerUserId === user.id && nextRole !== 'OWNER') {
+            throw new BadRequestException('Primary workspace owner must keep OWNER role');
+        }
+        if ((nextRole === 'OWNER' || nextRole === 'ADMIN') && !isActorOwnerOrPlatform) {
+            throw new ForbiddenException(
+                'Only the workspace owner or platform admin can assign OWNER or ADMIN roles',
+            );
+        }
+        if (
+            existing &&
+            (existing.role === 'OWNER' || existing.role === 'ADMIN') &&
+            !isActorOwnerOrPlatform
+        ) {
+            throw new ForbiddenException(
+                'Only the workspace owner or platform admin can modify OWNER or ADMIN members',
+            );
+        }
         if (existing) {
             existing.role = nextRole;
             existing = await this.memberRepo.save(existing);
@@ -455,7 +473,8 @@ export class TenantsService {
         roles: string[],
     ): Promise<TenantMember> {
         const tenant = await this.findByRefOrFail(idOrSlug);
-        await this.assertTenantAdmin(tenant, actorId, roles, false);
+        const actorRole = await this.assertTenantAdmin(tenant, actorId, roles, false);
+        const isActorOwnerOrPlatform = actorRole === 'OWNER' || actorRole === 'PLATFORM_ADMIN';
 
         if (tenant.ownerUserId === memberUserId && dto.role !== 'OWNER') {
             throw new BadRequestException('Primary workspace owner must keep OWNER role');
@@ -466,6 +485,18 @@ export class TenantsService {
         });
         if (!member) {
             throw new NotFoundException('Workspace member not found');
+        }
+
+        if (
+            (dto.role === 'OWNER' ||
+                dto.role === 'ADMIN' ||
+                member.role === 'OWNER' ||
+                member.role === 'ADMIN') &&
+            !isActorOwnerOrPlatform
+        ) {
+            throw new ForbiddenException(
+                'Only the workspace owner or platform admin can assign or modify OWNER or ADMIN roles',
+            );
         }
 
         member.role = dto.role;
@@ -479,10 +510,24 @@ export class TenantsService {
         roles: string[],
     ): Promise<{ deleted: true }> {
         const tenant = await this.findByRefOrFail(idOrSlug);
-        await this.assertTenantAdmin(tenant, actorId, roles, false);
+        const actorRole = await this.assertTenantAdmin(tenant, actorId, roles, false);
+        const isActorOwnerOrPlatform = actorRole === 'OWNER' || actorRole === 'PLATFORM_ADMIN';
 
         if (tenant.ownerUserId === memberUserId) {
             throw new BadRequestException('Cannot remove primary workspace owner');
+        }
+
+        const member = await this.memberRepo.findOne({
+            where: { tenantId: tenant.id, userId: memberUserId },
+        });
+        if (
+            member &&
+            (member.role === 'OWNER' || member.role === 'ADMIN') &&
+            !isActorOwnerOrPlatform
+        ) {
+            throw new ForbiddenException(
+                'Only the workspace owner or platform admin can remove OWNER or ADMIN members',
+            );
         }
 
         await this.memberRepo.delete({ tenantId: tenant.id, userId: memberUserId });

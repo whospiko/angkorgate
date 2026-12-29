@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -17,7 +17,7 @@ describe('UserInvitationService', () => {
     let service: UserInvitationService;
     let userRepo: ReturnType<typeof createMockRepository>;
     let inviteRepo: ReturnType<typeof createMockRepository>;
-    let rbacService: { replaceUserRoles: jest.Mock; getUserRoleCodes: jest.Mock };
+    let rbacService: { replaceUserRoles: jest.Mock; getUserRoleCodes: jest.Mock; hasPermission: jest.Mock };
     let appAccessService: { validateAppCodes: jest.Mock; setUserApps: jest.Mock };
     let mailService: { send: jest.Mock };
     let auditService: { log: jest.Mock };
@@ -37,6 +37,7 @@ describe('UserInvitationService', () => {
         rbacService = {
             replaceUserRoles: jest.fn().mockResolvedValue(undefined),
             getUserRoleCodes: jest.fn().mockResolvedValue(['DOCTOR']),
+            hasPermission: jest.fn().mockResolvedValue(true),
         };
         appAccessService = {
             validateAppCodes: jest.fn().mockResolvedValue([]),
@@ -135,6 +136,38 @@ describe('UserInvitationService', () => {
             await expect(
                 service.inviteUser({ email: 'active@angkorgate.local' }, 'admin-1'),
             ).rejects.toThrow(ConflictException);
+        });
+
+        it('rejects assigning roles on invite when non-admin caller lacks role:write', async () => {
+            rbacService.hasPermission.mockResolvedValue(false);
+            await expect(
+                service.inviteUser(
+                    { email: 'new@angkorgate.local', roles: ['DOCTOR'] },
+                    'user-1',
+                    '127.0.0.1',
+                    { userId: 'user-1', roles: ['DEVELOPER'] },
+                ),
+            ).rejects.toThrow(ForbiddenException);
+            expect(rbacService.hasPermission).toHaveBeenCalledWith('user-1', 'role:write');
+        });
+
+        it('allows assigning roles on invite for platform admin without checking role:write', async () => {
+            rbacService.hasPermission.mockResolvedValue(false);
+            userRepo.create.mockImplementation((d) => d);
+            userRepo.save.mockImplementation((d) =>
+                Promise.resolve({ id: 'u-2', createdAt: new Date(), updatedAt: new Date(), ...d }),
+            );
+            inviteRepo.create.mockImplementation((d) => d);
+            inviteRepo.save.mockImplementation((d) => Promise.resolve({ id: 'inv-2', ...d }));
+
+            const res = await service.inviteUser(
+                { email: 'admin-invite@angkorgate.local', roles: ['DOCTOR'] },
+                'admin-1',
+                '127.0.0.1',
+                { userId: 'admin-1', roles: ['ADMIN'] },
+            );
+            expect(res.user.email).toBe('admin-invite@angkorgate.local');
+            expect(rbacService.hasPermission).not.toHaveBeenCalled();
         });
     });
 

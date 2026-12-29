@@ -430,6 +430,24 @@ export class TenantScopeService {
             if (targetAdmin && targetUserId !== scope.userId) {
                 throw new ForbiddenException('Cannot modify platform administrator accounts');
             }
+            if (targetUserId !== scope.userId) {
+                if (
+                    target.primaryTenantId &&
+                    (!scope.tenant || target.primaryTenantId !== scope.tenant.id)
+                ) {
+                    throw new ForbiddenException(
+                        'Cannot manage a user whose primary workspace belongs to another tenant',
+                    );
+                }
+                if (
+                    !target.primaryTenantId &&
+                    target.createdByUserId !== scope.userId
+                ) {
+                    throw new ForbiddenException(
+                        'Cannot manage a global account not provisioned by you',
+                    );
+                }
+            }
         }
 
         const visible = await this.getVisibleUserIds(scope);

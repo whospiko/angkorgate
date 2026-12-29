@@ -582,4 +582,151 @@ describe('RbacService', () => {
             );
         });
     });
+
+    describe('grant-subset authorization for non-platform-admin actors', () => {
+        const devScope = {
+            userId: 'dev-1',
+            roles: ['DEVELOPER'],
+            isPlatformAdmin: false,
+            tenant: { id: 'tenant-a', slug: 'ws-a' },
+            memberRole: 'ADMIN',
+            canManageTenantAll: true,
+            accessibleAppCodes: ['clinic-app'],
+            appOwnerFiltered: false,
+        };
+
+        it('rejects assigning platform-only permissions like role:write or system:config to a role', async () => {
+            tenantScope.resolveScope.mockResolvedValue(devScope);
+            roleRepo.findOne.mockResolvedValue({
+                id: 'r-custom',
+                code: 'CUSTOM_ROLE',
+                tenantId: 'tenant-a',
+                appCode: 'clinic-app',
+                isSystem: false,
+            });
+            permRepo.find.mockResolvedValue([
+                { id: 'p-1', code: 'role:write', appCode: null, tenantId: null },
+            ]);
+            jest.spyOn(service, 'getUserPermissions').mockResolvedValue(['role:write', 'clinic:read']);
+
+            await expect(
+                service.setRolePermissions('r-custom', ['role:write'], {
+                    userId: 'dev-1',
+                    roles: ['DEVELOPER'],
+                }),
+            ).rejects.toThrow(ForbiddenException);
+        });
+
+        it('rejects granting permissions the actor does not hold in setRolePermissions', async () => {
+            tenantScope.resolveScope.mockResolvedValue(devScope);
+            roleRepo.findOne.mockResolvedValue({
+                id: 'r-custom',
+                code: 'CUSTOM_ROLE',
+                tenantId: 'tenant-a',
+                appCode: 'clinic-app',
+                isSystem: false,
+            });
+            permRepo.find.mockResolvedValue([
+                { id: 'p-1', code: 'clinic:patients:delete', appCode: 'clinic-app', tenantId: 'tenant-a' },
+            ]);
+            jest.spyOn(service, 'getUserPermissions').mockResolvedValue(['clinic:patients:read']);
+
+            await expect(
+                service.setRolePermissions('r-custom', ['clinic:patients:delete'], {
+                    userId: 'dev-1',
+                    roles: ['DEVELOPER'],
+                }),
+            ).rejects.toThrow(ForbiddenException);
+        });
+
+        it('allows granting subset permissions the actor holds in setUserPermissionOverride', async () => {
+            tenantScope.resolveScope.mockResolvedValue(devScope);
+            permRepo.findOne.mockResolvedValue({
+                id: 'p-1',
+                code: 'clinic:patients:read',
+                appCode: 'clinic-app',
+                tenantId: 'tenant-a',
+            });
+            jest.spyOn(service, 'getUserPermissions').mockResolvedValue(['clinic:patients:read']);
+            overrideRepo.upsert = jest.fn().mockResolvedValue({});
+
+            await service.setUserPermissionOverride('u-2', 'clinic:patients:read', 'GRANT', {
+                userId: 'dev-1',
+                roles: ['DEVELOPER'],
+            });
+
+            expect(overrideRepo.upsert).toHaveBeenCalledWith(
+                { userId: 'u-2', permissionId: 'p-1', effect: 'GRANT' },
+                ['userId', 'permissionId'],
+            );
+        });
+
+        it('rejects GRANT override for permissions the actor does not hold', async () => {
+            tenantScope.resolveScope.mockResolvedValue(devScope);
+            permRepo.findOne.mockResolvedValue({
+                id: 'p-1',
+                code: 'clinic:patients:delete',
+                appCode: 'clinic-app',
+                tenantId: 'tenant-a',
+            });
+            jest.spyOn(service, 'getUserPermissions').mockResolvedValue(['clinic:patients:read']);
+            overrideRepo.upsert = jest.fn().mockResolvedValue({});
+
+            await expect(
+                service.setUserPermissionOverride('u-2', 'clinic:patients:delete', 'GRANT', {
+                    userId: 'dev-1',
+                    roles: ['DEVELOPER'],
+                }),
+            ).rejects.toThrow(ForbiddenException);
+            expect(overrideRepo.upsert).not.toHaveBeenCalled();
+        });
+
+        it('deduplicates permissionCodes in setRolePermissions', async () => {
+            tenantScope.resolveScope.mockResolvedValue(devScope);
+            roleRepo.findOne.mockResolvedValue({
+                id: 'r-custom',
+                code: 'CUSTOM_ROLE',
+                tenantId: 'tenant-a',
+                appCode: 'clinic-app',
+                isSystem: false,
+            });
+            permRepo.find.mockResolvedValue([
+                { id: 'p-1', code: 'clinic:patients:read', appCode: 'clinic-app', tenantId: 'tenant-a' },
+            ]);
+            jest.spyOn(service, 'getUserPermissions').mockResolvedValue(['clinic:patients:read']);
+            rolePermRepo.delete.mockResolvedValue({});
+            rolePermRepo.create.mockImplementation((d) => d);
+            rolePermRepo.save.mockResolvedValue([]);
+
+            await service.setRolePermissions(
+                'r-custom',
+                ['clinic:patients:read', 'clinic:patients:read'],
+                { userId: 'dev-1', roles: ['DEVELOPER'] },
+            );
+            expect(rolePermRepo.save).toHaveBeenCalledWith([
+                { roleId: 'r-custom', permissionId: 'p-1' },
+            ]);
+        });
+
+        it('blocks API key from setting a REVOKE override for a permission it does not hold', async () => {
+            tenantScope.resolveScope.mockResolvedValue(devScope);
+            permRepo.findOne.mockResolvedValue({
+                id: 'p-1',
+                code: 'clinic:patients:delete',
+                appCode: 'clinic-app',
+                tenantId: 'tenant-a',
+            });
+            overrideRepo.upsert = jest.fn().mockResolvedValue({});
+
+            await expect(
+                service.setUserPermissionOverride('u-2', 'clinic:patients:delete', 'REVOKE', {
+                    userId: 'dev-1',
+                    roles: ['DEVELOPER'],
+                    tenantRef: 'tenant-a',
+                    apiKey: { id: 'k-1', userId: 'dev-1', permissions: ['clinic:patients:read'] },
+                }),
+            ).rejects.toThrow(ForbiddenException);
+            expect(overrideRepo.upsert).not.toHaveBeenCalled();
+        });
+    });
 });

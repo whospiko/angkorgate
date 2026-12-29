@@ -7,6 +7,7 @@ export interface ApiKeyContext {
     userId?: string;
     tenantId?: string | null;
     appCode?: string | null;
+    permissions?: string[];
 }
 
 export interface ActorRequestContext {
@@ -43,8 +44,13 @@ export function extractRequestedTenantRef(req: Request): string | null {
             if (idx <= 0) continue;
             const key = part.slice(0, idx).trim();
             if (key === 'angkorgate_tenant') {
-                const val = decodeURIComponent(part.slice(idx + 1).trim());
-                if (val) return val;
+                const rawVal = part.slice(idx + 1).trim();
+                try {
+                    const val = decodeURIComponent(rawVal);
+                    if (val) return val;
+                } catch {
+                    // Ignore malformed percent-encoded cookie value
+                }
             }
         }
     }

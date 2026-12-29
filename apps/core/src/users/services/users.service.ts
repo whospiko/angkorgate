@@ -162,9 +162,7 @@ export class UsersService {
         }
         const avatarUrl = requestedAvatar || generateDefaultCuteAvatarPath();
 
-        const passwordHash = (dto.password.startsWith('$2') || dto.password.includes('hash'))
-            ? dto.password
-            : await bcrypt.hash(dto.password, 12);
+        const passwordHash = await bcrypt.hash(dto.password, 12);
 
         const resolvedTenantId =
             scope && this.tenantScope
@@ -397,6 +395,8 @@ export class UsersService {
             lockedUntil: null,
         });
 
+        await this.revokeUserSessions(id, 'password_reset');
+
         void this.audit.log({
             action: 'user.admin-reset-password',
             entity: 'user',
@@ -410,7 +410,8 @@ export class UsersService {
         const user = await this.userRepo.findOne({ where: { id } });
         if (!user) throw new NotFoundException(`User ${id} not found`);
 
-        if (dto.email !== undefined && dto.email !== user.email) {
+        const emailChanged = dto.email !== undefined && dto.email !== user.email;
+        if (emailChanged) {
             await this.assertUnique(dto.email, undefined, id);
         }
         if (dto.phone !== undefined && dto.phone !== user.phone) {
@@ -418,6 +419,9 @@ export class UsersService {
         }
 
         const patch: Partial<UpdateUserDto> = { ...dto };
+        if (emailChanged) {
+            patch.isEmailVerified = false;
+        }
         if (dto.avatarUrl !== undefined) {
             if (dto.avatarUrl === null || dto.avatarUrl.trim() === '') {
                 patch.avatarUrl = generateDefaultCuteAvatarPath();
@@ -432,6 +436,9 @@ export class UsersService {
 
         Object.assign(user, patch);
         const saved = await this.userRepo.save(user);
+        if (emailChanged) {
+            await this.revokeUserSessions(id, 'email_changed');
+        }
         return UserResponseDto.fromEntity(saved);
     }
 
@@ -454,6 +461,10 @@ export class UsersService {
         const result = await this.userRepo.update(id, { isActive });
 
         if (result.affected === 0) throw new NotFoundException(`User ${id} not found`);
+
+        if (!isActive) {
+            await this.revokeUserSessions(id, 'user_deactivated');
+        }
 
         void this.audit.log({
             action: isActive ? 'user.activate' : 'user.deactivate',
@@ -486,13 +497,7 @@ export class UsersService {
             if (result.affected === 0) throw new NotFoundException(`User ${id} not found`);
         });
 
-        await Promise.allSettled([
-            typeof this.cache?.delByPattern === 'function'
-                ? this.cache.delByPattern(`rbac:*:${id}*`)
-                : Promise.resolve(),
-            this.cache?.del(`rbac:perms:${id}`),
-            this.cache?.del(`rbac:roles:${id}`),
-        ]);
+        await this.invalidateUserRbacCache(id);
 
         void this.audit.log({
             actorId: actor?.userId ?? null,
@@ -553,6 +558,53 @@ export class UsersService {
 
     async setFailedAttempts(id: string, failed: number, lockedUntil: Date | null): Promise<void> {
         await this.userRepo.update(id, { failedAttempts: failed, lockedUntil });
+    }
+
+    async recordFailedAttemptAtomic(
+        id: string,
+        maxAttempts = 5,
+        lockMinutes = 15,
+    ): Promise<{ failedAttempts: number; lockedUntil: Date | null }> {
+        await this.userRepo
+            .createQueryBuilder()
+            .update(User)
+            .set({ failedAttempts: () => 'failed_attempts + 1' })
+            .where('id = :id', { id })
+            .execute();
+        const updated = await this.userRepo.findOne({
+            where: { id },
+            select: { id: true, failedAttempts: true, lockedUntil: true },
+        });
+        const failedAttempts = updated?.failedAttempts ?? maxAttempts;
+        const lockedUntil =
+            failedAttempts >= maxAttempts
+                ? new Date(Date.now() + lockMinutes * 60_000)
+                : null;
+        if (lockedUntil) {
+            await this.userRepo.update(id, { lockedUntil });
+        }
+        return { failedAttempts, lockedUntil };
+    }
+
+    private async revokeUserSessions(userId: string, reason: string): Promise<void> {
+        const now = new Date();
+        if (typeof this.dataSource?.getRepository === 'function') {
+            await this.dataSource.getRepository(RefreshToken).update(
+                { userId, revokedAt: IsNull() },
+                { revokedAt: now, revokedReason: reason },
+            );
+        }
+        await this.invalidateUserRbacCache(userId);
+    }
+
+    private async invalidateUserRbacCache(userId: string): Promise<void> {
+        await Promise.allSettled([
+            typeof this.cache?.delByPattern === 'function'
+                ? this.cache.delByPattern(`rbac:*:${userId}*`)
+                : Promise.resolve(),
+            this.cache?.del(`rbac:perms:${userId}`),
+            this.cache?.del(`rbac:roles:${userId}`),
+        ]);
     }
 
     private async assertUnique(

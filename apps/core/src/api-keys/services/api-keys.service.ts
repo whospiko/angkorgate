@@ -1,9 +1,12 @@
 import {
+    BadRequestException,
     ForbiddenException,
+    Inject,
     Injectable,
     NotFoundException,
     Optional,
     UnauthorizedException,
+    forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -17,6 +20,7 @@ import {
 } from '../dto/api-key-response.dto';
 import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { TenantScopeService } from '../../tenants/tenant-scope.service';
+import { RbacService } from '../../rbac/services/rbac.service';
 import {
     EXPOSED_RESOURCE_SCHEMAS,
     matchExposedResourceEndpoint,
@@ -39,7 +43,33 @@ export class ApiKeysService {
         private readonly repo: Repository<ApiKey>,
         @Optional()
         private readonly tenantScope?: TenantScopeService,
+        @Optional()
+        @Inject(forwardRef(() => RbacService))
+        private readonly rbac?: RbacService,
     ) { }
+
+    private async assertRequestedPermissionsAllowed(
+        requested: string[],
+        actor?: ActorRequestContext,
+    ): Promise<void> {
+        if (!actor || requested.length === 0) return;
+        if (!actor.userId) {
+            throw new ForbiddenException(
+                'Authenticated actor user ID is required to assign API key permissions',
+            );
+        }
+        if (actor.roles?.includes('SUPER_ADMIN')) return;
+        if (!this.rbac) {
+            throw new ForbiddenException('Permission validation service unavailable');
+        }
+        const actorPerms = new Set(await this.rbac.getUserPermissions(actor.userId));
+        const missing = requested.filter((p) => !actorPerms.has(p));
+        if (missing.length > 0) {
+            throw new ForbiddenException(
+                `Cannot assign permission(s) you do not hold: ${missing.join(', ')}`,
+            );
+        }
+    }
 
     private async assertKeyAccess(key: ApiKey, actor?: ActorRequestContext): Promise<void> {
         if (!actor || !this.tenantScope) return;
@@ -50,7 +80,10 @@ export class ApiKeysService {
             }
             return;
         }
-        if (scope.tenant && key.tenantId && key.tenantId !== scope.tenant.id) {
+        if (!key.tenantId) {
+            throw new ForbiddenException('Global API keys can only be accessed by platform administrators');
+        }
+        if (scope.tenant && key.tenantId !== scope.tenant.id) {
             throw new ForbiddenException('API key belongs to another workspace');
         }
         if (key.appCode && !scope.accessibleAppCodes?.includes(key.appCode)) {
@@ -109,6 +142,7 @@ export class ApiKeysService {
         const allowedEndpoints = dto.allowedEndpoints || {};
 
         const permissions = dto.permissions || ['user:read'];
+        await this.assertRequestedPermissionsAllowed(permissions, actor);
 
         const apiKey = this.repo.create({
             name: dto.name,
@@ -183,6 +217,13 @@ export class ApiKeysService {
         if (!key) throw new NotFoundException(`API key with ID ${id} not found`);
         await this.assertKeyAccess(key, actor);
 
+        if (key.status === 'REVOKED' && dto.status !== undefined && dto.status !== 'REVOKED') {
+            throw new BadRequestException('Revoked API keys cannot be reactivated');
+        }
+        if (dto.permissions !== undefined) {
+            await this.assertRequestedPermissionsAllowed(dto.permissions, actor);
+        }
+
         if (dto.name !== undefined) key.name = dto.name;
         if (dto.status !== undefined) key.status = dto.status;
         if (dto.allowedResources !== undefined) key.allowedResources = dto.allowedResources;
@@ -234,6 +275,10 @@ export class ApiKeysService {
 
         if (key.status !== 'ACTIVE') {
             throw new UnauthorizedException(`API key is ${key.status.toLowerCase()}`);
+        }
+
+        if (!key.user || !key.user.isActive || key.user.deletedAt != null) {
+            throw new UnauthorizedException('API key owner account is inactive or deleted');
         }
 
         if (key.expiresAt && new Date(key.expiresAt).getTime() < Date.now()) {

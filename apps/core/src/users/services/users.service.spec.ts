@@ -1,18 +1,23 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
+import * as bcrypt from 'bcrypt';
 import { User } from '../entities/user.entity';
+import { RefreshToken } from '../../auth/entities/refresh-token.entity';
 import { createMockRepository } from '../../../test/mocks/repository.mock';
 import { UsersService } from './users.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { UserAppAccessService } from '../../apps/user-app-access.service';
 import { TenantScopeService } from '../../tenants/tenant-scope.service';
 import { TenantsService } from '../../tenants/tenants.service';
+import { CacheService } from '../../cache/cache.service';
 
 describe('UsersService', () => {
     let service: UsersService;
     let repo: ReturnType<typeof createMockRepository>;
+    let refreshRepo: ReturnType<typeof createMockRepository>;
+    let cacheService: { del: jest.Mock; delByPattern: jest.Mock };
     let mockDataSource: any;
     let appAccessService: { validateAppCodes: jest.Mock; setUserApps: jest.Mock };
     let tenantScopeService: {
@@ -33,7 +38,13 @@ describe('UsersService', () => {
 
     beforeEach(async () => {
         repo = createMockRepository<User>();
+        refreshRepo = createMockRepository<RefreshToken>();
+        cacheService = {
+            del: jest.fn().mockResolvedValue(undefined),
+            delByPattern: jest.fn().mockResolvedValue(undefined),
+        };
         mockDataSource = {
+            getRepository: jest.fn((entity) => (entity === RefreshToken ? refreshRepo : repo)),
             transaction: jest.fn().mockImplementation(async (cb) => {
                 const manager = {
                     query: jest.fn().mockResolvedValue([]),
@@ -91,6 +102,7 @@ describe('UsersService', () => {
                 { provide: UserAppAccessService, useValue: appAccessService },
                 { provide: TenantScopeService, useValue: tenantScopeService },
                 { provide: TenantsService, useValue: tenantsService },
+                { provide: CacheService, useValue: cacheService },
             ],
         }).compile();
 
@@ -98,7 +110,7 @@ describe('UsersService', () => {
     });
 
     describe('create', () => {
-        it('creates a user with hashed password passed through', async () => {
+        it('always bcrypt-hashes password even when it contains "hash" or starts with "$2"', async () => {
             const dto = { email: 'a@b.com', password: 'hashed-value' };
             repo.findOne.mockResolvedValue(null);
             repo.create.mockImplementation((d) => d);
@@ -106,16 +118,21 @@ describe('UsersService', () => {
 
             const result = await service.create(dto);
 
-            expect(repo.save).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    email: 'a@b.com',
-                    passwordHash: 'hashed-value',
-                    isActive: true,
-                }),
-            );
+            const savedArg = repo.save.mock.calls[0][0];
+            expect(savedArg.email).toBe('a@b.com');
+            expect(savedArg.isActive).toBe(true);
+            expect(savedArg.passwordHash).not.toBe('hashed-value');
+            expect(savedArg.passwordHash).toMatch(/^\$2[aby]\$12\$/);
+            expect(await bcrypt.compare('hashed-value', savedArg.passwordHash)).toBe(true);
             expect(result.id).toBe('u1');
             expect(result).not.toHaveProperty('passwordHash');
             expect(result.avatarUrl).toMatch(/\/auth\/avatars\/cute\/.+\.svg$/);
+
+            repo.save.mockClear();
+            await service.create({ email: 'b@b.com', password: '$2b$12$spoofedplaintext' });
+            const secondSaved = repo.save.mock.calls[0][0];
+            expect(secondSaved.passwordHash).not.toBe('$2b$12$spoofedplaintext');
+            expect(await bcrypt.compare('$2b$12$spoofedplaintext', secondSaved.passwordHash)).toBe(true);
         });
 
         it('assigns distinct cute default avatars across newly created users', async () => {
@@ -349,6 +366,64 @@ describe('UsersService', () => {
                     { userId: 'admin-1', roles: ['SUPER_ADMIN'], tenantRef: 'tenant-a' },
                 ),
             ).rejects.toThrow(BadRequestException);
+        });
+    });
+
+    describe('lifecycle session revocation hardening', () => {
+        it('revokes refresh tokens and invalidates RBAC cache on adminResetPassword', async () => {
+            repo.findOne.mockResolvedValue({ id: 'u1', email: 'a@b.com', isActive: true });
+            repo.update.mockResolvedValue({ affected: 1 });
+            refreshRepo.update.mockResolvedValue({ affected: 2 });
+
+            await service.adminResetPassword('u1', 'NewStrongPass!2026', true);
+
+            expect(refreshRepo.update).toHaveBeenCalledWith(
+                { userId: 'u1', revokedAt: IsNull() },
+                expect.objectContaining({ revokedReason: 'password_reset' }),
+            );
+            expect(cacheService.delByPattern).toHaveBeenCalledWith('rbac:*:u1*');
+        });
+
+        it('revokes refresh tokens and invalidates RBAC cache on setActive(false)', async () => {
+            repo.findOne.mockResolvedValue({ id: 'u1', email: 'a@b.com', isActive: true });
+            repo.update.mockResolvedValue({ affected: 1 });
+            refreshRepo.update.mockResolvedValue({ affected: 1 });
+
+            await service.setActive('u1', false);
+
+            expect(refreshRepo.update).toHaveBeenCalledWith(
+                { userId: 'u1', revokedAt: IsNull() },
+                expect.objectContaining({ revokedReason: 'user_deactivated' }),
+            );
+            expect(cacheService.delByPattern).toHaveBeenCalledWith('rbac:*:u1*');
+        });
+
+        it('resets isEmailVerified and revokes refresh tokens when email changes in update()', async () => {
+            repo.findOne.mockResolvedValue({
+                id: 'u1',
+                email: 'old@b.com',
+                isEmailVerified: true,
+                isActive: true,
+            });
+            repo.createQueryBuilder.mockReturnValue({
+                where: jest.fn().mockReturnThis(),
+                andWhere: jest.fn().mockReturnThis(),
+                getExists: jest.fn().mockResolvedValue(false),
+            });
+            repo.save.mockImplementation(async (u) => u);
+            refreshRepo.update.mockResolvedValue({ affected: 1 });
+
+            const updated = await service.update('u1', {
+                email: 'new@b.com',
+                isEmailVerified: true,
+            });
+
+            expect(updated.email).toBe('new@b.com');
+            expect(updated.isEmailVerified).toBe(false);
+            expect(refreshRepo.update).toHaveBeenCalledWith(
+                { userId: 'u1', revokedAt: IsNull() },
+                expect.objectContaining({ revokedReason: 'email_changed' }),
+            );
         });
     });
 });

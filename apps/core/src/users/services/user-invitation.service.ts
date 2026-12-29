@@ -1,6 +1,7 @@
 import {
     BadRequestException,
     ConflictException,
+    ForbiddenException,
     Injectable,
     Optional,
 } from '@nestjs/common';
@@ -65,6 +66,35 @@ export class UserInvitationService {
         const scope = actor && this.tenantScope
             ? await this.tenantScope.resolveScope(actor)
             : null;
+
+        if (dto.roles && dto.roles.length > 0 && actor) {
+            if (actor.apiKey) {
+                const keyHasRoleWrite = Boolean(actor.apiKey.permissions?.includes('role:write'));
+                const ownerHasRoleWrite = actor.userId
+                    ? await this.rbacService.hasPermission(actor.userId, 'role:write')
+                    : false;
+                if (!keyHasRoleWrite || (actor.userId && !ownerHasRoleWrite)) {
+                    throw new ForbiddenException(
+                        'Missing role:write permission to assign roles during invitation',
+                    );
+                }
+            } else if (actor.userId && (!scope || !scope.isPlatformAdmin)) {
+                const isActorPlatformAdmin = Boolean(
+                    actor.roles?.includes('SUPER_ADMIN') || actor.roles?.includes('ADMIN'),
+                );
+                if (!isActorPlatformAdmin) {
+                    const canAssignRoles = await this.rbacService.hasPermission(
+                        actor.userId,
+                        'role:write',
+                    );
+                    if (!canAssignRoles) {
+                        throw new ForbiddenException(
+                            'Missing role:write permission to assign roles during invitation',
+                        );
+                    }
+                }
+            }
+        }
 
         if (scope && this.tenantScope) {
             if (dto.roles && dto.roles.length > 0) {
