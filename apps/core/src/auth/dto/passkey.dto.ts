@@ -6,11 +6,6 @@ export class PasskeyRegisterOptionsDto {
     @IsOptional()
     @IsString()
     userDisplayName?: string;
-
-    @ApiPropertyOptional({ description: 'Optional target user ID if registering on behalf of a specific user' })
-    @IsOptional()
-    @IsString()
-    targetUserId?: string;
 }
 
 export class PasskeyVerifyRegistrationDto {
@@ -24,11 +19,6 @@ export class PasskeyVerifyRegistrationDto {
     @IsString()
     @MaxLength(128)
     friendlyName?: string;
-
-    @ApiPropertyOptional({ description: 'Optional target user ID if registering on behalf of a specific user' })
-    @IsOptional()
-    @IsString()
-    targetUserId?: string;
 }
 
 export class PasskeyAuthOptionsDto {

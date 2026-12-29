@@ -336,4 +336,20 @@ describe('AuthService - Configurable App-Scoped Self-Registration', () => {
             ),
         ).rejects.toThrow('Self-registration is disabled at workspace level for "Sokha Labs"');
     });
+
+    it('rejects mismatched dto.appCode when explicitAppContext is already set', async () => {
+        await expect(
+            service.registerCustomer(
+                {
+                    email: 'attacker@example.com',
+                    password: 'Str0ngPass!2026',
+                    fullName: 'Attacker',
+                    appCode: 'other-app',
+                },
+                {},
+                { id: 'app-ctx', appCode: 'expected-app' } as AppSetting,
+            ),
+        ).rejects.toThrow(ForbiddenException);
+        expect(users.create).not.toHaveBeenCalled();
+    });
 });

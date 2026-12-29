@@ -4,6 +4,7 @@ import {
     Injectable,
     Logger,
     NotFoundException,
+    Optional,
     UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -20,14 +21,17 @@ import { EncryptionService } from './encryption.service';
 import { MfaSetupResponseDto } from '../dto/mfa-response.dto';
 import { UsersService } from '../../users/services/users.service';
 import { AuditService } from '../../audit/services/audit.service';
+import { CacheService } from '../../cache/cache.service';
 
 const BCRYPT_ROUNDS = 10;
 const BACKUP_CODE_COUNT = 10;
 const BACKUP_CODE_LENGTH = 10;
+const TOTP_REPLAY_TTL_SECONDS = 90;
 
 @Injectable()
 export class MfaService {
     private readonly logger = new Logger(MfaService.name);
+    private readonly usedTotpFallback = new Map<string, number>();
 
     constructor(
         @InjectRepository(UserMfa)
@@ -38,7 +42,27 @@ export class MfaService {
         private readonly users: UsersService,
         private readonly audit: AuditService,
         private readonly config: ConfigService,
+        @Optional() private readonly cache?: CacheService,
     ) { }
+
+    /**
+     * Atomically marks a TOTP code as used for the validity window (90s) to block replay.
+     * Returns true if newly claimed, false if already used recently.
+     */
+    private async claimTotpCode(userId: string, code: string): Promise<boolean> {
+        const key = `mfa:totp_used:${userId}:${code}`;
+        if (this.cache) {
+            return this.cache.setIfNotExists(key, true, TOTP_REPLAY_TTL_SECONDS);
+        }
+        const now = Date.now();
+        for (const [k, exp] of this.usedTotpFallback.entries()) {
+            if (exp <= now) this.usedTotpFallback.delete(k);
+        }
+        const existingExp = this.usedTotpFallback.get(key);
+        if (existingExp && existingExp > now) return false;
+        this.usedTotpFallback.set(key, now + TOTP_REPLAY_TTL_SECONDS * 1000);
+        return true;
+    }
 
     /** Check if MFA is enabled for user */
     async isEnabled(userId: string): Promise<boolean> {
@@ -91,7 +115,13 @@ export class MfaService {
         const secret = generateSecret();
         const encrypted = this.encryption.encrypt(secret);
 
-        const otpauthUrl = generateURI({ issuer: 'ClinicAuth', label: user.email, secret });
+        const issuer =
+            this.config.get<string>('MFA_ISSUER') ||
+            this.config.get<string>('WEBAUTHN_RP_NAME') ||
+            process.env.MFA_ISSUER ||
+            process.env.WEBAUTHN_RP_NAME ||
+            'AngkorGate';
+        const otpauthUrl = generateURI({ issuer, label: user.email, secret });
 
         // Save (or overwrite previous unverified attempt)
         if (existing) {
@@ -147,6 +177,7 @@ export class MfaService {
         if (!valid) {
             throw new UnauthorizedException('Invalid code');
         }
+        await this.claimTotpCode(userId, code);
 
         mfa.isEnabled = true;
         mfa.enabledAt = new Date();
@@ -224,6 +255,10 @@ export class MfaService {
                 const result = await verify({ secret, token: code });
                 const valid = result.valid;
                 if (valid) {
+                    const claimed = await this.claimTotpCode(userId, code);
+                    if (!claimed) {
+                        return { valid: false, method: null, remaining };
+                    }
                     mfa.lastUsedAt = new Date();
                     await this.mfaRepo.save(mfa);
                     return { valid: true, method: 'totp', remaining };
@@ -244,15 +279,20 @@ export class MfaService {
 
             for (const candidate of candidates) {
                 if (await bcrypt.compare(code.toUpperCase(), candidate.codeHash)) {
-                    candidate.usedAt = new Date();
-                    await this.backupRepo.save(candidate);
+                    const consumed = await this.backupRepo.update(
+                        { id: candidate.id, usedAt: IsNull() },
+                        { usedAt: new Date() },
+                    );
+                    if (!consumed?.affected) {
+                        return { valid: false, method: null, remaining };
+                    }
                     mfa.lastUsedAt = new Date();
                     await this.mfaRepo.save(mfa);
 
                     return {
                         valid: true,
                         method: 'backup_code',
-                        remaining: remaining - 1,
+                        remaining: Math.max(0, remaining - 1),
                     };
                 }
             }

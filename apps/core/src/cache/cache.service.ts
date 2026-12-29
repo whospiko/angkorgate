@@ -163,6 +163,41 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
     }
 
     /**
+     * Atomically set a value only if the key does not currently exist (Redis SET ... EX ... NX).
+     * Returns true if the key was newly created, false if it already existed.
+     */
+    async setIfNotExists<T>(key: string, value: T, ttlSeconds?: number): Promise<boolean> {
+        const fullKey = this.formatKey(key);
+        const ttl = ttlSeconds !== undefined ? ttlSeconds : this.defaultTtl;
+        const serialized = JSON.stringify(value);
+        const expiresAt = ttl > 0 ? Date.now() + ttl * 1000 : null;
+
+        if (this.isRedisConnected && this.redisClient) {
+            try {
+                const res =
+                    ttl > 0
+                        ? await this.redisClient.set(fullKey, serialized, 'EX', ttl, 'NX')
+                        : await this.redisClient.set(fullKey, serialized, 'NX');
+                if (res === 'OK') {
+                    this.memoryCache.set(fullKey, { value: serialized, expiresAt });
+                    return true;
+                }
+                return false;
+            } catch (err) {
+                this.logger.warn(`Redis SET NX error for "${key}": ${(err as Error).message}`);
+            }
+        }
+
+        // In-memory atomic check-and-set fallback
+        const existing = this.memoryCache.get(fullKey);
+        if (existing && (existing.expiresAt === null || Date.now() <= existing.expiresAt)) {
+            return false;
+        }
+        this.memoryCache.set(fullKey, { value: serialized, expiresAt });
+        return true;
+    }
+
+    /**
      * Delete a cached value by key.
      */
     async del(key: string): Promise<void> {

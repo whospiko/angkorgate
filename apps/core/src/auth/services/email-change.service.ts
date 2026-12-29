@@ -7,6 +7,7 @@ import {
     Injectable,
     Logger,
     NotFoundException,
+    Optional,
     UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -23,6 +24,7 @@ import { emailChangeAlertTemplate } from '../templates/email-change-alert.templa
 import { emailChangeConfirmTemplate } from '../templates/email-change-confirm.template';
 import { AuthService } from './auth.service';
 import { RefreshToken } from '../entities/refresh-token.entity';
+import { CacheService } from '../../cache/cache.service';
 import { generateSecureToken, hashSha256 } from '../../common/utils/crypto.util';
 import { emailToDisplayName } from '../../common/utils/string.util';
 
@@ -52,6 +54,8 @@ export class EmailChangeService {
         private readonly config: ConfigService,
         @InjectRepository(RefreshToken)
         private readonly refreshRepo: Repository<RefreshToken>,
+        @Optional()
+        private readonly cache?: CacheService,
     ) { }
 
     /** Initiate email change request */
@@ -212,11 +216,53 @@ export class EmailChangeService {
         // Apply the change
         await this.users.updateEmail(record.userId, record.newEmail);
 
-        // 🔒 Revoke all sessions directly — no circular dependency
+        // 🔒 Revoke all sessions directly — DB + Redis family cache
+        const now = new Date();
+        const activeTokens =
+            (await this.refreshRepo.find({
+                where: { userId: record.userId, revokedAt: IsNull() },
+            })) ?? [];
+
         await this.refreshRepo.update(
             { userId: record.userId, revokedAt: IsNull() },
-            { revokedAt: new Date(), revokedReason: 'email_changed' },
+            { revokedAt: now, revokedReason: 'email_changed' },
         );
+
+        if (this.cache && activeTokens.length > 0) {
+            const parsedRefreshTtl = parseInt(
+                this.config.get<string>('JWT_REFRESH_TTL') ?? '',
+                10,
+            );
+            const refreshTtl =
+                Number.isFinite(parsedRefreshTtl) && parsedRefreshTtl > 0
+                    ? parsedRefreshTtl
+                    : 15552000;
+            const familyIds = Array.from(
+                new Set(activeTokens.map((t) => t.familyId ?? t.id)),
+            );
+            await Promise.all(
+                familyIds.map(async (fid) => {
+                    const key = `auth:rt:family:${fid}`;
+                    const existing = await this.cache!.get<{
+                        currentTokenHash?: string;
+                        lastActiveAt?: string;
+                    }>(key);
+                    await this.cache!.set(
+                        key,
+                        {
+                            familyId: fid,
+                            userId: record.userId,
+                            currentTokenHash: existing?.currentTokenHash ?? '',
+                            revoked: true,
+                            revokedReason: 'email_changed',
+                            revokedAt: now.toISOString(),
+                            lastActiveAt: existing?.lastActiveAt ?? now.toISOString(),
+                        },
+                        refreshTtl,
+                    );
+                }),
+            );
+        }
 
         void this.audit.log({
             actorId: record.userId,

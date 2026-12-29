@@ -10,6 +10,7 @@ import { createMockRepository } from '../../../test/mocks/repository.mock';
 import * as bcrypt from 'bcrypt';
 import { UsersService } from '../../users/services/users.service';
 import { AuditService } from '../../audit/services/audit.service';
+import { CacheService } from '../../cache/cache.service';
 
 describe('MfaService', () => {
     let service: MfaService;
@@ -90,6 +91,53 @@ describe('MfaService', () => {
             mfaRepo.findOne.mockResolvedValue(null);
             const result = await service.verifyCodeOrBackup('u1', '123456');
             expect(result.valid).toBe(false);
+        });
+
+        it('blocks replaying the same backup code when atomic update affects 0 rows', async () => {
+            const hash = await bcrypt.hash('ABCD2345EF', 4);
+            mfaRepo.findOne.mockResolvedValue({
+                id: 'm1',
+                userId: 'u1',
+                isEnabled: true,
+                secretEncrypted: 'enc(secret)',
+            } as never);
+            backupRepo.count.mockResolvedValue(1);
+            backupRepo.find.mockResolvedValue([
+                { id: 'b1', userId: 'u1', codeHash: hash, usedAt: null },
+            ] as never);
+            backupRepo.update
+                .mockResolvedValueOnce({ affected: 1 } as never)
+                .mockResolvedValueOnce({ affected: 0 } as never);
+
+            const first = await service.verifyCodeOrBackup('u1', 'ABCD2345EF');
+            expect(first).toEqual({ valid: true, method: 'backup_code', remaining: 0 });
+
+            const second = await service.verifyCodeOrBackup('u1', 'ABCD2345EF');
+            expect(second.valid).toBe(false);
+        });
+
+        it('delegates TOTP replay protection atomically to CacheService.setIfNotExists', async () => {
+            const setIfNotExists = jest
+                .fn()
+                .mockResolvedValueOnce(true)
+                .mockResolvedValueOnce(false);
+            const cacheMock = { setIfNotExists } as unknown as CacheService;
+            const mfaWithCache = new MfaService(
+                mfaRepo as any,
+                backupRepo as any,
+                encryption,
+                users as any,
+                { log: jest.fn() } as any,
+                { get: jest.fn() } as any,
+                cacheMock,
+            );
+
+            const first = await (mfaWithCache as any).claimTotpCode('u1', '123456');
+            const second = await (mfaWithCache as any).claimTotpCode('u1', '123456');
+
+            expect(first).toBe(true);
+            expect(second).toBe(false);
+            expect(setIfNotExists).toHaveBeenCalledWith('mfa:totp_used:u1:123456', true, 90);
         });
     });
 });

@@ -26,6 +26,7 @@ import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
 import { Audit } from '../../audit/decorators/audit.decorator';
 import { UsersService } from '../../users/services/users.service';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import {
     RevokeOtherSessionsDto,
     RevokeSessionsResultDto,
@@ -55,8 +56,9 @@ export class UserSessionsController {
     async listUserSessions(
         @Param('id', ParseUUIDPipe) id: string,
         @Query('currentRefreshToken') currentRefreshToken?: string,
+        @ActorScope() actor?: ActorRequestContext,
     ): Promise<SessionResponseDto[]> {
-        await this.usersService.findByIdOrFail(id);
+        await this.usersService.findByIdOrFail(id, actor);
         return this.authService.listSessions(id, currentRefreshToken);
     }
 
@@ -74,8 +76,9 @@ export class UserSessionsController {
     async revokeOtherUserSessions(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() dto: RevokeOtherSessionsDto,
+        @ActorScope() actor?: ActorRequestContext,
     ): Promise<RevokeSessionsResultDto> {
-        await this.usersService.findByIdOrFail(id);
+        await this.usersService.findByIdOrFail(id, actor);
         return this.authService.revokeOtherSessions(id, dto);
     }
 
@@ -91,8 +94,9 @@ export class UserSessionsController {
     @ApiResponse({ status: 404, description: 'User not found' })
     async revokeAllUserSessions(
         @Param('id', ParseUUIDPipe) id: string,
+        @ActorScope() actor?: ActorRequestContext,
     ): Promise<RevokeSessionsResultDto> {
-        await this.usersService.findByIdOrFail(id);
+        await this.usersService.findByIdOrFail(id, actor);
         return this.authService.logoutAll(id, 'admin_revoked_all');
     }
 
@@ -110,8 +114,9 @@ export class UserSessionsController {
     async revokeUserSession(
         @Param('id', ParseUUIDPipe) id: string,
         @Param('sessionId', ParseUUIDPipe) sessionId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ): Promise<void> {
-        await this.usersService.findByIdOrFail(id);
+        await this.usersService.findByIdOrFail(id, actor);
         return this.authService.revokeSession(id, sessionId, 'admin_revoked');
     }
 }

@@ -62,6 +62,7 @@ describe('PasswordlessService', () => {
     beforeEach(async () => {
         tokenRepo = createMockRepository();
         tokenRepo.create.mockImplementation((entity: any) => entity);
+        tokenRepo.update.mockResolvedValue({ affected: 1 });
         attemptRepo = createMockRepository();
         attemptRepo.create.mockImplementation((entity: any) => entity);
 
@@ -365,8 +366,13 @@ describe('PasswordlessService', () => {
                 ),
             ).rejects.toThrow(UnauthorizedException);
 
-            expect(record.attempts).toBe(5);
-            expect(record.usedAt).toBeInstanceOf(Date);
+            expect(tokenRepo.update).toHaveBeenCalledWith(
+                { id: 'otp-1', usedAt: expect.anything() },
+                expect.objectContaining({
+                    attempts: expect.any(Function),
+                    usedAt: expect.any(Date),
+                }),
+            );
         });
 
         it('rejects disabled user on verification', async () => {

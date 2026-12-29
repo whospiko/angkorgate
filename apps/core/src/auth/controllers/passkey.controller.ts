@@ -32,11 +32,16 @@ import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { PermissionsGuard } from '../../rbac/guards/permissions.guard';
 import { Permissions } from '../../rbac/decorators/permissions.decorator';
+import { ActorScope, type ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
+import { TenantScopeService } from '../../tenants/tenant-scope.service';
 
 @ApiTags('Passkeys & WebAuthn (FIDO2 / Biometrics)')
 @Controller('auth/passkey')
 export class PasskeyController {
-    constructor(private readonly passkeyService: PasskeyService) { }
+    constructor(
+        private readonly passkeyService: PasskeyService,
+        private readonly tenantScope: TenantScopeService,
+    ) { }
 
     /**
      * 1. Register Passkey: Generate Registration Options
@@ -53,10 +58,9 @@ export class PasskeyController {
         @Body() dto: PasskeyRegisterOptionsDto,
         @Req() req: Request,
     ) {
-        const effectiveUserId = dto.targetUserId || userId;
         const origin = (req.headers.origin as string) || (req.headers.referer as string);
         const host = req.headers.host;
-        return this.passkeyService.generateRegistrationOptions(effectiveUserId, origin, host, dto.userDisplayName);
+        return this.passkeyService.generateRegistrationOptions(userId, origin, host, dto.userDisplayName);
     }
 
     /**
@@ -75,12 +79,11 @@ export class PasskeyController {
         @Body() dto: PasskeyVerifyRegistrationDto,
         @Req() req: Request,
     ) {
-        const effectiveUserId = dto.targetUserId || userId;
         const origin = (req.headers.origin as string) || (req.headers.referer as string);
         const host = req.headers.host;
 
         return this.passkeyService.verifyRegistration(
-            effectiveUserId,
+            userId,
             dto.response,
             dto.friendlyName,
             origin,
@@ -186,7 +189,12 @@ export class PasskeyController {
     @ApiOperation({ summary: 'Admin: List registered passkeys for a given user ID' })
     @ApiParam({ name: 'userId', description: 'Target user UUID' })
     @ApiResponse({ status: 200, description: 'List of user passkeys' })
-    async adminListPasskeys(@Param('userId') targetUserId: string) {
+    async adminListPasskeys(
+        @Param('userId') targetUserId: string,
+        @ActorScope() actor?: ActorRequestContext,
+    ) {
+        const scope = await this.tenantScope.resolveScope(actor);
+        await this.tenantScope.assertUserManageAccess(scope, targetUserId);
         return this.passkeyService.adminListUserPasskeys(targetUserId);
     }
 
@@ -205,7 +213,10 @@ export class PasskeyController {
         @CurrentUser('id') adminId: string,
         @Param('userId') targetUserId: string,
         @Param('passkeyId') passkeyId: string,
+        @ActorScope() actor?: ActorRequestContext,
     ) {
+        const scope = await this.tenantScope.resolveScope(actor);
+        await this.tenantScope.assertUserManageAccess(scope, targetUserId);
         return this.passkeyService.adminDeleteUserPasskey(targetUserId, passkeyId, adminId);
     }
 }

@@ -118,6 +118,64 @@ export class AuthService {
         return bcrypt.hash(plain, BCRYPT_ROUNDS);
     }
 
+    async recordLoginAttempt(
+        identifier: string,
+        success: boolean,
+        userId: string | null,
+        reason?: string,
+        ctx: LoginContext = {},
+    ): Promise<void> {
+        await this.attemptRepo.save(
+            this.attemptRepo.create({
+                userId,
+                emailPhone: identifier,
+                success,
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            }),
+        );
+        this.telegramAlerts?.notifyLogin({
+            outcome: success ? 'success' : 'failure',
+            method: 'Password',
+            identifier,
+            userId,
+            reason,
+            ipAddress: ctx.ip ?? null,
+            userAgent: ctx.userAgent ?? null,
+        });
+    }
+
+    async recordFailedLoginAttempt(
+        user: { id: string; failedAttempts?: number | null },
+        identifier: string,
+        reason: string,
+        ctx: LoginContext = {},
+    ): Promise<{ failedAttempts: number; lockedUntil: Date | null }> {
+        const result =
+            typeof this.users.recordFailedAttemptAtomic === 'function'
+                ? await this.users.recordFailedAttemptAtomic(user.id, MAX_FAILED_ATTEMPTS, LOCK_MINUTES)
+                : await (async () => {
+                      const failedAttempts = (user.failedAttempts ?? 0) + 1;
+                      const lockedUntil =
+                          failedAttempts >= MAX_FAILED_ATTEMPTS
+                              ? new Date(Date.now() + LOCK_MINUTES * 60_000)
+                              : null;
+                      await this.users.setFailedAttempts(user.id, failedAttempts, lockedUntil);
+                      return { failedAttempts, lockedUntil };
+                  })();
+
+        await this.recordLoginAttempt(
+            identifier,
+            false,
+            user.id,
+            result.lockedUntil
+                ? `${reason} — account locked (${result.failedAttempts}/${MAX_FAILED_ATTEMPTS})`
+                : `${reason} (attempt ${result.failedAttempts}/${MAX_FAILED_ATTEMPTS})`,
+            ctx,
+        );
+        return result;
+    }
+
     async verifyPassword(plain: string, hash: string): Promise<boolean> {
         return bcrypt.compare(plain, hash);
     }
@@ -181,19 +239,11 @@ export class AuthService {
         // 3. Verify password
         const ok = await this.verifyPassword(dto.password, record.passwordHash);
         if (!ok) {
-            const failed = record.failedAttempts + 1;
-            const lockedUntil =
-                failed >= MAX_FAILED_ATTEMPTS
-                    ? new Date(Date.now() + LOCK_MINUTES * 60_000)
-                    : null;
-
-            await this.users.setFailedAttempts(record.id, failed, lockedUntil);
-            await audit(
-                false,
-                record.id,
-                lockedUntil
-                    ? `Invalid password — account locked (${failed}/${MAX_FAILED_ATTEMPTS})`
-                    : `Invalid password (attempt ${failed}/${MAX_FAILED_ATTEMPTS})`,
+            await this.recordFailedLoginAttempt(
+                record,
+                identifier,
+                'Invalid password',
+                ctx,
             );
             throw new UnauthorizedException('Invalid credentials');
         }
@@ -220,9 +270,7 @@ export class AuthService {
                 },
             );
 
-            // Clear lockout so they can proceed to MFA; don't touch lastLogin yet
-            await this.users.setFailedAttempts(record.id, 0, null);
-
+            // Do NOT reset failedAttempts here; only clear after MFA succeeds in completeMfaLogin()
             void this.audit.log({
                 actorId: record.id,
                 action: 'auth.login.mfa_challenge_issued',
@@ -262,14 +310,34 @@ export class AuthService {
         code: string,
         ctx: LoginContext,
     ): Promise<AuthResponseDto> {
+        const record = await this.users.findByIdOrFail(userId);
+        if (record.lockedUntil && record.lockedUntil > new Date()) {
+            await this.recordLoginAttempt(
+                record.email ?? record.phone ?? userId,
+                false,
+                userId,
+                `Account locked until ${record.lockedUntil.toISOString()}`,
+                ctx,
+            );
+            throw new ForbiddenException(
+                `Account locked until ${record.lockedUntil.toISOString()}`,
+            );
+        }
+
         const result = await this.mfa.verifyCodeOrBackup(userId, code);
 
         if (!result.valid) {
-            // Count as a failed login attempt (security: prevent brute force on MFA)
-            const record = await this.users.findByIdOrFail(userId);
-            const failed = (record as any).failedAttempts ?? 0;
-            // You may want a separate counter for MFA failures — for now reuse failed_attempts
-            await this.users.setFailedAttempts(userId, failed + 1, null);
+            // Atomic increment + lockout enforcement on MFA brute-force failures
+            const identifier =
+                (record as { email?: string; phone?: string }).email ??
+                (record as { phone?: string }).phone ??
+                userId;
+            await this.recordFailedLoginAttempt(
+                record,
+                identifier,
+                'Invalid MFA code',
+                ctx,
+            );
 
             void this.audit.log({
                 actorId: userId,
@@ -281,9 +349,7 @@ export class AuthService {
             this.telegramAlerts?.notifyLogin({
                 outcome: 'failure',
                 method: 'MFA',
-                identifier: (record as { email?: string; phone?: string }).email ??
-                    (record as { phone?: string }).phone ??
-                    userId,
+                identifier,
                 userId,
                 reason: 'Invalid MFA code',
                 ipAddress: ctx.ip ?? null,
@@ -458,13 +524,13 @@ export class AuthService {
         } & Partial<AuthResponseDto>
     > {
         const requestedAppCode = dto.appCode?.trim() || null;
-        const effectiveAppCode = requestedAppCode || explicitAppContext?.appCode || null;
-        const preloadedApp =
-            requestedAppCode && explicitAppContext?.appCode === requestedAppCode
-                ? explicitAppContext
-                : !requestedAppCode
-                  ? explicitAppContext ?? null
-                  : null;
+        if (explicitAppContext && requestedAppCode && requestedAppCode !== explicitAppContext.appCode) {
+            throw new ForbiddenException(
+                'Registration appCode does not match the active application context',
+            );
+        }
+        const effectiveAppCode = explicitAppContext?.appCode || requestedAppCode || null;
+        const preloadedApp = explicitAppContext ?? null;
 
         const policy = await this.resolveRegistrationPolicy(
             effectiveAppCode,
@@ -955,7 +1021,13 @@ export class AuthService {
         });
     }
 
-    async sendVerificationSms(userId: string, phone: string): Promise<void> {
+    async sendVerificationSms(userId: string, _phone: string): Promise<void> {
+        // Invalidate prior unused verification tokens/OTPs before issuing a new one
+        await this.evtRepo.update(
+            { userId, usedAt: IsNull() },
+            { usedAt: new Date() },
+        );
+
         // Generate a 6-digit code, store hashed, compare on verify
         const code = generateNumericOtp(6);
         const tokenHash = this.hashToken(code);
@@ -968,7 +1040,8 @@ export class AuthService {
             }),
         );
 
-        this.logger.log(`SMS verification code for ${phone}: ${code}`);
+        // Never log plaintext OTPs or phone PII
+        this.logger.log(`SMS verification OTP generated for user ${userId} (SMS provider delivery not configured)`);
     }
 
     async verifyEmail(token: string, ctx: LoginContext): Promise<{ message: string }> {
@@ -979,8 +1052,14 @@ export class AuthService {
         if (record.usedAt) throw new BadRequestException('Token already used');
         if (record.expiresAt < new Date()) throw new BadRequestException('Token expired');
 
-        record.usedAt = new Date();
-        await this.evtRepo.save(record);
+        // Atomic conditional consume prevents concurrent replay
+        const consumed = await this.evtRepo.update(
+            { id: record.id, usedAt: IsNull() },
+            { usedAt: new Date() },
+        );
+        if (consumed.affected !== 1) {
+            throw new BadRequestException('Token already used');
+        }
 
         await this.users['setEmailVerified']?.(record.userId, true);
         // ↑ fallback if method not on UsersService yet — see note below
@@ -1111,12 +1190,18 @@ export class AuthService {
         if (record.usedAt) throw new BadRequestException('Token already used');
         if (record.expiresAt < new Date()) throw new BadRequestException('Token expired');
 
+        // Atomic conditional consume before mutating password or revoking sessions
+        const consumed = await this.prtRepo.update(
+            { id: record.id, usedAt: IsNull() },
+            { usedAt: new Date() },
+        );
+        if (consumed.affected !== 1) {
+            throw new BadRequestException('Token already used');
+        }
+
         const passwordHash = await this.hashPassword(newPassword);
         await this.users.setPasswordHash(record.userId, passwordHash);
         await this.users.setFailedAttempts?.(record.userId, 0, null);
-
-        record.usedAt = new Date();
-        await this.prtRepo.save(record);
 
         // Security: revoke all refresh tokens on password reset
         await this.logoutAll(record.userId);

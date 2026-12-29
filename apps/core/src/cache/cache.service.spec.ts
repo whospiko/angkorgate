@@ -132,4 +132,30 @@ describe('CacheService', () => {
             expect(await service.get('k1')).toBeNull();
         });
     });
+
+    describe('setIfNotExists', () => {
+        it('sets only once until TTL expires in memory fallback mode', async () => {
+            const [first, second] = await Promise.all([
+                service.setIfNotExists('totp:u1:123456', true, 0.05),
+                service.setIfNotExists('totp:u1:123456', true, 0.05),
+            ]);
+            expect([first, second].sort()).toEqual([false, true]);
+
+            await new Promise((resolve) => setTimeout(resolve, 60));
+            expect(await service.setIfNotExists('totp:u1:123456', true, 60)).toBe(true);
+        });
+
+        it('uses Redis SET EX NX when Redis client is connected', async () => {
+            const setMock = jest
+                .fn()
+                .mockResolvedValueOnce('OK')
+                .mockResolvedValueOnce(null);
+            (service as any).isRedisConnected = true;
+            (service as any).redisClient = { set: setMock };
+
+            expect(await service.setIfNotExists('totp:u1:999999', true, 90)).toBe(true);
+            expect(await service.setIfNotExists('totp:u1:999999', true, 90)).toBe(false);
+            expect(setMock).toHaveBeenCalledWith('test:totp:u1:999999', 'true', 'EX', 90, 'NX');
+        });
+    });
 });

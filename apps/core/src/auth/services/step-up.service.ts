@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { timingSafeEqual } from 'crypto';
 import { DataSource, Repository } from 'typeorm';
 
 import { AuditService } from '../../audit/services/audit.service';
@@ -71,8 +72,30 @@ export class StepUpService {
         @Optional() private readonly runtimeConfig?: RuntimeConfigService,
     ) { }
 
-    private stepUpKey(userId: string): string {
-        return `auth:step_up:${userId}`;
+    private stepUpKey(userId: string, sessionId?: string): string {
+        return sessionId
+            ? `auth:step_up:${userId}:${sessionId}`
+            : `auth:step_up:${userId}`;
+    }
+
+    private safeCompareHash(a: string, b: string): boolean {
+        const bufA = Buffer.from(a, 'utf8');
+        const bufB = Buffer.from(b, 'utf8');
+        if (bufA.length !== bufB.length) return false;
+        return timingSafeEqual(bufA, bufB);
+    }
+
+    private async assertEmailOtpAllowed(userId: string): Promise<void> {
+        const [hasMfa, passkeyCount] = await Promise.all([
+            this.mfa.isEnabled(userId),
+            this.passkeyRepo.count({ where: { userId } }),
+        ]);
+        const passkeyEnabled = this.runtimeConfig?.getBoolean('WEBAUTHN_ENABLED', false) ?? true;
+        if (hasMfa || (passkeyEnabled && passkeyCount > 0)) {
+            throw new ForbiddenException(
+                'Email OTP step-up is disabled when MFA or a Passkey is enabled. Please verify with your Authenticator or Passkey.',
+            );
+        }
     }
 
     private otpKey(userId: string): string {
@@ -115,17 +138,18 @@ export class StepUpService {
         this.fallbackCache.delete(key);
     }
 
-    async isVerified(userId: string): Promise<{
+    async isVerified(userId: string, sessionId?: string): Promise<{
         verified: boolean;
         expiresAt: string | null;
         method: StepUpVerificationMethod | null;
     }> {
-        const state = await this.cacheGet<StepUpState>(this.stepUpKey(userId));
+        const key = this.stepUpKey(userId, sessionId);
+        const state = await this.cacheGet<StepUpState>(key);
         if (!state || !state.verified) {
             return { verified: false, expiresAt: null, method: null };
         }
         if (new Date(state.expiresAt).getTime() <= Date.now()) {
-            await this.cacheDel(this.stepUpKey(userId));
+            await this.cacheDel(key);
             return { verified: false, expiresAt: null, method: null };
         }
         return {
@@ -138,20 +162,21 @@ export class StepUpService {
     async assertVerified(
         userId: string,
         reason = 'Step-up verification required to reveal sensitive credentials.',
+        sessionId?: string,
     ): Promise<void> {
-        const state = await this.isVerified(userId);
+        const state = await this.isVerified(userId, sessionId);
         if (!state.verified) {
             throw new ForbiddenException(reason);
         }
     }
 
-    async getStatus(userId: string): Promise<StepUpStatusResponse> {
+    async getStatus(userId: string, sessionId?: string): Promise<StepUpStatusResponse> {
         const [user, passwordHash, hasMfa, passkeyCount, sudo] = await Promise.all([
             this.users.findByIdOrFail(userId),
             this.users.getPasswordHashForAuth(userId),
             this.mfa.isEnabled(userId),
             this.passkeyRepo.count({ where: { userId } }),
-            this.isVerified(userId),
+            this.isVerified(userId, sessionId),
         ]);
 
         let oauthProviders: string[] = [];
@@ -188,6 +213,7 @@ export class StepUpService {
         userId: string,
         dto: StepUpVerifyDto,
         ip?: string,
+        sessionId?: string,
     ): Promise<{ verified: boolean; expiresAt: string; method: StepUpVerificationMethod }> {
         if (dto.method === 'password') {
             if (!dto.password) {
@@ -211,7 +237,7 @@ export class StepUpService {
                 });
                 throw new UnauthorizedException('Incorrect password.');
             }
-            return this.grantStepUp(userId, 'password', ip);
+            return this.grantStepUp(userId, 'password', ip, sessionId);
         }
 
         if (dto.method === 'totp') {
@@ -230,10 +256,11 @@ export class StepUpService {
                 });
                 throw new UnauthorizedException('Invalid MFA code.');
             }
-            return this.grantStepUp(userId, 'totp', ip);
+            return this.grantStepUp(userId, 'totp', ip, sessionId);
         }
 
         if (dto.method === 'email_otp') {
+            await this.assertEmailOtpAllowed(userId);
             const code = dto.code?.trim();
             if (!code || !/^\d{6}$/.test(code)) {
                 throw new BadRequestException('A 6-digit email verification code is required.');
@@ -242,15 +269,21 @@ export class StepUpService {
             if (!otpState) {
                 throw new UnauthorizedException('Verification code expired or not requested.');
             }
+            const elapsedSeconds = Math.floor((Date.now() - otpState.createdAt) / 1000);
+            const remainingTtl = STEP_UP_OTP_TTL_SECONDS - elapsedSeconds;
+            if (remainingTtl <= 0) {
+                await this.cacheDel(this.otpKey(userId));
+                throw new UnauthorizedException('Verification code expired or not requested.');
+            }
             if (otpState.attempts >= STEP_UP_OTP_MAX_ATTEMPTS) {
                 await this.cacheDel(this.otpKey(userId));
                 throw new UnauthorizedException('Too many invalid attempts. Request a new code.');
             }
-            if (hashSha256(code) !== otpState.hash) {
+            if (!this.safeCompareHash(hashSha256(code), otpState.hash)) {
                 await this.cacheSet(
                     this.otpKey(userId),
                     { ...otpState, attempts: otpState.attempts + 1 },
-                    STEP_UP_OTP_TTL_SECONDS,
+                    remainingTtl,
                 );
                 void this.audit.log({
                     actorId: userId,
@@ -264,7 +297,7 @@ export class StepUpService {
             }
 
             await this.cacheDel(this.otpKey(userId));
-            return this.grantStepUp(userId, 'email_otp', ip);
+            return this.grantStepUp(userId, 'email_otp', ip, sessionId);
         }
 
         throw new BadRequestException('Unsupported step-up verification method.');
@@ -274,6 +307,7 @@ export class StepUpService {
         userId: string,
         ip?: string,
     ): Promise<{ message: string; maskedEmail: string }> {
+        await this.assertEmailOtpAllowed(userId);
         const user = await this.users.findByIdOrFail(userId);
         if (!user.email) {
             throw new BadRequestException('Account has no email address configured.');
@@ -330,6 +364,7 @@ export class StepUpService {
         reqOrigin?: string,
         reqHost?: string,
         ip?: string,
+        sessionId?: string,
     ) {
         await this.passkeyService.verifyAuthenticationForUser(
             userId,
@@ -338,22 +373,23 @@ export class StepUpService {
             reqOrigin,
             reqHost,
         );
-        return this.grantStepUp(userId, 'passkey', ip);
+        return this.grantStepUp(userId, 'passkey', ip, sessionId);
     }
 
-    async clearVerification(userId: string): Promise<void> {
-        await this.cacheDel(this.stepUpKey(userId));
+    async clearVerification(userId: string, sessionId?: string): Promise<void> {
+        await this.cacheDel(this.stepUpKey(userId, sessionId));
     }
 
     private async grantStepUp(
         userId: string,
         method: StepUpVerificationMethod,
         ip?: string,
+        sessionId?: string,
     ): Promise<{ verified: boolean; expiresAt: string; method: StepUpVerificationMethod }> {
         const now = new Date();
         const expiresAt = new Date(now.getTime() + STEP_UP_TTL_SECONDS * 1000).toISOString();
         await this.cacheSet<StepUpState>(
-            this.stepUpKey(userId),
+            this.stepUpKey(userId, sessionId),
             {
                 verified: true,
                 method,

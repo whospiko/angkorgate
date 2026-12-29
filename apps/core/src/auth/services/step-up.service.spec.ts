@@ -178,5 +178,17 @@ describe('StepUpService', () => {
                 service.verify('u1', { method: 'email_otp', code }),
             ).rejects.toThrow(UnauthorizedException);
         });
+
+        it('blocks email_otp step-up downgrade when MFA or passkey is enabled', async () => {
+            mfa.isEnabled.mockResolvedValueOnce(true);
+            await expect(service.requestEmailOtp('u1', '127.0.0.1')).rejects.toThrow(
+                ForbiddenException,
+            );
+
+            passkeyRepo.count.mockResolvedValueOnce(1);
+            await expect(
+                service.verify('u1', { method: 'email_otp', code: '123456' }),
+            ).rejects.toThrow(ForbiddenException);
+        });
     });
 });

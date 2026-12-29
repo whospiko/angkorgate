@@ -38,6 +38,7 @@ import {
 import { magicLinkTemplate } from '../templates/magic-link.template';
 import { otpLoginTemplate } from '../templates/otp-login.template';
 import { AuthService, LoginContext } from './auth.service';
+import { MfaService } from './mfa.service';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
 import { TelegramAlertService } from '../../system/services/telegram-alert.service';
 
@@ -71,6 +72,7 @@ export class PasswordlessService {
         private readonly authService: AuthService,
         @Optional() private readonly runtimeConfig?: RuntimeConfigService,
         @Optional() private readonly telegramAlerts?: TelegramAlertService,
+        @Optional() private readonly mfa?: MfaService,
     ) { }
 
     private get magicLinkTtlMinutes(): number {
@@ -315,8 +317,22 @@ export class PasswordlessService {
             throw new UnauthorizedException('Invalid magic link signature.');
         }
 
-        record.usedAt = new Date();
-        await this.tokenRepo.save(record);
+        const consume = await this.tokenRepo.update(
+            { id: record.id, usedAt: IsNull() },
+            { usedAt: new Date() },
+        );
+        if (!consume?.affected) {
+            this.telegramAlerts?.notifyLogin({
+                outcome: 'failure',
+                method: 'Magic Link',
+                identifier: record.identifier,
+                userId: record.userId,
+                reason: 'Magic link already used',
+                ipAddress: ctx.ip ?? null,
+                userAgent: ctx.userAgent ?? null,
+            });
+            throw new UnauthorizedException('This magic link has already been used.');
+        }
 
         const auth = await this.completePasswordlessLogin(
             record.userId,
@@ -471,17 +487,27 @@ export class PasswordlessService {
 
         const matches = this.safeCompareHash(hashSha256(dto.code.trim()), record.tokenHash);
         if (!matches) {
-            record.attempts += 1;
-            if (record.attempts >= record.maxAttempts) {
-                record.usedAt = new Date();
-            }
-            await this.tokenRepo.save(record);
-            await this.recordAttempt(record.userId, identifier, false, ctx, channel, `Invalid OTP code (${record.attempts}/${record.maxAttempts})`);
+            const nextAttempts = record.attempts + 1;
+            const exhausted = nextAttempts >= record.maxAttempts;
+            await this.tokenRepo.update(
+                { id: record.id, usedAt: IsNull() },
+                {
+                    attempts: () => 'attempts + 1',
+                    ...(exhausted ? { usedAt: new Date() } : {}),
+                },
+            );
+            await this.recordAttempt(record.userId, identifier, false, ctx, channel, `Invalid OTP code (${nextAttempts}/${record.maxAttempts})`);
             throw new UnauthorizedException('Invalid verification code.');
         }
 
-        record.usedAt = new Date();
-        await this.tokenRepo.save(record);
+        const consume = await this.tokenRepo.update(
+            { id: record.id, usedAt: IsNull() },
+            { usedAt: new Date() },
+        );
+        if (!consume?.affected) {
+            await this.recordAttempt(record.userId, identifier, false, ctx, channel, 'OTP already used');
+            throw new UnauthorizedException('Verification code has already been used.');
+        }
 
         return this.completePasswordlessLogin(record.userId, identifier, channel, ctx);
     }
@@ -502,6 +528,12 @@ export class PasswordlessService {
             await this.recordAttempt(user.id, identifier, false, ctx, channel, `Account locked until ${user.lockedUntil.toISOString()}`);
             throw new ForbiddenException(
                 `Account locked until ${user.lockedUntil.toISOString()}`,
+            );
+        }
+        if (this.mfa && (await this.mfa.isEnabled(user.id))) {
+            await this.recordAttempt(user.id, identifier, false, ctx, channel, 'MFA required');
+            throw new ForbiddenException(
+                'Multi-factor authentication is enabled on this account. Please sign in with your password and MFA code.',
             );
         }
 

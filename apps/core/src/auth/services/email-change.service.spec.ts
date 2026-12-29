@@ -13,6 +13,7 @@ import { UsersService } from '../../users/services/users.service';
 import { MfaService } from './mfa.service';
 import { MailService } from '../../notifications/services/mail.service';
 import { AuditService } from '../../audit/services/audit.service';
+import { CacheService } from '../../cache/cache.service';
 import { createMockRepository } from '../../../test/mocks/repository.mock';
 import { IsNull } from 'typeorm';
 
@@ -23,6 +24,7 @@ describe('EmailChangeService', () => {
     let users: Record<string, jest.Mock>;
     let mfa: Record<string, jest.Mock>;
     let mail: Record<string, jest.Mock>;
+    let cache: { get: jest.Mock; set: jest.Mock };
 
     beforeEach(async () => {
         tokenRepo = createMockRepository<EmailChangeToken>();
@@ -40,6 +42,10 @@ describe('EmailChangeService', () => {
         };
 
         mail = { send: jest.fn().mockResolvedValue(undefined) };
+        cache = {
+            get: jest.fn().mockResolvedValue(null),
+            set: jest.fn().mockResolvedValue(undefined),
+        };
 
         const module = await Test.createTestingModule({
             providers: [
@@ -50,6 +56,7 @@ describe('EmailChangeService', () => {
                 { provide: MfaService, useValue: mfa },
                 { provide: MailService, useValue: mail },
                 { provide: AuditService, useValue: { log: jest.fn() } },
+                { provide: CacheService, useValue: cache },
                 { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue('http://localhost:5173') } },
             ],
         }).compile();
@@ -151,16 +158,29 @@ describe('EmailChangeService', () => {
 
             tokenRepo.findOne.mockResolvedValue(record);
             tokenRepo.update.mockResolvedValue({ affected: 1 }); // atomic consume succeeds
+            refreshRepo.find.mockResolvedValue([
+                { id: 'rt-1', userId: 'u1', familyId: 'fam-1' },
+            ]);
 
             await service.confirmChange('raw-token', {});
 
             // Email updated
             expect(users.updateEmail).toHaveBeenCalledWith('u1', 'new@example.com');
 
-            // Sessions revoked
+            // Sessions revoked in DB and Redis family cache
             expect(refreshRepo.update).toHaveBeenCalledWith(
                 { userId: 'u1', revokedAt: IsNull() },
                 { revokedAt: expect.any(Date), revokedReason: 'email_changed' }
+            );
+            expect(cache.set).toHaveBeenCalledWith(
+                'auth:rt:family:fam-1',
+                expect.objectContaining({
+                    familyId: 'fam-1',
+                    userId: 'u1',
+                    revoked: true,
+                    revokedReason: 'email_changed',
+                }),
+                expect.any(Number),
             );
         });
 

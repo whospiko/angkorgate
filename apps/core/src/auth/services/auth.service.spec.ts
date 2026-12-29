@@ -223,10 +223,9 @@ describe('AuthService', () => {
             expect(result.mfaToken).toBe('signed.jwt.token'); // mocked JWT
             expect(result.backupCodesRemaining).toBe(7);
 
-            // MFA challenge MUST NOT reset lastLogin (auth not complete)
+            // MFA challenge MUST NOT reset lastLogin OR clear failedAttempts (auth not complete)
             expect(users.setLastLogin).not.toHaveBeenCalled();
-            // But it clears lockout so user can proceed to MFA
-            expect(users.setFailedAttempts).toHaveBeenCalledWith('u1', 0, null);
+            expect(users.setFailedAttempts).not.toHaveBeenCalled();
         });
 
         it('throws UnauthorizedException on wrong password', async () => {
@@ -384,6 +383,79 @@ describe('AuthService', () => {
             expect(audit.log).toHaveBeenCalledWith(
                 expect.objectContaining({ action: 'auth.login.mfa.failed' }),
             );
+        });
+
+        it('locks account after 5th invalid MFA attempt and blocks while locked', async () => {
+            mfa.verifyCodeOrBackup.mockResolvedValue({ valid: false, method: null, remaining: 10 });
+            users.findByIdOrFail.mockResolvedValue({
+                id: 'u1',
+                email: 'test@example.com',
+                failedAttempts: 4,
+                lockedUntil: null,
+            });
+
+            await expect(
+                service.completeMfaLogin('u1', '000000', {}),
+            ).rejects.toThrow(UnauthorizedException);
+            expect(users.setFailedAttempts).toHaveBeenCalledWith(
+                'u1',
+                5,
+                expect.any(Date),
+            );
+
+            mfa.verifyCodeOrBackup.mockClear();
+            users.findByIdOrFail.mockResolvedValue({
+                id: 'u1',
+                email: 'test@example.com',
+                failedAttempts: 5,
+                lockedUntil: new Date(Date.now() + 60_000),
+            });
+            await expect(
+                service.completeMfaLogin('u1', '123456', {}),
+            ).rejects.toThrow(ForbiddenException);
+            expect(mfa.verifyCodeOrBackup).not.toHaveBeenCalled();
+        });
+
+        it('invalidates prior OTPs and never logs plaintext OTP in sendVerificationSms', async () => {
+            const logSpy = jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
+            evtRepo.create.mockImplementation((d) => d);
+            evtRepo.save.mockResolvedValue({});
+            evtRepo.update.mockResolvedValue({ affected: 1 });
+
+            await service.sendVerificationSms('u1', '+85512345678');
+
+            expect(evtRepo.update).toHaveBeenCalledWith(
+                { userId: 'u1', usedAt: IsNull() },
+                { usedAt: expect.any(Date) },
+            );
+            const loggedMsg = String(logSpy.mock.calls[0]?.[0] ?? '');
+            expect(loggedMsg).not.toMatch(/\b\d{6}\b/);
+            expect(loggedMsg).not.toContain('+85512345678');
+            logSpy.mockRestore();
+        });
+
+        it('consumes verifyEmail and resetPassword tokens atomically to block concurrent replay', async () => {
+            evtRepo.findOne.mockResolvedValue({
+                id: 'evt-1',
+                userId: 'u1',
+                usedAt: null,
+                expiresAt: new Date(Date.now() + 60_000),
+            });
+            evtRepo.update.mockResolvedValue({ affected: 0 });
+            await expect(service.verifyEmail('tok-race', {})).rejects.toThrow('Token already used');
+            expect(users.setEmailVerified).not.toHaveBeenCalled();
+
+            prtRepo.findOne.mockResolvedValue({
+                id: 'prt-1',
+                userId: 'u1',
+                usedAt: null,
+                expiresAt: new Date(Date.now() + 60_000),
+            });
+            prtRepo.update.mockResolvedValue({ affected: 0 });
+            await expect(
+                service.resetPassword('tok-race', 'NewPass!2026', {}),
+            ).rejects.toThrow('Token already used');
+            expect(users.setPasswordHash).not.toHaveBeenCalled();
         });
 
         it('rejects if account became inactive between challenge and completion', async () => {

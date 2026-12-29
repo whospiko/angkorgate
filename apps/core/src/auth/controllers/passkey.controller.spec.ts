@@ -3,11 +3,13 @@ import { Reflector } from '@nestjs/core';
 import { PasskeyController } from './passkey.controller';
 import { PasskeyService } from '../services/passkey.service';
 import { RbacService } from '../../rbac/services/rbac.service';
+import { TenantScopeService } from '../../tenants/tenant-scope.service';
 
 describe('PasskeyController', () => {
     let controller: PasskeyController;
     let passkeyService: any;
     let rbacService: any;
+    let tenantScope: { resolveScope: jest.Mock; assertUserManageAccess: jest.Mock };
 
     const mockRequest: any = {
         headers: {
@@ -36,11 +38,17 @@ describe('PasskeyController', () => {
             hasPermission: jest.fn().mockResolvedValue(true),
         };
 
+        tenantScope = {
+            resolveScope: jest.fn().mockResolvedValue({ userId: 'admin-1', isPlatformAdmin: true, roles: ['SUPER_ADMIN'] }),
+            assertUserManageAccess: jest.fn().mockResolvedValue(undefined),
+        };
+
         const module: TestingModule = await Test.createTestingModule({
             controllers: [PasskeyController],
             providers: [
                 { provide: PasskeyService, useValue: passkeyService },
                 { provide: RbacService, useValue: rbacService },
+                { provide: TenantScopeService, useValue: tenantScope },
                 Reflector,
             ],
         }).compile();
@@ -48,8 +56,12 @@ describe('PasskeyController', () => {
         controller = module.get<PasskeyController>(PasskeyController);
     });
 
-    it('should delegate getRegisterOptions to passkeyService', async () => {
-        const res = await controller.getRegisterOptions('u-1', { userDisplayName: 'Piko' }, mockRequest);
+    it('should delegate getRegisterOptions to passkeyService using authenticated user even if targetUserId is injected', async () => {
+        const res = await controller.getRegisterOptions(
+            'u-1',
+            { userDisplayName: 'Piko', targetUserId: 'victim-999' } as any,
+            mockRequest,
+        );
         expect(passkeyService.generateRegistrationOptions).toHaveBeenCalledWith(
             'u-1',
             'http://localhost:3000',
@@ -59,8 +71,12 @@ describe('PasskeyController', () => {
         expect(res.challenge).toBe('reg-chal-123');
     });
 
-    it('should delegate verifyRegister to passkeyService', async () => {
-        const res = await controller.verifyRegister('u-1', { response: { id: 'c1' }, friendlyName: 'My Key' }, mockRequest);
+    it('should delegate verifyRegister to passkeyService using authenticated user even if targetUserId is injected', async () => {
+        const res = await controller.verifyRegister(
+            'u-1',
+            { response: { id: 'c1' }, friendlyName: 'My Key', targetUserId: 'victim-999' } as any,
+            mockRequest,
+        );
         expect(passkeyService.verifyRegistration).toHaveBeenCalledWith(
             'u-1',
             { id: 'c1' },
@@ -108,11 +124,22 @@ describe('PasskeyController', () => {
         expect(res.accessToken).toBe('jwt-passkey-token');
     });
 
-    it('should delegate adminListPasskeys and adminDeletePasskey', async () => {
-        await controller.adminListPasskeys('u-target');
+    it('should enforce tenant scope on adminListPasskeys and adminDeletePasskey', async () => {
+        const actor = { userId: 'admin-1', roles: ['ADMIN'], tenantRef: 'ws-a' };
+        await controller.adminListPasskeys('u-target', actor);
+        expect(tenantScope.resolveScope).toHaveBeenCalledWith(actor);
+        expect(tenantScope.assertUserManageAccess).toHaveBeenCalledWith(
+            expect.objectContaining({ userId: 'admin-1' }),
+            'u-target',
+        );
         expect(passkeyService.adminListUserPasskeys).toHaveBeenCalledWith('u-target');
 
-        await controller.adminDeletePasskey('admin-1', 'u-target', 'pk-1');
+        tenantScope.assertUserManageAccess.mockClear();
+        await controller.adminDeletePasskey('admin-1', 'u-target', 'pk-1', actor);
+        expect(tenantScope.assertUserManageAccess).toHaveBeenCalledWith(
+            expect.objectContaining({ userId: 'admin-1' }),
+            'u-target',
+        );
         expect(passkeyService.adminDeleteUserPasskey).toHaveBeenCalledWith('u-target', 'pk-1', 'admin-1');
     });
 });

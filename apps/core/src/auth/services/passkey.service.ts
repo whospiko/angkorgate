@@ -52,7 +52,7 @@ export class PasskeyService {
         const configuredRpId =
             this.runtimeConfig?.get('WEBAUTHN_RP_ID') ??
             this.configService.get<string>('webauthn.rpId', 'localhost');
-        if (reqHost) {
+        if (process.env.NODE_ENV !== 'production' && reqHost) {
             const hostWithoutPort = reqHost.split(':')[0];
             if (hostWithoutPort === 'localhost' || hostWithoutPort === '127.0.0.1') {
                 return 'localhost';
@@ -62,26 +62,26 @@ export class PasskeyService {
     }
 
     private getAllowedOrigins(reqOrigin?: string): string[] {
+        const isProd = process.env.NODE_ENV === 'production';
         const runtimeOrigins = this.runtimeConfig?.get('WEBAUTHN_ORIGINS');
         const configured = runtimeOrigins
             ? runtimeOrigins.split(',').map((o) => o.trim()).filter(Boolean)
-            : this.configService.get<string[]>('webauthn.origins') || [
-                  'http://localhost:4000',
-                  'http://localhost:3000',
-                  'http://localhost:8080',
-                  'http://127.0.0.1:4000',
-                  'http://127.0.0.1:3000',
-              ];
+            : this.configService.get<string[]>('webauthn.origins') ||
+              (isProd
+                  ? []
+                  : [
+                        'http://localhost:4000',
+                        'http://localhost:3000',
+                        'http://localhost:8080',
+                        'http://127.0.0.1:4000',
+                        'http://127.0.0.1:3000',
+                    ]);
 
         const origins = new Set<string>(configured.map((o) => o.trim()));
-        if (reqOrigin) {
+        if (!isProd && reqOrigin) {
             try {
                 const url = new URL(reqOrigin);
-                if (
-                    process.env.NODE_ENV !== 'production' ||
-                    url.hostname === 'localhost' ||
-                    url.hostname === '127.0.0.1'
-                ) {
+                if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
                     origins.add(url.origin);
                 }
             } catch {
@@ -122,7 +122,7 @@ export class PasskeyService {
             })),
             authenticatorSelection: {
                 residentKey: 'preferred',
-                userVerification: 'preferred',
+                userVerification: 'required',
             },
         });
 
@@ -144,10 +144,13 @@ export class PasskeyService {
         ctx?: LoginContext,
     ) {
         this.assertPasskeyEnabled();
-        const expectedChallenge = await this.cacheService.get<string>(`passkey:reg-challenge:${userId}`);
+        const challengeKey = `passkey:reg-challenge:${userId}`;
+        const expectedChallenge = await this.cacheService.get<string>(challengeKey);
         if (!expectedChallenge) {
             throw new BadRequestException('Passkey registration challenge expired or not found. Please try again.');
         }
+        // Consume challenge before verification to prevent replay/race attacks
+        await this.cacheService.del(challengeKey);
 
         const rpID = this.getRpID(reqHost);
         const expectedOrigins = this.getAllowedOrigins(reqOrigin);
@@ -159,7 +162,7 @@ export class PasskeyService {
                 expectedChallenge,
                 expectedOrigin: expectedOrigins,
                 expectedRPID: rpID,
-                requireUserVerification: false,
+                requireUserVerification: true,
             });
         } catch (err: any) {
             this.logger.warn(`Passkey registration verification failed for user ${userId}: ${err.message}`);
@@ -185,7 +188,6 @@ export class PasskeyService {
         });
 
         const saved = await this.passkeyRepo.save(passkey);
-        await this.cacheService.del(`passkey:reg-challenge:${userId}`);
 
         void this.auditService.log({
             actorId: userId,
@@ -237,7 +239,7 @@ export class PasskeyService {
 
         const options = await generateAuthenticationOptions({
             rpID,
-            userVerification: 'preferred',
+            userVerification: 'required',
             allowCredentials,
         });
 
@@ -272,7 +274,7 @@ export class PasskeyService {
 
         const options = await generateAuthenticationOptions({
             rpID,
-            userVerification: 'preferred',
+            userVerification: 'required',
             allowCredentials,
         });
 
@@ -299,10 +301,13 @@ export class PasskeyService {
         reqHost?: string,
     ): Promise<{ verified: boolean; passkeyId: string }> {
         this.assertPasskeyEnabled();
-        const cachedRaw = await this.cacheService.get<string>(`passkey:stepup-challenge:${challengeId}`);
+        const challengeKey = `passkey:stepup-challenge:${challengeId}`;
+        const cachedRaw = await this.cacheService.get<string>(challengeKey);
         if (!cachedRaw) {
             throw new BadRequestException('Step-up passkey challenge expired or invalid.');
         }
+        // Consume challenge before verification to prevent replay/race attacks
+        await this.cacheService.del(challengeKey);
 
         let parsed: { challenge: string; userId: string };
         try {
@@ -339,7 +344,7 @@ export class PasskeyService {
                     counter: Number(passkey.counter),
                     transports: passkey.transports ? (passkey.transports.split(',') as any) : undefined,
                 },
-                requireUserVerification: false,
+                requireUserVerification: true,
             });
         } catch (err: any) {
             throw new UnauthorizedException(`Passkey verification failed: ${err.message}`);
@@ -349,7 +354,6 @@ export class PasskeyService {
             throw new UnauthorizedException('Passkey verification failed.');
         }
 
-        await this.cacheService.del(`passkey:stepup-challenge:${challengeId}`);
         passkey.counter = Number(verification.authenticationInfo.newCounter);
         passkey.lastUsedAt = new Date();
         await this.passkeyRepo.save(passkey);
@@ -368,10 +372,13 @@ export class PasskeyService {
         ctx?: LoginContext,
     ) {
         this.assertPasskeyEnabled();
-        const cachedRaw = await this.cacheService.get<string>(`passkey:auth-challenge:${challengeId}`);
+        const challengeKey = `passkey:auth-challenge:${challengeId}`;
+        const cachedRaw = await this.cacheService.get<string>(challengeKey);
         if (!cachedRaw) {
             throw new BadRequestException('Passkey authentication challenge expired or invalid. Please try again.');
         }
+        // Consume challenge before verification to prevent replay/race attacks
+        await this.cacheService.del(challengeKey);
 
         let cachedChallenge: string;
         try {
@@ -440,7 +447,7 @@ export class PasskeyService {
                     counter: Number(passkey.counter),
                     transports: passkey.transports ? (passkey.transports.split(',') as any) : undefined,
                 },
-                requireUserVerification: false,
+                requireUserVerification: true,
             });
         } catch (err: any) {
             this.logger.warn(`Passkey auth failed for user ${passkey.userId}: ${err.message}`);
@@ -477,7 +484,6 @@ export class PasskeyService {
         // Reset user failed attempts & update last login
         await this.usersService.setFailedAttempts(passkey.userId, 0, null);
         await this.usersService.setLastLogin(passkey.userId);
-        await this.cacheService.del(`passkey:auth-challenge:${challengeId}`);
 
         void this.auditService.log({
             actorId: passkey.userId,
