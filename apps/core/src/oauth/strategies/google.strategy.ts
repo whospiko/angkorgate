@@ -18,7 +18,7 @@ export class GoogleStrategy extends Strategy {
                 clientSecret: config.clientSecret,
                 callbackURL: config.callbackURL,
                 scope: config.scope?.length ? config.scope : ['email', 'profile'],
-                state: false, // DynamicOauthGuard manages explicit state payloads
+                state: false, // DynamicOauthGuard enforces CSPRNG nonce + HttpOnly cookie CSRF binding
             },
             (
                 _accessToken: string,

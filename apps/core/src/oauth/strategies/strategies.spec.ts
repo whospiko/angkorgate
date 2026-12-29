@@ -73,6 +73,39 @@ describe('Social Passport Strategies', () => {
                 avatarUrl: 'https://avatars.githubusercontent.com/u/424242',
             });
         });
+
+        it('does not return or trust unverified emails[0]', async () => {
+            const strategy = new GitHubStrategy({
+                clientID: 'gh-id',
+                clientSecret: 'gh-secret',
+                callbackURL: 'http://localhost:8080/auth/oauth/github/callback',
+            });
+
+            const verify = (strategy as unknown as {
+                _verify: (
+                    at: string,
+                    rt: string,
+                    profile: unknown,
+                    done: (err: unknown, user?: OauthProfile) => void,
+                ) => void;
+            })._verify;
+
+            const result = await new Promise<OauthProfile>((resolve, reject) => {
+                verify(
+                    'access',
+                    'refresh',
+                    {
+                        id: '424243',
+                        username: 'unverified-user',
+                        emails: [{ value: 'victim@example.com', primary: true, verified: false }],
+                    },
+                    (err, user) => (err ? reject(err) : resolve(user!)),
+                );
+            });
+
+            expect(result.email).toBeNull();
+            expect(result.emailVerified).toBe(false);
+        });
     });
 
     describe('DiscordStrategy', () => {
@@ -169,11 +202,73 @@ describe('Social Passport Strategies', () => {
                 provider: 'microsoft',
                 providerUserId: 'entra-oid-001',
                 email: 'dara@contoso.onmicrosoft.com',
-                emailVerified: true,
+                emailVerified: false,
                 firstName: 'Dara',
                 lastName: 'Sok',
                 fullName: 'Sok Dara',
             });
+        });
+
+        it('marks emailVerified=true only for explicit single tenant or verified claim', async () => {
+            const singleTenantStrategy = new MicrosoftStrategy({
+                clientID: 'ms-id',
+                clientSecret: 'ms-secret',
+                callbackURL: 'http://localhost:8080/auth/oauth/microsoft/callback',
+                tenant: '11111111-2222-3333-4444-555555555555',
+            });
+            const verifySingle = (singleTenantStrategy as unknown as {
+                _verify: (
+                    at: string,
+                    rt: string,
+                    profile: unknown,
+                    done: (err: unknown, user?: OauthProfile) => void,
+                ) => void;
+            })._verify;
+
+            const singleRes = await new Promise<OauthProfile>((resolve, reject) => {
+                verifySingle(
+                    'access',
+                    'refresh',
+                    {
+                        id: 'entra-oid-002',
+                        _json: {
+                            id: 'entra-oid-002',
+                            mail: 'dara@contoso.com',
+                            tid: '11111111-2222-3333-4444-555555555555',
+                        },
+                    },
+                    (err, user) => (err ? reject(err) : resolve(user!)),
+                );
+            });
+            expect(singleRes.emailVerified).toBe(true);
+
+            const commonStrategy = new MicrosoftStrategy({
+                clientID: 'ms-id',
+                clientSecret: 'ms-secret',
+                callbackURL: 'http://localhost:8080/auth/oauth/microsoft/callback',
+                tenant: 'common',
+            });
+            const verifyCommon = (commonStrategy as unknown as {
+                _verify: (
+                    at: string,
+                    rt: string,
+                    profile: unknown,
+                    done: (err: unknown, user?: OauthProfile) => void,
+                ) => void;
+            })._verify;
+
+            const commonRes = await new Promise<OauthProfile>((resolve, reject) => {
+                verifyCommon(
+                    'access',
+                    'refresh',
+                    {
+                        id: 'entra-oid-003',
+                        _json: { id: 'entra-oid-003', mail: 'spoof@victim.com' },
+                    },
+                    (err, user) => (err ? reject(err) : resolve(user!)),
+                );
+            });
+            expect(commonRes.emailVerified).toBe(false);
         });
     });
 

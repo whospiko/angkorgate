@@ -35,7 +35,7 @@ import {
     OauthTicketResponseDto,
 } from '../dto/oauth-response.dto';
 import { RedeemTicketDto } from '../dto/redeem-ticket.dto';
-import { DynamicOauthGuard } from '../guards/dynamic-oauth.guard';
+import { DynamicOauthGuard, OauthStatePayload, parseOauthStatePayload } from '../guards/dynamic-oauth.guard';
 import { OauthProfile } from '../interfaces/oauth-profile.interface';
 import {
     isSupportedProviderCode,
@@ -47,7 +47,7 @@ import { OauthLoginService } from '../services/oauth-login.service';
 import { OauthRedirectService } from '../services/oauth-redirect.service';
 import { OauthTicketService } from '../services/oauth-ticket.service';
 
-type RequestWithApp = Request & { appContext?: AppSetting | null };
+type RequestWithApp = Request & { appContext?: AppSetting | null; oauthState?: OauthStatePayload };
 
 @ApiTags('OAuth Providers - Auth')
 @Controller('auth/oauth')
@@ -162,24 +162,13 @@ export class OauthAuthController {
             throw new Error('No OAuth profile returned');
         }
 
-        // 1. Parse optional OIDC interaction / redirect / appCode from state BEFORE creating account
-        let interactionUid: string | undefined;
-        let stateRedirect: string | undefined;
-        let stateAppCode: string | undefined;
-        if (state) {
-            try {
-                const parsed = JSON.parse(
-                    Buffer.from(state, 'base64url').toString('utf8'),
-                );
-                if (typeof parsed === 'object' && parsed !== null) {
-                    interactionUid = parsed.interaction;
-                    stateRedirect = parsed.redirect;
-                    stateAppCode = parsed.appCode;
-                }
-            } catch {
-                // Non-JSON or plain state token
-            }
-        }
+        // 1. Read verified OAuth state (attached by DynamicOauthGuard after CSRF cookie + HMAC verification)
+        const statePayload =
+            req.oauthState ??
+            (state ? parseOauthStatePayload(state, process.env.JWT_ACCESS_SECRET?.trim() || null) : null);
+        const interactionUid = statePayload?.interaction;
+        const stateRedirect = statePayload?.redirect;
+        const stateAppCode = statePayload?.appCode;
 
         let resolvedAppCode: string | null =
             stateAppCode || req.appContext?.appCode || null;
@@ -343,9 +332,10 @@ export class OauthAuthController {
         const provider = rawProvider.toLowerCase();
         const profile = req.user as OauthProfile | undefined;
         if (!profile) throw new Error('No OAuth profile');
-        if (!state) throw new BadRequestException('Missing link state token');
+        const linkTicket = req.oauthState?.ticket ?? state;
+        if (!linkTicket) throw new BadRequestException('Missing link state token');
 
-        const ticket = await this.tickets.redeem(state);
+        const ticket = await this.tickets.redeem(linkTicket);
         if (ticket.provider !== `${provider}-link`) {
             throw new BadRequestException('Link state token does not match provider');
         }

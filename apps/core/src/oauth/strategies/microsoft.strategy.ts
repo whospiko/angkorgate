@@ -28,16 +28,23 @@ interface MicrosoftRawProfile {
         surname?: string;
         mail?: string | null;
         userPrincipalName?: string | null;
+        email_verified?: boolean;
+        xms_edov?: boolean;
+        tid?: string;
     };
 }
 
+const MULTI_TENANT_ALIASES = new Set(['common', 'consumers', 'organizations']);
+
 export class MicrosoftStrategy extends PassportMicrosoftStrategy {
     constructor(config: MicrosoftStrategyConfig) {
+        const tenant = config.tenant?.trim() || 'common';
+        const isSingleTenantAllowlisted = !MULTI_TENANT_ALIASES.has(tenant.toLowerCase());
         const options: MicrosoftStrategyOptions & { addUPNAsEmail?: boolean } = {
             clientID: config.clientID,
             clientSecret: config.clientSecret,
             callbackURL: config.callbackURL,
-            tenant: config.tenant?.trim() || 'common',
+            tenant,
             scope: config.scope?.length
                 ? config.scope
                 : ['openid', 'profile', 'email', 'User.Read'],
@@ -63,6 +70,14 @@ export class MicrosoftStrategy extends PassportMicrosoftStrategy {
                         profile.userPrincipalName ??
                         null;
 
+                    const explicitlyVerified =
+                        profile.emails?.[0]?.verified === true ||
+                        json.email_verified === true ||
+                        json.xms_edov === true;
+                    const matchesConfiguredTenant =
+                        isSingleTenantAllowlisted &&
+                        (!json.tid || json.tid.toLowerCase() === tenant.toLowerCase());
+
                     const firstName = profile.name?.givenName ?? json.givenName ?? profile.givenName;
                     const lastName = profile.name?.familyName ?? json.surname ?? profile.surname;
                     const fullName =
@@ -74,7 +89,7 @@ export class MicrosoftStrategy extends PassportMicrosoftStrategy {
                         provider: MICROSOFT_STRATEGY,
                         providerUserId: String(profile.id ?? json.id ?? ''),
                         email: emailValue,
-                        emailVerified: Boolean(emailValue),
+                        emailVerified: Boolean(emailValue) && (explicitlyVerified || matchesConfiguredTenant),
                         firstName,
                         lastName,
                         fullName,

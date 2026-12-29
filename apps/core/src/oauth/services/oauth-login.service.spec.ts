@@ -130,4 +130,29 @@ describe('OauthLoginService', () => {
             ),
         ).rejects.toBeInstanceOf(ForbiddenException);
     });
+
+    it('rejects auto-linking to an existing user when OAuth email is not verified', async () => {
+        accountsRepo.findOne.mockResolvedValue(null);
+        users.findByEmail.mockResolvedValue({
+            id: 'victim-1',
+            email: 'victim@example.com',
+            isActive: true,
+        });
+
+        await expect(
+            service.loginWithProfile(
+                {
+                    provider: 'microsoft',
+                    providerUserId: 'ms-attacker',
+                    email: 'victim@example.com',
+                    emailVerified: false,
+                    raw: {},
+                },
+                {},
+            ),
+        ).rejects.toThrow(ForbiddenException);
+
+        expect(accountsRepo.save).not.toHaveBeenCalled();
+        expect(auth.issueTokensForUser).not.toHaveBeenCalled();
+    });
 });

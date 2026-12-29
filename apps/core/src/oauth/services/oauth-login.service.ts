@@ -6,6 +6,7 @@ import { OauthProfile } from '../interfaces/oauth-profile.interface';
 import { UsersService } from '../../users/services/users.service';
 import { RbacService } from '../../rbac/services/rbac.service';
 import { AuthService } from '../../auth/services/auth.service';
+import { MfaService } from '../../auth/services/mfa.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { TelegramAlertService } from '../../system/services/telegram-alert.service';
 import { generateSecureToken } from '../../common/utils/crypto.util';
@@ -30,6 +31,7 @@ export class OauthLoginService {
         private readonly auth: AuthService,
         @Optional() private readonly telegramAlerts?: TelegramAlertService,
         @Optional() private readonly tenantsService?: TenantsService,
+        @Optional() private readonly mfa?: MfaService,
     ) { }
 
     /**
@@ -71,6 +73,21 @@ export class OauthLoginService {
                     });
                     throw new ForbiddenException('Account disabled');
                 }
+                if (this.mfa && (await this.mfa.isEnabled(user.id))) {
+                    this.telegramAlerts?.notifyLogin({
+                        outcome: 'failure',
+                        method: 'OAuth Social',
+                        provider: profile.provider,
+                        identifier: user.email ?? profile.email ?? profile.username ?? user.id,
+                        userId: user.id,
+                        reason: 'MFA required',
+                        ipAddress: ctx.ip ?? null,
+                        userAgent: ctx.userAgent ?? null,
+                    });
+                    throw new ForbiddenException(
+                        'Multi-factor authentication is enabled on this account. Please sign in with your password and MFA code.',
+                    );
+                }
 
                 void this.audit.log({
                     actorId: user.id,
@@ -100,8 +117,49 @@ export class OauthLoginService {
         if (profile.email) {
             const user = await this.users.findByEmail(profile.email);
             if (user) {
-                // Auto-link. If you want stricter policy (send confirmation email
-                // before linking), gate it here.
+                if (!user.isActive) {
+                    this.telegramAlerts?.notifyLogin({
+                        outcome: 'failure',
+                        method: 'OAuth Social',
+                        provider: profile.provider,
+                        identifier: user.email ?? profile.email ?? user.id,
+                        userId: user.id,
+                        reason: 'Account disabled',
+                        ipAddress: ctx.ip ?? null,
+                        userAgent: ctx.userAgent ?? null,
+                    });
+                    throw new ForbiddenException('Account disabled');
+                }
+                if (profile.emailVerified !== true) {
+                    this.telegramAlerts?.notifyLogin({
+                        outcome: 'failure',
+                        method: 'OAuth Social',
+                        provider: profile.provider,
+                        identifier: user.email ?? profile.email ?? user.id,
+                        userId: user.id,
+                        reason: 'Unverified OAuth email auto-link blocked',
+                        ipAddress: ctx.ip ?? null,
+                        userAgent: ctx.userAgent ?? null,
+                    });
+                    throw new ForbiddenException(
+                        'Cannot auto-link account because the OAuth provider has not verified this email address.',
+                    );
+                }
+                if (this.mfa && (await this.mfa.isEnabled(user.id))) {
+                    this.telegramAlerts?.notifyLogin({
+                        outcome: 'failure',
+                        method: 'OAuth Social',
+                        provider: profile.provider,
+                        identifier: user.email ?? profile.email ?? user.id,
+                        userId: user.id,
+                        reason: 'MFA required',
+                        ipAddress: ctx.ip ?? null,
+                        userAgent: ctx.userAgent ?? null,
+                    });
+                    throw new ForbiddenException(
+                        'Multi-factor authentication is enabled on this account. Please sign in with your password and MFA code.',
+                    );
+                }
                 await this.linkAccount(user.id, profile);
 
                 void this.audit.log({

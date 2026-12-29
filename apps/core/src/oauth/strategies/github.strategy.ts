@@ -35,10 +35,9 @@ export class GitHubStrategy extends PassportGitHubStrategy {
             ) => {
                 try {
                     const emails = (profile.emails ?? []) as GitHubEmailEntry[];
-                    const primaryEmail =
-                        emails.find((e) => e.primary && e.verified) ??
-                        emails.find((e) => e.verified) ??
-                        emails[0];
+                    const verifiedEmail =
+                        emails.find((e) => e.primary && e.verified === true) ??
+                        emails.find((e) => e.verified === true);
 
                     const displayName = profile.displayName || profile.username;
                     const nameParts = displayName ? displayName.trim().split(/\s+/) : [];
@@ -46,8 +45,8 @@ export class GitHubStrategy extends PassportGitHubStrategy {
                     const oauthProfile: OauthProfile = {
                         provider: GITHUB_STRATEGY,
                         providerUserId: String(profile.id),
-                        email: primaryEmail?.value ?? null,
-                        emailVerified: primaryEmail?.verified ?? false,
+                        email: verifiedEmail?.value ?? null,
+                        emailVerified: Boolean(verifiedEmail),
                         username: profile.username,
                         firstName: profile.name?.givenName ?? nameParts[0],
                         lastName:

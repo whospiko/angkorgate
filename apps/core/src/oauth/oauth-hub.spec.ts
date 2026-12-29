@@ -360,9 +360,19 @@ describe('Pluggable Social Identity Hub (NestJS HTTP Integration)', () => {
             .expect(204);
         await request(http).get('/auth/oauth/discord').expect(302);
 
-        // 7. Telegram Login Widget + HMAC-SHA256 callback + ticket exchange + linked accounts
+        // 7. Telegram Login Widget + HMAC-SHA256 callback + state CSRF binding + ticket exchange + linked accounts
         const tgWidget = await request(http).get('/auth/oauth/telegram').expect(200);
         expect(tgWidget.text).toContain('data-telegram-login="angkorgate_bot"');
+        const setCookieHeader = tgWidget.headers['set-cookie'];
+        const stateCookie = Array.isArray(setCookieHeader)
+            ? setCookieHeader.find((c: string) => c.startsWith('ag_oauth_state='))
+            : undefined;
+        expect(stateCookie).toBeDefined();
+        expect(stateCookie).toContain('HttpOnly');
+        expect(stateCookie).toContain('SameSite=Lax');
+        const stateMatch = tgWidget.text.match(/data-auth-url="[^"]*[?&]state=([^"&]+)/);
+        expect(stateMatch).not.toBeNull();
+        const tgState = decodeURIComponent(stateMatch![1]);
 
         const authDate = String(Math.floor(Date.now() / 1000));
         const tgFields: Record<string, string> = {
@@ -381,9 +391,16 @@ describe('Pluggable Social Identity Hub (NestJS HTTP Integration)', () => {
             .update(dataCheckString)
             .digest('hex');
 
-        const cbRes = await request(http)
+        // Reject callback missing CSRF state/cookie
+        await request(http)
             .get('/auth/oauth/telegram/callback')
             .query({ ...tgFields, hash })
+            .expect(401);
+
+        const cbRes = await request(http)
+            .get('/auth/oauth/telegram/callback')
+            .set('Cookie', stateCookie!.split(';')[0])
+            .query({ ...tgFields, hash, state: tgState })
             .expect(302);
 
         const redirectUrl = new URL(cbRes.header.location);
@@ -473,5 +490,27 @@ describe('Pluggable Social Identity Hub (NestJS HTTP Integration)', () => {
         await request(http)
             .get('/auth/oauth/github?redirect=https://evil.example.com')
             .expect(403);
+
+        // 10. Account-linking CSRF binding on /link and /link/callback
+        const linkStartRes = await request(http)
+            .post('/auth/oauth/github/link/start')
+            .send({ redirect: 'http://localhost:4000/settings' })
+            .expect(200);
+        const linkStartCookieRes = await request(http)
+            .get(`/auth/oauth/github/link?state=${encodeURIComponent(linkStartRes.body.state)}`)
+            .expect(302);
+        const linkSetCookie = linkStartCookieRes.headers['set-cookie'];
+        const linkStateCookie = Array.isArray(linkSetCookie)
+            ? linkSetCookie.find((c: string) => c.startsWith('ag_oauth_state='))
+            : undefined;
+        expect(linkStateCookie).toBeDefined();
+        expect(linkStateCookie).toContain('HttpOnly');
+        expect(linkStateCookie).toContain('SameSite=Lax');
+
+        // Reject /link/callback without matching CSRF state cookie
+        await request(http)
+            .get('/auth/oauth/github/link/callback')
+            .query({ state: linkStartRes.body.state })
+            .expect(401);
     });
 });
