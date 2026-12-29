@@ -14,6 +14,7 @@ import { AppsService } from '../../apps/apps.service';
 import type { AppRbacMode } from '../../apps/entities/app-setting.entity';
 import { OauthProvider } from '../../oauth/entities/oauth-provider.entity';
 import { RuntimeConfigService } from '../../system/services/runtime-config.service';
+import { CacheService } from '../../cache/cache.service';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { buildCuteAvatarPath, resolveAvatarUrl } from '../../common/utils/cute-avatar.util';
 
@@ -34,6 +35,7 @@ export class OidcService implements OnModuleInit {
         private readonly appsService: AppsService,
         @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
         @Optional() private readonly runtimeConfig?: RuntimeConfigService,
+        @Optional() private readonly cacheService?: CacheService,
     ) { }
 
     async onModuleInit() {
@@ -508,6 +510,31 @@ export class OidcService implements OnModuleInit {
         this.oidc.proxy = true;
 
         this.logger.log(`OIDC Provider initialized at ${issuer}`);
+        await this.cacheService?.subscribe('oidc-settings:reload', () => this.reloadSettingsFromDb());
+    }
+
+    async reloadSettingsFromDb(): Promise<void> {
+        try {
+            const repo = this.dataSource?.getRepository(OauthProvider);
+            const row = await repo?.findOne({ where: { code: OIDC_SETTINGS_CODE } });
+            if (!row?.extraConfig) return;
+            const nextIssuer =
+                typeof row.extraConfig.issuer === 'string' && row.extraConfig.issuer.trim()
+                    ? row.extraConfig.issuer.trim().replace(/\/+$/, '')
+                    : this.oidc?.issuer;
+            const nextConsoleUrl =
+                typeof row.extraConfig.consoleUrl === 'string' && row.extraConfig.consoleUrl.trim()
+                    ? row.extraConfig.consoleUrl.trim().replace(/\/+$/, '')
+                    : null;
+            this.consoleUrlOverride = nextConsoleUrl;
+            if (nextIssuer && this.savedConfiguration && nextIssuer !== this.oidc.issuer) {
+                this.oidc = new Provider(nextIssuer, this.savedConfiguration);
+                this.oidc.proxy = true;
+                this.logger.log(`OIDC Provider reloaded from DB at ${nextIssuer}`);
+            }
+        } catch (err) {
+            this.logger.warn(`Failed to reload OIDC settings from DB: ${(err as Error).message}`);
+        }
     }
 
     private buildInteractionPolicy() {
@@ -758,6 +785,7 @@ export class OidcService implements OnModuleInit {
             this.oidc.proxy = true;
             this.logger.log(`OIDC Provider dynamically reinitialized at ${nextIssuer}`);
         }
+        void this.cacheService?.publish('oidc-settings:reload');
 
         return this.getSettings();
     }

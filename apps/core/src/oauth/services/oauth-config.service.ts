@@ -1,8 +1,9 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import { Repository } from 'typeorm';
+import { CacheService } from '../../cache/cache.service';
 import { OauthProvider } from '../entities/oauth-provider.entity';
 import {
     isSupportedProviderCode,
@@ -36,6 +37,8 @@ export class OauthConfigService implements OnModuleInit {
         private readonly config: ConfigService,
         @InjectRepository(OauthProvider)
         private readonly providerRepo: Repository<OauthProvider>,
+        @Optional()
+        private readonly cacheService?: CacheService,
     ) { }
 
     async onModuleInit(): Promise<void> {
@@ -44,6 +47,9 @@ export class OauthConfigService implements OnModuleInit {
         } catch {
             // Ignore during unit tests or before migrations run
         }
+        await this.cacheService?.subscribe('oauth-config:reload', () =>
+            this.refreshGlobalSettingsCache(),
+        );
     }
 
     /** Level 1: global kill switch (DB-managed first, env fallback) */
@@ -72,20 +78,33 @@ export class OauthConfigService implements OnModuleInit {
             return fromEnv.replace(/\/+$/, '');
         }
 
-        if (req) {
+        if (req && process.env.NODE_ENV !== 'production') {
             const forwardedProto = req.headers['x-forwarded-proto']
                 ?.toString()
                 .split(',')[0]
-                ?.trim();
+                ?.trim()
+                ?.toLowerCase();
             const forwardedHost = req.headers['x-forwarded-host']
                 ?.toString()
                 .split(',')[0]
                 ?.trim();
             const host = forwardedHost || req.get?.('host');
-            const proto = forwardedProto || req.protocol || 'http';
-            if (host) {
+            const proto =
+                forwardedProto === 'https' || forwardedProto === 'http'
+                    ? forwardedProto
+                    : req.protocol === 'https'
+                      ? 'https'
+                      : 'http';
+            if (host && !/[\s/@?#\\]/.test(host)) {
                 return `${proto}://${host}`.replace(/\/+$/, '');
             }
+        }
+
+        const publicFallback =
+            this.config.get<string>('PUBLIC_CORE_URL')?.trim() ||
+            this.config.get<string>('AG_PUBLIC_URL')?.trim();
+        if (publicFallback) {
+            return publicFallback.replace(/\/+$/, '');
         }
 
         return 'http://localhost:8080';
@@ -167,6 +186,7 @@ export class OauthConfigService implements OnModuleInit {
         this.cachedGlobalEnabled = nextEnabled;
         this.cachedCallbackBaseUrl = nextCallbackUrl;
         this.cachedWebUrl = nextWebUrl;
+        void this.cacheService?.publish('oauth-config:reload');
 
         return this.getGlobalSettings();
     }

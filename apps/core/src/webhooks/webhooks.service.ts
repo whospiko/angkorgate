@@ -2,12 +2,15 @@ import {
     BadRequestException,
     ForbiddenException,
     Injectable,
+    Logger,
     NotFoundException,
+    OnModuleDestroy,
+    OnModuleInit,
     Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHmac, randomBytes } from 'node:crypto';
-import { Repository } from 'typeorm';
+import { In, LessThan, Repository } from 'typeorm';
 import { AuditService } from '../audit/services/audit.service';
 import {
     assertSafeResolvedHost,
@@ -19,8 +22,16 @@ import { WebhookDelivery } from './entities/webhook-delivery.entity';
 import { WebhookEndpoint } from './entities/webhook-endpoint.entity';
 import { CreateWebhookEndpointDto, UpdateWebhookEndpointDto } from './dto/webhooks.dto';
 
+const MAX_WEBHOOK_ATTEMPTS = 3;
+const WEBHOOK_RETRY_DELAYS_MS = [30_000, 120_000, 600_000] as const;
+const WEBHOOK_WORKER_INTERVAL_MS = 30_000;
+
 @Injectable()
-export class WebhooksService {
+export class WebhooksService implements OnModuleInit, OnModuleDestroy {
+    private readonly logger = new Logger(WebhooksService.name);
+    private retryTimer: NodeJS.Timeout | null = null;
+    private workerBusy = false;
+
     constructor(
         @InjectRepository(WebhookEndpoint)
         private readonly endpointRepo: Repository<WebhookEndpoint>,
@@ -30,6 +41,69 @@ export class WebhooksService {
         @Optional()
         private readonly tenantScope?: TenantScopeService,
     ) {}
+
+    onModuleInit(): void {
+        if (process.env.NODE_ENV === 'test') return;
+        this.retryTimer = setInterval(() => {
+            void this.processRetryQueue();
+        }, WEBHOOK_WORKER_INTERVAL_MS);
+        this.retryTimer.unref?.();
+    }
+
+    onModuleDestroy(): void {
+        if (this.retryTimer) {
+            clearInterval(this.retryTimer);
+            this.retryTimer = null;
+        }
+    }
+
+    /**
+     * Background outbox retry worker with exponential backoff (30s -> 2m -> 10m, max 3 attempts).
+     */
+    async processRetryQueue(now = new Date()): Promise<number> {
+        if (this.workerBusy) return 0;
+        this.workerBusy = true;
+        let retried = 0;
+        try {
+            const candidates = await this.deliveryRepo.find({
+                where: {
+                    status: In(['PENDING', 'FAILED']),
+                    attempts: LessThan(MAX_WEBHOOK_ATTEMPTS),
+                },
+                order: { createdAt: 'ASC' },
+                take: 25,
+            });
+            if (candidates.length === 0) return 0;
+
+            const endpointIds = Array.from(new Set(candidates.map((c) => c.endpointId)));
+            const endpoints = await this.endpointRepo.find({
+                where: { id: In(endpointIds), isActive: true },
+            });
+            const endpointMap = new Map(endpoints.map((ep) => [ep.id, ep]));
+
+            for (const delivery of candidates) {
+                const ep = endpointMap.get(delivery.endpointId);
+                if (!ep) continue;
+                if (delivery.attempts > 0) {
+                    const delayMs =
+                        WEBHOOK_RETRY_DELAYS_MS[
+                            Math.min(delivery.attempts - 1, WEBHOOK_RETRY_DELAYS_MS.length - 1)
+                        ];
+                    const lastTouch = delivery.createdAt ? new Date(delivery.createdAt).getTime() : 0;
+                    if (now.getTime() - lastTouch < delayMs) {
+                        continue;
+                    }
+                }
+                await this.dispatchDelivery(delivery, ep);
+                retried += 1;
+            }
+        } catch (err) {
+            this.logger.warn(`Webhook retry worker error: ${(err as Error).message}`);
+        } finally {
+            this.workerBusy = false;
+        }
+        return retried;
+    }
 
     private async assertEndpointAccess(
         endpoint: WebhookEndpoint,
@@ -223,7 +297,19 @@ export class WebhooksService {
                     attempts: 0,
                 }),
             );
-            deliveries.push(await this.dispatchDelivery(delivery, ep));
+            if (process.env.NODE_ENV === 'test') {
+                deliveries.push(await this.dispatchDelivery(delivery, ep));
+            } else {
+                // Non-blocking async dispatch so slow external webhook targets never stall IAM requests
+                setImmediate(() => {
+                    void this.dispatchDelivery(delivery, ep).catch((err) => {
+                        this.logger.warn(
+                            `Async webhook delivery ${delivery.id} failed: ${(err as Error).message}`,
+                        );
+                    });
+                });
+                deliveries.push(delivery);
+            }
         }
 
         return deliveries;

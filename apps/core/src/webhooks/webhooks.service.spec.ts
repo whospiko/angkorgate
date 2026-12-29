@@ -118,4 +118,48 @@ describe('WebhooksService', () => {
 
         fetchSpy.mockRestore();
     });
+
+    it('retries eligible failed deliveries via processRetryQueue respecting backoff', async () => {
+        const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+            new Response('ok', { status: 200 }),
+        );
+        const now = new Date('2026-12-30T00:10:00Z');
+        deliveryRepo.find.mockResolvedValueOnce([
+            {
+                id: 'del-old',
+                endpointId: 'ep-1',
+                event: 'user.created',
+                payload: { event: 'user.created' },
+                signature: 'sha256=abc',
+                status: 'FAILED',
+                attempts: 1,
+                createdAt: new Date(now.getTime() - 60_000), // > 30s backoff
+            },
+            {
+                id: 'del-fresh',
+                endpointId: 'ep-1',
+                event: 'user.created',
+                payload: { event: 'user.created' },
+                signature: 'sha256=def',
+                status: 'FAILED',
+                attempts: 1,
+                createdAt: new Date(now.getTime() - 5_000), // < 30s backoff -> skip
+            },
+        ] as never);
+        endpointRepo.find.mockResolvedValueOnce([
+            {
+                id: 'ep-1',
+                url: 'https://hooks.example.com/events',
+                secret: 'whsec_test',
+                events: ['user.created'],
+                isActive: true,
+            },
+        ] as never);
+        deliveryRepo.save.mockImplementation(async (d) => d);
+
+        const retried = await service.processRetryQueue(now);
+        expect(retried).toBe(1);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        fetchSpy.mockRestore();
+    });
 });

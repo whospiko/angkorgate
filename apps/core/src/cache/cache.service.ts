@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'node:crypto';
 import Redis, { Redis as RedisClient } from 'ioredis';
 import { CacheStatus } from './interfaces/cache.interface';
 
@@ -11,7 +12,10 @@ interface MemoryCacheEntry {
 @Injectable()
 export class CacheService implements OnModuleInit, OnModuleDestroy {
     private readonly logger = new Logger(CacheService.name);
+    private readonly instanceId = randomUUID();
     private redisClient: RedisClient | null = null;
+    private subscriberClient: RedisClient | null = null;
+    private readonly pubSubHandlers = new Map<string, Set<(message: string) => void | Promise<void>>>();
     private readonly memoryCache = new Map<string, MemoryCacheEntry>();
     private readonly memoryCounters = new Map<string, { count: number; expiresAt: number }>();
     private cleanupTimer: NodeJS.Timeout | null = null;
@@ -90,6 +94,16 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
             clearInterval(this.cleanupTimer);
             this.cleanupTimer = null;
         }
+
+        if (this.subscriberClient) {
+            try {
+                this.subscriberClient.disconnect();
+            } catch {
+                // Ignore disconnect errors on shutdown
+            }
+            this.subscriberClient = null;
+        }
+        this.pubSubHandlers.clear();
 
         if (this.redisClient) {
             try {
@@ -279,6 +293,71 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
             return reply === 'PONG';
         } catch {
             return false;
+        }
+    }
+
+    /**
+     * Publish a cross-pod event on Redis Pub/Sub (tagged with instanceId so the sender ignores its own echo).
+     */
+    async publish(channel: string, payload: Record<string, unknown> = {}): Promise<void> {
+        if (!this.isRedisConnected || !this.redisClient) return;
+        const fullChannel = this.formatKey(`pubsub:${channel}`);
+        try {
+            const envelope = JSON.stringify({
+                ...payload,
+                _sender: this.instanceId,
+                _ts: Date.now(),
+            });
+            await this.redisClient.publish(fullChannel, envelope);
+        } catch (err) {
+            this.logger.warn(`Redis PUBLISH error for "${channel}": ${(err as Error).message}`);
+        }
+    }
+
+    /**
+     * Subscribe to a cross-pod Redis Pub/Sub event channel (no-op when Redis is disabled/disconnected).
+     */
+    async subscribe(
+        channel: string,
+        handler: (message: string) => void | Promise<void>,
+    ): Promise<void> {
+        if (!this.isRedisConnected || !this.redisClient) return;
+        const fullChannel = this.formatKey(`pubsub:${channel}`);
+        let handlers = this.pubSubHandlers.get(fullChannel);
+        if (!handlers) {
+            handlers = new Set();
+            this.pubSubHandlers.set(fullChannel, handlers);
+        }
+        handlers.add(handler);
+
+        try {
+            if (!this.subscriberClient) {
+                this.subscriberClient = this.redisClient.duplicate();
+                this.subscriberClient.on('error', (err) => {
+                    this.logger.warn(`Redis subscriber error: ${err.message}`);
+                });
+                this.subscriberClient.on('message', (ch, msg) => {
+                    try {
+                        const parsed = JSON.parse(msg) as { _sender?: string };
+                        if (parsed?._sender === this.instanceId) return;
+                    } catch {
+                        // Deliver raw message if non-JSON
+                    }
+                    const listeners = this.pubSubHandlers.get(ch);
+                    if (!listeners) return;
+                    for (const fn of listeners) {
+                        Promise.resolve(fn(msg)).catch((err) => {
+                            this.logger.warn(
+                                `Pub/Sub handler error on "${ch}": ${(err as Error).message}`,
+                            );
+                        });
+                    }
+                });
+                await this.subscriberClient.connect();
+            }
+            await this.subscriberClient.subscribe(fullChannel);
+        } catch (err) {
+            this.logger.warn(`Redis SUBSCRIBE error for "${channel}": ${(err as Error).message}`);
         }
     }
 

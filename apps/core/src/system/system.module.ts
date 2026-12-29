@@ -4,6 +4,7 @@ import { SystemConfig } from './entities/system-config.entity';
 import { SystemService } from './services/system.service';
 import { SystemController } from './controllers/system.controller';
 import { DevBootstrapService } from './services/dev-bootstrap.service';
+import { MaintenancePurgeService } from './services/maintenance-purge.service';
 import { UsersModule } from '../users/users.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { AuthModule } from '../auth/auth.module';
@@ -18,7 +19,7 @@ import { AuditModule } from '../audit/audit.module';
         AuditModule,
     ],
     controllers: [SystemController],
-    providers: [SystemService, DevBootstrapService],
-    exports: [SystemService, DevBootstrapService],
+    providers: [SystemService, DevBootstrapService, MaintenancePurgeService],
+    exports: [SystemService, DevBootstrapService, MaintenancePurgeService],
 })
 export class SystemModule { }

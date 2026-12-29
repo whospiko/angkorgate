@@ -3,12 +3,14 @@ import {
     Injectable,
     Logger,
     OnModuleInit,
+    Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import * as path from 'path';
 import { Repository } from 'typeorm';
+import { CacheService } from '../../cache/cache.service';
 import {
     applyResolvedKubernetesSecretToEnv,
     detectKubernetesEnvironment,
@@ -105,6 +107,8 @@ export class RuntimeConfigService implements OnModuleInit {
         @InjectRepository(RuntimeSetting)
         private readonly repo: Repository<RuntimeSetting>,
         private readonly config: ConfigService,
+        @Optional()
+        private readonly cacheService?: CacheService,
     ) {
         const mfaHex = this.config.get<string>('MFA_ENCRYPTION_KEY')?.trim();
         if (mfaHex && /^[0-9a-fA-F]{64}$/.test(mfaHex)) {
@@ -138,6 +142,7 @@ export class RuntimeConfigService implements OnModuleInit {
 
     async onModuleInit(): Promise<void> {
         await this.reload();
+        await this.cacheService?.subscribe('runtime-config:reload', () => this.reload());
     }
 
     async reload(): Promise<void> {
@@ -344,6 +349,11 @@ export class RuntimeConfigService implements OnModuleInit {
         }
 
         const settings = await this.getAllMasked();
+        if (auditSummary.changedKeys.length > 0) {
+            void this.cacheService?.publish('runtime-config:reload', {
+                changedKeys: auditSummary.changedKeys,
+            });
+        }
         return { settings, auditSummary };
     }
 
