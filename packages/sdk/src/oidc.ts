@@ -148,8 +148,18 @@ export async function buildAuthorizationUrl(params: {
     query.set("acr_values", acrValues);
   }
   if (params.extraParams) {
+    const reserved = new Set([
+      "client_id",
+      "redirect_uri",
+      "response_type",
+      "state",
+      "nonce",
+      "code_challenge",
+      "code_challenge_method",
+      "scope",
+    ]);
     for (const [k, v] of Object.entries(params.extraParams)) {
-      if (v !== undefined) {
+      if (v !== undefined && !reserved.has(k.toLowerCase())) {
         query.set(k, v);
       }
     }

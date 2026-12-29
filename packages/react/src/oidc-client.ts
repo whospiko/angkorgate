@@ -104,7 +104,11 @@ function getCookie(name: string): string | null {
 
 function deleteCookie(name: string): void {
   if (typeof document === "undefined") return;
-  document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
+  const secure =
+    typeof window !== "undefined" && window.location?.protocol === "https:"
+      ? "; Secure"
+      : "";
+  document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
 }
 
 export function decodeJwtPayload<T = Record<string, unknown>>(
@@ -532,8 +536,18 @@ export async function buildAuthorizationUrl(params: {
     query.set("acr_values", params.acrValues);
   }
   if (params.extraParams) {
+    const reserved = new Set([
+      "client_id",
+      "redirect_uri",
+      "response_type",
+      "state",
+      "nonce",
+      "code_challenge",
+      "code_challenge_method",
+      "scope",
+    ]);
     for (const [key, value] of Object.entries(params.extraParams)) {
-      if (value !== undefined && value !== null) {
+      if (value !== undefined && value !== null && !reserved.has(key.toLowerCase())) {
         query.set(key, String(value));
       }
     }
@@ -768,8 +782,34 @@ export async function fetchOidcUser(
 }
 
 export function createAuthFetch(options: AuthFetchOptions): AuthFetchFn {
-  const { baseUrl, getToken, refreshSession, onUnauthorized } = options;
+  const { baseUrl, allowedOrigins, getToken, refreshSession, onUnauthorized } = options;
   const cleanBase = baseUrl ? baseUrl.replace(/\/+$/, "") : "";
+
+  const allowedOriginSet = new Set<string>();
+  const registerOrigin = (raw?: string | null) => {
+    if (!raw) return;
+    try {
+      const parsed = new URL(raw);
+      if (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        !parsed.username &&
+        !parsed.password
+      ) {
+        allowedOriginSet.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed origin entries
+    }
+  };
+  registerOrigin(cleanBase);
+  if (typeof window !== "undefined" && window.location?.origin) {
+    registerOrigin(window.location.origin);
+  }
+  if (allowedOrigins) {
+    for (const entry of allowedOrigins) {
+      registerOrigin(entry);
+    }
+  }
 
   const resolveInput = (input: RequestInfo | URL): RequestInfo | URL => {
     if (
@@ -782,17 +822,41 @@ export function createAuthFetch(options: AuthFetchOptions): AuthFetchFn {
     return input;
   };
 
+  const shouldAttachBearer = (target: RequestInfo | URL): boolean => {
+    const rawUrl =
+      typeof target === "string"
+        ? target
+        : target instanceof URL
+          ? target.toString()
+          : target.url;
+    if (!rawUrl || rawUrl.includes("\\") || /[\x00-\x1f\x7f]/.test(rawUrl)) {
+      return false;
+    }
+    try {
+      const fallbackBase =
+        cleanBase || (typeof window !== "undefined" ? window.location.origin : "http://invalid.local");
+      const parsed = new URL(rawUrl, fallbackBase);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return false;
+      }
+      return allowedOriginSet.has(parsed.origin);
+    } catch {
+      return false;
+    }
+  };
+
   return async (
     input: RequestInfo | URL,
     init: RequestInit = {}
   ): Promise<Response> => {
     const fetchFn = options.fetchImpl ?? fetch;
     const target = resolveInput(input);
-    const token = await getToken();
+    const canAttachAuth = shouldAttachBearer(target);
+    const token = canAttachAuth ? await getToken() : null;
 
     const buildHeaders = (bearer: string | null): Headers => {
       const headers = new Headers(init.headers);
-      if (bearer && !headers.has("Authorization")) {
+      if (canAttachAuth && bearer && !headers.has("Authorization")) {
         headers.set("Authorization", `Bearer ${bearer}`);
       }
       return headers;
@@ -803,8 +867,8 @@ export function createAuthFetch(options: AuthFetchOptions): AuthFetchFn {
       headers: buildHeaders(token),
     });
 
-    if (res.status !== 401 || !refreshSession) {
-      if (res.status === 401) {
+    if (res.status !== 401 || !refreshSession || !canAttachAuth) {
+      if (res.status === 401 && canAttachAuth) {
         onUnauthorized?.();
       }
       return res;

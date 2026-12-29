@@ -108,63 +108,90 @@ function isApiKeyToken(token: string): boolean {
   return token.startsWith("ag_live_") || token.startsWith("ag_test_");
 }
 
+function assertSafeRelativePath(path: string, label: string): void {
+  if (
+    !path ||
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    path.includes("\\") ||
+    /[\x00-\x1f\x7f]/.test(path)
+  ) {
+    throw new AngkorGateError(`${label} must be a relative path starting with "/"`, 400);
+  }
+}
+
 function mapJwtAlgToWebCrypto(
-  alg: string,
-  jwk?: JwkKey
+  alg: string
 ): {
+  kty: "RSA" | "EC";
+  crv?: "P-256" | "P-384" | "P-521";
   importParams: RsaHashedImportParams | EcKeyImportParams;
   verifyParams: AlgorithmIdentifier | RsaPssParams | EcdsaParams;
 } | null {
   switch (alg) {
     case "RS256":
       return {
+        kty: "RSA",
         importParams: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
         verifyParams: "RSASSA-PKCS1-v1_5",
       };
     case "RS384":
       return {
+        kty: "RSA",
         importParams: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-384" },
         verifyParams: "RSASSA-PKCS1-v1_5",
       };
     case "RS512":
       return {
+        kty: "RSA",
         importParams: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-512" },
         verifyParams: "RSASSA-PKCS1-v1_5",
       };
     case "PS256":
       return {
+        kty: "RSA",
         importParams: { name: "RSA-PSS", hash: "SHA-256" },
         verifyParams: { name: "RSA-PSS", saltLength: 32 },
       };
     case "PS384":
       return {
+        kty: "RSA",
         importParams: { name: "RSA-PSS", hash: "SHA-384" },
         verifyParams: { name: "RSA-PSS", saltLength: 48 },
       };
     case "PS512":
       return {
+        kty: "RSA",
         importParams: { name: "RSA-PSS", hash: "SHA-512" },
         verifyParams: { name: "RSA-PSS", saltLength: 64 },
       };
     case "ES256":
       return {
-        importParams: { name: "ECDSA", namedCurve: jwk?.crv || "P-256" },
+        kty: "EC",
+        crv: "P-256",
+        importParams: { name: "ECDSA", namedCurve: "P-256" },
         verifyParams: { name: "ECDSA", hash: "SHA-256" },
       };
     case "ES384":
       return {
-        importParams: { name: "ECDSA", namedCurve: jwk?.crv || "P-384" },
+        kty: "EC",
+        crv: "P-384",
+        importParams: { name: "ECDSA", namedCurve: "P-384" },
         verifyParams: { name: "ECDSA", hash: "SHA-384" },
       };
     case "ES512":
       return {
-        importParams: { name: "ECDSA", namedCurve: jwk?.crv || "P-521" },
+        kty: "EC",
+        crv: "P-521",
+        importParams: { name: "ECDSA", namedCurve: "P-521" },
         verifyParams: { name: "ECDSA", hash: "SHA-512" },
       };
     default:
       return null;
   }
 }
+
+const JWKS_FORCE_REFRESH_COOLDOWN_MS = 5_000;
 
 function extractErrorMessage(
   payload: unknown,
@@ -203,6 +230,7 @@ export class AngkorGateClient {
 
   private readonly tokenCache = new Map<string, CachedTokenEntry>();
   private jwksCache: { keys: JwkKey[]; expiresAt: number } | null = null;
+  private jwksLastForceRefreshAt = 0;
 
   readonly auth: AuthResource;
   readonly oidc: OidcResource;
@@ -286,6 +314,7 @@ export class AngkorGateClient {
 
   clearJwksCache(): void {
     this.jwksCache = null;
+    this.jwksLastForceRefreshAt = 0;
   }
 
   private unwrapEnvelope<T>(payload: unknown): T {
@@ -513,6 +542,16 @@ export class AngkorGateClient {
     if (!forceRefresh && this.jwksCache && this.jwksCache.expiresAt > now) {
       return this.jwksCache.keys;
     }
+    if (
+      forceRefresh &&
+      this.jwksCache &&
+      now - this.jwksLastForceRefreshAt < JWKS_FORCE_REFRESH_COOLDOWN_MS
+    ) {
+      return this.jwksCache.keys;
+    }
+    if (forceRefresh) {
+      this.jwksLastForceRefreshAt = now;
+    }
 
     const res = await this.fetchFn(`${this.baseUrl}/oidc/jwks`, {
       method: "GET",
@@ -565,38 +604,50 @@ export class AngkorGateClient {
       return { matched: false, user: null };
     }
 
-    const alg = header.alg || "RS256";
-    if (!mapJwtAlgToWebCrypto(alg)) {
-      return { matched: false, user: null };
+    if (!header || typeof header.alg !== "string" || !header.alg) {
+      return { matched: true, user: null };
     }
 
-    let keys = await this.getJwksKeys(false);
-    let jwk = header.kid
-      ? keys.find((k) => k.kid === header.kid)
-      : keys.find((k) => (!k.use || k.use === "sig") && (!k.alg || k.alg === alg)) ??
-        keys.find((k) => !k.use || k.use === "sig");
+    const alg = header.alg;
+    const cryptoAlg = mapJwtAlgToWebCrypto(alg);
+    if (!cryptoAlg) {
+      return { matched: true, user: null };
+    }
 
-    if (!jwk && header.kid) {
+    const kid = typeof header.kid === "string" && header.kid ? header.kid : undefined;
+    const matchesJwk = (k: JwkKey): boolean => {
+      if (k.kty !== cryptoAlg.kty) return false;
+      if (k.use && k.use !== "sig") return false;
+      if (k.alg && k.alg !== alg) return false;
+      if (cryptoAlg.crv && k.crv !== cryptoAlg.crv) return false;
+      if (kid && k.kid !== kid) return false;
+      return true;
+    };
+
+    let keys = await this.getJwksKeys(false);
+    let jwk = keys.find(matchesJwk);
+
+    if (!jwk && kid) {
       keys = await this.getJwksKeys(true);
-      jwk = keys.find((k) => k.kid === header.kid);
+      jwk = keys.find(matchesJwk);
     }
 
     if (!jwk) {
-      return { matched: false, user: null };
+      return { matched: true, user: null };
     }
 
-    const cryptoAlg = mapJwtAlgToWebCrypto(alg, jwk);
-    if (!cryptoAlg) {
-      return { matched: false, user: null };
+    let key: CryptoKey;
+    try {
+      key = await crypto.subtle.importKey(
+        "jwk",
+        jwk,
+        cryptoAlg.importParams,
+        false,
+        ["verify"]
+      );
+    } catch {
+      return { matched: true, user: null };
     }
-
-    const key = await crypto.subtle.importKey(
-      "jwk",
-      jwk,
-      cryptoAlg.importParams,
-      false,
-      ["verify"]
-    );
 
     const signingInput = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
     const signature = base64UrlToUint8Array(parts[2]);
@@ -618,7 +669,11 @@ export class AngkorGateClient {
     }
 
     const nowSec = Math.floor(Date.now() / 1000);
-    if (typeof payload.exp === "number" && payload.exp <= nowSec) {
+    if (
+      typeof payload.exp !== "number" ||
+      !Number.isFinite(payload.exp) ||
+      payload.exp <= nowSec
+    ) {
       return { matched: true, user: null };
     }
     if (typeof payload.nbf === "number" && payload.nbf > nowSec) {
@@ -695,13 +750,12 @@ export class AngkorGateClient {
     } else if (this.useJwks && token.split(".").length === 3) {
       try {
         const jwksResult = await this.verifyJwtWithJwks(token, options);
-        if (jwksResult.matched) {
-          resolvedUser = jwksResult.user;
-        } else {
-          resolvedUser = await this.verifyRemotely(token);
+        resolvedUser = jwksResult.matched ? jwksResult.user : null;
+      } catch (err) {
+        if (err instanceof AngkorGateError && err.status >= 500) {
+          throw err;
         }
-      } catch {
-        resolvedUser = await this.verifyRemotely(token);
+        resolvedUser = null;
       }
     } else {
       resolvedUser = await this.verifyRemotely(token);
@@ -822,6 +876,7 @@ export class AngkorGateClient {
     options?: VerifyTokenOptions
   ): Promise<AngkorGateUser | null> {
     const primaryPath = options?.apiKeyVerifyPath || "/users?limit=1";
+    assertSafeRelativePath(primaryPath, "apiKeyVerifyPath");
     const probe = async (path: string) =>
       this.fetchFn(`${this.baseUrl}${path}`, {
         method: "GET",
@@ -886,14 +941,10 @@ export class AngkorGateClient {
           errBody
         );
       }
-      if (fallbackRes.ok || fallbackRes.status === 403) {
+      if (fallbackRes.ok) {
         return buildApiKeyUser();
       }
       return null;
-    }
-
-    if (res.status === 403) {
-      return buildApiKeyUser();
     }
 
     return null;
@@ -1251,6 +1302,7 @@ export class AngkorGateClient {
    * for schema discovery, Swagger federation, or client code generation.
    */
   async getOpenApiSpec(path = "/api-json"): Promise<OpenApiDocument> {
+    assertSafeRelativePath(path, "OpenAPI spec path");
     const res = await this.fetchFn(`${this.baseUrl}${path}`, {
       headers: { Accept: "application/json" },
     });

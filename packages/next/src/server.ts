@@ -597,7 +597,8 @@ function validateJwtRegisteredClaims(
 ): boolean {
   const now = Math.floor(Date.now() / 1000);
   if (
-    typeof payload.exp === "number" &&
+    typeof payload.exp !== "number" ||
+    !Number.isFinite(payload.exp) ||
     payload.exp + options.clockSkewSeconds <= now
   ) {
     return false;
@@ -1008,6 +1009,14 @@ async function verifyApiKeyServer(
   };
 
   const primaryPath = apiKeyVerifyPath || "/users?limit=1";
+  if (
+    !primaryPath.startsWith("/") ||
+    primaryPath.startsWith("//") ||
+    primaryPath.includes("\\") ||
+    /[\x00-\x1f\x7f]/.test(primaryPath)
+  ) {
+    throw new Error('apiKeyVerifyPath must be a relative path starting with "/"');
+  }
   const res = await probe(primaryPath);
   if (!res) return null;
 
@@ -1032,14 +1041,10 @@ async function verifyApiKeyServer(
   if (res.status === 403 && !apiKeyVerifyPath) {
     const fallbackRes = await probe("/rbac/roles?limit=1");
     if (!fallbackRes) return null;
-    if (fallbackRes.ok || fallbackRes.status === 403) {
+    if (fallbackRes.ok) {
       return buildApiKeyUser();
     }
     return null;
-  }
-
-  if (res.status === 403) {
-    return buildApiKeyUser();
   }
 
   return null;

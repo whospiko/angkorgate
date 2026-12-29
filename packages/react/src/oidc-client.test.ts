@@ -483,4 +483,68 @@ describe("@angkorgate/react oidc-client", () => {
     assert.equal(unauthorizedCalls, 0);
     assert.deepEqual(seenAuthHeaders, ["Bearer expired-tok", "Bearer fresh-tok"]);
   });
+
+  it("createAuthFetch skips Bearer header for untrusted cross-origin URLs and allows configured origins", async () => {
+    const seen: Array<{ url: string; auth: string | null }> = [];
+    const authFetch = createAuthFetch({
+      baseUrl: "https://api.example.com",
+      allowedOrigins: [
+        "https://partner.example.com",
+        "https://api.example.com@evil-userinfo.com",
+      ],
+      getToken: async () => "secret-bearer",
+      fetchImpl: (async (input, init) => {
+        seen.push({
+          url: String(input),
+          auth: new Headers(init?.headers).get("Authorization"),
+        });
+        return new Response("ok", { status: 200 });
+      }) as typeof fetch,
+    });
+
+    await authFetch("https://api.example.com/v1/me");
+    await authFetch("https://partner.example.com/data");
+    await authFetch("https://evil.attacker.com/exfil");
+    await authFetch("https://evil-userinfo.com/exfil");
+    await authFetch("/\\evil.attacker.com/exfil");
+    await authFetch("/v1/me\r\nX-Injected: 1");
+
+    assert.deepEqual(seen, [
+      { url: "https://api.example.com/v1/me", auth: "Bearer secret-bearer" },
+      { url: "https://partner.example.com/data", auth: "Bearer secret-bearer" },
+      { url: "https://evil.attacker.com/exfil", auth: null },
+      { url: "https://evil-userinfo.com/exfil", auth: null },
+      { url: "https://api.example.com/\\evil.attacker.com/exfil", auth: null },
+      { url: "https://api.example.com/v1/me\r\nX-Injected: 1", auth: null },
+    ]);
+  });
+
+  it("buildAuthorizationUrl blocks extraParams from overriding reserved OIDC parameters", async () => {
+    const { url, transaction } = await buildAuthorizationUrl({
+      baseUrl: "https://iam.example.com",
+      clientId: "real-client",
+      redirectUri: "https://app.example.com/cb",
+      scope: "openid profile",
+      extraParams: {
+        client_id: "evil",
+        redirect_uri: "https://evil.example.com/cb",
+        response_type: "token",
+        state: "bad-state",
+        nonce: "bad-nonce",
+        code_challenge: "bad",
+        code_challenge_method: "plain",
+        scope: "openid admin",
+        custom_hint: "clinic-a",
+      },
+    });
+    const parsed = new URL(url);
+    assert.equal(parsed.searchParams.get("client_id"), "real-client");
+    assert.equal(parsed.searchParams.get("redirect_uri"), "https://app.example.com/cb");
+    assert.equal(parsed.searchParams.get("response_type"), "code");
+    assert.equal(parsed.searchParams.get("state"), transaction.state);
+    assert.equal(parsed.searchParams.get("nonce"), transaction.nonce);
+    assert.equal(parsed.searchParams.get("code_challenge_method"), "S256");
+    assert.equal(parsed.searchParams.get("scope"), "openid profile");
+    assert.equal(parsed.searchParams.get("custom_hint"), "clinic-a");
+  });
 });

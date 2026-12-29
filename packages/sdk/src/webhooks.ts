@@ -20,7 +20,8 @@ export async function verifyWebhookSignature(
 ): Promise<boolean> {
   if (!signatureHeader || !secret) return false;
   const normalized = signatureHeader.trim();
-  const hex = normalized.startsWith("sha256=") ? normalized.slice(7) : normalized;
+  if (!normalized.startsWith("sha256=")) return false;
+  const hex = normalized.slice(7);
   const sigBytes = hexToBytes(hex);
   if (!sigBytes) return false;
 

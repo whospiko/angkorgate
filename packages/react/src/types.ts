@@ -133,6 +133,7 @@ export interface UseRequireAuthResult {
 
 export interface AuthFetchOptions {
   baseUrl?: string;
+  allowedOrigins?: string[];
   getToken: () => Promise<string | null>;
   refreshSession?: () => Promise<OidcTokenSet | null>;
   fetchImpl?: typeof fetch;

@@ -935,5 +935,100 @@ describe("@angkorgate/nextjs server", () => {
       })
     );
     assert.equal(rejectedRes.status, 401);
+
+    const forbiddenFetch = (async () =>
+      new Response("Forbidden", { status: 403 })) as typeof fetch;
+
+    const deniedFallback = await verifyAngkorGateRequest(
+      new NextRequest("http://localhost:3001/api/sync", {
+        headers: { "x-api-key": "ag_live_forbid_all" },
+      }),
+      {
+        baseUrl: "https://auth.example.com",
+        fetchImpl: forbiddenFetch,
+      }
+    );
+    assert.equal(deniedFallback, null);
+
+    const deniedCustom = await verifyAngkorGateRequest(
+      new NextRequest("http://localhost:3001/api/sync", {
+        headers: { "x-api-key": "ag_live_forbid_custom" },
+      }),
+      {
+        baseUrl: "https://auth.example.com",
+        apiKeyVerifyPath: "/custom/verify",
+        fetchImpl: forbiddenFetch,
+      }
+    );
+    assert.equal(deniedCustom, null);
+
+    await assert.rejects(
+      () =>
+        verifyAngkorGateRequest(
+          new NextRequest("http://localhost:3001/api/sync", {
+            headers: { "x-api-key": "ag_live_bad_path" },
+          }),
+          {
+            baseUrl: "https://auth.example.com",
+            apiKeyVerifyPath: "//evil.example/steal",
+            fetchImpl: forbiddenFetch,
+          }
+        ),
+      /relative path/i
+    );
+    await assert.rejects(
+      () =>
+        verifyAngkorGateRequest(
+          new NextRequest("http://localhost:3001/api/sync", {
+            headers: { "x-api-key": "ag_live_ctrl_path" },
+          }),
+          {
+            baseUrl: "https://auth.example.com",
+            apiKeyVerifyPath: "/users\r\nX-Evil: 1",
+            fetchImpl: forbiddenFetch,
+          }
+        ),
+      /relative path/i
+    );
+  });
+
+  it("verifyAngkorGateToken rejects JWKS JWTs missing numeric exp claim", async () => {
+    const { generateKeyPairSync, sign } = await import("node:crypto");
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+    });
+    const jwk = {
+      ...publicKey.export({ format: "jwk" }),
+      kid: "next-exp-test",
+      use: "sig",
+      alg: "RS256",
+    };
+    const h = Buffer.from(
+      JSON.stringify({ alg: "RS256", kid: "next-exp-test" })
+    ).toString("base64url");
+    const p = Buffer.from(JSON.stringify({ sub: "user-no-exp" })).toString(
+      "base64url"
+    );
+    const s = sign("RSA-SHA256", Buffer.from(`${h}.${p}`), privateKey).toString(
+      "base64url"
+    );
+    const noExpToken = `${h}.${p}.${s}`;
+
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/oidc/jwks")) {
+        return new Response(JSON.stringify({ keys: [jwk] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    }) as typeof fetch;
+
+    const user = await verifyAngkorGateToken(noExpToken, {
+      baseUrl: "https://auth-noexp.example.com",
+      strategy: "jwks",
+      fetchImpl: mockFetch,
+    });
+    assert.equal(user, null);
   });
 });
