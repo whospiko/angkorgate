@@ -14,6 +14,7 @@ http {
     tcp_nopush on;
     keepalive_timeout 65;
     client_max_body_size 15m;
+    server_tokens off;
 
     # Log to container stdout/stderr
     access_log /dev/stdout;
@@ -87,6 +88,11 @@ http {
     server {
         listen 0.0.0.0:__GATEWAY_PORT__;
         server_name _;
+
+        # Baseline security headers (inherited by locations that define no add_header)
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
 
         # Standard reverse-proxy & WebSocket headers (inherited by all locations)
         proxy_http_version 1.1;
@@ -199,33 +205,8 @@ http {
         location ^~ /attribute-schemas {
             proxy_pass http://core_backend;
         }
-        location ^~ /departments {
-            proxy_pass http://core_backend;
-        }
-        location ^~ /job-titles {
-            proxy_pass http://core_backend;
-        }
-        location ^~ /attendance-policies {
-            proxy_pass http://core_backend;
-        }
-        location ^~ /leave-requests {
-            proxy_pass http://core_backend;
-        }
-        location ^~ /leave-policies {
-            proxy_pass http://core_backend;
-        }
 
-        # 8. Shared Routes (/users*, /employees, /webhooks)
-        location = /employees {
-            error_page 418 = @core;
-            if ($shared_route_target = core) {
-                return 418;
-            }
-            proxy_pass http://console_backend;
-        }
-        location ^~ /employees/ {
-            proxy_pass http://core_backend;
-        }
+        # 8. Shared Routes (/users*, /webhooks)
         location = /webhooks {
             error_page 418 = @core;
             if ($shared_route_target = core) {
