@@ -68,12 +68,17 @@ export class DevBootstrapService {
             return;
         }
 
+        const isProd = process.env.NODE_ENV === 'production';
         const createAdminEnv = process.env.CREATE_DEV_ADMIN;
         let shouldCreateAdmin =
-            process.env.NODE_ENV !== 'production' &&
+            !isProd &&
             createAdminEnv !== 'false' &&
             createAdminEnv !== '0';
-        if (createAdminEnv === 'true' || createAdminEnv === '1') {
+        if (isProd && (createAdminEnv === 'true' || createAdminEnv === '1')) {
+            this.logger.warn(
+                '[DevBootstrap] Refusing CREATE_DEV_ADMIN default-password seeding in production.',
+            );
+        } else if (createAdminEnv === 'true' || createAdminEnv === '1') {
             shouldCreateAdmin = true;
         }
 
@@ -305,13 +310,16 @@ export class DevBootstrapService {
     }
 
     private getBootstrapOrigins(): string[] {
-        const defaults = [
-            'http://localhost:8080',
-            'http://127.0.0.1:8080',
-            'http://localhost:4000',
-            'http://localhost:3000',
-            'http://localhost:5173',
-        ];
+        const defaults =
+            process.env.NODE_ENV === 'production'
+                ? []
+                : [
+                      'http://localhost:8080',
+                      'http://127.0.0.1:8080',
+                      'http://localhost:4000',
+                      'http://localhost:3000',
+                      'http://localhost:5173',
+                  ];
         const configured = [
             this.config.get<string>('CONSOLE_URL'),
             this.config.get<string>('SIGNIN_URL'),
@@ -408,8 +416,9 @@ export class DevBootstrapService {
         );
         const hrOrigins = Array.from(
             new Set([
-                'http://localhost:4001',
-                'http://127.0.0.1:4001',
+                ...(process.env.NODE_ENV === 'production'
+                    ? []
+                    : ['http://localhost:4001', 'http://127.0.0.1:4001']),
                 ...(process.env.ANGKORHR_URL ? [process.env.ANGKORHR_URL.replace(/\/+$/, '')] : []),
             ]),
         );

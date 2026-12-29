@@ -248,6 +248,59 @@ describe('runtime-env and SetupModeService', () => {
             expect(fs.existsSync(sqliteFile)).toBe(true);
         });
 
+        it('blocks SQLite path traversal, outside absolute paths, and symlink escapes', async () => {
+            const service = new SetupModeService();
+
+            const travRes = await service.testConnection({
+                target: 'database',
+                database: { type: 'sqlite', sqlitePath: '../../escape.sqlite' },
+            });
+            expect(travRes.ok).toBe(false);
+            expect(travRes.message).toMatch(/inside the data directory/i);
+
+            const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'angkorgate-outside-'));
+            try {
+                const absRes = await service.testConnection({
+                    target: 'database',
+                    database: { type: 'sqlite', sqlitePath: path.join(outsideDir, 'evil.sqlite') },
+                });
+                expect(absRes.ok).toBe(false);
+                expect(absRes.message).toMatch(/inside the data directory/i);
+
+                const symlinkPath = path.join(tempDir, 'escape-link');
+                fs.symlinkSync(outsideDir, symlinkPath);
+                const symRes = await service.testConnection({
+                    target: 'database',
+                    database: { type: 'sqlite', sqlitePath: path.join(symlinkPath, 'sym.sqlite') },
+                });
+                expect(symRes.ok).toBe(false);
+                expect(symRes.message).toMatch(/inside the data directory/i);
+                expect(fs.existsSync(path.join(outsideDir, 'sym.sqlite'))).toBe(false);
+
+                // Dangling file symlink pointing outside dataDir (target does not exist yet)
+                const danglingTarget = path.join(outsideDir, 'nonexistent-created.sqlite');
+                const danglingLink = path.join(tempDir, 'link-dangling.sqlite');
+                fs.symlinkSync(danglingTarget, danglingLink);
+                const danglingRes = await service.testConnection({
+                    target: 'database',
+                    database: { type: 'sqlite', sqlitePath: danglingLink },
+                });
+                expect(danglingRes.ok).toBe(false);
+                expect(danglingRes.message).toMatch(/inside the data directory/i);
+                expect(fs.existsSync(danglingTarget)).toBe(false);
+
+                // Reject dataDir itself (rawPath = ".")
+                const dotRes = await service.testConnection({
+                    target: 'database',
+                    database: { type: 'sqlite', sqlitePath: '.' },
+                });
+                expect(dotRes.ok).toBe(false);
+                expect(dotRes.message).toMatch(/inside the data directory/i);
+            } finally {
+                fs.rmSync(outsideDir, { recursive: true, force: true });
+            }
+        });
+
         it('tests PostgreSQL and Redis and masks passwords if connection fails', async () => {
             const drivers: Partial<SetupDrivers> = {
                 testPostgres: jest

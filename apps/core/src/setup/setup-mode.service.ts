@@ -16,7 +16,7 @@ import * as path from 'path';
 import Database from 'better-sqlite3';
 import Redis from 'ioredis';
 import { Client as PgClient } from 'pg';
-import { configureNestApp } from '../bootstrap/configure-app';
+import { configureNestApp, shouldEnableSwagger } from '../bootstrap/configure-app';
 import {
     applySetupEnvToProcessEnv,
     normalizeServerUrl,
@@ -123,6 +123,103 @@ function sanitizeConnectionError(err: unknown, secrets: Array<string | undefined
     return msg || 'Connection failed';
 }
 
+export function resolveSafeSqlitePath(
+    rawPath: string,
+    dataDir = resolveDataDir(),
+    depth = 0,
+): string {
+    if (depth > 16) {
+        throw new BadRequestException('SQLite path contains too many symbolic link hops.');
+    }
+
+    const trimmed = rawPath.trim();
+    if (trimmed === ':memory:') {
+        return ':memory:';
+    }
+    if (!trimmed || /[\x00-\x1F\x7F]/.test(trimmed)) {
+        throw new BadRequestException('Invalid SQLite database path.');
+    }
+
+    const baseDir = path.resolve(dataDir);
+    const realBaseDir = fs.existsSync(baseDir) ? fs.realpathSync(baseDir) : baseDir;
+    const candidate = path.isAbsolute(trimmed)
+        ? path.resolve(trimmed)
+        : path.resolve(baseDir, trimmed);
+
+    const isStrictlyInside = (target: string, root: string): boolean => {
+        const rel = path.relative(root, target);
+        return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+    };
+
+    if (!isStrictlyInside(candidate, baseDir)) {
+        throw new BadRequestException('SQLite path must stay inside the data directory.');
+    }
+
+    // Walk segments top-down with lstatSync so dangling symlinks and symlink dirs are caught
+    const relFromBase = path.relative(baseDir, candidate);
+    const segments = relFromBase.split(path.sep).filter(Boolean);
+    let current = baseDir;
+    for (let i = 0; i < segments.length; i++) {
+        current = path.join(current, segments[i]);
+        let stat: fs.Stats;
+        try {
+            stat = fs.lstatSync(current);
+        } catch (err) {
+            if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+                break;
+            }
+            throw err;
+        }
+        if (stat.isSymbolicLink()) {
+            const linkTarget = fs.readlinkSync(current);
+            const resolvedLink = path.isAbsolute(linkTarget)
+                ? path.resolve(linkTarget)
+                : path.resolve(path.dirname(current), linkTarget);
+            const remaining = segments.slice(i + 1);
+            const rewritten =
+                remaining.length > 0 ? path.join(resolvedLink, ...remaining) : resolvedLink;
+            return resolveSafeSqlitePath(rewritten, dataDir, depth + 1);
+        }
+    }
+
+    // Double-check deepest existing ancestor realpath against realBaseDir
+    let ancestor = candidate;
+    const trailingSegments: string[] = [];
+    while (true) {
+        try {
+            fs.lstatSync(ancestor);
+            break;
+        } catch (err) {
+            if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+                const parent = path.dirname(ancestor);
+                if (parent === ancestor) break;
+                trailingSegments.unshift(path.basename(ancestor));
+                ancestor = parent;
+                continue;
+            }
+            throw err;
+        }
+    }
+
+    try {
+        const realAncestor = fs.realpathSync(ancestor);
+        const realCandidate =
+            trailingSegments.length > 0
+                ? path.join(realAncestor, ...trailingSegments)
+                : realAncestor;
+        if (!isStrictlyInside(realCandidate, realBaseDir)) {
+            throw new BadRequestException('SQLite path resolves outside the data directory.');
+        }
+    } catch (err) {
+        if (err instanceof BadRequestException) throw err;
+        if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+            throw err;
+        }
+    }
+
+    return candidate;
+}
+
 const DEFAULT_DRIVERS: SetupDrivers = {
     async testPostgres(cfg) {
         const client = new PgClient({
@@ -132,7 +229,7 @@ const DEFAULT_DRIVERS: SetupDrivers = {
             password: cfg.password,
             database: cfg.name,
             ...(cfg.ssl
-                ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' } }
+                ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } }
                 : {}),
             connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
             query_timeout: CONNECTION_TIMEOUT_MS,
@@ -158,8 +255,8 @@ const DEFAULT_DRIVERS: SetupDrivers = {
     },
 
     async testSqlite(sqlitePath) {
-        const isMemory = sqlitePath === ':memory:';
-        const resolvedPath = isMemory ? ':memory:' : path.resolve(sqlitePath);
+        const resolvedPath = resolveSafeSqlitePath(sqlitePath);
+        const isMemory = resolvedPath === ':memory:';
         if (!isMemory) {
             const parentDir = path.dirname(resolvedPath);
             fs.mkdirSync(parentDir, { recursive: true });
@@ -229,7 +326,7 @@ const DEFAULT_DRIVERS: SetupDrivers = {
             password: cfg.password,
             database: cfg.name,
             ...(cfg.ssl
-                ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' } }
+                ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } }
                 : {}),
             entities: [],
             migrations: [path.join(__dirname, '..', 'database', 'migrations', '*{.ts,.js}')],
@@ -251,7 +348,7 @@ const DEFAULT_DRIVERS: SetupDrivers = {
         const { SystemService } = require('../system/services/system.service') as typeof import('../system/services/system.service');
 
         const liveApp = await NestFactory.create(AppModule, new ExpressAdapter(liveExpress));
-        configureNestApp(liveApp, { enableSwagger: true });
+        configureNestApp(liveApp, { enableSwagger: shouldEnableSwagger() });
         await liveApp.init();
 
         try {
@@ -417,7 +514,8 @@ export class SetupModeService {
                     k8sEnv.DB_SQLITE_DATABASE?.trim() ||
                     path.join(resolveDataDir(), 'angkorgate.sqlite');
                 try {
-                    const info = await this.drivers.testSqlite(sqlitePath);
+                    const safeSqlitePath = resolveSafeSqlitePath(sqlitePath);
+                    const info = await this.drivers.testSqlite(safeSqlitePath);
                     return {
                         ok: true,
                         target: 'database',
@@ -535,7 +633,9 @@ export class SetupModeService {
                     setupEnvInput.database.sqlitePath ||
                     path.join(resolveDataDir(), 'angkorgate.sqlite');
                 try {
-                    await this.drivers.testSqlite(sqlitePath);
+                    const safeSqlitePath = resolveSafeSqlitePath(sqlitePath);
+                    setupEnvInput.database.sqlitePath = safeSqlitePath;
+                    await this.drivers.testSqlite(safeSqlitePath);
                 } catch (err) {
                     throw new BadRequestException(
                         `SQLite storage check failed: ${sanitizeConnectionError(err, [])}`,

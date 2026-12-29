@@ -33,6 +33,7 @@ import { User } from '../../users/entities/user.entity';
 import { UserRole } from '../../rbac/entities/user-role.entity';
 import { Role } from '../../rbac/entities/role.entity';
 import { generateDefaultCuteAvatarPath } from '../../common/utils/cute-avatar.util';
+import { isSqlite } from '../../common/utils/db-types.util';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -181,6 +182,32 @@ export class SystemService {
         let updatedConfig: SystemConfig;
 
         try {
+            // 0. Lock singleton system_configs row inside transaction to prevent concurrent setup races
+            const configRepo = qr.manager.getRepository(SystemConfig);
+            let config = await configRepo.findOne({
+                where: { id: 'default' },
+                ...(isSqlite() ? {} : { lock: { mode: 'pessimistic_write' } }),
+            });
+            if (config?.isInitialized) {
+                throw new ForbiddenException(
+                    'System setup has already been completed. This endpoint is permanently locked.',
+                );
+            }
+
+            const userRoleRepo = qr.manager.getRepository(UserRole);
+            if (typeof userRoleRepo.createQueryBuilder === 'function') {
+                const txAdminCount = await userRoleRepo
+                    .createQueryBuilder('ur')
+                    .innerJoin('roles', 'r', 'r.id = ur.role_id')
+                    .where('r.code = :code', { code: 'ADMIN' })
+                    .getCount();
+                if (txAdminCount > 0) {
+                    throw new ForbiddenException(
+                        'System setup has already been completed. This endpoint is permanently locked.',
+                    );
+                }
+            }
+
             // 1. Create root Super Admin user
             const userRepo = qr.manager.getRepository(User);
             const user = userRepo.create({
@@ -196,7 +223,6 @@ export class SystemService {
             createdUser = await userRepo.save(user);
 
             // 2. Assign ADMIN role
-            const userRoleRepo = qr.manager.getRepository(UserRole);
             const userRole = userRoleRepo.create({
                 userId: createdUser.id,
                 roleId: adminRole.id,
@@ -205,8 +231,6 @@ export class SystemService {
             await userRoleRepo.save(userRole);
 
             // 3. Update system config & branding
-            const configRepo = qr.manager.getRepository(SystemConfig);
-            let config = await configRepo.findOne({ where: { id: 'default' } });
             if (!config) {
                 config = configRepo.create({ id: 'default' });
             }

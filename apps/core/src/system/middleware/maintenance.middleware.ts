@@ -16,8 +16,15 @@ export class MaintenanceMiddleware implements NestMiddleware {
             return next();
         }
 
-        const path = req.path || req.originalUrl || '';
-        const blockedPrefixes = ['/auth/register', '/oauth', '/oidc'];
+        const rawPath = (req.path || req.originalUrl || '').split('?')[0];
+        let decodedPath = rawPath;
+        try {
+            decodedPath = decodeURIComponent(rawPath);
+        } catch {
+            decodedPath = rawPath;
+        }
+        const path = decodedPath.replace(/\/+/g, '/').replace(/\/+$/, '').toLowerCase() || '/';
+        const blockedPrefixes = ['/auth/register', '/auth/oauth', '/oauth', '/oidc'];
         const isBlocked = blockedPrefixes.some(
             (prefix) => path === prefix || path.startsWith(`${prefix}/`),
         );

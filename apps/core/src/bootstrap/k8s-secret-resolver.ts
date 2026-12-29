@@ -3,7 +3,10 @@ import * as http from 'http';
 import * as https from 'https';
 import * as os from 'os';
 import * as path from 'path';
-import { validateSafeOutboundUrl } from '../common/utils/url-security.util';
+import {
+    assertSafeResolvedHost,
+    validateSafeOutboundUrl,
+} from '../common/utils/url-security.util';
 
 export type KubernetesSecretSource = 'k8s_api' | 'mounted_dir' | 'pod_env';
 
@@ -192,6 +195,8 @@ export const ANGKORGATE_SECRET_TARGET_KEYS = [
     'SMS_API_SECRET',
 ] as const;
 
+const ALLOWED_TARGET_KEY_SET = new Set<string>(ANGKORGATE_SECRET_TARGET_KEYS);
+
 export function detectKubernetesEnvironment(): KubernetesEnvironmentHint {
     const tokenPath = path.join(SA_DIR, 'token');
     const nsPath = path.join(SA_DIR, 'namespace');
@@ -319,7 +324,7 @@ function normalizeKeyMap(raw?: Record<string, string>): Record<string, string> {
     for (const [targetKey, secretKey] of Object.entries(raw)) {
         const t = targetKey.trim();
         const s = typeof secretKey === 'string' ? secretKey.trim() : '';
-        if (t && s) {
+        if (t && s && ALLOWED_TARGET_KEY_SET.has(t)) {
             clean[t] = s;
         }
     }
@@ -336,12 +341,6 @@ export function mapRawSecretEntriesToAngkorGateEnv(
     for (const targetKey of ANGKORGATE_SECRET_TARGET_KEYS) {
         const sourceKey = keyMap[targetKey] || targetKey;
         if (rawEntries[sourceKey] !== undefined) {
-            mapped[targetKey] = rawEntries[sourceKey];
-        }
-    }
-
-    for (const [targetKey, sourceKey] of Object.entries(keyMap)) {
-        if (mapped[targetKey] === undefined && rawEntries[sourceKey] !== undefined) {
             mapped[targetKey] = rawEntries[sourceKey];
         }
     }
@@ -410,6 +409,12 @@ export async function resolveKubernetesSecret(
         resolvedApiUrl = apiBase;
 
         const secretEndpoint = `${apiBase}/api/v1/namespaces/${encodeURIComponent(ns)}/secrets/${encodeURIComponent(secretName)}`;
+        if (usingCustomApiServer) {
+            await assertSafeResolvedHost(new URL(secretEndpoint), {
+                label: 'Kubernetes API server URL',
+                blockLoopbackInProd: true,
+            });
+        }
         const response = await requestKubernetesApiJson(secretEndpoint, {
             token,
             caCert: usingCustomApiServer ? undefined : inCluster.caCert,
@@ -616,7 +621,7 @@ export function applyResolvedKubernetesSecretToEnv(
 ): void {
     const overwrite = options.overwrite ?? true;
     for (const [key, value] of Object.entries(mappedEnv)) {
-        if (value === undefined) continue;
+        if (value === undefined || !ALLOWED_TARGET_KEY_SET.has(key)) continue;
         if (overwrite || process.env[key] === undefined || process.env[key] === '') {
             process.env[key] = value;
         }
