@@ -13,6 +13,7 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
     private readonly logger = new Logger(CacheService.name);
     private redisClient: RedisClient | null = null;
     private readonly memoryCache = new Map<string, MemoryCacheEntry>();
+    private readonly memoryCounters = new Map<string, { count: number; expiresAt: number }>();
     private cleanupTimer: NodeJS.Timeout | null = null;
 
     private readonly isEnabled: boolean;
@@ -100,6 +101,7 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
         }
 
         this.memoryCache.clear();
+        this.memoryCounters.clear();
     }
 
     /**
@@ -195,6 +197,89 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
         }
         this.memoryCache.set(fullKey, { value: serialized, expiresAt });
         return true;
+    }
+
+    /**
+     * Atomically increment a numeric counter with a fixed window TTL in milliseconds.
+     * Uses a Redis Lua script when connected, falling back to an atomic single-threaded memory map.
+     */
+    async incrementWithExpiry(
+        key: string,
+        ttlMs: number,
+    ): Promise<{ count: number; ttlMs: number }> {
+        const fullKey = this.formatKey(key);
+        const safeTtlMs = Math.max(1000, Math.floor(ttlMs));
+
+        if (this.isRedisConnected && this.redisClient) {
+            try {
+                const lua = `
+                    local current = redis.call('INCR', KEYS[1])
+                    local ttl = redis.call('PTTL', KEYS[1])
+                    if current == 1 or ttl < 0 then
+                        redis.call('PEXPIRE', KEYS[1], ARGV[1])
+                        ttl = tonumber(ARGV[1])
+                    end
+                    return { current, ttl }
+                `;
+                const result = (await this.redisClient.eval(lua, 1, fullKey, String(safeTtlMs))) as [
+                    number,
+                    number,
+                ];
+                return {
+                    count: Number(result[0] ?? 1),
+                    ttlMs: Math.max(0, Number(result[1] ?? safeTtlMs)),
+                };
+            } catch (err) {
+                this.logger.warn(`Redis INCR error for "${key}": ${(err as Error).message}`);
+            }
+        }
+
+        const now = Date.now();
+        const existing = this.memoryCounters.get(fullKey);
+        if (!existing || now >= existing.expiresAt) {
+            this.memoryCounters.set(fullKey, { count: 1, expiresAt: now + safeTtlMs });
+            return { count: 1, ttlMs: safeTtlMs };
+        }
+        existing.count += 1;
+        return { count: existing.count, ttlMs: Math.max(0, existing.expiresAt - now) };
+    }
+
+    /**
+     * Return remaining TTL in milliseconds (0 if missing or expired).
+     */
+    async getRemainingTtlMs(key: string): Promise<number> {
+        const fullKey = this.formatKey(key);
+        if (this.isRedisConnected && this.redisClient) {
+            try {
+                const pttl = await this.redisClient.pttl(fullKey);
+                return pttl > 0 ? pttl : 0;
+            } catch (err) {
+                this.logger.warn(`Redis PTTL error for "${key}": ${(err as Error).message}`);
+            }
+        }
+
+        const entry = this.memoryCache.get(fullKey);
+        if (!entry || entry.expiresAt === null) return 0;
+        const remaining = entry.expiresAt - Date.now();
+        if (remaining <= 0) {
+            this.memoryCache.delete(fullKey);
+            return 0;
+        }
+        return remaining;
+    }
+
+    /**
+     * Active Redis connectivity check for readiness probes.
+     */
+    async ping(): Promise<boolean> {
+        if (!this.isEnabled) return true;
+        if (!this.redisClient) return false;
+        try {
+            const reply = await this.redisClient.ping();
+            return reply === 'PONG';
+        } catch {
+            return false;
+        }
     }
 
     /**
@@ -335,6 +420,11 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
             for (const [key, entry] of this.memoryCache.entries()) {
                 if (entry.expiresAt !== null && now > entry.expiresAt) {
                     this.memoryCache.delete(key);
+                }
+            }
+            for (const [key, counter] of this.memoryCounters.entries()) {
+                if (now >= counter.expiresAt) {
+                    this.memoryCounters.delete(key);
                 }
             }
         }, 60_000);

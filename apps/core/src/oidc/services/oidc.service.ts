@@ -801,7 +801,17 @@ export class OidcService implements OnModuleInit {
             return [{ ...jwk, use: 'sig', alg: 'RS256', kid: 'angkorgate-key-1' } as JWK];
         }
 
-        // 3. Private key from disk
+        // 3. Private key from disk (single-node/dev fallback — warn in prod, fail fast if required)
+        if (process.env.OIDC_REQUIRE_EXPLICIT_KEYS === 'true') {
+            throw new Error(
+                'OIDC_REQUIRE_EXPLICIT_KEYS=true requires OIDC_JWKS or OIDC_PRIVATE_KEY to be configured for multi-pod deployments.',
+            );
+        }
+        if (process.env.NODE_ENV === 'production') {
+            this.logger.warn(
+                'OIDC_JWKS / OIDC_PRIVATE_KEY not set in production; using local disk oidc-keys/private.pem (NOT safe for multi-pod replicas unless shared/mounted). Set OIDC_REQUIRE_EXPLICIT_KEYS=true to fail fast.',
+            );
+        }
         const keyDir = path.join(process.cwd(), 'oidc-keys');
         const keyPath = path.join(keyDir, 'private.pem');
 

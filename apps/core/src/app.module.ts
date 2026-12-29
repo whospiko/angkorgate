@@ -17,6 +17,8 @@ import { AppsModule } from './apps/apps.module';
 import { ScopesModule } from './scopes/scopes.module';
 import { OidcModule } from './oidc/oidc.module';
 import { CacheModule } from './cache/cache.module';
+import { CacheService } from './cache/cache.service';
+import { RedisThrottlerStorage } from './common/throttler/redis-throttler.storage';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { SystemModule } from './system/system.module';
 import { RuntimeConfigModule } from './system/runtime-config.module';
@@ -50,6 +52,10 @@ import { MaintenanceMiddleware } from './system/middleware/maintenance.middlewar
             logging: config.get<boolean>('database.logging') ?? false,
           };
         }
+        const positiveIntEnv = (key: string, fallback: number): number => {
+          const parsed = parseInt(process.env[key] || '', 10);
+          return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+        };
         const sslEnabled = config.get<boolean>('database.ssl') ?? false;
         return {
           type: 'postgres',
@@ -58,6 +64,13 @@ import { MaintenanceMiddleware } from './system/middleware/maintenance.middlewar
           username: config.get('database.username'),
           password: config.get('database.password'),
           database: config.get('database.name'),
+          extra: {
+            max: positiveIntEnv('DB_POOL_MAX', 20),
+            min: positiveIntEnv('DB_POOL_MIN', 2),
+            idleTimeoutMillis: positiveIntEnv('DB_POOL_IDLE_TIMEOUT_MS', 30_000),
+            connectionTimeoutMillis: positiveIntEnv('DB_CONNECTION_TIMEOUT_MS', 10_000),
+            statement_timeout: positiveIntEnv('DB_STATEMENT_TIMEOUT_MS', 30_000),
+          },
           ...(sslEnabled
             ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } }
             : {}),
@@ -67,13 +80,20 @@ import { MaintenanceMiddleware } from './system/middleware/maintenance.middlewar
         };
       },
     }),
-    ThrottlerModule.forRoot([
-      {
-        name: 'default',
-        ttl: 60_000,
-        limit: Math.max(60, Number(process.env.THROTTLE_LIMIT) || 300),
-      }, // global default: 300 req/min/tracker (auth routes override with stricter @Throttle)
-    ]),
+    ThrottlerModule.forRootAsync({
+      imports: [CacheModule],
+      inject: [CacheService],
+      useFactory: (cacheService: CacheService) => ({
+        throttlers: [
+          {
+            name: 'default',
+            ttl: 60_000,
+            limit: Math.max(60, Number(process.env.THROTTLE_LIMIT) || 300),
+          }, // global default: 300 req/min/tracker (auth routes override with stricter @Throttle)
+        ],
+        storage: new RedisThrottlerStorage(cacheService),
+      }),
+    }),
     UsersModule,
     CommonModule,
     RbacModule,

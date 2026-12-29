@@ -70,9 +70,36 @@ async function bootstrap() {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { AppModule } = require('./app.module') as typeof import('./app.module');
     const app = await NestFactory.create(AppModule, new ExpressAdapter(liveExpress));
+    app.enableShutdownHooks();
     configureNestApp(app, { enableSwagger: shouldEnableSwagger() });
     await app.init();
     activeHandler = liveExpress;
+
+    let shuttingDown = false;
+    const shutdown = (signal: string) => {
+        if (shuttingDown) return;
+        shuttingDown = true;
+        console.log(`🛑 [AngkorGate] Received ${signal}; draining connections and shutting down...`);
+        const forceTimer = setTimeout(() => {
+            console.error('[AngkorGate] Forced exit after 10s graceful shutdown timeout.');
+            process.exit(1);
+        }, 10_000);
+        forceTimer.unref?.();
+
+        server.close(async () => {
+            try {
+                await app.close();
+                clearTimeout(forceTimer);
+                process.exit(0);
+            } catch (err) {
+                console.error('[AngkorGate] Error during graceful shutdown:', err);
+                clearTimeout(forceTimer);
+                process.exit(1);
+            }
+        });
+    };
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
+    process.once('SIGINT', () => shutdown('SIGINT'));
 
     await new Promise<void>((resolve, reject) => {
         server.once('error', reject);

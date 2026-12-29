@@ -467,8 +467,12 @@ export class AppsService {
         const scope = await this.resolveActorScope(actor);
         await this.findByCodeOrFail(appCode, actor);
         if (scope && this.tenantScope) {
-            for (const uid of userIds) {
-                await this.tenantScope.assertUserManageAccess(scope, uid);
+            if (typeof this.tenantScope.assertUsersManageAccess === 'function') {
+                await this.tenantScope.assertUsersManageAccess(scope, userIds);
+            } else {
+                for (const uid of userIds) {
+                    await this.tenantScope.assertUserManageAccess(scope, uid);
+                }
             }
         }
         if (!this.appAccess) {

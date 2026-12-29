@@ -456,6 +456,68 @@ export class TenantScopeService {
         }
     }
 
+    /**
+     * Batched variant of assertUserManageAccess() to avoid O(N × TenantSize) queries
+     * when assigning multiple users (e.g. AppsService.setAppUsers).
+     */
+    async assertUsersManageAccess(scope: ResolvedActorScope, targetUserIds: string[]): Promise<void> {
+        if (scope.isPlatformAdmin && !scope.tenant) return;
+        const uniqueIds = Array.from(new Set(targetUserIds.filter(Boolean)));
+        if (uniqueIds.length === 0) return;
+
+        const targets = await this.userRepo.find({
+            where: { id: In(uniqueIds) },
+            select: { id: true, primaryTenantId: true, createdByUserId: true },
+        });
+        const targetMap = new Map(targets.map((t) => [t.id, t]));
+        for (const uid of uniqueIds) {
+            if (!targetMap.has(uid)) {
+                throw new NotFoundException(`User ${uid} not found`);
+            }
+        }
+
+        if (!scope.isPlatformAdmin) {
+            const adminRows = await this.userRoleRepo
+                .createQueryBuilder('ur')
+                .innerJoin('ur.role', 'r')
+                .where('ur.userId IN (:...uids)', { uids: uniqueIds })
+                .andWhere('r.code IN (:...adminCodes)', { adminCodes: ['SUPER_ADMIN', 'ADMIN'] })
+                .select(['ur.userId'])
+                .getMany();
+            const adminUserIds = new Set(adminRows.map((r) => r.userId));
+
+            for (const uid of uniqueIds) {
+                if (uid === scope.userId) continue;
+                if (adminUserIds.has(uid)) {
+                    throw new ForbiddenException('Cannot modify platform administrator accounts');
+                }
+                const target = targetMap.get(uid)!;
+                if (
+                    target.primaryTenantId &&
+                    (!scope.tenant || target.primaryTenantId !== scope.tenant.id)
+                ) {
+                    throw new ForbiddenException(
+                        'Cannot manage a user whose primary workspace belongs to another tenant',
+                    );
+                }
+                if (!target.primaryTenantId && target.createdByUserId !== scope.userId) {
+                    throw new ForbiddenException(
+                        'Cannot manage a global account not provisioned by you',
+                    );
+                }
+            }
+        }
+
+        const visible = await this.getVisibleUserIds(scope);
+        if (visible !== null) {
+            for (const uid of uniqueIds) {
+                if (!visible.has(uid)) {
+                    throw new ForbiddenException('User is outside your workspace or application scope');
+                }
+            }
+        }
+    }
+
     assertRoleAssignableByActor(scope: ResolvedActorScope, roleCodes: string[]): void {
         if (scope.isPlatformAdmin) return;
         const blocked = roleCodes.filter(

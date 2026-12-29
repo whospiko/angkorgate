@@ -1,9 +1,12 @@
 import {
     BadRequestException,
     ForbiddenException,
+    HttpException,
+    HttpStatus,
     Inject,
     Injectable,
     NotFoundException,
+    OnModuleDestroy,
     Optional,
     UnauthorizedException,
     forwardRef,
@@ -21,6 +24,7 @@ import {
 import type { ActorRequestContext } from '../../tenants/decorators/actor-scope.decorator';
 import { TenantScopeService } from '../../tenants/tenant-scope.service';
 import { RbacService } from '../../rbac/services/rbac.service';
+import { CacheService } from '../../cache/cache.service';
 import {
     EXPOSED_RESOURCE_SCHEMAS,
     matchExposedResourceEndpoint,
@@ -36,8 +40,13 @@ const ROLES_RESOURCE_PATH_RE = /^\/rbac\/roles(\/|$)/;
 const PERMISSIONS_RESOURCE_PATH_RE =
     /^\/rbac\/(permissions|export|import|overrides)(\/|$)/;
 
+const USAGE_FLUSH_INTERVAL_MS = 60_000;
+
 @Injectable()
-export class ApiKeysService {
+export class ApiKeysService implements OnModuleDestroy {
+    private readonly pendingUsage = new Map<string, { count: number; lastUsedAt: Date }>();
+    private readonly usageFlushTimer: NodeJS.Timeout | null = null;
+
     constructor(
         @InjectRepository(ApiKey)
         private readonly repo: Repository<ApiKey>,
@@ -46,7 +55,67 @@ export class ApiKeysService {
         @Optional()
         @Inject(forwardRef(() => RbacService))
         private readonly rbac?: RbacService,
-    ) { }
+        @Optional()
+        private readonly cache?: CacheService,
+    ) {
+        if (process.env.NODE_ENV !== 'test') {
+            this.usageFlushTimer = setInterval(() => {
+                void this.flushPendingUsage();
+            }, USAGE_FLUSH_INTERVAL_MS);
+            this.usageFlushTimer.unref?.();
+        }
+    }
+
+    async onModuleDestroy(): Promise<void> {
+        if (this.usageFlushTimer) {
+            clearInterval(this.usageFlushTimer);
+        }
+        await this.flushPendingUsage();
+    }
+
+    async flushPendingUsage(): Promise<void> {
+        if (this.pendingUsage.size === 0) return;
+        const snapshot = Array.from(this.pendingUsage.entries());
+        this.pendingUsage.clear();
+
+        await Promise.allSettled(
+            snapshot.map(([id, entry]) =>
+                this.repo
+                    .createQueryBuilder()
+                    .update(ApiKey)
+                    .set({
+                        lastUsedAt: entry.lastUsedAt,
+                        totalRequests: () => `total_requests + ${entry.count}`,
+                    })
+                    .where('id = :id', { id })
+                    .execute(),
+            ),
+        );
+    }
+
+    private recordApiKeyUsage(keyId: string): void {
+        if (process.env.NODE_ENV === 'test') {
+            this.repo
+                .createQueryBuilder()
+                .update(ApiKey)
+                .set({
+                    lastUsedAt: new Date(),
+                    totalRequests: () => 'total_requests + 1',
+                })
+                .where('id = :id', { id: keyId })
+                .execute()
+                .catch(() => {});
+            return;
+        }
+
+        const existing = this.pendingUsage.get(keyId);
+        if (existing) {
+            existing.count += 1;
+            existing.lastUsedAt = new Date();
+        } else {
+            this.pendingUsage.set(keyId, { count: 1, lastUsedAt: new Date() });
+        }
+    }
 
     private async assertRequestedPermissionsAllowed(
         requested: string[],
@@ -287,6 +356,20 @@ export class ApiKeysService {
             throw new UnauthorizedException('API key has expired');
         }
 
+        // Enforce per-API-key rate limit (requests per minute) when configured
+        if (this.cache && key.rateLimit && key.rateLimit > 0) {
+            const { count } = await this.cache.incrementWithExpiry(
+                `apikey:rl:${key.id}`,
+                60_000,
+            );
+            if (count > key.rateLimit) {
+                throw new HttpException(
+                    `API key rate limit exceeded (${key.rateLimit} req/min)`,
+                    HttpStatus.TOO_MANY_REQUESTS,
+                );
+            }
+        }
+
         // Granular HTTP Method and Resource restriction
         if (path && method) {
             const cleanPath = path.toLowerCase();
@@ -350,16 +433,8 @@ export class ApiKeysService {
             }
         }
 
-        // Asynchronously update last used and request count without blocking response
-        this.repo.createQueryBuilder()
-            .update(ApiKey)
-            .set({
-                lastUsedAt: new Date(),
-                totalRequests: () => 'total_requests + 1',
-            })
-            .where('id = :id', { id: key.id })
-            .execute()
-            .catch(() => { });
+        // Debounce usage counters in production to avoid hot-row UPDATE lock contention per request
+        this.recordApiKeyUsage(key.id);
 
         return key;
     }

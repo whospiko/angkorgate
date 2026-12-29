@@ -1,4 +1,11 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import {
+    ForbiddenException,
+    Injectable,
+    Logger,
+    NotFoundException,
+    OnModuleDestroy,
+    Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuditLog } from '../entities/audit-log.entity';
@@ -20,7 +27,7 @@ export interface AuditEvent {
 }
 
 @Injectable()
-export class AuditService {
+export class AuditService implements OnModuleDestroy {
     private readonly logger = new Logger(AuditService.name);
     private static readonly pendingWrites = new Set<Promise<unknown>>();
 
@@ -44,6 +51,10 @@ export class AuditService {
 
     async flush(): Promise<void> {
         return AuditService.flush();
+    }
+
+    async onModuleDestroy(): Promise<void> {
+        await AuditService.flush();
     }
 
     /**
