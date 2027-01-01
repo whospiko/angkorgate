@@ -89,11 +89,11 @@ describe('RBAC (e2e)', () => {
             [userId],
         );
 
-        // Assign MANAGER
+        // Assign DEVELOPER
         await request(app.getHttpServer())
             .post('/rbac/roles/assign')
             .set('Authorization', `Bearer ${adminToken}`)
-            .send({ userId, roleCode: 'MANAGER' })
+            .send({ userId, roleCode: 'DEVELOPER' })
             .expect(204);
 
         // Verify
@@ -101,6 +101,6 @@ describe('RBAC (e2e)', () => {
             .get(`/rbac/users/${userId}/roles`)
             .set('Authorization', `Bearer ${adminToken}`)
             .expect(200);
-        expect(roles.body).toContain('MANAGER');
+        expect(roles.body).toContain('DEVELOPER');
     });
 });

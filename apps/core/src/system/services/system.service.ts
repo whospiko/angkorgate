@@ -41,19 +41,13 @@ export const DEFAULT_ALLOWED_DASHBOARD_ROLES: string[] = [
     'SUPER_ADMIN',
     'ADMIN',
     'DEVELOPER',
-    'MANAGER',
-    'HR',
-    'ACCOUNTING',
-    'RECEPTIONIST',
 ];
 
 export const DEFAULT_REGISTER_ROLES: string[] = ['GUEST'];
 
 export const DEFAULT_SIDEBAR_GROUP_ROLES: Record<string, string[]> = {
-    identity: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER'],
-    directory: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER', 'HR', 'ACCOUNTING', 'RECEPTIONIST'],
-    operations: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'ACCOUNTING'],
-    hr: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'MANAGER', 'HR'],
+    identity: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER'],
+    operations: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER'],
     api: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER'],
 };
 

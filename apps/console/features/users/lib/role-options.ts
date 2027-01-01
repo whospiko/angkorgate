@@ -13,10 +13,6 @@ const FALLBACK_ROLE_OPTIONS: ReadonlyArray<{
 }> = [
   { code: "GUEST", name: "Guest" },
   { code: "DEVELOPER", name: "Developer" },
-  { code: "MANAGER", name: "Manager" },
-  { code: "HR", name: "Human Resources" },
-  { code: "ACCOUNTING", name: "Accounting" },
-  { code: "RECEPTIONIST", name: "Receptionist" },
   { code: "ADMIN", name: "Administrator" },
   { code: "SUPER_ADMIN", name: "Super Administrator" },
 ]

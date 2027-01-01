@@ -223,19 +223,19 @@ export function ContentManagementForm({
     }
     return [
       {
+        code: "SUPER_ADMIN",
+        name: "Super Administrator",
+        description: "Unrestricted platform, security, RBAC, and system configuration access",
+      },
+      {
         code: "ADMIN",
         name: "Administrator",
-        description: "Full system administration & developer config",
+        description: "Full operational access across users, apps, OAuth, RBAC, and audit",
       },
       {
-        code: "MANAGER",
-        name: "Operations Manager",
-        description: "Operations and management oversight",
-      },
-      {
-        code: "AUDITOR",
-        name: "Security Auditor",
-        description: "Audit trails and compliance reviewer",
+        code: "DEVELOPER",
+        name: "Developer",
+        description: "Client applications, OAuth/OIDC, API key management, and IAM integration access",
       },
       {
         code: "GUEST",

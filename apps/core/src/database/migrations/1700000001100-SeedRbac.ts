@@ -20,30 +20,6 @@ export const SEED_ROLES: Array<{ code: string; name: string; description: string
         isSystem: true,
     },
     {
-        code: 'MANAGER',
-        name: 'Manager',
-        description: 'Team oversight, user read, and audit visibility',
-        isSystem: true,
-    },
-    {
-        code: 'HR',
-        name: 'Human Resources',
-        description: 'User directory access and AngkorHR SSO identity role (HR module moved to AngkorHR)',
-        isSystem: true,
-    },
-    {
-        code: 'ACCOUNTING',
-        name: 'Accounting',
-        description: 'Audit log read access and AngkorHR SSO identity role',
-        isSystem: true,
-    },
-    {
-        code: 'RECEPTIONIST',
-        name: 'Receptionist',
-        description: 'Basic account and AngkorHR SSO identity role',
-        isSystem: true,
-    },
-    {
         code: 'GUEST',
         name: 'Guest',
         description: 'Self-service account portal access only',
@@ -89,20 +65,6 @@ export const SEED_ROLE_PERMISSIONS: Record<string, string[]> = {
         'permission:write',
         'audit:read',
     ],
-    MANAGER: [
-        'user:read',
-        'role:read',
-        'permission:read',
-        'audit:read',
-    ],
-    HR: [
-        'user:read',
-        'user:write',
-    ],
-    ACCOUNTING: [
-        'audit:read',
-    ],
-    RECEPTIONIST: [],
     GUEST: [], // self-service /account portal only
 };
 

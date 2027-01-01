@@ -162,7 +162,7 @@ export class UpdateBrandingDto {
 
     @ApiPropertyOptional({
         description: 'Optional per-section role allowlist controlling which roles see each console sidebar group',
-        example: { identity: ['SUPER_ADMIN', 'ADMIN'], hr: ['SUPER_ADMIN', 'ADMIN', 'HR', 'MANAGER'] },
+        example: { identity: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER'], operations: ['SUPER_ADMIN', 'ADMIN'] },
     })
     @IsOptional()
     @IsObject()

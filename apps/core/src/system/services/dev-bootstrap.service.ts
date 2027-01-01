@@ -13,6 +13,7 @@ import { SystemConfig } from '../entities/system-config.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { isSqlite } from '../../common/utils/db-types.util';
 import { REMOVED_HR_TABLES } from '../../database/migrations/1700000050000-RemoveEmployeeFeature';
+import { REMOVED_LEGACY_ROLES } from '../../database/migrations/1700000052000-RemoveLegacyHrRoles';
 import {
     SEED_PERMISSIONS,
     SEED_ROLE_PERMISSIONS,
@@ -234,8 +235,63 @@ export class DevBootstrapService {
 
             const configRepo = this.dataSource.getRepository(SystemConfig);
             const config = await configRepo.findOne({ where: { id: 'default' } });
+            let configChanged = false;
             if (config && config.enableErpHrModules) {
                 config.enableErpHrModules = false;
+                configChanged = true;
+            }
+
+            // Remove legacy HR/ERP global system roles (MANAGER, HR, ACCOUNTING, RECEPTIONIST)
+            const removedRoleSet = new Set<string>(REMOVED_LEGACY_ROLES);
+            const legacyRoleListSql = REMOVED_LEGACY_ROLES.map((r) => `'${r}'`).join(', ');
+            const isSystemTrue = dbType === 'sqlite' ? '1' : 'TRUE';
+            if (typeof this.dataSource.query === 'function') {
+                await this.dataSource.query(
+                    `DELETE FROM role_permissions WHERE role_id IN (SELECT id FROM roles WHERE code IN (${legacyRoleListSql}) AND app_code IS NULL AND is_system = ${isSystemTrue})`,
+                ).catch(() => undefined);
+                await this.dataSource.query(
+                    `DELETE FROM user_roles WHERE role_id IN (SELECT id FROM roles WHERE code IN (${legacyRoleListSql}) AND app_code IS NULL AND is_system = ${isSystemTrue})`,
+                ).catch(() => undefined);
+                await this.dataSource.query(
+                    `DELETE FROM roles WHERE code IN (${legacyRoleListSql}) AND app_code IS NULL AND is_system = ${isSystemTrue}`,
+                ).catch(() => undefined);
+            }
+
+            if (config?.allowedDashboardRoles?.length) {
+                const filtered = config.allowedDashboardRoles.filter(
+                    (r) => !removedRoleSet.has(r.trim().toUpperCase()),
+                );
+                if (filtered.length !== config.allowedDashboardRoles.length) {
+                    config.allowedDashboardRoles = filtered;
+                    configChanged = true;
+                }
+            }
+
+            if (config?.sidebarGroupRoles && typeof config.sidebarGroupRoles === 'object') {
+                const nextGroups: Record<string, string[]> = {};
+                let groupChanged = false;
+                for (const [groupKey, roles] of Object.entries(config.sidebarGroupRoles)) {
+                    if (groupKey === 'hr') {
+                        groupChanged = true;
+                        continue;
+                    }
+                    if (Array.isArray(roles)) {
+                        const cleaned = roles.filter(
+                            (r) =>
+                                typeof r === 'string' &&
+                                !removedRoleSet.has(r.trim().toUpperCase()),
+                        );
+                        if (cleaned.length !== roles.length) groupChanged = true;
+                        if (cleaned.length > 0) nextGroups[groupKey] = cleaned;
+                    }
+                }
+                if (groupChanged) {
+                    config.sidebarGroupRoles = nextGroups;
+                    configChanged = true;
+                }
+            }
+
+            if (config && configChanged) {
                 await configRepo.save(config);
             }
         } catch (err) {
@@ -399,66 +455,8 @@ export class DevBootstrapService {
         }
     }
 
-    private async ensureAngkorHrClientApp(): Promise<void> {
-        const appRepo = this.dataSource.getRepository(AppSetting);
-        const scopeRepo = this.dataSource.getRepository(Scope);
-        const supportedScopeNames = new Set([
-            'openid',
-            'email',
-            'profile',
-            'phone',
-            'roles',
-            'permissions',
-            'offline_access',
-        ]);
-        const supportedScopes = (await scopeRepo.find()).filter((s) =>
-            supportedScopeNames.has(s.name),
-        );
-        const hrOrigins = Array.from(
-            new Set([
-                ...(process.env.NODE_ENV === 'production'
-                    ? []
-                    : ['http://localhost:4001', 'http://127.0.0.1:4001']),
-                ...(process.env.ANGKORHR_URL ? [process.env.ANGKORHR_URL.replace(/\/+$/, '')] : []),
-            ]),
-        );
-        const hrRedirects = hrOrigins.map((o) => `${o}/auth/callback`);
-        const hrPostLogout = hrOrigins.map((o) => `${o}/login`);
-
-        let hrApp = await appRepo.findOne({
-            where: { appCode: 'angkorhr' },
-            relations: { allowedScopes: true },
-        });
-        if (!hrApp) {
-            hrApp = appRepo.create({
-                appCode: 'angkorhr',
-                name: 'AngkorHR Workforce Portal',
-                description: 'Standalone HR & Workforce application connected via OAuth 2.0 / OIDC & Shared Users',
-                clientSecret: null,
-                isPublicClient: true,
-                standardFlowEnabled: true,
-                directAccessGrantsEnabled: false,
-                serviceAccountsEnabled: false,
-                requirePkce: true,
-                validRedirectUris: hrRedirects,
-                validPostLogoutRedirectUris: hrPostLogout,
-                webOrigins: hrOrigins,
-                allowedScopes: supportedScopes,
-            });
-            await appRepo.save(hrApp);
-        } else if (
-            hrApp.allowedScopes?.some((s) => !supportedScopeNames.has(s.name))
-        ) {
-            hrApp.allowedScopes = hrApp.allowedScopes.filter((s) =>
-                supportedScopeNames.has(s.name),
-            );
-            await appRepo.save(hrApp);
-        }
-    }
-
     private async seedClientApps(): Promise<void> {
         await this.ensureConsoleClientApp();
-        await this.ensureAngkorHrClientApp();
 
         // Demo clients are opt-in only so clean installs start with just the Admin Console client.
         if (process.env.SEED_DEMO_APPS !== 'true') {
