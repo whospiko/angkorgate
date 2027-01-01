@@ -10,6 +10,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.11.0] - 2027-01-01
+
+### Breaking Changes
+- **Removed Legacy HR Webhook Events (`apps/core`, `apps/console`, `packages/sdk`)**:
+  - Replaced legacy HR/ERP webhook event types (`employee.*`, `leave.*`, `attendance.*`) with pure IAM webhook events (`user.created`, `user.updated`, `user.deleted`, `role.assigned`, `role.revoked`, `session.revoked`, `webhook.test`).
+- **Removed Legacy HR System Roles (`apps/core`, `apps/console`)**:
+  - Removed `MANAGER`, `HR`, `ACCOUNTING`, and `RECEPTIONIST` system roles from `SeedRbac`, bootstrap cleanup, and default dashboard/sidebar configurations, leaving `SUPER_ADMIN`, `ADMIN`, `DEVELOPER`, and `GUEST` as default global roles.
+  - Added migration `1700000052000-RemoveLegacyHrRoles.ts` to clean up legacy role rows and config entries on upgrade.
+- **Strict SDK API Key Validation (`packages/*`)**:
+  - Removed HTTP `403` API key bypass behavior and hardened JWT, OIDC, webhook signature, and `authFetch` validation checks.
+
+### Added
+- **In-App Users, Roles & Permissions Management (`apps/core`, `apps/console`)**:
+  - Added a dedicated `Roles & Permissions` tab (`?tab=rbac`) inside `/apps/[code]` (`AppRbacPanel`) reusing `RolesTable`, `PermissionsTable`, role/permission dialogs, overrides, and JSON import/export locked to the active app (`lockedAppScope`).
+  - Upgraded the `Users` tab (`?tab=users`) with app-scoped role badges, inline `Create User` (`lockedAppCode`), and per-user `Roles` dialog (`AppUserRolesDialog`) that preserves roles from other apps.
+  - Included `roles` and `appRoles` in `GET /admin/apps/:appCode/users` via chunked batch loading in `UserAppAccessService`.
+- **Enterprise Scale & High Availability (`apps/core`)**:
+  - Configured PostgreSQL connection pooling/timeouts, added `1700000051000-AddEnterpriseScaleIndexes.ts` (12 indexes), `/health/live` & `/health/ready` probes, Redis-backed throttling, API key rate limits, and graceful shutdown handling.
+  - Added Redis Pub/Sub cross-pod configuration sync, async webhook delivery retry worker, and scheduled `MaintenancePurgeService` token/record purge.
+  - Added OIDC back-channel logout, `resourceIndicators`, `secondaryClientSecret` rotation grace period, structured JSON access logging, and `/metrics` endpoint.
+
+### Security & Fixes
+- **Core, Auth, OIDC & Multi-Tenancy Hardening (`apps/core`)**:
+  - Hardened passkey, MFA, passwordless, step-up, email change, login lockout, OAuth verified-email linking/CSRF state binding, OIDC token confusion/reuse detection, and tenant/RBAC/user lifecycle/API key privilege boundaries.
+  - Hardened SSRF URL validation, CORS allowlist, PostgreSQL TLS verification, Swagger production gate, error filter, setup mode, Kubernetes secret resolver, maintenance middleware, and dev bootstrap.
+- **Console, Webhooks & Infrastructure Hardening (`apps/console`, `docker`)**:
+  - Hardened account vault, redirects, trusted origin handling, security headers, passkey actions, webhook SSRF/secret masking, and removed stale HR routes from Nginx with baseline security headers.
+- **QA Reliability Fixes (`apps/core`)**:
+  - Resolved QA findings for shutdown drain, atomic webhook retry claims, API key usage flush re-queuing, Redis Pub/Sub reconnect/re-subscription, and 5,000-ID chunking in `tenant-scope.service.ts`.
+
+---
+
 ## [0.10.0] - 2026-12-27
 
 ### Breaking Changes
