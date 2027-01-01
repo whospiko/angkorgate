@@ -185,6 +185,7 @@ async function runSmokeTest() {
             .send({ password: custPass });
         assert('MFA Setup successful', mfaSetup.status === 200);
         const mfaSecret = mfaSetup.body?.data?.secret;
+        const mfaBackupCodes: string[] = mfaSetup.body?.data?.backupCodes || [];
 
         // Verify MFA to enable it
         const mfaCode = await generate({ secret: mfaSecret });
@@ -200,13 +201,19 @@ async function runSmokeTest() {
             .send({ email: custEmail, password: custPass });
         assert('Login now requires MFA challenge', loginChallenge.status === 200 && loginChallenge.body?.data?.mfaRequired === true);
 
-        // Complete Login with TOTP
+        // Replaying the same TOTP code inside the 90s replay window must be rejected
         const mfaToken = loginChallenge.body?.data?.mfaToken;
-        const validTotp = await generate({ secret: mfaSecret });
+        const replayTotpRes = await request(http)
+            .post('/auth/login/mfa')
+            .set('Authorization', `Bearer ${mfaToken}`)
+            .send({ code: mfaCode });
+        assert('Replayed TOTP code rejected (401)', replayTotpRes.status === 401);
+
+        // Complete Login with a single-use backup code
         const loginComplete = await request(http)
             .post('/auth/login/mfa')
             .set('Authorization', `Bearer ${mfaToken}`)
-            .send({ code: validTotp });
+            .send({ code: mfaBackupCodes[0] });
         assert('Login completed with MFA', loginComplete.status === 200);
         assert('Received real tokens after MFA', !!loginComplete.body?.data?.accessToken);
 
@@ -217,13 +224,12 @@ async function runSmokeTest() {
         logSection('7. Email Change with Verification');
         // ══════════════════════════════════════════════════════════════════
         const newEmail = `smoke-new-${Date.now()}@test.com`;
-        const currentTotp = await generate({ secret: mfaSecret });
 
-        // 1. Request change
+        // 1. Request change (use a fresh single-use backup code to avoid TOTP replay window)
         const changeReq = await request(http)
             .post('/auth/email/change-request')
             .set('Authorization', `Bearer ${custToken}`)
-            .send({ newEmail, mfaCode: currentTotp });
+            .send({ newEmail, mfaCode: mfaBackupCodes[1] });
         assert('Email change requested', changeReq.status === 200);
 
         // 2. Bypass email token via DB (for smoke testing)

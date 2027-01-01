@@ -577,11 +577,10 @@ export class PasswordlessService {
         }
 
         const randomPassword = generateSecureToken(32);
-        const passwordHash = await this.authService.hashPassword(randomPassword);
         const created = await this.users.create({
             email: contact.email,
             phone: contact.phone,
-            password: passwordHash,
+            password: randomPassword,
             isActive: true,
             isEmailVerified: false,
             isPhoneVerified: false,

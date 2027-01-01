@@ -555,14 +555,13 @@ export class AuthService {
             );
         }
 
-        // 1. Create user
-        const passwordHash = await this.hashPassword(dto.password);
+        // 1. Create user (UsersService.create handles bcrypt hashing)
         const trimmedName = dto.fullName?.trim();
         const user = await this.users.create({
             email: dto.email,
             phone: dto.phone,
             fullName: trimmedName || undefined,
-            password: passwordHash,
+            password: dto.password,
             isEmailVerified: Boolean(dto.email && !policy.emailVerificationRequired),
             isPhoneVerified: Boolean(dto.phone && !policy.emailVerificationRequired),
         });

@@ -152,6 +152,12 @@ describe('AuthService - Configurable App-Scoped Self-Registration', () => {
             { ip: '127.0.0.1' },
         );
 
+        expect(users.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                email: 'student@school.edu',
+                password: 'Str0ngPass!2026',
+            }),
+        );
         expect(rbac.assignRoleToUser).toHaveBeenCalledWith('new-user-1', 'STUDENT', 'new-user-1');
         expect(rbac.assignRoleToUser).toHaveBeenCalledWith('new-user-1', 'COURSE_MEMBER', 'new-user-1');
         expect(appAccess.assignUserToApp).toHaveBeenCalledWith('shortcourse', 'new-user-1', 'new-user-1');
