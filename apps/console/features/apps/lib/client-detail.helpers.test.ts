@@ -15,6 +15,7 @@ import {
 describe("features/apps: client-detail.helpers", () => {
   test("resolveClientDetailTab accepts valid tabs and defaults to settings", () => {
     assert.strictEqual(resolveClientDetailTab("users"), "users")
+    assert.strictEqual(resolveClientDetailTab("rbac"), "rbac")
     assert.strictEqual(resolveClientDetailTab("credentials"), "credentials")
     assert.strictEqual(resolveClientDetailTab("scopes"), "scopes")
     assert.strictEqual(resolveClientDetailTab("quickstart"), "quickstart")
@@ -29,6 +30,7 @@ describe("features/apps: client-detail.helpers", () => {
     assert.strictEqual(getAppDetailHref("cs-short-course"), "/apps/cs-short-course")
     assert.strictEqual(getAppDetailHref("cs-short-course", "settings"), "/apps/cs-short-course")
     assert.strictEqual(getAppDetailHref("cs-short-course", "users"), "/apps/cs-short-course?tab=users")
+    assert.strictEqual(getAppDetailHref("cs-short-course", "rbac"), "/apps/cs-short-course?tab=rbac")
     assert.strictEqual(getAppDetailHref("app code/1", "scopes"), "/apps/app%20code%2F1?tab=scopes")
   })
 

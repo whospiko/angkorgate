@@ -44,6 +44,7 @@ interface PermissionsTableProps {
   apps?: AppSetting[]
   initialAppFilter?: string
   selectedApp?: string
+  lockedAppScope?: boolean
   onSelectedAppChange?: (app: string) => void
 }
 
@@ -53,6 +54,7 @@ export function PermissionsTable({
   apps = [],
   initialAppFilter = "all",
   selectedApp: controlledSelectedApp,
+  lockedAppScope = false,
   onSelectedAppChange,
 }: PermissionsTableProps) {
   const router = useRouter()
@@ -180,6 +182,13 @@ export function PermissionsTable({
     }
   }
 
+  const totalPermissionsForDisplay = useMemo(() => {
+    if (lockedAppScope && selectedApp && selectedApp !== "all" && selectedApp !== "_global") {
+      return permissions.filter((p) => p.appCode === selectedApp).length
+    }
+    return permissions.length
+  }, [lockedAppScope, selectedApp, permissions])
+
   const hasFilters =
     Boolean(search) ||
     selectedResource !== "all" ||
@@ -281,7 +290,7 @@ export function PermissionsTable({
 
       <div className="font-mono text-xs text-muted-foreground shrink-0">
         Showing <strong className="text-foreground">{filtered.length}</strong> of{" "}
-        <strong className="text-foreground">{permissions.length}</strong> permissions
+        <strong className="text-foreground">{totalPermissionsForDisplay}</strong> permissions
       </div>
     </div>
   )
@@ -325,11 +334,17 @@ export function PermissionsTable({
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-center">
             <RiKey2Line className="size-10 text-muted-foreground/60 mb-3" />
-            <h3 className="font-heading text-base font-semibold">No Permissions Found</h3>
+            <h3 className="font-heading text-base font-semibold">
+              {lockedAppScope && totalPermissionsForDisplay === 0 && !hasFilters
+                ? `No Permissions for ${selectedApp}`
+                : "No Permissions Found"}
+            </h3>
             <p className="font-mono text-xs text-muted-foreground max-w-sm mt-1">
-              No permissions matched your current search, resource, action, or app scope filter.
+              {lockedAppScope && totalPermissionsForDisplay === 0 && !hasFilters
+                ? `App "${selectedApp}" does not have custom permissions yet. Click "+ Create Permission" above to define permissions for this app.`
+                : "No permissions matched your current search, resource, action, or app scope filter."}
             </p>
-            {(hasFilters || selectedApp !== "all") && (
+            {(hasFilters || (!lockedAppScope && selectedApp !== "all")) && (
               <Button
                 variant="outline"
                 size="sm"
@@ -337,7 +352,10 @@ export function PermissionsTable({
                   setSearch("")
                   setSelectedResource("all")
                   setSelectedAction("all")
-                  handleAppChange("all")
+                  setWorkspaceFilter("all")
+                  if (!lockedAppScope) {
+                    handleAppChange("all")
+                  }
                 }}
                 className="mt-4 font-mono text-xs"
               >
@@ -373,18 +391,27 @@ export function PermissionsTable({
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {p.appCode ? (
-                          <button
-                            type="button"
-                            onClick={() => handleAppChange(p.appCode!)}
-                            className="inline-flex cursor-pointer"
-                          >
+                          lockedAppScope ? (
                             <Badge
                               variant="outline"
-                              className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+                              className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
                             >
                               {p.appCode}
                             </Badge>
-                          </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleAppChange(p.appCode!)}
+                              className="inline-flex cursor-pointer"
+                            >
+                              <Badge
+                                variant="outline"
+                                className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+                              >
+                                {p.appCode}
+                              </Badge>
+                            </button>
+                          )
                         ) : (
                           <span className="text-[11px] text-muted-foreground">Global</span>
                         )}

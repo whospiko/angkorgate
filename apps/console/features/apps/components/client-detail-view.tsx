@@ -14,10 +14,11 @@ import {
   RiKey2Line,
   RiSettings4Line,
   RiShieldCheckLine,
+  RiShieldUserLine,
   RiSparklingLine,
 } from "@remixicon/react"
 import type { AppAssignedUser, AppRbacMode, AppSetting } from "../types/apps.types"
-import type { Role } from "@/features/rbac"
+import type { Permission, Role } from "@/features/rbac"
 import type { Scope } from "@/features/scopes"
 import {
   deleteAppAction,
@@ -27,6 +28,7 @@ import {
   updateAppScopesAction,
 } from "../server/apps-actions"
 import { ClientUsersTab } from "./client-users-tab"
+import { AppRbacPanel } from "./detail/app-rbac-panel"
 import { SettingsBlade } from "./detail/settings-blade"
 import { CredentialsPanel } from "./detail/credentials-panel"
 import { ScopesPanel } from "./detail/scopes-panel"
@@ -47,6 +49,7 @@ interface ClientDetailViewProps {
   app: AppSetting
   availableScopes?: Scope[]
   availableRoles?: Role[]
+  availablePermissions?: Permission[]
   initialAssignedUsers?: AppAssignedUser[]
   initialUsersError?: string | null
   defaultTab?: ClientDetailTab
@@ -56,6 +59,7 @@ export function ClientDetailView({
   app,
   availableScopes = [],
   availableRoles = [],
+  availablePermissions = [],
   initialAssignedUsers,
   initialUsersError = null,
   defaultTab = "settings",
@@ -391,6 +395,11 @@ export function ClientDetailView({
     serviceAccountsEnabled,
   })
 
+  const appScopedRolesCount = useMemo(
+    () => availableRoles.filter((r) => r.appCode === app.appCode).length,
+    [availableRoles, app.appCode]
+  )
+
   return (
     <div className="w-full space-y-5">
       {actionError && (
@@ -447,6 +456,17 @@ export function ClientDetailView({
                 <span>Users</span>
                 <Badge variant="secondary" className="h-4 bg-muted px-1.5 py-0 font-mono text-[10px]">
                   {assignedUsers.length}
+                </Badge>
+              </TabsTrigger>
+
+              <TabsTrigger
+                value="rbac"
+                className="gap-2 px-3.5 py-1.5 data-[state=active]:border data-[state=active]:border-border/80 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-none"
+              >
+                <RiShieldUserLine className="size-4" />
+                <span>Roles &amp; Permissions</span>
+                <Badge variant="secondary" className="h-4 bg-muted px-1.5 py-0 font-mono text-[10px]">
+                  {appScopedRolesCount}
                 </Badge>
               </TabsTrigger>
 
@@ -594,6 +614,8 @@ export function ClientDetailView({
         <TabsContent value="users" className="m-0">
           <ClientUsersTab
             appCode={app.appCode}
+            appName={app.name}
+            availableRoles={availableRoles}
             requireAppAssignment={requireAppAssignment}
             onRequireAppAssignmentChange={setRequireAppAssignment}
             assignedUsers={assignedUsers}
@@ -601,6 +623,15 @@ export function ClientDetailView({
             usersError={usersError}
             onAssignedUsersChange={setAssignedUsers}
             onReloadUsers={loadAppUsers}
+          />
+        </TabsContent>
+
+        <TabsContent value="rbac" className="m-0">
+          <AppRbacPanel
+            app={app}
+            roles={availableRoles}
+            permissions={availablePermissions}
+            assignedUsers={assignedUsers}
           />
         </TabsContent>
 

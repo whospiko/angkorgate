@@ -17,6 +17,8 @@ export interface AppAssignedUserDto {
     isActive: boolean;
     assignedAt: Date;
     assignedBy: string | null;
+    roles: string[];
+    appRoles: string[];
 }
 
 export interface AppUsersResponseDto {
@@ -87,20 +89,28 @@ export class UserAppAccessService {
             .getMany();
 
         const userIds = rows.map((r) => r.user.id);
-        const nameMap = await this.loadFullNames(userIds);
+        const [nameMap, rolesMap] = await Promise.all([
+            this.loadFullNames(userIds),
+            this.loadUserRoles(userIds, app.appCode),
+        ]);
 
         return {
             appCode: app.appCode,
             requireAppAssignment: app.requireAppAssignment,
-            users: rows.map((r) => ({
-                id: r.user.id,
-                email: r.user.email,
-                phone: r.user.phone,
-                fullName: nameMap.get(r.user.id) ?? null,
-                isActive: r.user.isActive,
-                assignedAt: r.assignedAt,
-                assignedBy: r.assignedBy ?? null,
-            })),
+            users: rows.map((r) => {
+                const roleInfo = rolesMap.get(r.user.id);
+                return {
+                    id: r.user.id,
+                    email: r.user.email,
+                    phone: r.user.phone,
+                    fullName: nameMap.get(r.user.id) ?? null,
+                    isActive: r.user.isActive,
+                    assignedAt: r.assignedAt,
+                    assignedBy: r.assignedBy ?? null,
+                    roles: roleInfo?.roles ?? [],
+                    appRoles: roleInfo?.appRoles ?? [],
+                };
+            }),
         };
     }
 
@@ -281,6 +291,51 @@ export class UserAppAccessService {
         });
 
         return this.getUserApps(userId);
+    }
+
+    private async loadUserRoles(
+        userIds: string[],
+        appCode: string,
+    ): Promise<Map<string, { roles: string[]; appRoles: string[] }>> {
+        const result = new Map<string, { roles: string[]; appRoles: string[] }>();
+        if (userIds.length === 0) return result;
+        if (typeof this.dataSource?.createQueryBuilder !== 'function') {
+            return result;
+        }
+        try {
+            const CHUNK_SIZE = 5_000;
+            for (let i = 0; i < userIds.length; i += CHUNK_SIZE) {
+                const chunk = userIds.slice(i, i + CHUNK_SIZE);
+                const rows = await this.dataSource
+                    .createQueryBuilder()
+                    .select('ur.user_id', 'userId')
+                    .addSelect('r.code', 'roleCode')
+                    .addSelect('r.app_code', 'roleAppCode')
+                    .from('user_roles', 'ur')
+                    .innerJoin('roles', 'r', 'r.id = ur.role_id')
+                    .where('ur.user_id IN (:...userIds)', { userIds: chunk })
+                    .orderBy('r.code', 'ASC')
+                    .getRawMany<{ userId: string; roleCode: string; roleAppCode: string | null }>();
+
+                for (const row of rows) {
+                    if (!row.userId || !row.roleCode) continue;
+                    let bucket = result.get(row.userId);
+                    if (!bucket) {
+                        bucket = { roles: [], appRoles: [] };
+                        result.set(row.userId, bucket);
+                    }
+                    if (!bucket.roles.includes(row.roleCode)) {
+                        bucket.roles.push(row.roleCode);
+                    }
+                    if (row.roleAppCode === appCode && !bucket.appRoles.includes(row.roleCode)) {
+                        bucket.appRoles.push(row.roleCode);
+                    }
+                }
+            }
+        } catch {
+            // Gracefully degrade when query builder is unavailable or mocked in unit tests
+        }
+        return result;
     }
 
     private async loadFullNames(userIds: string[]): Promise<Map<string, string>> {

@@ -18,6 +18,7 @@ import { RiBuilding2Line, RiUserAddLine, RiLoader4Line } from "@remixicon/react"
 import type { AppSetting } from "@/features/apps/types/apps.types"
 import { useTenantContext } from "@/features/tenants"
 import type { Role } from "@/features/rbac/types/rbac.types"
+import type { User } from "../types/users.types"
 import { createUserAction } from "../server/users-actions"
 import { pickDefaultUserRole, resolveUserRoleOptions } from "../lib/role-options"
 import { AppAccessMultiSelect } from "./app-access-multi-select"
@@ -26,13 +27,22 @@ interface CreateUserDialogProps {
   apps?: AppSetting[]
   availableRoles?: Role[]
   defaultAppCodes?: string[]
+  lockedAppCode?: string
+  lockedAppName?: string
+  triggerLabel?: string
+  onUserCreated?: (user?: User) => void
 }
 
 export function CreateUserDialog({
   apps,
   availableRoles,
   defaultAppCodes = [],
+  lockedAppCode,
+  lockedAppName,
+  triggerLabel = "Create User",
+  onUserCreated,
 }: CreateUserDialogProps = {}) {
+  const effectiveDefaultAppCodes = lockedAppCode ? [lockedAppCode] : defaultAppCodes
   const { activeTenant } = useTenantContext()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -40,7 +50,8 @@ export function CreateUserDialog({
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [appCodes, setAppCodes] = useState<string[]>(defaultAppCodes)
+  const [fullName, setFullName] = useState("")
+  const [appCodes, setAppCodes] = useState<string[]>(effectiveDefaultAppCodes)
   const roleOptions = resolveUserRoleOptions(availableRoles, appCodes)
   const [role, setRole] = useState(() => pickDefaultUserRole(roleOptions))
   const effectiveRole = roleOptions.some((o) => o.code === role)
@@ -50,13 +61,13 @@ export function CreateUserDialog({
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
     if (next) {
-      setAppCodes(defaultAppCodes)
-      const nextOpts = resolveUserRoleOptions(availableRoles, defaultAppCodes)
+      setAppCodes(effectiveDefaultAppCodes)
+      const nextOpts = resolveUserRoleOptions(availableRoles, effectiveDefaultAppCodes)
       setRole(pickDefaultUserRole(nextOpts))
       setError(null)
     } else {
       setError(null)
-      setAppCodes(defaultAppCodes)
+      setAppCodes(effectiveDefaultAppCodes)
     }
   }
 
@@ -65,11 +76,13 @@ export function CreateUserDialog({
     setLoading(true)
     setError(null)
 
+    const targetAppCodes = lockedAppCode ? [lockedAppCode] : appCodes
     const res = await createUserAction({
       email,
       password,
+      ...(fullName.trim() ? { fullName: fullName.trim() } : {}),
       roles: [effectiveRole],
-      appCodes: appCodes.length > 0 ? appCodes : undefined,
+      appCodes: targetAppCodes.length > 0 ? targetAppCodes : undefined,
       isActive: true,
       isEmailVerified: true,
     })
@@ -78,8 +91,10 @@ export function CreateUserDialog({
     if (res.success) {
       setOpen(false)
       setEmail("")
+      setFullName("")
       setPassword("")
-      setAppCodes(defaultAppCodes)
+      setAppCodes(effectiveDefaultAppCodes)
+      onUserCreated?.(res.data)
     } else {
       setError(res.message || "Failed to create user")
     }
@@ -89,17 +104,23 @@ export function CreateUserDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
-          <Button size="sm" className="font-mono">
-            <RiUserAddLine className="mr-1.5 size-4" /> Create User
+          <Button size="sm" className="min-h-9 font-mono text-xs">
+            <RiUserAddLine className="mr-1.5 size-4" /> {triggerLabel}
           </Button>
         }
       />
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
-            <DialogTitle className="font-heading text-lg">Create New User Account</DialogTitle>
-            <DialogDescription className="font-mono text-xs">
-              Provision a new administrative or customer user in AngkorGate Core.
+            <DialogTitle className="font-heading text-lg leading-snug">
+              {lockedAppCode
+                ? `Create User for ${lockedAppName || lockedAppCode}`
+                : "Create New User Account"}
+            </DialogTitle>
+            <DialogDescription className="font-mono text-xs leading-relaxed">
+              {lockedAppCode
+                ? `Provision a new user and assign access directly to ${lockedAppCode}.`
+                : "Provision a new administrative or customer user in AngkorGate Core."}
             </DialogDescription>
           </DialogHeader>
 
@@ -118,6 +139,17 @@ export function CreateUserDialog({
                   ? `${activeTenant.name} (${activeTenant.slug})`
                   : "Global Directory (All Workspaces)"}
               </Badge>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="user-full-name">Full Name (optional)</Label>
+              <Input
+                id="user-full-name"
+                type="text"
+                placeholder="Sok Dara"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
             </div>
 
             <div className="grid gap-2">
@@ -161,12 +193,21 @@ export function CreateUserDialog({
               </select>
             </div>
 
-            <AppAccessMultiSelect
-              apps={apps}
-              selectedAppCodes={appCodes}
-              onChange={setAppCodes}
-              disabled={loading}
-            />
+            {lockedAppCode ? (
+              <div className="flex items-center justify-between rounded-none border border-primary/30 bg-primary/5 px-3 py-2">
+                <span className="text-muted-foreground">Assigned App</span>
+                <Badge variant="outline" className="border-primary/40 font-mono text-[11px] text-primary">
+                  {lockedAppName ? `${lockedAppName} (${lockedAppCode})` : lockedAppCode}
+                </Badge>
+              </div>
+            ) : (
+              <AppAccessMultiSelect
+                apps={apps}
+                selectedAppCodes={appCodes}
+                onChange={setAppCodes}
+                disabled={loading}
+              />
+            )}
           </div>
 
           <DialogFooter>

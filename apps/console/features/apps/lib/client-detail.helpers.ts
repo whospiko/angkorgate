@@ -5,6 +5,7 @@ export type ClientDetailTab =
   | "credentials"
   | "scopes"
   | "users"
+  | "rbac"
   | "quickstart"
   | "simulator"
   | "export"
@@ -23,6 +24,7 @@ const VALID_CLIENT_DETAIL_TABS: readonly ClientDetailTab[] = [
   "credentials",
   "scopes",
   "users",
+  "rbac",
   "quickstart",
   "simulator",
   "export",

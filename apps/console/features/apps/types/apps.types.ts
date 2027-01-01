@@ -92,6 +92,8 @@ export interface AppAssignedUser {
   isActive: boolean
   assignedAt: string
   assignedBy?: string | null
+  roles?: string[]
+  appRoles?: string[]
 }
 
 export interface AppUsersResponse {

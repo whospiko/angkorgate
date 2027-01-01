@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import {
   RiApps2Line,
   RiArrowLeftLine,
-  RiContactsBook2Line,
   RiGlobalLine,
   RiGroupLine,
   RiShieldKeyholeLine,
@@ -18,7 +17,7 @@ import {
   getAppUsersAction,
 } from "@/features/apps"
 import { resolveClientDetailTab } from "@/features/apps/lib/client-detail.helpers"
-import { getRoles } from "@/features/rbac"
+import { getPermissions, getRoles } from "@/features/rbac"
 import { getScopes } from "@/features/scopes"
 
 export const metadata = {
@@ -43,11 +42,12 @@ export default async function AppDetailPage({
   const resolvedSearchParams = searchParams ? await searchParams : undefined
   const defaultTab = resolveClientDetailTab(resolvedSearchParams?.tab)
 
-  const [app, scopes, appUsersRes, roles] = await Promise.all([
+  const [app, scopes, appUsersRes, roles, permissions] = await Promise.all([
     getAppByCode(decodedCode),
     getScopes(),
     getAppUsersAction(decodedCode),
     getRoles().catch(() => []),
+    getPermissions().catch(() => []),
   ])
 
   if (!app) {
@@ -109,7 +109,7 @@ export default async function AppDetailPage({
               variant="outline"
               size="sm"
               className="rounded-none font-mono text-xs"
-              render={<Link href={`/users?app=${encodeURIComponent(app.appCode)}`} />}
+              render={<Link href={`/apps/${encodeURIComponent(app.appCode)}?tab=users`} />}
             >
               <RiGroupLine className="mr-1.5 size-3.5" />
               Users
@@ -118,10 +118,10 @@ export default async function AppDetailPage({
               variant="outline"
               size="sm"
               className="rounded-none font-mono text-xs"
-              render={<Link href={`/rbac?app=${encodeURIComponent(app.appCode)}`} />}
+              render={<Link href={`/apps/${encodeURIComponent(app.appCode)}?tab=rbac`} />}
             >
               <RiShieldUserLine className="mr-1.5 size-3.5" />
-              Roles
+              Roles &amp; Permissions
             </Button>
             <Button
               variant="outline"
@@ -137,10 +137,11 @@ export default async function AppDetailPage({
       />
 
       <ClientDetailView
-        key={`${app.appCode}:${app.updatedAt ?? ""}`}
+        key={`${app.appCode}:${app.updatedAt ?? ""}:${defaultTab}`}
         app={app}
         availableScopes={scopes}
         availableRoles={roles}
+        availablePermissions={permissions}
         initialAssignedUsers={appUsersRes.success && appUsersRes.data ? appUsersRes.data.users : []}
         initialUsersError={appUsersRes.success ? null : (appUsersRes.message ?? null)}
         defaultTab={defaultTab}

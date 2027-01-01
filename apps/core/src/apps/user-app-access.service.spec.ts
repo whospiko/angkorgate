@@ -112,6 +112,8 @@ describe('UserAppAccessService', () => {
                         isActive: true,
                         assignedAt,
                         assignedBy: 'admin-1',
+                        roles: [],
+                        appRoles: [],
                     },
                 ],
             });

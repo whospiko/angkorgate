@@ -92,6 +92,7 @@ export async function createRoleAction(
     const input = CreateRoleSchema.parse(rawInput)
     const created = await apiClient.post<Role>("/rbac/roles", input)
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return { success: true, data: created }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to create role" }
@@ -106,6 +107,7 @@ export async function updateRoleAction(
     const input = UpdateRoleSchema.parse(rawInput)
     const updated = await apiClient.patch<Role>(`/rbac/roles/${encodeURIComponent(id)}`, input)
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return { success: true, data: updated }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to update role" }
@@ -118,6 +120,7 @@ export async function deleteRoleAction(
   try {
     await apiClient.delete(`/rbac/roles/${encodeURIComponent(id)}`)
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return { success: true }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to delete role" }
@@ -134,6 +137,7 @@ export async function updateRolePermissionsAction(
       permissionCodes: validated.permissionCodes,
     })
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return { success: true }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to update role permissions" }
@@ -173,6 +177,7 @@ export async function createPermissionAction(
     const input = CreatePermissionSchema.parse(rawInput)
     const created = await apiClient.post<Permission>("/rbac/permissions", input)
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return { success: true, data: created }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to create permission" }
@@ -189,6 +194,7 @@ export async function createPermissionsBulkAction(
       { permissions: validated }
     )
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return {
       success: true,
       created: res?.created ?? validated.length,
@@ -208,6 +214,7 @@ export async function deletePermissionAction(
   try {
     await apiClient.delete(`/rbac/permissions/${encodeURIComponent(code)}`)
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return { success: true }
   } catch (error: unknown) {
     return {
@@ -246,6 +253,7 @@ export async function importRbacBundleAction(payload: {
   try {
     const res = await apiClient.post<ImportRbacBundleResult>("/rbac/import", payload)
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return { success: true, data: res }
   } catch (error: unknown) {
     return {

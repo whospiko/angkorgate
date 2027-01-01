@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -12,7 +11,6 @@ import {
   RiCheckLine,
   RiCloseLine,
   RiDeleteBinLine,
-  RiExternalLinkLine,
   RiGroupLine,
   RiLoader4Line,
   RiRefreshLine,
@@ -21,7 +19,9 @@ import {
   RiUserAddLine,
 } from "@remixicon/react"
 import { UserSelect } from "@/features/users/components/user-select"
+import { CreateUserDialog } from "@/features/users/components/create-user-dialog"
 import type { User } from "@/features/users/types/users.types"
+import type { Role } from "@/features/rbac/types/rbac.types"
 import type { AppAssignedUser } from "../types/apps.types"
 import {
   assignAppUserAction,
@@ -31,9 +31,12 @@ import {
   updateAppAction,
 } from "../server/apps-actions"
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
+import { AppUserRolesDialog } from "./detail/app-user-roles-dialog"
 
 interface ClientUsersTabProps {
   appCode: string
+  appName?: string
+  availableRoles?: Role[]
   requireAppAssignment: boolean
   onRequireAppAssignmentChange: (next: boolean) => void
   assignedUsers: AppAssignedUser[]
@@ -45,6 +48,8 @@ interface ClientUsersTabProps {
 
 export function ClientUsersTab({
   appCode,
+  appName,
+  availableRoles = [],
   requireAppAssignment,
   onRequireAppAssignmentChange,
   assignedUsers,
@@ -59,6 +64,7 @@ export function ClientUsersTab({
   const [togglingPolicy, setTogglingPolicy] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [removingUserId, setRemovingUserId] = useState<string | null>(null)
+  const [roleDialogUser, setRoleDialogUser] = useState<AppAssignedUser | null>(null)
   const [removeTarget, setRemoveTarget] = useState<
     | { mode: "one"; user: AppAssignedUser }
     | { mode: "all" }
@@ -74,6 +80,16 @@ export function ClientUsersTab({
     [assignedUsers]
   )
 
+  const appScopedRoleCodes = useMemo(
+    () => new Set(availableRoles.filter((r) => r.appCode === appCode).map((r) => r.code)),
+    [availableRoles, appCode]
+  )
+
+  const createUserRoleOptions = useMemo(
+    () => availableRoles.filter((r) => r.appCode === appCode || !r.appCode),
+    [availableRoles, appCode]
+  )
+
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     if (!q) return assignedUsers
@@ -83,6 +99,7 @@ export function ClientUsersTab({
         u.fullName || "",
         u.phone || "",
         u.id,
+        ...(u.roles ?? []),
       ]
         .join(" ")
         .toLowerCase()
@@ -135,6 +152,8 @@ export function ClientUsersTab({
             isActive: selectedUserObj.isActive,
             assignedAt: res.data?.assignedAt || new Date().toISOString(),
             assignedBy: res.data?.assignedBy ?? null,
+            roles: selectedUserObj.roles ?? [],
+            appRoles: (selectedUserObj.roles ?? []).filter((c) => appScopedRoleCodes.has(c)),
           },
           ...assignedUsers.filter((u) => u.id !== selectedUserObj.id),
         ])
@@ -198,15 +217,28 @@ export function ClientUsersTab({
     }
   }
 
+  const handleRolesUpdated = (userId: string, nextRoles: string[], nextAppRoles: string[]) => {
+    onAssignedUsersChange(
+      assignedUsers.map((u) =>
+        u.id === userId ? { ...u, roles: nextRoles, appRoles: nextAppRoles } : u
+      )
+    )
+    const target = assignedUsers.find((u) => u.id === userId)
+    setFeedback({
+      type: "success",
+      text: `Updated roles for ${target?.email || target?.fullName || userId} in ${appCode}.`,
+    })
+  }
+
   return (
     <div className="space-y-4">
       {/* Access Policy Instant Toggle Card */}
       <div className="rounded-none border border-border/60 bg-card/70 p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <RiShieldUserLine className="size-4 text-primary" />
-              <span className="font-heading text-sm font-semibold text-foreground">
+              <span className="font-heading text-sm font-semibold leading-snug text-foreground">
                 Require User Assignment
               </span>
               <Badge
@@ -246,7 +278,7 @@ export function ClientUsersTab({
             </div>
             <p className="text-[11px] leading-relaxed">
               <strong>Require User Assignment</strong> is enabled, but 0 users are currently assigned. Nobody will be able to sign in to{" "}
-              <code className="font-mono font-semibold">{appCode}</code> until at least one user is assigned below.
+              <code className="font-mono font-semibold">{appCode}</code> until at least one user is assigned or created below.
             </p>
           </div>
         </div>
@@ -286,18 +318,33 @@ export function ClientUsersTab({
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="opacity-70 hover:opacity-100"
+            className="opacity-70 hover:opacity-100 cursor-pointer"
           >
             <RiCloseLine className="size-4" />
           </button>
         </div>
       )}
 
-      {/* Assign User Picker */}
+      {/* Assign Existing User Picker + Direct Create User Inside App */}
       <div className="rounded-none border border-border/60 bg-muted/20 p-3.5 space-y-2.5">
-        <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
-          <RiUserAddLine className="size-3.5 text-primary" />
-          <span>Assign User to {appCode}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
+            <RiUserAddLine className="size-3.5 text-primary" />
+            <span>Assign or Create User in {appName || appCode}</span>
+          </div>
+          <CreateUserDialog
+            lockedAppCode={appCode}
+            lockedAppName={appName}
+            availableRoles={createUserRoleOptions}
+            triggerLabel="Create User"
+            onUserCreated={(created) => {
+              setFeedback({
+                type: "success",
+                text: `Created ${created?.email || "new user"} and assigned to ${appCode}.`,
+              })
+              onReloadUsers()
+            }}
+          />
         </div>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <UserSelect
@@ -309,7 +356,7 @@ export function ClientUsersTab({
             excludedUserIds={excludedUserIds}
             excludedLabel="Assigned"
             disableExcluded={true}
-            placeholder="Search user by email, name, or role..."
+            placeholder="Search existing user by email, name, or role..."
             allowClear
           />
           <Button
@@ -337,21 +384,11 @@ export function ClientUsersTab({
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter assigned users by email, name, or phone..."
+              placeholder="Filter assigned users by email, name, phone, or role..."
               className="pl-9 h-9 font-mono text-xs"
             />
           </div>
           <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 px-2.5 font-mono text-xs gap-1"
-              render={<Link href={`/users?app=${encodeURIComponent(appCode)}`} />}
-            >
-              View in Directory
-              <RiExternalLinkLine className="size-3.5" />
-            </Button>
             <Button
               type="button"
               variant="outline"
@@ -397,9 +434,8 @@ export function ClientUsersTab({
                 No users explicitly assigned
               </p>
               <p className="font-sans text-[11px] text-muted-foreground mt-1 max-w-sm">
-                {requireAppAssignment
-                  ? "Use the user picker above to grant specific users access to this application."
-                  : "All active users can currently sign in. Enable Require User Assignment above to restrict access to specific users."}
+                Use <strong>Create User</strong> or the user picker above to grant users access and manage their roles directly in{" "}
+                <code className="font-mono text-foreground">{appCode}</code>.
               </p>
             </div>
           ) : filteredUsers.length === 0 ? (
@@ -407,16 +443,23 @@ export function ClientUsersTab({
               No assigned users match &ldquo;{searchQuery}&rdquo;.
             </div>
           ) : (
-            <div className="divide-y divide-border/50 max-h-[340px] overflow-y-auto">
+            <div className="divide-y divide-border/50 max-h-[460px] overflow-y-auto">
               {filteredUsers.map((user) => {
                 const displayPrimary = user.email || user.phone || user.id
                 const isRemoving = removingUserId === user.id
+                const allUserRoles = user.roles ?? []
+                const userAppRoles =
+                  user.appRoles ?? allUserRoles.filter((code) => appScopedRoleCodes.has(code))
+                const userGlobalOrOtherRoles = allUserRoles.filter(
+                  (code) => !userAppRoles.includes(code)
+                )
+
                 return (
                   <div
                     key={user.id}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-muted/20 transition-colors"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-muted/20 transition-colors"
                   >
-                    <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono text-xs font-semibold text-foreground truncate">
                           {displayPrimary}
@@ -428,6 +471,41 @@ export function ClientUsersTab({
                           {user.isActive ? "Active" : "Inactive"}
                         </Badge>
                       </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {userAppRoles.map((code) => (
+                          <Badge
+                            key={`app-${code}`}
+                            variant="outline"
+                            className="h-4 rounded-none border-primary/40 bg-primary/10 px-1.5 py-0 font-mono text-[10px] text-primary"
+                          >
+                            {code}
+                          </Badge>
+                        ))}
+                        {userGlobalOrOtherRoles.slice(0, 3).map((code) => (
+                          <Badge
+                            key={`global-${code}`}
+                            variant="outline"
+                            className="h-4 rounded-none border-border/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground"
+                          >
+                            {code}
+                          </Badge>
+                        ))}
+                        {userGlobalOrOtherRoles.length > 3 && (
+                          <Badge
+                            variant="outline"
+                            className="h-4 rounded-none border-border/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground"
+                          >
+                            +{userGlobalOrOtherRoles.length - 3}
+                          </Badge>
+                        )}
+                        {allUserRoles.length === 0 && (
+                          <span className="font-mono text-[10px] text-muted-foreground/80">
+                            No roles assigned
+                          </span>
+                        )}
+                      </div>
+
                       <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-sans flex-wrap">
                         {user.fullName && <span>{user.fullName}</span>}
                         {user.fullName && user.assignedAt && <span>•</span>}
@@ -439,23 +517,35 @@ export function ClientUsersTab({
                       </div>
                     </div>
 
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isRemoving}
-                      onClick={() => setRemoveTarget({ mode: "one", user })}
-                      className="h-7 px-2 font-mono text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
-                    >
-                      {isRemoving ? (
-                        <RiLoader4Line className="size-3.5 animate-spin" />
-                      ) : (
-                        <>
-                          <RiDeleteBinLine className="size-3.5 mr-1" />
-                          Remove
-                        </>
-                      )}
-                    </Button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setRoleDialogUser(user)}
+                        className="h-7 px-2 font-mono text-[11px] gap-1"
+                      >
+                        <RiShieldUserLine className="size-3.5 text-primary" />
+                        Roles
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={isRemoving}
+                        onClick={() => setRemoveTarget({ mode: "one", user })}
+                        className="h-7 px-2 font-mono text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
+                      >
+                        {isRemoving ? (
+                          <RiLoader4Line className="size-3.5 animate-spin" />
+                        ) : (
+                          <>
+                            <RiDeleteBinLine className="size-3.5 mr-1" />
+                            Remove
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </div>
                 )
               })}
@@ -463,6 +553,18 @@ export function ClientUsersTab({
           )}
         </div>
       </div>
+
+      <AppUserRolesDialog
+        open={Boolean(roleDialogUser)}
+        onOpenChange={(next) => {
+          if (!next) setRoleDialogUser(null)
+        }}
+        appCode={appCode}
+        appName={appName}
+        user={roleDialogUser}
+        availableRoles={availableRoles}
+        onUpdated={handleRolesUpdated}
+      />
 
       <ConfirmDeleteDialog
         open={Boolean(removeTarget)}

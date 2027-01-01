@@ -138,7 +138,7 @@ export async function createUserAction(
     revalidatePath("/users")
     revalidatePath("/dashboard")
     if (appCodes && appCodes.length > 0) {
-      revalidatePath("/apps")
+      revalidatePath("/apps", "layout")
     }
     return { success: true, data: created }
   } catch (error: any) {
@@ -258,6 +258,7 @@ export async function assignUserRoleAction(
     revalidatePath("/users")
     revalidatePath(`/users/${userId}`)
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return { success: true }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to assign role" }
@@ -273,6 +274,7 @@ export async function unassignUserRoleAction(
     revalidatePath("/users")
     revalidatePath(`/users/${userId}`)
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return { success: true }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to unassign role" }
@@ -288,6 +290,7 @@ export async function replaceUserRolesAction(
     revalidatePath("/users")
     revalidatePath(`/users/${userId}`)
     revalidatePath("/rbac")
+    revalidatePath("/apps", "layout")
     return { success: true }
   } catch (error: any) {
     return { success: false, message: error.message || "Failed to update user roles" }
@@ -459,7 +462,7 @@ export async function inviteUserAction(
     }>("/users/invite", payload)
     revalidatePath("/users")
     if (input.appCodes && input.appCodes.length > 0) {
-      revalidatePath("/apps")
+      revalidatePath("/apps", "layout")
     }
     return { success: true, data, message: data?.message }
   } catch (error: unknown) {
@@ -508,7 +511,7 @@ export async function setUserAppsAction(
     )
     revalidatePath("/users")
     revalidatePath(`/users/${encodeURIComponent(userId)}`)
-    revalidatePath("/apps")
+    revalidatePath("/apps", "layout")
     return { success: true, data: Array.isArray(res) ? res : [] }
   } catch (error: unknown) {
     return {

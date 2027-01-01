@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
 import { Card } from "@/components/ui/card"
 import {
   Table,
@@ -44,6 +45,7 @@ interface RolesTableProps {
   apps?: AppSetting[]
   initialAppFilter?: string
   selectedApp?: string
+  lockedAppScope?: boolean
   onSelectedAppChange?: (app: string) => void
 }
 
@@ -53,8 +55,10 @@ export function RolesTable({
   apps = [],
   initialAppFilter = "all",
   selectedApp: controlledSelectedApp,
+  lockedAppScope = false,
   onSelectedAppChange,
 }: RolesTableProps) {
+  const router = useRouter()
   const { tenants, activeTenantId } = useTenantContext()
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Role | null>(null)
@@ -128,6 +132,7 @@ export function RolesTable({
         return { success: false, message: res.message || "Failed to delete role." }
       }
       setDeletedRoleIds((prev) => new Set(prev).add(targetId))
+      router.refresh()
       return { success: true }
     } finally {
       setLoadingId(null)
@@ -143,6 +148,13 @@ export function RolesTable({
       setCopiedRoleCode((prev) => (prev === code ? null : prev))
     }, 1500)
   }
+
+  const totalRolesForDisplay = useMemo(() => {
+    if (lockedAppScope && selectedApp && selectedApp !== "all" && selectedApp !== "_global") {
+      return visibleRoles.filter((r) => r.appCode === selectedApp).length
+    }
+    return roles.length
+  }, [lockedAppScope, selectedApp, visibleRoles, roles.length])
 
   const selectedAppName =
     selectedApp !== "all" && selectedApp !== "_global"
@@ -228,7 +240,7 @@ export function RolesTable({
             </div>
             <div className="font-mono text-xs text-muted-foreground shrink-0">
               Showing <strong className="text-foreground">0</strong> of{" "}
-              <strong className="text-foreground">{roles.length}</strong> roles
+              <strong className="text-foreground">{totalRolesForDisplay}</strong> roles
             </div>
           </div>
 
@@ -243,12 +255,14 @@ export function RolesTable({
             </h3>
             <p className="font-mono text-xs text-muted-foreground max-w-lg mt-1.5 leading-relaxed">
               {selectedAppName
-                ? `App "${selectedApp}" does not have custom roles yet. Built-in directory roles live under Platform Global. Click "+ Create Role" above to define roles specifically for ${selectedApp}.`
+                ? lockedAppScope
+                  ? `App "${selectedApp}" does not have custom roles yet. Click "+ Create Role" above to define roles specifically for ${selectedApp}.`
+                  : `App "${selectedApp}" does not have custom roles yet. Built-in directory roles live under Platform Global. Click "+ Create Role" above to define roles specifically for ${selectedApp}.`
                 : search
                   ? "No roles match your search query."
                   : "Create roles to bundle granular permissions across users and services."}
             </p>
-            {(selectedApp !== "all" || search) && (
+            {(search || (!lockedAppScope && selectedApp !== "all")) && (
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 {search && (
                   <Button
@@ -260,7 +274,7 @@ export function RolesTable({
                     Clear Search
                   </Button>
                 )}
-                {selectedApp !== "_global" && (
+                {!lockedAppScope && selectedApp !== "_global" && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -270,7 +284,7 @@ export function RolesTable({
                     View Platform Global Roles
                   </Button>
                 )}
-                {selectedApp !== "all" && (
+                {!lockedAppScope && selectedApp !== "all" && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -332,7 +346,7 @@ export function RolesTable({
             </div>
             <div className="font-mono text-xs text-muted-foreground shrink-0">
               Showing <strong className="text-foreground">{filteredRoles.length}</strong> of{" "}
-              <strong className="text-foreground">{roles.length}</strong> roles
+              <strong className="text-foreground">{totalRolesForDisplay}</strong> roles
             </div>
           </div>
 
@@ -387,20 +401,31 @@ export function RolesTable({
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {r.appCode ? (
-                          <button
-                            type="button"
-                            onClick={() => handleAppChange(r.appCode!)}
-                            title={scopedAppName ? `${scopedAppName} (${r.appCode})` : r.appCode}
-                            className="inline-flex items-center gap-1 cursor-pointer"
-                          >
+                          lockedAppScope ? (
                             <Badge
                               variant="outline"
-                              className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+                              title={scopedAppName ? `${scopedAppName} (${r.appCode})` : r.appCode}
+                              className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
                             >
                               <RiAppsLine className="mr-1 size-3" />
                               {r.appCode}
                             </Badge>
-                          </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleAppChange(r.appCode!)}
+                              title={scopedAppName ? `${scopedAppName} (${r.appCode})` : r.appCode}
+                              className="inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Badge
+                                variant="outline"
+                                className="font-mono text-[10px] border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+                              >
+                                <RiAppsLine className="mr-1 size-3" />
+                                {r.appCode}
+                              </Badge>
+                            </button>
+                          )
                         ) : (
                           <button
                             type="button"
